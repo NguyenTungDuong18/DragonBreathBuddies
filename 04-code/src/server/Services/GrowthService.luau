@@ -19,7 +19,7 @@ local STAGE_NAMES = { "Baby", "Youth", "Adult" } -- tên cũ cho attribute Stage
 
 type State = {
 	players: PlayerService.PlayerService,
-	listeners: { (number) -> () }, -- gọi sau mỗi lần chỉ số hoặc cấp đổi (CombatService tính lại máu, mana)
+	listeners: { (number, boolean) -> () }, -- (userId, vừa lên cấp hoặc tiến hóa): CombatService tính lại máu, mana
 }
 export type GrowthService = typeof(setmetatable({} :: State, GrowthService))
 
@@ -28,7 +28,7 @@ function GrowthService.new(players: PlayerService.PlayerService): GrowthService
 	return setmetatable(state, GrowthService)
 end
 
-function GrowthService.OnChange(self: GrowthService, listener: (number) -> ())
+function GrowthService.OnChange(self: GrowthService, listener: (number, boolean) -> ())
 	table.insert(self.listeners, listener)
 end
 
@@ -39,7 +39,7 @@ local function powers(session: PlayerService.Session, dragon: Types.Dragon, base
 end
 
 -- Tính lại giai đoạn, sức và đẩy attribute. announce = false khi chỉ đổi rồng, không phải tiến hóa.
-local function publish(self: GrowthService, session: PlayerService.Session, announce: boolean)
+local function publish(self: GrowthService, session: PlayerService.Session, announce: boolean, grown: boolean?)
 	local dragon = session.main
 	local info = dragon and Species.get(dragon.species)
 	if not dragon or not info then
@@ -70,7 +70,7 @@ local function publish(self: GrowthService, session: PlayerService.Session, anno
 	player:SetAttribute("Stage", stage)
 	player:SetAttribute("Element", info.element) -- sau cùng: có Element là client bắt đầu dựng rồng
 	for _, listener in self.listeners do
-		listener(player.UserId)
+		listener(player.UserId, announce or grown == true)
 	end
 end
 
@@ -108,11 +108,11 @@ function GrowthService.AddXp(self: GrowthService, userId: number, gain: number)
 	if not session or not dragon or gain <= 0 then
 		return
 	end
-	local gained = feed(dragon, gain)
+	local gained, companionGained = feed(dragon, gain), 0
 	if session.companion and session.companion ~= dragon then
-		feed(session.companion, gain * Config.Growth.CompanionShare)
+		companionGained = feed(session.companion, gain * Config.Growth.CompanionShare)
 	end
-	publish(self, session, false)
+	publish(self, session, false, gained + companionGained > 0)
 	if gained > 0 then
 		local payload: Types.LevelUp = {
 			userId = userId,

@@ -23,6 +23,7 @@ export type Session = {
 	levelCap: number?, -- ép cấp trong sân boss
 	breathScale: { mult: number, untilAt: number }?, -- Cộng Hưởng: phun hơi to gấp mult tới untilAt
 	mounted: boolean,
+	borrowUntil: number?, -- Còi Rồng Cổ: được cưỡi tạm tới lúc này dù rồng còn bé
 	nest: number?,
 	gold: IntValue,
 	hearts: IntValue,

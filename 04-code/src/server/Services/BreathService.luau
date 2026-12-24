@@ -15,12 +15,13 @@ local PlayerService = require(ServerScriptService.DBB.Services.PlayerService)
 local BreathService = {}
 BreathService.__index = BreathService
 
-type Stream = { aim: Vector3, nextTick: number, aimAt: number }
+type Stream = { aim: Vector3 }
 type State = {
 	players: PlayerService.PlayerService,
 	combat: CombatService.CombatService,
 	mobs: MobService.MobService,
 	streams: { [number]: Stream },
+	nextTick: { [number]: number }, -- giữ qua các lần nhả nút, để bấm nhả liên tục không được thêm nhịp
 	aimSentAt: number,
 }
 export type BreathService = typeof(setmetatable({} :: State, BreathService))
@@ -31,7 +32,7 @@ local LIFT = Vector3.new(0, 2, 0)
 local MAX_SCALE_ANGLE = 50
 
 function BreathService.new(players: PlayerService.PlayerService, combat: CombatService.CombatService, mobs: MobService.MobService): BreathService
-	local state: State = { players = players, combat = combat, mobs = mobs, streams = {}, aimSentAt = 0 }
+	local state: State = { players = players, combat = combat, mobs = mobs, streams = {}, nextTick = {}, aimSentAt = 0 }
 	return setmetatable(state, BreathService)
 end
 
@@ -50,7 +51,8 @@ function BreathService.Start(self: BreathService, userId: number, aim: any, now:
 		return false
 	end
 	local fresh = self.streams[userId] == nil
-	self.streams[userId] = { aim = aim, nextTick = now, aimAt = now }
+	self.streams[userId] = { aim = aim }
+	self.nextTick[userId] = math.max(self.nextTick[userId] or 0, now)
 	if fresh then
 		local payload: Types.BreathBeganV2 = { key = "p" .. userId, element = session.element, aim = aim, at = now }
 		Remotes.get("BreathBegan"):FireAllClients(payload)
@@ -99,20 +101,20 @@ local function tick(self: BreathService, userId: number, stream: Stream, now: nu
 	local level = math.min(session.main and session.main.level or 1, session.levelCap or 1e9)
 
 	local list: { { entry: MobService.Entry, distance: number } } = {}
-	for _, near in self.mobs:Nearby(origin.X, origin.Z, range + 8) do
+	for _, near in self.mobs:Nearby(origin.X, origin.Z, range + 8, origin.Y) do
 		local entry = near.entry
 		local x, z = self.mobs:PositionAt(entry, lag, now)
-		if math.abs(entry.brain.y - origin.Y) < 30 and CombatRules.coneHit(origin.X, origin.Z, dx, dz, range, half, x, z, entry.brain.def.radius) then
+		if CombatRules.coneHit(origin.X, origin.Z, dx, dz, range, half, x, z, entry.brain.def.radius) then
 			table.insert(list, { entry = entry, distance = near.distance })
 		end
 	end
 	table.sort(list, function(a: { entry: MobService.Entry, distance: number }, b: { entry: MobService.Entry, distance: number })
 		return a.distance < b.distance
 	end)
-	local base = session.power * info.mult * B.Tick * grow
+	local coef = info.mult * B.Tick * grow
 	for i = 1, math.min(#list, B.MaxTargets) do
 		local entry = list[i].entry
-		local amount = CombatRules.damage(session.power, info.mult * B.Tick * grow, level, entry.level, session.element, entry.element, C)
+		local amount = CombatRules.damage(session.power, coef, level, entry.level, session.element, entry.element, C)
 		self.mobs:Damage(entry.id, amount, userId, "Breath")
 		if info.burnCoef then
 			self.mobs:Burn(entry.id, userId, session.power * info.burnCoef, info.burnTime or 2, now)
@@ -131,20 +133,22 @@ local function tick(self: BreathService, userId: number, stream: Stream, now: nu
 				counted = counted or list[i].entry == other
 			end
 			if not counted then
-				self.mobs:Damage(other.id, base * info.arc, userId, "Breath")
+				self.mobs:Damage(other.id, CombatRules.damage(session.power, coef * info.arc, level, other.level, session.element, other.element, C), userId, "Breath")
 				break
 			end
 		end
 	end
-	self.combat:MarkCombat(userId, now)
+	if first then -- phun vào không khí thì không tính là đang đánh
+		self.combat:MarkCombat(userId, now)
+	end
 end
 
 function BreathService.Step(self: BreathService, now: number)
 	for userId, stream in self.streams do
 		if self.combat:IsDown(userId, now) or not self.players:Get(userId) then
 			self:Stop(userId)
-		elseif now >= stream.nextTick then
-			stream.nextTick = math.max(stream.nextTick + B.Tick, now - B.Tick)
+		elseif now >= self.nextTick[userId] then
+			self.nextTick[userId] = math.max(self.nextTick[userId] + B.Tick, now - B.Tick)
 			tick(self, userId, stream, now)
 		end
 	end
@@ -161,6 +165,7 @@ end
 
 function BreathService.RemovePlayer(self: BreathService, userId: number)
 	self:Stop(userId)
+	self.nextTick[userId] = nil
 end
 
 return BreathService

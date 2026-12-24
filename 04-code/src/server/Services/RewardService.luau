@@ -52,7 +52,7 @@ function RewardService.MobDown(self: RewardService, entry: MobService.Entry, win
 	for _, userId in winners do
 		local session = self.players:Get(userId)
 		local level = if session and session.main then session.main.level else entry.level
-		if session and not paid[userId] then
+		if session and not paid[userId] and session.player:GetAttribute("Idle") ~= true then -- treo máy thì không có thưởng
 			local factor = CombatRules.xpFactor(entry.level, level, Config.Combat)
 			local amount: Amount = {
 				xp = RewardRules.xp(def.xp, entry.level, Config.Stats.LevelGrowth, factor),

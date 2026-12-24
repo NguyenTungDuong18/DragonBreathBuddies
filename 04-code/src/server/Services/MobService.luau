@@ -78,7 +78,6 @@ local C = Config.Combat
 local RULES: MobBrain.Rules = { MobSeparation = C.MobSeparation, MaxAttackersPerPlayer = C.MaxAttackersPerPlayer }
 local HISTORY = 4 -- giữ vài mẫu vị trí để bù trễ
 
-
 local function mobOf(self: MobService, brain: MobBrain.Mob): Entry
 	return self.mobs[brain.id]
 end
@@ -116,7 +115,8 @@ local function newEnv(self: MobService): MobBrain.Env
 			return true
 		end,
 		releaseSlot = function(userId)
-			self.attackers[userId] = math.max(0, (self.attackers[userId] or 1) - 1)
+			local n = (self.attackers[userId] or 1) - 1
+			self.attackers[userId] = if n > 0 then n else nil
 		end,
 		random = function()
 			return self.rng:NextNumber()
@@ -223,6 +223,9 @@ function MobService.Spawn(self: MobService, kind: string, position: Vector3, lev
 	end
 	local opts: Options = options or {}
 	local n = self.nextN
+	while self.mobs["m" .. n] do -- số quay vòng sau 65535 con
+		n = n % 65535 + 1
+	end
 	self.nextN = n % 65535 + 1
 	local id = "m" .. n
 	local static = def.tier == "boss" or def.tier == "object"
@@ -379,6 +382,9 @@ end
 function MobService.SetAttr(self: MobService, id: string, name: string, value: any)
 	local entry = self.mobs[id]
 	if entry then
+		if name == "State" and not entry.dead then
+			entry.brain.state, entry.shown = value, value -- để lần đẩy sau không ghi đè
+		end
 		entry.inst:SetAttribute(name, value)
 	end
 end
@@ -449,13 +455,14 @@ function MobService.Pull(self: MobService, id: string, cx: number, cz: number, d
 end
 
 -- Quái còn sống trong bán kính (tính cả bán kính quái). Mỗi phần tử { entry, distance }.
-function MobService.Nearby(self: MobService, x: number, z: number, radius: number): { { entry: Entry, distance: number } }
+-- Có y thì bỏ con lệch cao quá C.MaxHeight, để người bay thật cao không đánh xuống an toàn được.
+function MobService.Nearby(self: MobService, x: number, z: number, radius: number, y: number?): { { entry: Entry, distance: number } }
 	local list = {}
 	for _, entry in self.mobs do
 		if not entry.dead then
 			local b = entry.brain
 			local d = math.sqrt((b.x - x) ^ 2 + (b.z - z) ^ 2)
-			if d <= radius + b.def.radius then
+			if d <= radius + b.def.radius and (not y or math.abs(b.y - y) <= C.MaxHeight) then
 				table.insert(list, { entry = entry, distance = d })
 			end
 		end
@@ -487,7 +494,6 @@ function MobService.PlayersIn(self: MobService, area: string, areaAt: (number, n
 	return list
 end
 
-
 -- Bảng sinh quái theo BambooLayout.Spawns: mỗi con một hàng, chết thì sinh lại đúng hàng đó
 function MobService.SpawnAll(self: MobService)
 	for _, row in self.layout.Spawns do
@@ -498,7 +504,7 @@ function MobService.SpawnAll(self: MobService)
 	end
 end
 
-function MobService.SpawnRow(self: MobService, index: number)
+function MobService.SpawnRow(self: MobService, index: number): boolean
 	local row = self.rows[index]
 	local def = Config.Mobs[row.kind]
 	local x, z = row.x, row.z
@@ -517,6 +523,7 @@ function MobService.SpawnRow(self: MobService, index: number)
 	if entry then
 		entry.slot = index
 	end
+	return entry ~= nil
 end
 
 local function sendMoves(self: MobService, moved: { Entry })
@@ -580,8 +587,8 @@ function MobService.Step(self: MobService, now: number)
 
 	local range2 = C.MobActiveRange ^ 2
 	local moved: { Entry } = {}
-	for id, entry in self.mobs do
-		local b = entry.brain
+	for _, entry in self:List() do -- bản chép: hạ quái giữa vòng có thể làm Story sinh thêm con mới
+		local id, b = entry.id, entry.brain
 		if entry.dead then
 			if entry.removeAt and now >= entry.removeAt then
 				self:Remove(id)
@@ -597,7 +604,14 @@ function MobService.Step(self: MobService, now: number)
 		end
 		if active or entry.static then
 			if not entry.static then
+				local hp = b.hp
 				MobBrain.step(b, dt, now, env, RULES)
+				if b.hp > hp then -- vừa về chỗ vừa hồi máu: phần đã gây bị trừ tương ứng
+					CombatRules.heal(entry.contrib, b.hp - hp)
+					entry.dirty = true
+				end
+			elseif b.state == "Spawn" and now >= b.stateUntil then
+				b.state = "Idle"
 			end
 			for userId, burn in entry.burn do
 				if now >= burn.untilAt then
@@ -624,9 +638,8 @@ function MobService.Step(self: MobService, now: number)
 
 	for i = #self.respawns, 1, -1 do
 		local respawn = self.respawns[i]
-		if now >= respawn.at then
+		if now >= respawn.at and self:SpawnRow(respawn.row) then
 			table.remove(self.respawns, i)
-			self:SpawnRow(respawn.row)
 		end
 	end
 	if now - self.feedAt >= 0.1 then
