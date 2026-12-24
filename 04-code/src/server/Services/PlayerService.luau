@@ -19,7 +19,11 @@ export type Session = {
 	stage: string,
 	power: number, -- sức phun hơi
 	skillPower: number, -- sức chiêu
+	bonus: { hp: number, atk: number, skill: number, mana: number }, -- phần cộng từ Ấn, trang bị (0..1, sẽ bị pha loãng)
+	levelCap: number?, -- ép cấp trong sân boss
+	breathScale: { mult: number, untilAt: number }?, -- Cộng Hưởng: phun hơi to gấp mult tới untilAt
 	mounted: boolean,
+	borrowUntil: number?, -- Còi Rồng Cổ: được cưỡi tạm tới lúc này dù rồng còn bé
 	nest: number?,
 	gold: IntValue,
 	hearts: IntValue,
@@ -58,6 +62,7 @@ function PlayerService.Add(self: PlayerService, player: Player, profile: Profile
 		stage = "Baby",
 		power = Config.Breath.BasePower,
 		skillPower = Config.Breath.BasePower,
+		bonus = { hp = 0, atk = 0, skill = 0, mana = 0 },
 		mounted = false,
 		gold = gold,
 		hearts = hearts,

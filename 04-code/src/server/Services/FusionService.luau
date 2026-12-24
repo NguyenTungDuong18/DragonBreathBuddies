@@ -1,136 +1,225 @@
 --!strict
--- FusionService: ghép hơi thở, báo cho mọi client và gây sát thương cơn lốc theo nhịp.
-local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local ServerScriptService = game:GetService("ServerScriptService")
-
-local Config = require(ReplicatedStorage.DBB.Config)
-local FusionRules = require(ReplicatedStorage.DBB.FusionRules)
-local Remotes = require(ReplicatedStorage.DBB.Remotes)
-local Types = require(ReplicatedStorage.DBB.Types)
-local FusionMatcher = require(ServerScriptService.DBB.Rules.FusionMatcher)
-local CrystalService = require(ServerScriptService.DBB.Services.CrystalService)
-local PlayerService = require(ServerScriptService.DBB.Services.PlayerService)
-local RewardService = require(ServerScriptService.DBB.Services.RewardService)
+-- FusionService: Hợp Hơi cá nhân (rồng chính + rồng phụ), 7 cặp với vai trò khác nhau, và Song Hợp khi hai người đánh cùng một con.
+-- Sát thương bắt đầu ở giây 1,6, đúng lúc diễn hoạt phun ra. Client chỉ gửi điểm ngắm và con đang nhắm.
+local Load = (require :: any)(if script then (script :: any).Parent.Parent.Story.Load else "../Story/Load")
+local Config = Load.shared("Config")
+local CombatRules = Load.shared("CombatRules")
+local StatRules = Load.shared("StatRules")
+local Quests = Load.shared("Balance/Quests")
 
 local FusionService = {}
 FusionService.__index = FusionService
 
-type Storm = { position: Vector3, damagePerTick: number, ticksLeft: number, nextTick: number, userIds: { number } }
-type State = {
-	players: PlayerService.PlayerService,
-	crystals: CrystalService.CrystalService,
-	rewards: RewardService.RewardService,
-	matcher: FusionMatcher.FusionMatcher,
-	storms: { Storm },
+local F = Config.Fusion
+local DUET_WINDOW, DUET_BONUS = 3, 0.5
+local AIM_SLACK = 8 -- nới tầm cho người mạng chậm
+
+-- Vai trò từng cặp. hits: số nhịp chia đều sát thương trong seconds giây.
+local ROLES: { [string]: any } = {
+	FireTornado = { radius = 14, hits = 10, seconds = 1.8, pull = 3 }, -- gom quái
+	SteamSpring = { radius = 14, hits = 6, seconds = 1.8, heal = 0.3, stagger = 0.8 }, -- hất tung, hồi 30% máu người trong vùng
+	PlasmaCannon = { radius = 0, hits = 6, seconds = 1.2, max = 1 }, -- dồn vào một con
+	CrystalRain = { radius = 20, hits = 5, seconds = 1.5, max = 5, vuln = 1.25, vulnSeconds = 5 }, -- 5 con, phá giáp
+	AuroraSnow = { radius = 24, hits = 5, seconds = 2, slow = 0.6, slowSeconds = 5, mana = 30 }, -- chậm rộng, hồi mana cả nhóm
+	ThunderSpout = { radius = 11, hits = 10, seconds = 2.4, speed = 12 }, -- đi theo hướng nhìn
+	Resonance = { radius = 14, hits = 1, seconds = 0, share = 0.5, breath = 2, breathSeconds = 6 }, -- nổ nửa phần, rồi phun hơi gấp đôi
 }
+
+-- Rồng mượn của Rồng Cổ cho lần thử đầu tiên
+local LENT = { Fire = "WindRare", Wind = "FireRare", Ice = "StormRare", Storm = "IceRare" }
+
+type Cast = {
+	userId: number,
+	pair: string,
+	target: string?,
+	at: number,
+	x: number,
+	z: number,
+	power: number, -- tổng sát thương lên một con, chưa tính chênh cấp và khắc hệ
+	level: number,
+	element: string,
+	next: number,
+	left: number,
+	duet: boolean,
+}
+type State = { ctx: any, casts: { Cast }, echoes: { { cast: Cast, at: number } }, canTry: (userId: number) -> boolean }
 export type FusionService = typeof(setmetatable({} :: State, FusionService))
 
-local CENTER_HEIGHT = Vector3.new(0, 3, 0) -- từ mặt đất tới giữa viên ngọc
-local MOUTH_OFFSET = Vector3.new(0, 1, 0)
-
-function FusionService.new(
-	players: PlayerService.PlayerService,
-	crystals: CrystalService.CrystalService,
-	rewards: RewardService.RewardService
-): FusionService
-	local state: State = {
-		players = players,
-		crystals = crystals,
-		rewards = rewards,
-		matcher = FusionMatcher.new(Config.Fusion, FusionRules.tryFuse),
-		storms = {},
-	}
-	return setmetatable(state, FusionService)
+-- canTry: người này đang ở bước hướng dẫn được mượn rồng phụ
+function FusionService.new(ctx: any, canTry: (userId: number) -> boolean): FusionService
+	return setmetatable({ ctx = ctx, casts = {}, echoes = {}, canTry = canTry } :: State, FusionService)
 end
 
-function FusionService.IsReady(self: FusionService, userId: number, now: number): boolean
-	return now >= self.matcher:ReadyAt(userId)
-end
-
-export type StormInfo = {
-	recipe: string,
-	ground: Vector3, -- chân cơn lốc trên mặt đất
-	from: { Vector3 },
-	elements: { string },
-	keys: { string },
-	userIds: { number },
-	power: number,
-	scale: number,
-}
-
-function FusionService.StartStorm(self: FusionService, info: StormInfo, now: number)
-	table.insert(self.storms, {
-		position = info.ground + CENTER_HEIGHT,
-		damagePerTick = info.power * info.scale / Config.Fusion.StormTicks,
-		ticksLeft = Config.Fusion.StormTicks,
-		nextTick = now + Config.Fusion.StormDelay,
-		userIds = info.userIds,
-	})
-	local payload: Types.FusionFired = {
-		recipe = info.recipe,
-		position = info.ground,
-		elements = info.elements,
-		from = info.from,
-		keys = info.keys,
-		at = now,
-		scale = info.scale,
-	}
-	Remotes.get("FusionFired"):FireAllClients(payload)
-end
-
--- Nộp một hơi thở vừa bắt đầu. Trả về true nếu hợp hơi thành công.
-function FusionService.Submit(self: FusionService, breath: FusionRules.Breath): boolean
-	local target = self.crystals:GetAlive(breath.targetId)
-	if not target then
-		return false
-	end
-	local match = self.matcher:Submit(breath)
-	if not match then
-		return false
-	end
-	local a, b = match.first, match.second
-	if b.element < a.element then
-		a, b = b, a -- lửa trước gió sau
-	end
-	local withBuddy = FusionRules.isHelper(a.userId) or FusionRules.isHelper(b.userId)
-	self:StartStorm({
-		recipe = match.fusion.recipe,
-		ground = target.position - CENTER_HEIGHT,
-		from = {
-			Vector3.new(a.position.x, a.position.y, a.position.z) + MOUTH_OFFSET,
-			Vector3.new(b.position.x, b.position.y, b.position.z) + MOUTH_OFFSET,
-		},
-		elements = { a.element, b.element },
-		keys = { FusionRules.dragonKey(a.userId), FusionRules.dragonKey(b.userId) },
-		userIds = match.fusion.userIds,
-		power = match.fusion.power,
-		scale = if withBuddy then Config.Buddy.FusionScale else 1,
-	}, breath.at)
-	for _, userId in match.fusion.userIds do
-		local session = self.players:Get(userId) -- nil nếu là Bé Khói
-		if session then
-			session.player:SetAttribute("FusionReadyAt", self.matcher:ReadyAt(userId)) -- client dùng để vẽ gợi ý
+function FusionService.pairOf(a: string, b: string): string
+	for name, info in F.pairs do
+		local e = info.elements
+		if e[1] == a and e[2] == b or e[1] == b and e[2] == a then
+			return name
 		end
 	end
-	self.rewards:FusionDone(match.fusion.userIds, target.position, breath.at)
-	return true
+	return "Resonance"
 end
 
-function FusionService.RemovePlayer(self: FusionService, userId: number)
-	self.matcher:Remove(userId)
-	self.matcher:Remove(FusionRules.helperId(userId))
+local function finite(p: any): boolean
+	return p.x == p.x and p.z == p.z and math.abs(p.x) < 1e6 and math.abs(p.z) < 1e6
+end
+
+-- Tung chiêu. Trả về lý do từ chối, hoặc nil nếu được.
+function FusionService.Cast(self: FusionService, userId: number, aim: { x: number, y: number, z: number }, targetId: string?, now: number): string?
+	local ctx = self.ctx
+	local session, position = ctx.session(userId), ctx.position(userId)
+	local main = session and session.main
+	if not main or not session.element or not position or not finite(aim) then
+		return "Locked"
+	end
+	local companion, rule = session.companion, Quests.fusion
+	local lent = false
+	if not (companion and companion.level >= rule.minLevel and companion.stage >= rule.minStage) then
+		if not self.canTry(userId) then
+			return "Locked"
+		end
+		lent = true
+	end
+	local partner = ctx.species(if lent then LENT[session.element] else companion.species)
+	if not partner then
+		return "Locked"
+	end
+	local reason = ctx.combat.useFusion(userId, F.cooldown)
+	if reason then
+		return reason
+	end
+	if lent then
+		session.profile.tutorial.FusionTry = true
+	end
+
+	-- Điểm rơi: con đang nhắm, hoặc điểm ngắm, không xa quá tầm
+	local reach = F.range + AIM_SLACK
+	local target = if targetId then ctx.mobs.get(targetId) else nil
+	local dx, dz = aim.x - position.x, aim.z - position.z
+	if target and (target.x - position.x) ^ 2 + (target.z - position.z) ^ 2 <= (reach + target.radius) ^ 2 then
+		dx, dz = target.x - position.x, target.z - position.z
+	else
+		local d = math.sqrt(dx * dx + dz * dz)
+		if d > F.range then
+			dx, dz = dx / d * F.range, dz / d * F.range
+		end
+		target = ctx.mobs.near(position.x + dx, position.z + dz, F.radius)[1]
+	end
+	local pair = FusionService.pairOf(session.element, partner.element)
+	local role = ROLES[pair]
+	local level = math.min(main.level, session.levelCap or main.level)
+	local second = session.skillPower -- rồng mượn mạnh bằng rồng của mình
+	if not lent then
+		second = StatRules.power(partner.basePower, math.min(companion.level, session.levelCap or companion.level), "skill", companion.stats, 0, Config.Stats)
+	end
+	local cast: Cast = {
+		userId = userId, pair = pair, target = target and target.id, at = now, x = position.x + dx, z = position.z + dz,
+		power = (session.skillPower + F.secondaryShare * second) * F.scale * F.pairs[pair].mult,
+		level = level, element = session.element, next = now + F.hitDelay, left = role.hits, duet = false,
+	}
+	-- Song Hợp: trong 3 giây có người khác vừa tung vào cùng con này
+	local friend: Cast? = nil
+	if cast.target then
+		for _, other in self.casts do
+			if other.userId ~= userId and other.target == cast.target and not other.duet and now - other.at <= DUET_WINDOW then
+				friend = other
+			end
+		end
+	end
+	if friend then
+		friend.duet, cast.duet = true, true
+		for _, c in { friend, cast } do -- mỗi chiêu thêm 50%, nổ chung một nhịp khi chiêu sau trúng
+			table.insert(self.echoes, { cast = c, at = cast.next })
+		end
+	end
+	table.insert(self.casts, cast)
+	ctx.fireAll("FusionStarted", {
+		userId = userId, pair = pair, main = main.species, companion = partner.id,
+		origin = position, aim = { x = cast.x, y = ctx.groundAt(cast.x, cast.z), z = cast.z },
+		at = now, duet = friend ~= nil, partner = friend and friend.userId, -- partner: vẽ dải sáng nối hai rồng
+	})
+	return nil
+end
+
+local function strike(self: FusionService, c: Cast, mob: any, share: number)
+	local amount = CombatRules.damage(c.power, share, c.level, mob.level, c.element, mob.element, Config.Combat)
+	self.ctx.mobs.damage(mob.id, amount, c.userId, "Fusion")
+end
+
+-- Một nhịp của chiêu
+local function pulse(self: FusionService, c: Cast, first: boolean, now: number)
+	local ctx, role = self.ctx, ROLES[c.pair]
+	local target = if c.target then ctx.mobs.get(c.target) else nil
+	if role.speed and not first then
+		local dx, dz = ctx.look(c.userId)
+		local step = role.speed * role.seconds / role.hits
+		c.x += dx * step
+		c.z += dz * step
+	elseif target and not role.speed then
+		c.x, c.z = target.x, target.z -- bám con đang nhắm
+	end
+	local list = if role.max == 1 then { target } else ctx.mobs.near(c.x, c.z, role.radius)
+	for i = 1, math.min(#list, role.max or #list) do
+		local mob = list[i]
+		strike(self, c, mob, (role.share or 1) / role.hits)
+		if ctx.mobs.get(mob.id) then -- còn sống
+			if role.pull then
+				ctx.mobs.pull(mob.id, c.x, c.z, role.pull)
+			end
+			if first and role.stagger then
+				ctx.mobs.freeze(mob.id, role.stagger)
+			end
+			if first and role.vuln then
+				ctx.mobs.vuln(mob.id, role.vuln, role.vulnSeconds)
+			end
+			if first and role.slow then
+				ctx.mobs.slow(mob.id, role.slow, role.slowSeconds)
+			end
+		end
+	end
+	if role.heal or role.mana then
+		for _, userId in ctx.userIds() do
+			local p = ctx.position(userId)
+			if p and (p.x - c.x) ^ 2 + (p.z - c.z) ^ 2 <= role.radius ^ 2 or userId == c.userId then
+				if role.heal then
+					ctx.combat.heal(userId, ctx.combat.hpMax(userId) * role.heal / role.hits)
+				else
+					ctx.combat.addMana(userId, role.mana / role.hits)
+				end
+			end
+		end
+	end
+	if role.breath then
+		local session = ctx.session(c.userId)
+		if session then
+			session.breathScale = { mult = role.breath, untilAt = now + role.breathSeconds }
+		end
+	end
 end
 
 function FusionService.Step(self: FusionService, now: number)
-	for i = #self.storms, 1, -1 do
-		local storm = self.storms[i]
-		while storm.ticksLeft > 0 and now >= storm.nextTick do
-			storm.ticksLeft -= 1
-			storm.nextTick += Config.Fusion.StormDuration / Config.Fusion.StormTicks
-			self.crystals:DamageArea(storm.position, Config.Fusion.StormRadius, storm.damagePerTick, storm.userIds, now)
+	for i = #self.casts, 1, -1 do
+		local c = self.casts[i]
+		local role = ROLES[c.pair]
+		while c.left > 0 and now >= c.next do
+			c.next += role.seconds / role.hits
+			c.left -= 1
+			if self.ctx.session(c.userId) then
+				pulse(self, c, c.left == role.hits - 1, now)
+			end
 		end
-		if storm.ticksLeft <= 0 then
-			table.remove(self.storms, i)
+		if c.left == 0 and now - c.at > DUET_WINDOW then
+			table.remove(self.casts, i)
+		end
+	end
+	for i = #self.echoes, 1, -1 do
+		local echo = self.echoes[i]
+		if now >= echo.at then
+			table.remove(self.echoes, i)
+			local mob = if echo.cast.target then self.ctx.mobs.get(echo.cast.target) else nil
+			if mob then
+				strike(self, echo.cast, mob, DUET_BONUS)
+			end
 		end
 	end
 end

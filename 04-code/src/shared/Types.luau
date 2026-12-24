@@ -20,7 +20,7 @@ export type FusionFired = {
 	scale: number, -- 1 = đầy đủ, 0.6 = làm cùng Bé Khói
 }
 
-export type Reward = { gold: number, hearts: number, xp: number, position: Vector3? }
+export type Reward = { gold: number, xp: number, items: { { id: string, count: number } }?, position: Vector3?, source: string }
 
 export type Evolved = { userId: number, stage: string }
 
@@ -40,6 +40,8 @@ export type Dragon = {
 	stats: Stats, -- điểm đã cộng
 	autoStats: boolean,
 	overflowXp: number, -- XP dồn lại khi chưa tiến hóa
+	kills: number, -- quái và tinh anh đã hạ, đếm cho nhiệm vụ tiến hóa của riêng con này
+	elites: number,
 	sealId: string?, -- Ấn đang đeo
 }
 
@@ -93,7 +95,8 @@ export type SkillFired = {
 	at: number,
 	seed: number,
 }
-export type SkillDenied = { slot: number, reason: "Mana" | "Cooldown" | "Down" | "Locked" }
+export type SkillDenied = { slot: number, -- 1, 2 là chiêu, 3 là Hợp Hơi
+	 reason: "Mana" | "Cooldown" | "Down" | "Locked" }
 export type Hit = { id: string, amount: number, kind: "Breath" | "Skill" | "Burn" | "Fusion", strong: boolean }
 export type MobAct = {
 	id: string,
@@ -111,7 +114,6 @@ export type MobAct = {
 export type PlayerHit = { amount: number, from: Vector3, kind: string, hp: number }
 export type PlayerDown = { userId: number, by: string?, untilAt: number }
 export type MobDown = { id: string, kind: string, position: Vector3, by: { number } }
-export type RewardV2 = { gold: number, xp: number, items: { { id: string, count: number } }?, position: Vector3?, source: string }
 export type LevelUp = { userId: number, level: number, points: number }
 export type FusionStarted = {
 	userId: number,
@@ -122,6 +124,7 @@ export type FusionStarted = {
 	aim: Vector3,
 	at: number,
 	duet: boolean,
+	partner: number?, -- userId người Song Hợp
 }
 export type BossEvent = { kind: "Soon" | "Appear" | "Phase" | "Low" | "Down" | "Reset", boss: string, area: string, at: number, names: { string }? }
 export type ZoneBless = { area: string, untilAt: number }

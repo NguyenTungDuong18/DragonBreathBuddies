@@ -1,0 +1,633 @@
+-- Chiến đấu phía server: chạy Main.server thật với remote giả. Chạy: tools/lune run tests/combat.luau [soak]
+-- Canh: trọn vòng đánh - hạ - nhận thưởng, gian lận bị từ chối, ngưỡng thưởng, ngất, lướt, bộ nhớ và tốc độ AI.
+local kit = require("./kit")
+local lib = require("./server_lib")
+local Vector3 = require("@lune/roblox").Vector3
+local test, eq, near = kit.test, kit.eq, kit.near
+local soak = require("@lune/process").args[1] == "soak"
+
+local NAN = 0 / 0
+-- Server mới, không quái, một người ở giữa trảng đầu tiên. spot là chỗ đứng (thân cách đất 3 stud).
+local function world(element: string?, level: number?, stage: number?)
+	local s = lib.start()
+	local mobs = s.services.mobs
+	for _, entry in mobs:List() do
+		mobs:Remove(entry.id)
+	end
+	local c = s.layout.Clearings[1]
+	local spot = Vector3.new(c.x, c.y + 3, c.z)
+	local player, session = s.join(1, element or "Fire", spot, level or 1, stage)
+	return s, player, session, spot, mobs
+end
+-- Bia tập: vật thể đứng yên, máu tùy ý
+local function dummy(s: any, at: any, hp: number?, level: number?): string
+	return s.services.mobs:Spawn("GocTreMa", Vector3.new(at.X, s.layout.groundAt(at.X, at.Z), at.Z), level or 1, { hp = hp or 1e6 })
+end
+local function lost(s: any, id: string): number
+	local b = s.services.mobs:Get(id).brain
+	return b.hpMax - b.hp
+end
+local function finish(s: any)
+	eq(#s.errors, 0, s.errors[1])
+end
+
+print("Trọn vòng")
+test("vào game, phun Măng Tinh tới khi hạ, nhận đúng một lần thưởng, quái tan rồi xóa", function()
+	local s, player, session, spot, mobs = world("Fire", 3)
+	local id = mobs:Spawn("MangTinh", spot + Vector3.new(0, -3, -8), 3)
+	s.fire(player, "BreathStart", spot + Vector3.new(0, 0, -8))
+	eq((s.count("BreathBegan")), 1)
+	local seconds = 0
+	while mobs:Get(id) and not mobs:Get(id).dead and seconds < 15 do
+		local b = mobs:Get(id).brain
+		s.fire(player, "BreathAim", Vector3.new(b.x, b.y + 1, b.z))
+		s.run(0.1)
+		seconds += 0.1
+	end
+	assert(seconds >= 3 and seconds <= 6.5, `hạ sau {seconds} giây`)
+	s.run(3)
+	local n, reward = s.count("Reward", 1)
+	eq(n, 1)
+	assert(reward.xp > 0 and reward.gold > 0)
+	eq(session.gold.Value, reward.gold)
+	eq(session.main.xp, reward.xp)
+	eq(player:GetAttribute("Xp"), reward.xp)
+	eq((s.count("MobDown")), 1)
+	assert(s.count("Hits", 1) > 5)
+	eq(mobs:Get(id), nil)
+	s.fire(player, "BreathStop")
+	eq((s.count("BreathEnded")), 1)
+	finish(s)
+end)
+test("lên cấp: báo LevelUp, có 3 điểm, cộng điểm tăng máu tối đa, tẩy được một lần miễn phí", function()
+	local s, player, session = world("Ice", 1)
+	s.services.growth:AddXp(1, session.main and 200 or 0)
+	local n, up = s.count("LevelUp")
+	eq(n, 1)
+	eq(up.points, (session.main.level - 1) * 3)
+	local before = player:GetAttribute("HpMax")
+	s.fire(player, "SpendPoints", "d1", { hp = 3 })
+	assert(player:GetAttribute("HpMax") > before)
+	eq(player:GetAttribute("Points"), up.points - 3)
+	for _, bad in { { hp = 1e9 }, { hp = -3, atk = 4 }, { hp = 0.5 }, { hp = NAN }, { hp = up.points }, "x", {} } do
+		s.fire(player, "SpendPoints", "d1", bad)
+		s.run(1)
+	end
+	eq(session.main.stats.hp, 3)
+	s.fire(player, "ResetPoints", "d1")
+	eq(session.main.stats.hp, 0)
+	s.fire(player, "SpendPoints", "d1", { atk = 3 })
+	s.run(1)
+	s.fire(player, "ResetPoints", "d1")
+	eq(session.main.stats.atk, 3, "lần hai cần Sương Quên")
+	session.profile.items.SuongQuen = 1
+	s.run(1)
+	s.fire(player, "ResetPoints", "d1")
+	eq(session.main.stats.atk, 0)
+	eq(session.profile.items.SuongQuen, 0)
+	finish(s)
+end)
+
+print("Phun hơi")
+test("bấm nhả liên tục không được thêm nhịp so với giữ nút", function()
+	local function dps(spam: boolean): number
+		local s, player, _, spot = world("Wind")
+		local id = dummy(s, spot + Vector3.new(0, 0, -8))
+		local aim = spot + Vector3.new(0, 0, -8)
+		s.fire(player, "BreathStart", aim)
+		s.run(6, function()
+			if spam then
+				s.fire(player, "BreathStop")
+				s.fire(player, "BreathStart", aim)
+			end
+		end)
+		finish(s)
+		return lost(s, id) / 6
+	end
+	local hold, spam = dps(false), dps(true)
+	near(hold, 10, 0.6)
+	assert(spam <= hold * 1.02, `giữ {hold}, bấm dồn {spam}`)
+end)
+test("ngắm NaN, vô cực, quá xa, sai kiểu đều không gây sát thương và không lỗi", function()
+	for _, aim in { Vector3.new(NAN, 0, 0), Vector3.new(math.huge, 0, 0), Vector3.new(1e9, 1e9, 1e9), "x", 5, false } do
+		local s, player, _, spot = world()
+		local id = dummy(s, spot + Vector3.new(0, 0, -8))
+		s.fire(player, "BreathStart", aim)
+		s.run(1)
+		eq(lost(s, id), 0)
+		s.fire(player, "BreathStop")
+		s.fire(player, "BreathStart", spot + Vector3.new(0, 0, 8)) -- quay lưng lại rồi gửi số hỏng
+		s.fire(player, "BreathAim", aim)
+		s.run(1)
+		eq(lost(s, id), 0)
+		finish(s)
+	end
+end)
+test("ngoài tầm, sau lưng, bay quá cao thì không trúng; tối đa 3 mục tiêu", function()
+	local s, player, _, spot = world()
+	local far = dummy(s, spot + Vector3.new(0, 0, -45))
+	local behind = dummy(s, spot + Vector3.new(0, 0, 10))
+	s.fire(player, "BreathStart", spot + Vector3.new(0, 0, -45))
+	s.run(2)
+	eq(lost(s, far) + lost(s, behind), 0)
+	s.services.mobs:Remove(far)
+	local ids = {}
+	for i = 1, 5 do
+		ids[i] = dummy(s, spot + Vector3.new(i - 3, 0, -10 - i))
+	end
+	s.run(0.2)
+	local hit = 0
+	for _, id in ids do
+		hit += if lost(s, id) > 0 then 1 else 0
+	end
+	eq(hit, 3)
+	s.run(3) -- cho đốt tắt
+	local before = lost(s, ids[1])
+	s.at(player, spot + Vector3.new(0, 60, 0))
+	s.run(3)
+	local burnt = lost(s, ids[1]) - before
+	s.run(2)
+	eq(lost(s, ids[1]) - before, burnt)
+	finish(s)
+end)
+
+print("Chiêu")
+local function cast(s: any, player: any, slot: any, aim: any): string
+	s.clear()
+	s.fire(player, "SkillCast", slot, aim)
+	local n, denied = s.count("SkillDenied", 1)
+	return if n > 0 then denied.reason else (if s.count("SkillFired") > 0 then "ok" else "im")
+end
+test("hồi chiêu, mana, giai đoạn, ngất, trói, số hỏng: từ chối và không trừ mana", function()
+	local s, player, session, spot = world("Fire")
+	local ahead = spot + Vector3.new(0, 0, -20)
+	eq(cast(s, player, 1, ahead), "ok")
+	eq(player:GetAttribute("Mana"), 80)
+	near(player:GetAttribute("Skill1ReadyAt"), s.clock + 6)
+	eq(cast(s, player, 1, ahead), "Cooldown")
+	eq(cast(s, player, 2, ahead), "Locked")
+	s.run(6.1)
+	local f = s.services.combat:Get(1)
+	for _, bad in { Vector3.new(NAN, 0, 0), Vector3.new(1e6, 0, 0), "x", 7 } do
+		eq(cast(s, player, 1, bad), "Locked")
+		s.run(0.3)
+	end
+	for _, slot in { 0, 3, 1.5, "1", NAN } do
+		eq(cast(s, player, slot, ahead), "im")
+		s.run(0.3)
+	end
+	eq(f.mana, f.manaMax)
+	f.mana = 19
+	eq(cast(s, player, 1, ahead), "Mana")
+	f.mana = 100
+	s.services.combat:Stun(1, 2, s.clock)
+	eq(cast(s, player, 1, ahead), "Down")
+	s.services.combat:Unstun(1)
+	session.main.stage = 2
+	eq(cast(s, player, 2, ahead), "ok")
+	s.services.combat:DamagePlayer(1, 1e9, nil, "Test", s.clock)
+	eq(cast(s, player, 1, ahead), "Down")
+	s.fire(player, "BreathStart", ahead)
+	eq(s.services.breath:IsActive(1), false)
+	finish(s)
+end)
+test("bấm dồn 1000 lần chỉ ra một chiêu", function()
+	local s, player, _, spot = world("Storm")
+	for _ = 1, 1000 do
+		s.fire(player, "SkillCast", 1, spot + Vector3.new(0, 0, -9))
+	end
+	eq((s.count("SkillFired")), 1)
+	assert(s.count("SkillDenied") <= 12)
+	finish(s)
+end)
+test("Cầu Lửa: nổ ở quái đầu tiên, không có quái thì nổ ở điểm ngắm; trúng sau khi cầu bay tới", function()
+	local s, player, _, spot = world("Fire")
+	local aim = spot + Vector3.new(0, 0, -20)
+	local beside, beyond = dummy(s, aim + Vector3.new(6, 0, 0)), dummy(s, spot + Vector3.new(0, 0, -45))
+	eq(cast(s, player, 1, aim), "ok")
+	s.run(0.3) -- tụ 0,16 + bay 20/90 = 0,38 giây
+	eq(lost(s, beside), 0)
+	s.run(0.2)
+	assert(lost(s, beside) > 0)
+	eq(lost(s, beyond), 0)
+	s.run(6)
+	local first = dummy(s, spot + Vector3.new(0, 0, -10))
+	s.clear()
+	s.fire(player, "SkillCast", 1, spot + Vector3.new(0, 0, -45))
+	local _, fired = s.count("SkillFired")
+	eq(fired.targets[1], first)
+	near(fired.aim.Z, spot.Z - 10, 0.01)
+	s.run(1)
+	assert(lost(s, first) > 0)
+	eq(lost(s, beyond), 0)
+	finish(s)
+end)
+test("Bão Cuốn nổi đúng điểm ngắm, hút quái vào; Sấm Bước nhảy đúng quãng, không bị kéo về", function()
+	local s, player, _, spot, mobs = world("Wind", 20, 2)
+	local id = mobs:Spawn("MangTinh", spot + Vector3.new(9, -3, -12), 1, { hp = 1e6 })
+	eq(cast(s, player, 2, spot + Vector3.new(0, 0, -12)), "ok")
+	s.run(2.5)
+	local b = mobs:Get(id).brain
+	assert(math.abs(b.x - spot.X) + math.abs(b.z - spot.Z + 12) < 7, "chưa bị hút")
+	assert(lost(s, id) > 0)
+	near(player.Character.HumanoidRootPart.Position.Z, spot.Z - 12, 0.5)
+	finish(s)
+
+	s, player, _, spot = world("Storm", 20, 2)
+	local a, z = dummy(s, spot + Vector3.new(5, 0, 0)), dummy(s, spot + Vector3.new(5, 0, -20))
+	eq(cast(s, player, 2, spot + Vector3.new(0, 0, -20)), "ok")
+	s.run(3)
+	near(player.Character.HumanoidRootPart.Position.Z, spot.Z - 20, 0.5)
+	assert(lost(s, a) > 0 and lost(s, z) > 0)
+	s.run(14)
+	eq(cast(s, player, 2, spot + Vector3.new(0, 0, -300)), "ok")
+	s.run(0.3)
+	near(player.Character.HumanoidRootPart.Position.Z, spot.Z - 50, 1) -- tầm tối đa 30
+	finish(s)
+end)
+test("Giáo Băng làm chậm, Vườn Băng đóng băng quái thường nhưng boss chỉ chậm; Tia Xích đúng 4 con", function()
+	local s, player, _, spot, mobs = world("Ice", 20, 2)
+	local id = mobs:Spawn("MangTinh", spot + Vector3.new(0, -3, -8), 1, { hp = 1e6 })
+	local boss = mobs:Spawn("MocTinh", spot + Vector3.new(0, -3, 14), 20)
+	eq(cast(s, player, 1, spot + Vector3.new(0, 0, -8)), "ok")
+	s.run(0.5)
+	assert(mobs:Get(id).brain.slowUntil > s.clock)
+	eq(cast(s, player, 2, spot), "ok")
+	s.run(0.5)
+	assert(mobs:Get(id).brain.frozenUntil > s.clock)
+	eq(mobs:Get(boss).brain.frozenUntil, 0)
+	assert(mobs:Get(boss).brain.slowUntil > s.clock)
+	finish(s)
+
+	s, player, _, spot = world("Storm")
+	local ids = {}
+	for i = 1, 6 do
+		ids[i] = dummy(s, spot + Vector3.new(0, 0, -8 * i))
+	end
+	s.fire(player, "SkillCast", 1, spot + Vector3.new(0, 0, -8))
+	local _, fired = s.count("SkillFired")
+	eq(#fired.targets, 4)
+	s.run(1)
+	for i, target in ids do
+		eq(lost(s, target) > 0, i <= 4)
+	end
+	finish(s)
+end)
+
+print("Thưởng")
+test("ngưỡng 20%: đủ thì nhận trọn, thiếu thì không; tối đa 5 người; không nhận hai lần", function()
+	local s, player, _, spot, mobs = world("Fire", 5)
+	for userId = 2, 7 do
+		s.join(userId, "Ice", spot, 5)
+	end
+	local id = mobs:Spawn("MangTinh", spot, 5)
+	local hp = mobs:Get(id).brain.hpMax
+	mobs:Damage(id, hp * 0.19, 2, "Skill")
+	mobs:Damage(id, hp * 0.2, 3, "Skill")
+	mobs:Damage(id, 1e9, 1, "Skill")
+	eq(mobs:Damage(id, 1e9, 1, "Skill"), 0)
+	s.run(2)
+	eq((s.count("Reward", 1)), 1)
+	eq((s.count("Reward", 2)), 0)
+	eq((s.count("Reward", 3)), 1)
+	local _, a = s.count("Reward", 1)
+	local _, b = s.count("Reward", 3)
+	eq(a.xp, b.xp) -- không chia
+	-- tinh anh ngưỡng 10%: 7 người đều đủ, chỉ 5 người nhiều nhất nhận
+	s.clear()
+	id = mobs:Spawn("TreTramDot", spot, 5)
+	hp = mobs:Get(id).brain.hpMax
+	for userId = 1, 7 do
+		mobs:Damage(id, hp * (0.1 + userId * 0.01), userId, "Skill")
+	end
+	mobs:Damage(id, 1e9, nil, "Skill")
+	eq((s.count("Reward")), 5)
+	eq((s.count("Reward", 1)), 0)
+	eq((s.count("Reward", 7)), 1)
+	eq(player.UserId, 1)
+	finish(s)
+end)
+test("quái hồi máu thì phần đã gây bị trừ; treo máy thì không có thưởng", function()
+	local s, player, _, spot, mobs = world("Fire", 5)
+	s.join(2, "Ice", spot, 5)
+	local id = mobs:Spawn("MangTinh", spot, 5)
+	local hp = mobs:Get(id).brain.hpMax
+	mobs:Damage(id, hp * 0.25, 2, "Skill")
+	mobs:Heal(id, hp * 0.1)
+	near(mobs:Contributions(id)[2], hp * 0.15, 1e-6)
+	-- về chỗ vừa đi vừa hồi cũng trừ
+	local b = mobs:Get(id).brain
+	b.x += 65
+	s.run(1.5)
+	eq(b.leashing, true)
+	assert(mobs:Contributions(id)[2] < hp * 0.05, "về chỗ hồi máu mà không trừ đóng góp")
+	player:SetAttribute("Idle", true)
+	mobs:Damage(id, 1e9, 1, "Skill")
+	eq((s.count("Reward")), 0)
+	finish(s)
+end)
+test("chênh cấp: quái hơn 10 cấp nhận 43%, quái kém 10 cấp cho 30% kinh nghiệm", function()
+	local function hit(level: number, mobLevel: number): number
+		local s, player, session, spot = world("Wind", level)
+		local id = dummy(s, spot + Vector3.new(0, 0, -8), 1e6, mobLevel)
+		s.fire(player, "BreathStart", spot + Vector3.new(0, 0, -8))
+		s.run(2)
+		return lost(s, id) / session.power
+	end
+	near(hit(5, 15) / hit(5, 5), 0.92 ^ 10, 0.02)
+	near(hit(15, 5) / hit(5, 5), 1, 0.02)
+	local s, _, _, spot, mobs = world("Fire", 15)
+	mobs:Damage(mobs:Spawn("MangTinh", spot, 5), 1e9, 1, "Skill")
+	local _, low = s.count("Reward", 1)
+	near(low.xp, math.floor(s.Config.Mobs.MangTinh.xp * 1.05 ^ 4 * 0.3 + 0.5), 1)
+	finish(s)
+end)
+
+print("Quái")
+test("tối đa 3 con cùng ra đòn vào một người dù bị 10 con vây", function()
+	local s, player, _, spot, mobs = world("Fire", 20)
+	s.services.combat:SetImmune(1, 1e4, s.clock)
+	for i = 1, 10 do
+		mobs:Spawn("MangTinh", spot + Vector3.new(math.cos(i) * 6, -3, math.sin(i) * 6), 5)
+	end
+	local most, any = 0, 0
+	s.run(20, function()
+		local busy = 0
+		for _, entry in mobs:List() do
+			local state = entry.brain.state
+			busy += if state == "Windup" or state == "Attack" then 1 else 0
+		end
+		most = math.max(most, busy)
+		any += busy
+	end)
+	eq(most, 3)
+	assert(any > 100)
+	eq(player.UserId, 1)
+	finish(s)
+end)
+test("đòn báo trước khớp lúc trúng: đứng yên thì trúng đúng hitAt, bước ra khỏi vệt thì không", function()
+	for _, kind in { "MangTinh", "CuMoc", "TreGay", "TreTramDot" } do
+		for _, dodge in { false, true } do
+			local s, player, _, spot, mobs = world("Fire", 20)
+			mobs:Spawn(kind, spot + Vector3.new(0, -3, -9), 1)
+			local act
+			s.run(8, function()
+				if not act and s.count("MobAct") > 0 then
+					act = select(2, s.count("MobAct"))
+					if dodge then
+						s.at(player, spot + Vector3.new(40, 0, 0))
+					end
+				end
+				if s.count("PlayerHit") > 0 and act and not act.seen then
+					act.seen = s.clock
+				end
+			end)
+			assert(act, kind .. " không đánh")
+			assert(act.hitAt - act.at >= 0.5, "báo trước quá ngắn")
+			if dodge then
+				assert(not act.seen or act.seen > act.hitAt + 1, kind .. ": đã né mà vẫn trúng")
+			else
+				assert(act.seen, kind .. ": đứng yên mà không trúng")
+				if act.shape == "Ring" then
+					assert(act.seen >= act.at and act.seen <= act.hitAt + 0.15, `{kind} trúng ngoài khoảng vòng lan`)
+				else
+					near(act.seen, act.hitAt, 0.15)
+				end
+			end
+			finish(s)
+		end
+	end
+end)
+test("quái sinh đủ theo BambooLayout, chết thì sinh lại, đi xa chỗ thì về, không ra chỗ cấm", function()
+	local s = lib.start()
+	local mobs, total = s.services.mobs, 0
+	for _, row in s.layout.Spawns do
+		total += row.count
+	end
+	eq(mobs.count, total)
+	local c = s.layout.Clearings[3]
+	s.join(1, "Fire", Vector3.new(c.x, c.y + 3, c.z), 5)
+	s.services.combat:SetImmune(1, 1e4, s.clock)
+	local slotted = mobs:List()[1]
+	mobs:Damage(slotted.id, 1e9, nil, "Skill")
+	s.run(2)
+	eq(mobs.count, total - 1)
+	s.run(45)
+	eq(mobs.count, total)
+	for _, entry in mobs:List() do
+		assert(mobs.env.walkable(entry.brain.x, entry.brain.z), entry.kind .. " đứng chỗ cấm")
+		near(entry.brain.y - (entry.brain.def.fly or 0), s.layout.groundAt(entry.brain.x, entry.brain.z), 0.4)
+	end
+	finish(s)
+end)
+test("hạ quái giữa vòng lặp mà có người nghe sinh thêm quái thì không lỗi", function()
+	local s, _, _, spot, mobs = world("Fire", 20)
+	mobs:OnDown(function(entry: any)
+		if entry.kind == "MangTinh" then
+			for _ = 1, 8 do
+				mobs:Spawn("GocTreMa", spot, 1)
+			end
+		end
+	end)
+	for _ = 1, 5 do
+		local id = mobs:Spawn("MangTinh", spot, 1, { hp = 5 })
+		mobs:Burn(id, 1, 1000, 2, s.clock)
+	end
+	s.run(1)
+	eq(#mobs:List(), 5 * 8 + 5)
+	finish(s)
+end)
+
+print("Người chơi")
+test("ngất: mọi thứ dừng, tỉnh sau 8 giây ở cổng vùng, nhìn vào khu, không bị kéo về", function()
+	local s, player, session, spot = world("Fire", 20, 2)
+	s.run(0.2)
+	s.fire(player, "Mount", true)
+	eq(player:GetAttribute("Mounted"), true)
+	s.fire(player, "BreathStart", spot + Vector3.new(0, 0, -9))
+	s.services.combat:DamagePlayer(1, 1e9, nil, "Test", s.clock)
+	eq((s.count("PlayerDown")), 1)
+	eq(player:GetAttribute("Mounted"), false)
+	eq(s.services.breath:IsActive(1), false)
+	eq(s.services.combat:DamagePlayer(1, 5, nil, "Test", s.clock), 0)
+	s.fire(player, "Travel", "Plaza")
+	near(player.Character.HumanoidRootPart.Position.X, spot.X)
+	s.run(7.8)
+	eq(player:GetAttribute("Hp"), 0)
+	s.run(2)
+	eq(player:GetAttribute("Hp"), player:GetAttribute("HpMax"))
+	eq(player:GetAttribute("DownUntil"), nil)
+	local gate = s.layout.Gates.BiaRung
+	local cf = player.Character.HumanoidRootPart.CFrame
+	near(cf.Position.X, gate.x, 0.01)
+	near(cf.Position.Z, gate.z, 0.01)
+	assert(cf.LookVector:Dot(Vector3.new(math.sin(gate.yaw), 0, math.cos(gate.yaw))) > 0.99, "nhìn ngược cổng")
+	eq(session.gold.Value, 0)
+	finish(s)
+end)
+test("lướt: miễn thương 0,35 giây, hồi 3 giây, số hỏng bị bỏ; lướt không che được dịch chuyển gian lận", function()
+	local s, player, _, spot = world("Fire", 20)
+	local combat = s.services.combat
+	for _, bad in { Vector3.new(NAN, 0, 0), Vector3.zero, Vector3.new(1e9, 0, 0), "x" } do
+		s.fire(player, "Dash", bad)
+	end
+	assert(combat:DamagePlayer(1, 1, nil, "Test", s.clock) > 0)
+	s.run(1.2)
+	s.fire(player, "Dash", Vector3.new(0, 0, -1))
+	eq(combat:DamagePlayer(1, 1, nil, "Test", s.clock), 0)
+	s.at(player, spot) -- đứng yên đủ một cửa sổ đo rồi mới lướt thật
+	s.run(3.1)
+	s.fire(player, "Dash", Vector3.new(0, 0, -1))
+	player.Character:PivotTo(player.Character:GetPivot() + Vector3.new(0, 0, -14))
+	s.run(1.5)
+	near(player.Character.HumanoidRootPart.Position.Z, spot.Z - 14, 0.01)
+	assert(combat:DamagePlayer(1, 1, nil, "Test", s.clock) > 0)
+	s.fire(player, "Dash", Vector3.new(0, 0, -1)) -- đang hồi
+	assert(combat:DamagePlayer(1, 1, nil, "Test", s.clock) > 0)
+	s.run(2)
+	s.fire(player, "Dash", Vector3.new(0, 0, -1))
+	player.Character:PivotTo(player.Character:GetPivot() + Vector3.new(0, 0, -100))
+	s.run(1.5)
+	near(player.Character.HumanoidRootPart.Position.Z, spot.Z - 14, 0.01)
+	finish(s)
+end)
+test("máu hồi khi 5 giây không đánh; vừa đánh thì không Travel được, nghỉ rồi thì được", function()
+	local s, player, _, spot = world("Fire", 5)
+	local combat = s.services.combat
+	combat:DamagePlayer(1, 50, nil, "Test", s.clock)
+	local hurt = player:GetAttribute("Hp")
+	s.fire(player, "Travel", "SuoiDomDom")
+	eq((s.count("Notice", 1)), 1)
+	s.run(4.8)
+	eq(player:GetAttribute("Hp"), hurt)
+	s.run(3)
+	assert(player:GetAttribute("Hp") > hurt)
+	s.fire(player, "Travel", "KhongCo")
+	near(player.Character.HumanoidRootPart.Position.X, spot.X)
+	s.fire(player, "Travel", "SuoiDomDom")
+	near(player.Character.HumanoidRootPart.Position.X, s.layout.Gates.SuoiDomDom.x, 0.01)
+	s.run(1)
+	eq(player:GetAttribute("Area"), "SuoiDomDom")
+	finish(s)
+end)
+test("đổi rồng chính: rồng phụ lên làm chính thì ô phụ trống; nửa cấp không vượt trần giai đoạn; không thả được rồng phụ", function()
+	local s, player, session = world("Fire", 48, 2)
+	local baby = table.clone(session.main)
+	baby.id, baby.species, baby.level, baby.stage, baby.trained = "d2", "IceCommon", 1, 1, false
+	baby.stats = { hp = 0, atk = 0, skill = 0, mana = 0 }
+	local twin = table.clone(baby)
+	twin.id = "d3"
+	table.insert(session.profile.dragons, baby)
+	table.insert(session.profile.dragons, twin)
+	session.profile.companionId = "d2"
+	s.fire(player, "ReleaseDragon", "d2")
+	eq(#session.profile.dragons, 3)
+	s.fire(player, "SelectDragon", "d2")
+	eq(session.main.id, "d2")
+	eq(session.profile.companionId, nil)
+	eq(session.main.level, 20)
+	eq(player:GetAttribute("Element"), "Ice")
+	finish(s)
+end)
+test("cài đặt: khóa lạ và giá trị hỏng bị bỏ, khóa đúng được giữ", function()
+	local s, player, session = world()
+	s.fire(player, "SaveSettings", { quality = "Potato", volSfx = NAN, la = 1, shadows = "x", particles = 9 })
+	eq(session.profile.settings.quality, "Potato")
+	eq(session.profile.settings.particles, 1)
+	eq(session.profile.settings.volSfx, nil)
+	eq(session.profile.settings.la, nil)
+	eq(session.profile.settings.shadows, nil)
+	finish(s)
+end)
+
+print("Tốc độ và bộ nhớ")
+local function crowd(people: number): (any, { any })
+	local s = lib.start()
+	s.quiet = true
+	local list = {}
+	local elements = { "Fire", "Ice", "Storm", "Wind" }
+	for i = 1, people do
+		local c = s.layout.Clearings[(i - 1) % #s.layout.Clearings + 1]
+		list[i] = s.join(i, elements[i % 4 + 1], Vector3.new(c.x, c.y + 3, c.z), 12, 2)
+	end
+	return s, list
+end
+test("một nhịp MobService với 54+ quái và 16 người dưới 1,5 ms", function()
+	local s = crowd(16)
+	local mobs = s.services.mobs
+	while mobs.count < 60 do
+		local c = s.layout.Clearings[1]
+		mobs:Spawn("MangTinh", Vector3.new(c.x, c.y, c.z), 5)
+	end
+	s.run(5)
+	-- Máy chung nhiều đội nên giờ đo nhiễu tới 2-3 lần: đo từng đợt 60 nhịp, lấy trung vị của đợt ít bị chen nhất, tối đa 40 đợt
+	local best, all = math.huge, {}
+	for round = 1, 40 do
+		if round > 10 and best < 1.5 then
+			break
+		end
+		local times = {}
+		for i = 1, 60 do
+			s.clock += 0.1
+			local t = os.clock()
+			mobs:Step(s.clock)
+			times[i] = (os.clock() - t) * 1000
+			table.insert(all, times[i])
+		end
+		table.sort(times)
+		best = math.min(best, times[30])
+		s.run(5)
+	end
+	table.sort(all)
+	print(string.format("       trung vị đợt tốt nhất %.3f ms, mọi đợt %.3f ms, %d quái", best, all[#all // 2], mobs.count))
+	assert(best < 1.5)
+	finish(s)
+end)
+test(if soak then "30 phút, 16 người đánh và ra vào: bộ nhớ không tăng dần" else "3 phút, 16 người đánh và ra vào: không lỗi, không để sót trạng thái", function()
+	local s, list = crowd(16)
+	local minutes = if soak then 30 else 3
+	local marks = {}
+	local nextId = 100
+	for minute = 1, minutes do
+		s.run(60, function()
+			local player = list[math.random(#list)]
+			local position = player.Character.HumanoidRootPart.Position
+			local target = s.services.mobs:Nearby(position.X, position.Z, 40)[1]
+			local aim = if target then Vector3.new(target.entry.brain.x, position.Y, target.entry.brain.z) else position + Vector3.new(0, 0, -10)
+			s.fire(player, "BreathStart", aim)
+			s.fire(player, "SkillCast", math.random(2), aim)
+			s.fire(player, "Dash", Vector3.new(1, 0, 0))
+		end)
+		local old = table.remove(list, 1)
+		s.leave(old)
+		nextId += 1
+		local c = s.layout.Clearings[minute % 15 + 1]
+		table.insert(list, (s.join(nextId, "Fire", Vector3.new(c.x, c.y + 3, c.z), 12, 2)))
+		collectgarbage("count")
+		marks[minute] = gcinfo()
+	end
+	local function size(t: any): number
+		local n = 0
+		for _ in t do
+			n += 1
+		end
+		return n
+	end
+	local v = s.services
+	assert(size(v.mobs.attackers) <= 16 and size(v.combat.fighters) == 16 and size(v.breath.nextTick) <= 16 and size(v.breath.streams) <= 16)
+	assert(#v.skills.pending < 200 and #v.skills.zones <= 16, `còn {#v.skills.pending} việc chờ`)
+	if soak then
+		local function mean(from: number, to: number): number
+			local sum = 0
+			for i = from, to do
+				sum += marks[i]
+			end
+			return sum / (to - from + 1)
+		end
+		local early, late = mean(6, 12), mean(24, 30)
+		print(string.format("       bộ nhớ phút 6-12: %.0f KB, phút 24-30: %.0f KB", early, late))
+		assert(late < early * 1.1, "bộ nhớ tăng dần")
+	end
+	finish(s)
+end)
+kit.finish("combat")

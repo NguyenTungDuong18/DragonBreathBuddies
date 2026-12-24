@@ -94,6 +94,8 @@ function EggService.Hatch(self: EggService, userId: number, element: string, now
 		stats = { hp = 0, atk = 0, skill = 0, mana = 0 },
 		autoStats = false,
 		overflowXp = 0,
+		kills = 0,
+		elites = 0,
 	}
 	profile.nextId += 1
 	table.insert(profile.dragons, dragon)

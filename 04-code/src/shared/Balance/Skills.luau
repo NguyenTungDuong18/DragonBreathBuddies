@@ -1,47 +1,20 @@
 --!strict
 -- Skills: số của 8 chiêu, phun hơi và Hợp Hơi. Mọi sát thương = hệ số (coef) x sức của rồng, tính bằng "giây phun hơi":
 -- coef 3 nghĩa là bằng 3 giây phun hơi trúng một mục tiêu. CHIEU (hiệu ứng) đọc cùng bảng này, không chép số.
-export type Skill = {
-	element: string,
-	slot: number, -- 1 hoặc 2
-	mana: number,
-	cooldown: number,
-	kind: "Ball" | "Beam" | "Vortex" | "Burst" | "Chain" | "Step",
-	coef: number, -- sát thương mỗi lần trúng một mục tiêu
-	maxTargets: number,
-	range: number,
-	speed: number?, -- stud/giây, đạn bay
-	width: number?, -- bề rộng đường đạn
-	radius: number?, -- bán kính nổ hoặc vùng
-	duration: number?, -- giây tồn tại
-	count: number?, -- số nhát
-	gap: number?, -- giây giữa các nhát
-	delay: number?, -- trễ trước khi nổ
-	hops: number?, -- số mục tiêu xích sét
-	jump: number?, -- tầm nhảy xích
-	step: number?, -- giây mỗi bước xích
-	ticks: number?, -- số nhịp gây sát thương
-	burnRadius: number?,
-	burnTime: number?,
-	burnCoef: number?, -- đốt: hệ số mỗi giây
-	slowPct: number?,
-	slowTime: number?,
-	freezeTime: number?, -- boss chỉ bị làm chậm
-	pull: number?, -- Bão Cuốn: tốc độ hút (stud/giây)
-}
 
-local skills: { [string]: Skill } = {
+-- Kiểu dữ liệu: Config.Skill
+local skills = {
 	FireBall = {
-		element = "Fire", slot = 1, mana = 20, cooldown = 6, kind = "Ball",
+		element = "Fire", slot = 1, windup = 0.16, mana = 20, cooldown = 6, kind = "Ball",
 		coef = 2.9, maxTargets = 6, range = 60, speed = 90, radius = 8,
 		burnRadius = 6, burnTime = 3, burnCoef = 0.6,
 	},
 	FireCoil = {
-		element = "Fire", slot = 2, mana = 35, cooldown = 14, kind = "Beam",
+		element = "Fire", slot = 2, windup = 0.14, mana = 35, cooldown = 14, kind = "Beam",
 		coef = 7.5, maxTargets = 8, range = 45, speed = 75, width = 9, duration = 0.6,
 	},
 	WindBlade = {
-		element = "Wind", slot = 1, mana = 20, cooldown = 6, kind = "Beam",
+		element = "Wind", slot = 1, windup = 0.1, mana = 20, cooldown = 6, kind = "Beam",
 		coef = 2.0, maxTargets = 6, range = 55, speed = 110, width = 5, count = 3, gap = 0.15,
 	},
 	WindVortex = {
@@ -49,7 +22,7 @@ local skills: { [string]: Skill } = {
 		coef = 1.7, maxTargets = 10, range = 40, radius = 14, duration = 2.5, ticks = 5, pull = 18,
 	},
 	IceLance = {
-		element = "Ice", slot = 1, mana = 20, cooldown = 6, kind = "Beam",
+		element = "Ice", slot = 1, windup = 0.18, mana = 20, cooldown = 6, kind = "Beam",
 		coef = 5.2, maxTargets = 6, range = 60, speed = 120, width = 4, slowPct = 40, slowTime = 3,
 	},
 	IceGarden = {
@@ -57,7 +30,7 @@ local skills: { [string]: Skill } = {
 		coef = 8.1, maxTargets = 10, range = 0, radius = 16, delay = 0.35, freezeTime = 2, slowPct = 50, slowTime = 3,
 	},
 	StormChain = {
-		element = "Storm", slot = 1, mana = 20, cooldown = 6, kind = "Chain",
+		element = "Storm", slot = 1, windup = 0.06, mana = 20, cooldown = 6, kind = "Chain",
 		coef = 5.2, maxTargets = 4, range = 45, hops = 4, jump = 18, step = 0.08,
 	},
 	StormStep = {

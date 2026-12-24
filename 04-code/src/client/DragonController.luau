@@ -6,7 +6,6 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 
 local Config = require(ReplicatedStorage.DBB.Config)
-local FusionRules = require(ReplicatedStorage.DBB.FusionRules)
 local AudioBridge = require(script.Parent.AudioBridge)
 local Bursts = require(script.Parent.Bursts)
 local DragonFactory = require(script.Parent.DragonFactory)
@@ -87,6 +86,12 @@ type Slot = {
 	goalSpeed: Vector3,
 	extraState: string?, -- gầm, mừng thêm một lúc sau khi lên
 	extraUntil: number,
+	-- đánh nhau
+	castUntil: number?, -- đang tung chiêu tới lúc này: đầu ngó điểm ngắm, dáng phun
+	castPoint: Vector3?,
+	castAt: number?,
+	recoil: number?, -- giật lùi khi bắn (stud)
+	frozenUntil: number?, -- khựng đòn nặng
 }
 
 local slots: { [string]: Slot } = {}
@@ -136,10 +141,16 @@ local function rootOf(player: Player): BasePart?
 	return if root and root:IsA("BasePart") then root else nil
 end
 
+-- Đang ngất (DownUntil) cũng như hết máu nhân vật: rồng nằm nghỉ
+local function isStunnedDown(player: Player): boolean
+	local untilAt = player:GetAttribute("DownUntil")
+	return type(untilAt) == "number" and untilAt > Workspace:GetServerTimeNow()
+end
+
 local function isDown(player: Player): boolean
 	local character = player.Character
 	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
-	return not humanoid or humanoid.Health <= 0
+	return not humanoid or humanoid.Health <= 0 or isStunnedDown(player)
 end
 
 local function wrap(a: number): number
@@ -402,15 +413,9 @@ local function reconcile()
 	for _, player in Players:GetPlayers() do
 		local element = player:GetAttribute("Element")
 		if type(element) == "string" and rootOf(player) then
-			local key = FusionRules.dragonKey(player.UserId)
+			local key = "p" .. player.UserId
 			wanted[key] = true
 			ensure(key, player, false, element)
-			local helper = player:GetAttribute("HelperElement")
-			if type(helper) == "string" then
-				local helperKey = FusionRules.dragonKey(FusionRules.helperId(player.UserId))
-				wanted[helperKey] = true
-				ensure(helperKey, player, true, helper)
-			end
 		end
 	end
 	for key, slot in slots do
@@ -479,17 +484,31 @@ local function place(slot: Slot, root: BasePart, dt: number)
 	end
 
 	local breathTarget = slot.breathTarget
+	local castPoint = if slot.castUntil and clock < slot.castUntil then slot.castPoint else nil
 	if breathTarget and ground then
 		facing = flat(breathTarget() - ground, slot.facing)
+	elseif castPoint and ground then
+		facing = flat(castPoint - ground, slot.facing)
 	end
 	turnFacing(slot, facing, dt)
 	if ground then
-		slot.pose = CFrame.lookAt(ground, ground + slot.facing)
+		local lunge = 0
+		local castAt, recoil = slot.castAt, slot.recoil
+		if castAt and recoil and recoil > 0 and clock - castAt < 0.3 then
+			-- chồm tới một nhịp ngắn (gồng) rồi giật lùi và về chỗ cũ
+			local age = clock - castAt
+			local u = (age - 0.06) / 0.24
+			lunge = if age < 0.06 then 0.35 * age / 0.06 elseif u < 0.25 then 0.35 - 1.35 * u / 0.25 else -1 + (u - 0.25) / 0.75
+			lunge *= recoil
+		end
+		slot.pose = CFrame.lookAt(ground, ground + slot.facing) + slot.facing * lunge
 	end
 end
 
 local function followState(slot: Slot): string
-	if slot.breathTarget then
+	if isStunnedDown(slot.player) then
+		return "Sleep"
+	elseif slot.breathTarget or (slot.castUntil and clock < slot.castUntil) then
 		return "Breath"
 	elseif slot.airborne and slot.look ~= "Baby" then
 		return "Hover"
@@ -908,6 +927,8 @@ local function aimHead(slot: Slot, root: BasePart?)
 	local target = slot.breathTarget
 	if target then
 		DragonFactory.try(slot.dragon, "SetAim", target())
+	elseif slot.castUntil and clock < slot.castUntil and slot.castPoint then
+		DragonFactory.try(slot.dragon, "SetAim", slot.castPoint)
 	elseif root and not slot.mounted and slot.look ~= "Baby" and not slot.evolution and clock - slot.movedAt > 1 and (root.Position - slot.pose.Position).Magnitude < 30 then
 		DragonFactory.try(slot.dragon, "SetAim", root.Position + Vector3.new(0, 1.5, 0))
 	else
@@ -1007,6 +1028,9 @@ end
 
 ---------------------------------------------------------------- vòng lặp
 local function stepSlot(slot: Slot, dt: number)
+	if slot.frozenUntil and clock < slot.frozenUntil then
+		return -- khựng đòn nặng: đứng hình, không cập nhật gì
+	end
 	local root = rootOf(slot.player)
 	local mounted = root ~= nil and not slot.isHelper and slot.look ~= "Baby" and slot.player:GetAttribute("Mounted") == true
 	mounted = mounted and not isDown(slot.player)
@@ -1188,6 +1212,22 @@ function DragonController.cheer(key: string, seconds: number)
 	local slot = slots[key]
 	if slot then
 		slot.happyUntil = clock + seconds
+	end
+end
+
+-- Tung chiêu: đầu ngó `point`, dáng phun trong `seconds`, giật lùi `recoil` stud (chỉ khi đi bộ)
+function DragonController.cast(key: string, point: Vector3, seconds: number, recoil: number)
+	local slot = slots[key]
+	if slot then
+		slot.castUntil, slot.castPoint, slot.castAt, slot.recoil = clock + seconds, point, clock, recoil
+	end
+end
+
+-- Khựng đòn nặng: chỉ rồng này đứng hình
+function DragonController.freeze(key: string, seconds: number)
+	local slot = slots[key]
+	if slot then
+		slot.frozenUntil = clock + seconds
 	end
 end
 
