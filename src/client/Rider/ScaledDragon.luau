@@ -22,7 +22,7 @@ function ScaledDragon.wrap(inner: any, k: number): any
 		local air = inner.base == "Fly" or inner.base == "FlyFast" or inner.base == "Hover"
 		inner:SetTarget(if air then cf * CFrame.new((inner.rootRest or Vector3.zero) * (1 - k)) else cf)
 	end
-	for _, name in { "SetState", "SetFlight", "SetBreathing", "SetRidden", "SetAim", "Update", "Destroy" } do
+	for _, name in { "SetState", "SetFlight", "SetBreathing", "SetRidden", "SetAim", "Kick", "Update", "Destroy" } do
 		self[name] = function(_: any, ...: any)
 			local fn = inner[name]
 			if fn then

@@ -31,6 +31,7 @@ export type Style = {
 	heaveV: number,
 	point: Vector3, -- hướng tay chỉ, hệ thân người
 	reins: number, -- 0..1: tay đang cầm dải cương
+	glide: number, -- giây cộng thêm vào thời gian hấp thụ lúc vừa bỏ qua màn leo lên giữa chừng (người được đưa về yên êm hơn), tan dần
 }
 
 local clamp, exp, sin, abs = math.clamp, math.exp, math.sin, math.abs
@@ -54,6 +55,7 @@ function RideStyle.new(rig: RiderPose.Rig): Style
 		heaveV = 0,
 		point = -Vector3.zAxis,
 		reins = 0,
+		glide = 0,
 	}
 end
 
@@ -265,6 +267,8 @@ end
 -- Mỗi khung hình một lần. Trả về đích cho RiderPose.step
 function RideStyle.step(style: Style, ride: Ride): RiderPose.Goal
 	style.time += ride.dt
+	local glide = style.glide
+	style.glide = math.max(0, glide - ride.dt * 0.6)
 	local p, contacts
 	if ride.kind == "Adult" then
 		p, contacts = standing(style, ride)
@@ -277,7 +281,7 @@ function RideStyle.step(style: Style, ride: Ride): RiderPose.Goal
 		pose = p,
 		contacts = contacts,
 		omega = if ride.kind == "Adult" then 10 else 14,
-		settle = 0.25,
+		settle = 0.12 + glide, -- đổi pha chạy/bay/đáp của rồng được hấp thụ trong khoảng 0,1 giây, người vẫn bám sát yên
 		accel = ride.accel,
 		soft = if ride.calm then 0.5 else (if abs(ride.accel.Magnitude) > 0 then 1 else 0.8),
 	}

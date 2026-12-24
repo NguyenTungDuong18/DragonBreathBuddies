@@ -40,11 +40,14 @@ type CloseUp = {
 }
 local closeUp: CloseUp? = nil
 local mountSide = 1 -- quay màn leo lên từ bên nào của rồng
+local mountDodge = 0 -- nâng camera tránh thân rồng trong màn leo lên (stud)
+local mountFloor = 0 -- nâng camera khỏi mặt đất trong màn leo lên (stud)
+local mountWall, dragonWall = 1, 1 -- tỷ lệ khoảng lùi còn lại khi có vách sau lưng camera (1 = thoáng)
 local mounting = false
 local clean: CFrame? = nil
 
 -- Trả khung hình gốc trước khi script camera chạy, để góc nhìn của người chơi không bị trôi
-local function restore()
+local function restore(dt: number)
 	local camera = Workspace.CurrentCamera
 	if camera and clean then
 		camera.CFrame = clean :: CFrame
@@ -71,7 +74,7 @@ local function restore()
 		local yaw = math.atan2(-look.X, -look.Z)
 		local want = math.atan2(-shot.look.X, -shot.look.Z)
 		local delta = (want - yaw + math.pi) % (2 * math.pi) - math.pi
-		local turn = math.clamp(delta * 2.6, -1.9, 1.9) * shot.weight / 60
+		local turn = math.clamp(delta * 1.6, -1.1, 1.1) * shot.weight * math.min(dt, 0.05) -- theo giây thật: cùng tốc độ xoay ở mọi số hình/giây
 		local position = camera.CFrame.Position
 		camera.CFrame = CFrame.Angles(0, turn, 0) * camera.CFrame.Rotation + position
 	end
@@ -97,7 +100,7 @@ local function frameDragon(camera: Camera, dt: number, info: { velocity: Vector3
 	end
 	pull, lift = approach(pull, wantPull, 2.6, dt), approach(lift, wantLift, 2.2, dt)
 	if not info and pull < 0.05 and math.abs(lift) < 0.05 then
-		dodge = 0
+		dodge, dragonWall = 0, 1
 		return
 	end
 	local base = camera.CFrame
@@ -106,12 +109,16 @@ local function frameDragon(camera: Camera, dt: number, info: { velocity: Vector3
 	local offset = -base.LookVector * pull + Vector3.yAxis * (lift + dodge)
 	-- có vách đá phía sau thì chỉ lùi tới sát vách
 	local length = offset.Magnitude
+	local free = 1
 	if length > 0.1 then
 		local wall = Ground.wall(base.Position, offset)
 		if wall then
-			offset *= math.clamp((wall.distance - 1) / length, 0, 1)
+			free = math.clamp((wall.distance - 1) / length, 0, 1)
 		end
 	end
+	-- vách hiện ra hay mất đi thì camera co vào, giãn ra êm chứ không bật cái một
+	dragonWall = approach(dragonWall, free, if free < dragonWall then 14 else 3, dt)
+	offset *= dragonWall
 	local position = base.Position + offset
 	local floor = Ground.below(position + Vector3.new(0, 3, 0), 6)
 	if floor and position.Y < floor + 1.2 then
@@ -143,14 +150,21 @@ local function frameDragon(camera: Camera, dt: number, info: { velocity: Vector3
 	end
 end
 
--- Màn leo lên: quay ngang hông rồng để thấy trọn người và rồng, rồi trả về sau lưng
-local function frameMount(camera: Camera)
+-- Màn leo lên: camera đi trên MỘT đường cong liền mạch quanh điểm ngắm: từ chỗ người chơi đang đứng, vòng sang hông rồng cho thấy
+-- trọn người và rồng, rồi trả về đúng sau lưng. Nội suy theo góc quanh điểm ngắm (không cắt thẳng qua thân rồng).
+local function wrapAngle(a: number): number
+	return (a + math.pi) % (2 * math.pi) - math.pi
+end
+local function frameMount(camera: Camera, dt: number)
 	local shot = DragonController.mountCamera(myKey)
 	local character = Players.LocalPlayer.Character
 	local root = character and character:FindFirstChild("HumanoidRootPart")
 	local neck = DragonController.bodyPoint(myKey, 0.22)
 	if not shot or not neck or not root or not root:IsA("BasePart") then
 		mounting = false
+		mountDodge = approach(mountDodge, 0, 4, dt)
+		mountFloor = approach(mountFloor, 0, 4, dt)
+		mountWall = approach(mountWall, 1, 4, dt)
 		return
 	end
 	clean = clean or camera.CFrame
@@ -160,13 +174,49 @@ local function frameMount(camera: Camera)
 		mountSide = if side:Dot(camera.CFrame.Position - neck) >= 0 then 1 else -1
 	end
 	local big = DragonController.sizeOf(myKey) > 1
-	local aim = root.Position:Lerp(neck, 0.5) + Vector3.new(0, if big then 1.5 else 0.6, 0)
-	local offset = (side * mountSide + shot.look * 0.45).Unit * (if big then 23 else 12) + Vector3.new(0, if big then 5 else 3, 0)
-	local wall = Ground.wall(aim, offset)
-	if wall then
-		offset *= math.clamp((wall.distance - 1) / offset.Magnitude, 0.35, 1)
+	local base = camera.CFrame
+	local focus = camera.Focus.Position
+	local aimT = root.Position:Lerp(neck, 0.5) + Vector3.new(0, if big then 1.5 else 0.6, 0)
+	local w = shot.weight
+	local aim = focus:Lerp(aimT, w)
+	-- góc, khoảng cách, độ cao của camera hiện có và của góc quay mong muốn, cùng tính quanh điểm ngắm
+	local from = base.Position - aim
+	local want = (side * mountSide + shot.look * 0.45).Unit * (if big then 23 else 12) + Vector3.new(0, if big then 5 else 3, 0)
+	local wall = Ground.wall(aim, want)
+	local room = if wall then math.clamp((wall.distance - 1) / want.Magnitude, 0.35, 1) else 1
+	mountWall = approach(mountWall, room, if room < mountWall then 14 else 3, dt)
+	want *= mountWall
+	local fromFlat = Vector3.new(from.X, 0, from.Z).Magnitude
+	local wantFlat = Vector3.new(want.X, 0, want.Z).Magnitude
+	local yaw0, yaw1 = math.atan2(from.X, from.Z), math.atan2(want.X, want.Z)
+	-- góc quay tối đa có hạn (đến mức camera quay tối đa khoảng 2,5 rad/giây): không cần đúng ngang hông, chỉ cần thấy cả người lẫn rồng
+	local swing = if big then 1.0 else 0.75
+	local yaw = yaw0 + math.clamp(wrapAngle(yaw1 - yaw0), -swing, swing) * w
+	local flat = fromFlat + (wantFlat - fromFlat) * w
+	local height = from.Y + (want.Y - from.Y) * w
+	local position = aim + Vector3.new(math.sin(yaw) * flat, height, math.cos(yaw) * flat)
+	-- không chui vào thân rồng: tới gần thân thì đẩy ra xa theo phương ngang, êm dần
+	local need = 0
+	for i = 0, 10 do
+		local point, radius = DragonController.bodyPoint(myKey, i / 10)
+		if point then
+			local clear = radius + (if big then 4.5 else 3)
+			local away = Vector3.new(position.X - point.X, 0, position.Z - point.Z)
+			if away.Magnitude < clear and math.abs(position.Y - point.Y) < clear then
+				need = math.max(need, clear - away.Magnitude)
+			end
+		end
 	end
-	camera.CFrame = camera.CFrame:Lerp(CFrame.lookAt(aim + offset, aim), shot.weight)
+	mountDodge = approach(mountDodge, math.min(need, 8), if need > mountDodge then 5 else 2, dt)
+	if mountDodge > 0.02 then
+		position += Vector3.new(0, mountDodge, 0)
+	end
+	-- không chui xuống đất: nâng êm dần chứ không bật lên tức thì khi quỹ đạo đi ngang gò đất
+	local floor = Ground.below(position + Vector3.new(0, 3, 0), 8)
+	local raise = if floor and position.Y < floor + 1.2 then floor + 1.2 - position.Y else 0
+	mountFloor = approach(mountFloor, raise, if raise > mountFloor then 14 else 3, dt)
+	position += Vector3.new(0, mountFloor, 0)
+	camera.CFrame = base.Rotation:Lerp(CFrame.lookAt(position, aim).Rotation, w) + position
 end
 
 local function applyCloseUp(camera: Camera): boolean
@@ -217,7 +267,7 @@ local function apply(dt: number)
 	local wantFov, wantBank = BASE_FOV, 0
 	if not reduced then
 		frameDragon(camera, dt, info)
-		frameMount(camera)
+		frameMount(camera, dt)
 	else
 		pull, lift, dodge = 0, 0, 0
 	end

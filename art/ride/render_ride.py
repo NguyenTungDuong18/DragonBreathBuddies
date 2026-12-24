@@ -7,6 +7,7 @@ from mathutils import Matrix, Vector
 if KIND == 'Adult': import render_adult as R
 else: import render_youth as R
 D = R.D
+R.FONT = R.FONT or next((p for p in ('C:/Windows/Fonts/arialbd.ttf', 'C:/Windows/Fonts/arial.ttf') if os.path.exists(p)), None)
 BOX = dict(LowerTorso=((0, .2, 0), (1.9, .44, .95)), UpperTorso=((0, .8, 0), (1.95, 1.62, .98)), Head=((0, .62, 0), (1.18, 1.18, 1.18)))
 for s, x in (('Left', -1), ('Right', 1)):
     BOX.update({s+'UpperArm': ((x*.5, -.394, 0), (.9, 1.2, .9)), s+'LowerArm': ((0, -.259, 0), (.86, 1.08, .86)), s+'Hand': ((0, -.15, 0), (.88, .36, .88)), s+'UpperLeg': ((0, -.421, 0), (.92, 1.24, .94)), s+'LowerLeg': ((0, -.42, 0), (.88, 1.2, .9)), s+'Foot': ((0, -.13, -.08), (.92, .26, 1.1))})
@@ -34,7 +35,7 @@ def person():
         if n == 'UpperTorso' and KIND == 'Adult': cube(e, (0, .12, 0), (2.02, .24, 1.06), COL['foot'], 0)
     return out
 def dump(fps, marks='', el='Fire', total=''):
-    f = tempfile.mktemp('.json'); subprocess.run([os.path.join(ROOT, 'tools/lune'), 'run', os.path.join(HERE, 'dump.luau'), KIND, str(fps), f, marks, el]+([str(total)] if total else []), check=True, cwd=ROOT); fr = json.load(open(f)); os.remove(f)
+    f = tempfile.mktemp('.json'); subprocess.run([os.path.join(ROOT, 'tools', 'lune.exe'), 'run', os.path.join(HERE, 'dump.luau'), KIND, str(fps), f, marks, el]+([str(total)] if total else []), check=True, cwd=ROOT); fr = json.load(open(f)); os.remove(f)
     for p in fr:
         p['pose'] = {k: R.conv(v) for k, v in p['pose'].items()}
         for k in ('world', 'target', 'seat', 'mouth', 'root'): p[k] = R.mat4(p[k])
@@ -63,7 +64,7 @@ def strip(test=False, only=None):
         put(rig, P, f); g.location.z = -60 if t > 5 else 0; pos, c, lens = camera(f, i, KIND); D.aim(tuple(pos), tuple(c), lens); im = R.grab(); ims.append(im); w = res[0]/640; dr = R.ImageDraw.Draw(im); ft = R.ImageFont.truetype(R.FONT, int(21*w)); t_ = f'{i+1}. {n}'; dr.rectangle((0, 0, dr.textlength(t_, font=ft)+28*w, 38*w), fill=(247, 249, 252)); dr.text((14*w, 7*w), t_, fill=(60, 66, 84), font=ft)
     o = R.tile(ims, 4 if len(ims) > 4 else 2)
     if not test: o = o.resize((2000, round(o.height*2000/o.width)), 3)
-    o.save('/tmp/ride_%s.png' % KIND if test else os.path.join(ROOT, 'renders', 'leo-rong-%s.png' % ('thieu-nien' if KIND == 'Youth' else 'truong-thanh')))
+    o.save(os.environ.get('RIDE_OUT') or ('/tmp/ride_%s.png' % KIND if test else os.path.join(ROOT, 'renders', 'leo-rong-%s.png' % ('thieu-nien' if KIND == 'Youth' else 'truong-thanh'))))
 def film(out, fps=15, res=(720, 406), sm=3):
     total = 1.3+4.2 if KIND == 'Youth' else 2.7+4.6; fr = dump(fps, total=total); rig, P, g = world(res, sm); tmp = tempfile.mkdtemp(); C = None; A = None
     # vài cột mốc để thấy tốc độ
