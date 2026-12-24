@@ -101,11 +101,13 @@ function BossService.Spawn(self: BossService, now: number): boolean
 	if not id then
 		return false
 	end
-	self.fight = {
+	local f: Fight = {
 		id = id, state = "Appear", untilAt = now + M.appear, x = a.x, z = a.z, yaw = yaw, phase = 0, low = false, seenAt = now,
 		inside = {}, roots = {}, binds = {}, free = {}, rings = {}, stumps = {}, nextSwing = 0, nextRoots = 0, nextRing = 0,
 	}
+	self.fight = f
 	ctx.mobs.setAttr(id, "Phase", 1)
+	act(self, f, "Appear", now, f.untilAt, a.x, a.z)
 	announce(self, "Appear", now)
 	return true
 end
@@ -296,11 +298,12 @@ local function stepRings(self: BossService, f: Fight, standing: { Fighter }, now
 	local a, r, random = self.ctx.arena, M.rage.ring, self.ctx.random
 	if now >= f.nextRing then
 		f.nextRing = now + r.interval
-		local gaps, start = {}, random() * 360
+		local gaps: { any }, start = {}, random() * 360
 		for k = 1, r.gaps do
 			table.insert(gaps, { angle = (start + (k - 1) * 360 / r.gaps) % 360, width = r.gapWidth })
 		end
-		table.insert(f.rings, { at = now, gaps = gaps, hit = {} })
+		local new: Ring = { at = now, gaps = gaps, hit = {} }
+		table.insert(f.rings, new)
 		act(self, f, "Ring", now, now + a.radius / r.speed, a.x, a.z, { shape = "Ring", yaw = 0, range = a.radius, radius = r.width, points = gaps })
 	end
 	for i = #f.rings, 1, -1 do
@@ -520,11 +523,8 @@ end
 local function pay(self: BossService, userId: number, down: any)
 	local ctx, r = self.ctx, B.rewards
 	local session = ctx.session(userId)
-	if not session then
-		return
-	end
 	local profile = session.profile
-	local items = { { id = "NhuaThieng", count = r.sap } }
+	local items: { { id: string, count: number } } = { { id = "NhuaThieng", count = r.sap } }
 	if ctx.random() < r.forgetDewChance then
 		table.insert(items, { id = "SuongQuen", count = 1 })
 	end
@@ -559,10 +559,12 @@ function BossService.MobDown(self: BossService, down: any)
 		clearBind(self, f, down.id, now, true)
 	elseif down.id == f.id then
 		self:Clear(now)
-		local names = {}
+		local names: { string } = {}
 		for _, userId in down.winners do
-			table.insert(names, self.ctx.name(userId))
-			pay(self, userId, down)
+			if self.ctx.session(userId) then -- người đã thoát game thì không còn phần
+				table.insert(names, self.ctx.name(userId) :: string)
+				pay(self, userId, down)
+			end
 		end
 		self.bless:Apply(B.rewards.blessAreas, now)
 		announce(self, "Down", now, names)
