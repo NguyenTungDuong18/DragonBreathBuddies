@@ -46,9 +46,11 @@ for _, element in ELEMENTS do
 			local aura = Aura.attach(dragon, element, { quality = quality, reduced = false, rarity = rarity, mine = true })
 			local most, tris, jump, still, seen, jumpAt = 0, 0, 0, 0, 0, ""
 			local before, older, base = {}, {}, nil
+			local sizes, sizeWrites, sizeAt, used = {}, 0, "", {}
 			for i = 1, 60 * 7 do
 				local t = i * H
 				local speed, flying, breathing = plan(t)
+				if i == 130 or i == 250 then aura:Pulse() end -- gầm
 				position += Vector3.new(0, 0, -dragon.speed * H)
 				cf = CFrame.new(position.X, if flying then 9 * math.min(1, t - 4.3) else 0, position.Z)
 				dragon:step(H, speed, flying, breathing, cf)
@@ -57,6 +59,19 @@ for _, element in ELEMENTS do
 				fake.frame(H)
 				aura:Update(H, { speed = dragon.speed, flying = flying, breathing = breathing, distance = 35 })
 				local parts = fake.visible()
+				-- Size: CẤM đổi theo khung. Sau 1 giây khởi động, mọi mảnh (kể cả đang ẩn) phải giữ nguyên cỡ tự nhiên
+				for _, part in fake.folder():GetChildren() do
+					if part.ClassName == "MeshPart" then
+						local want, size = META[part.Name].size, part.Size
+						local before = sizes[part]
+						if i > 60 and ((before ~= nil and before ~= size) or (before == nil and (size.X ~= want[1] or size.Y ~= want[2] or size.Z ~= want[3]))) then
+							sizeWrites += 1
+							sizeAt = part.Name
+						end
+						sizes[part] = size
+						used[part.Name] = true
+					end
+				end
 				local n, now = 0, {}
 				for _, part in parts do
 					n += META[part.Name].tris
@@ -72,8 +87,8 @@ for _, element in ELEMENTS do
 						end
 						seen += 1
 						if move < 0.002 then still += 1 end
-						-- mảnh được tái sinh khi đã thu nhỏ thì cho phép nhảy
-						if part.Size.Magnitude > 0.35 * Vector3.new(table.unpack(META[part.Name].size)).Magnitude * 0.6 and acc > jump then jump, jumpAt = acc, part.Name .. string.format(" t=%.2f", t) end
+						-- mảnh được tái sinh khi đã gần như vô hình (độ trong > 0,8) thì cho phép nhảy
+						if (part.Transparency or 0) < 0.8 and acc > jump then jump, jumpAt = acc, part.Name .. string.format(" t=%.2f", t) end
 					end
 				end
 				older, before = before, now
@@ -88,7 +103,12 @@ for _, element in ELEMENTS do
 			aura:Destroy()
 			local left = #fake.folder():GetChildren()
 			local name = `{element} {quality} {rarity}`
-			check(name .. " số mảnh", most <= LIMIT[quality], `{most} mảnh, {tris} tam giác`)
+			check(name .. " số mảnh", most <= LIMIT[quality], `{most} mảnh`)
+			check(name .. " ngân sách tam giác", tris <= BUDGET[quality], `{tris} tam giác, tối đa {BUDGET[quality]}`)
+			check(name .. " không đổi Size sau 1 giây", sizeWrites == 0, `{sizeWrites} lần, mảnh cuối {sizeAt}`)
+			for mesh in used do
+				if not mesh:find("^VfxAu") then check(name .. " mesh linh khí không viền", false, mesh) end
+			end
 			check(name .. " mượt", jump < 1.6, if jump >= 1.6 then string.format("%.2f stud/khung² ở %s", jump, jumpAt) else nil)
 			check(name .. " không mảnh nào đứng im", still <= seen * 0.12, if still > seen * 0.12 then `{still}/{seen}` else nil)
 			check(name .. " không tạo Instance mỗi khung", spare <= 60, if spare > 60 then spare else nil)
