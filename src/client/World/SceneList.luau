@@ -15,6 +15,7 @@ export type Item = {
 	tint: Color3?,
 	glow: number?, -- phát sáng: độ trong suốt của mesh Neon
 	range: number, -- xa hơn thì ẩn (math.huge = luôn hiện)
+	fade: number?, -- độ trong suốt cho núi xa: càng xa càng nhạt, tan vào sương
 	minRange: number?, -- gần hơn thì ẩn: dùng cho bản "Far" nhẹ, nhường chỗ cho mesh chi tiết khi lại gần
 	motion: string?, -- Boat, Lantern, Flame, Cloud, Shaft: xem Ambience
 	light: boolean?, -- false: mức Nhẹ bỏ qua

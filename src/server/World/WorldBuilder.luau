@@ -56,7 +56,7 @@ local function setupTerrain()
 	terrain:SetMaterialColor(Enum.Material.LeafyGrass, Color3.fromRGB(116, 188, 92))
 	terrain:SetMaterialColor(Enum.Material.Grass, Color3.fromRGB(150, 200, 96))
 	terrain:SetMaterialColor(Enum.Material.Sand, Color3.fromRGB(250, 228, 178))
-	terrain:SetMaterialColor(Enum.Material.Sandstone, Color3.fromRGB(214, 150, 104)) -- đất đỏ bậc thang, vách đồi và cát đá
+	terrain:SetMaterialColor(Enum.Material.Sandstone, Color3.fromRGB(190, 132, 90)) -- đất đỏ bậc thang, vách đồi và cát đá
 	terrain:SetMaterialColor(Enum.Material.Slate, Color3.fromRGB(130, 142, 198)) -- vách động xanh tím
 	terrain:SetMaterialColor(Enum.Material.Ground, Color3.fromRGB(112, 194, 162)) -- nền động phủ rêu ngọc
 	terrain:SetMaterialColor(Enum.Material.Mud, Color3.fromRGB(96, 128, 72)) -- ruộng nước

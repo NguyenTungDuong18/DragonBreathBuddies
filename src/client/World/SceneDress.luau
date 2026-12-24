@@ -178,8 +178,8 @@ function SceneDress.add(add: Add)
 				end
 			elseif kind == "Plain" and slope < 0.5 then
 				if inCity(x, z) then
-					if r < 0.16 then
-						grove(x, z, "pine", 4, 14, 0.5)
+					if r < 0.3 then
+						grove(x, z, if r < 0.15 then "pine" else "broad", 5, 14, 0.5)
 					end
 				elseif r < 0.5 then
 					grove(x, z, if r < 0.2 then "pine" elseif r < 0.4 then "broad" else "shrub", n, 18 + rand() * 14, 0.5)
@@ -198,6 +198,32 @@ function SceneDress.add(add: Add)
 	end
 	lands(-1260, 1260, 380, 1400)
 	lands(380, 1100, -1040, -360) -- đảo Núi Thiên
+
+	-- Bụi cây và đèn đá dọc chân tường thành, hai phía: che mảng gạch lớn, tạo lớp cây thấp ở tầm mắt
+	do
+		local c = WorldLayout.City
+		local function along(x0: number, z0: number, x1: number, z1: number, nx: number, nz: number)
+			local len = math.sqrt((x1 - x0) ^ 2 + (z1 - z0) ^ 2)
+			local steps = math.floor(len / 17)
+			for i = 0, steps do
+				local t = i / math.max(steps, 1)
+				for _, side in { -1, 1 } do
+					local x, z = x0 + (x1 - x0) * t + nx * side * (7 + rand() * 4), z0 + (z1 - z0) * t + nz * side * (7 + rand() * 4)
+					local g, owner = WorldLayout.landHeight(x, z)
+					if owner and g > SEA + 1.5 and not crowded(x, z) and (math.abs(x) > 40 or math.abs(z - c.z) > 40) and rand() < 0.75 then
+						add(if rand() < 0.5 then "WorldTreeA" else "WorldTreeB", CFrame.new(x, g - 0.4, z) * CFrame.Angles(0, rand() * 6.28, 0), 300, 0.4 + rand() * 0.35, { light = false })
+						if rand() < 0.3 then
+							add("WorldStoneLantern", CFrame.new(x + 2, g, z) * CFrame.Angles(0, rand() * 6.28, 0), 260, 1, { light = false })
+						end
+					end
+				end
+			end
+		end
+		along(c.x - c.hx, c.z - c.hz, c.x + c.hx, c.z - c.hz, 0, 1)
+		along(c.x - c.hx, c.z + c.hz, c.x + c.hx, c.z + c.hz, 0, 1)
+		along(c.x - c.hx, c.z - c.hz, c.x - c.hx, c.z + c.hz, 1, 0)
+		along(c.x + c.hx, c.z - c.hz, c.x + c.hx, c.z + c.hz, 1, 0)
+	end
 
 	-- Đá tảng nằm rải rác theo cụm 2-4 hòn
 	sweep(-1200, 1200, 400, 1380, 110, function(x, z, g, owner, r)
@@ -325,7 +351,7 @@ function SceneDress.add(add: Add)
 			local r = r0 + farRand() * (r1 - r0)
 			local s = s0 + farRand() * (s1 - s0)
 			local stretch = Vector3.new(s * (0.75 + farRand() * 0.9), s * (0.65 + farRand() * 0.9), s * (0.75 + farRand() * 0.9))
-			add(if farRand() < 0.5 then "WorldFarA" else "WorldFarB", CFrame.new(cos(a) * r, SEA - sink * (0.4 + farRand() * 0.6), sin(a) * r) * CFrame.Angles(0, farRand() * 6.28, 0), math.huge, stretch, { tint = TINT[layer] })
+			add(if farRand() < 0.5 then "WorldFarA" else "WorldFarB", CFrame.new(cos(a) * r, SEA - sink * (0.4 + farRand() * 0.6), sin(a) * r) * CFrame.Angles(0, farRand() * 6.28, 0), math.huge, stretch, { tint = TINT[layer], fade = ({ 0.06, 0.2, 0.34 })[layer], light = false })
 		end
 	end
 end

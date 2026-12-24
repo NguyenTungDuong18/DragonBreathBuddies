@@ -29,12 +29,33 @@ local EXTRA: { [string]: (Instance, CFrame) -> () } = {
 	end,
 }
 
+-- Móng đá: chỗ đất dốc hay thấp hơn chân công trình thì đổ một khối đá xuống tận đáy dốc, để chân không hở ở mọi góc
+local FOUNDED = { WorldGateGrand = true, WorldWallTower = true, WorldWallSeg = true, WorldTemple = true, WorldPagodaTower = true, WorldChamTower = true, WorldCommunalHouse = true, WorldLighthouse = true, WorldDragonStatue = true }
+local function foundation(model: Instance, s: WorldLayout.Struct)
+	local f = WorldLayout.Footprint[s.mesh]
+	local w, d = f[1] * s.sx, f[3]
+	local ca, sa = math.cos(s.yaw), math.sin(s.yaw)
+	local low = s.y
+	for _, o in { { 1, 1 }, { 1, -1 }, { -1, 1 }, { -1, -1 }, { 0, 1 }, { 0, -1 }, { 1, 0 }, { -1, 0 } } do
+		local lx, lz = o[1] * w / 2, o[2] * d / 2
+		local x, z = s.x + lx * ca + lz * sa, s.z - lx * sa + lz * ca
+		low = math.min(low, (WorldLayout.landHeight(x, z)))
+	end
+	if s.y - low > 0.4 then
+		local h = s.y - low + 1.5
+		part(model, "Mong", Vector3.new(w + 2, h, d + 2), CFrame.new(s.x, s.y + 0.2 - h / 2, s.z) * CFrame.Angles(0, s.yaw, 0), C.StoneMid)
+	end
+end
+
 local function build(model: Instance, s: WorldLayout.Struct)
 	local boxes = BOXES[s.mesh]
 	if not boxes or DECOR[s.mesh] then
 		return
 	end
 	local base = CFrame.new(s.x, s.y, s.z) * CFrame.Angles(0, s.yaw, 0)
+	if s.on == "land" and FOUNDED[s.mesh] then
+		foundation(model, s)
+	end
 	for _, b in boxes do
 		-- bỏ các hộp nhỏ của đầu lan can cầu: không cần chắn
 		if not (s.mesh == "WorldStoneBridge" and b[5] < 2 and b[6] < 2) then

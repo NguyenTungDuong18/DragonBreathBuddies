@@ -214,7 +214,7 @@ local function compHeight(c: Comp, x: number, z: number): number
 		local base = c.h * s ^ 0.8 + 7 * noise(x * 0.007 + c.seed, z * 0.007, 2.2) * math.min(1, s * 4)
 		local u = math.max(base, 0) / c.step
 		local k0 = floor(u)
-		return (k0 + smoothstep(((u - k0) - 0.58) / 0.42)) * c.step
+		return (k0 + smoothstep(((u - k0) - 0.8) / 0.2)) * c.step
 	elseif kind == "Dune" then
 		local body = 1 - t * t
 		local ridge = clamp(1 - math.abs(noise(x * 0.016 + c.seed, z * 0.026, 6.3)) * 1.8, 0, 1)

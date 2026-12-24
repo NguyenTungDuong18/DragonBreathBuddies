@@ -285,16 +285,16 @@ local function lighting()
 	Lighting.ClockTime = 14.6
 	Lighting.GeographicLatitude = 20 -- vĩ độ Hạ Long
 	Lighting.Brightness = 2
-	Lighting.Ambient = Color3.fromRGB(104, 106, 128)
-	Lighting.OutdoorAmbient = Color3.fromRGB(132, 138, 162)
+	Lighting.Ambient = Color3.fromRGB(116, 118, 138)
+	Lighting.OutdoorAmbient = Color3.fromRGB(144, 150, 172)
 	Lighting.EnvironmentDiffuseScale = 0.6
 	Lighting.EnvironmentSpecularScale = 0.3
 	Lighting.ShadowSoftness = 0.15
 	Lighting.GlobalShadows = true
 
 	local atmosphere = Instance.new("Atmosphere")
-	atmosphere.Density = 0.29
-	atmosphere.Offset = 0.12
+	atmosphere.Density = 0.34
+	atmosphere.Offset = 0.22
 	atmosphere.Color = Color3.fromRGB(206, 232, 245)
 	atmosphere.Decay = Color3.fromRGB(150, 190, 220)
 	atmosphere.Glare = 0.15

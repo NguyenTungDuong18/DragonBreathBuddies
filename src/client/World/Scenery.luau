@@ -86,6 +86,9 @@ function Scenery.place(item: SceneList.Item): Prop?
 	elseif item.tint then
 		part.Color = item.tint
 	end
+	if item.fade then
+		part.Transparency = item.fade
+	end
 	part:PivotTo(item.cf)
 	local rim: MeshPart? = nil
 	if item.outline and quality ~= "Light" then
