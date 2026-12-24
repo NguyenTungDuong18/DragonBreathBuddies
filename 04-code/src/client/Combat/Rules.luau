@@ -254,7 +254,7 @@ end
 
 -- Cỡ chữ số sát thương theo độ nặng
 function Rules.numberSize(strong: boolean, kind: string, amount: number): number
-	local size = if kind == "Burn" then 16 elseif kind == "Breath" then 20 else 24
+	local size = if kind == "Burn" then 18 elseif kind == "Breath" then 24 else 30
 	if strong then
 		size += 8
 	end

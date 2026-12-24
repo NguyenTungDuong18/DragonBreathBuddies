@@ -23,6 +23,8 @@ local myKey = Net.myKey()
 local ACTIONS_BUFFERED = { "Skill1", "Skill2", "Fusion", "Dash" }
 local SLOT_OF: { [string]: number } = { Skill1 = 1, Skill2 = 2, Fusion = 3, Dash = 4 }
 
+local GUARD_RANGE = 26 -- quái đang nhắm gần hơn chừng này thì rồng vào thế đánh
+
 local pending: { [string]: number } = {}
 local holdBreath = false -- đang giữ nút phun
 local toggledBreath = false -- chế độ "bấm để phun"
@@ -30,6 +32,7 @@ local blockedUntil = 0 -- server vừa ngắt hơi thở của mình: chưa phun
 local canAct = false
 local wasDown = false
 local aims: { [string]: Vector3 } = {} -- hướng phun của người khác
+local foughtAt = -10 -- lần cuối mình ra đòn
 local lastDenyCue = -10
 local boundSaved: { speed: number, jump: number }? = nil
 local noticeBound = -10
@@ -64,6 +67,7 @@ local function tryFire(action: string)
 	local ready, reason = Predict.ready(action)
 	if Rules.bufferStep(pending, action, os.clock(), ready) then
 		Predict.fire(action, Aim.point(), Aim.target())
+		foughtAt = os.clock()
 	elseif not ready and (reason == "Locked" or reason == "Mana") then
 		pending[action] = nil
 		deny(reason :: string, SLOT_OF[action])
@@ -126,8 +130,12 @@ local function enterDown()
 	table.clear(pending)
 	Predict.cancelAll()
 	local humanoid = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
-	if humanoid then
-		humanoid.PlatformStand = true -- nằm nghỉ, khóa điều khiển
+	local root = humanoid and humanoid.Parent and humanoid.Parent:FindFirstChild("HumanoidRootPart")
+	if humanoid and root and root:IsA("BasePart") then
+		humanoid.PlatformStand = true -- khóa điều khiển
+		local _, yaw = root.CFrame:ToOrientation()
+		root.AssemblyLinearVelocity = Vector3.zero
+		root.CFrame = CFrame.new(root.Position - Vector3.new(0, 1.5, 0)) * CFrame.Angles(0, yaw, 0) * CFrame.Angles(math.pi / 2, 0, 0) -- nằm ngửa nghỉ
 	end
 end
 
@@ -187,9 +195,13 @@ function Combat.step(dt: number, root: BasePart?, riding: boolean, active: boole
 		end
 		table.clear(pending)
 		Aim.step(dt, nil, riding)
+		DragonController.setFoe(myKey, nil)
 		return
 	end
 	Aim.step(dt, root, riding)
+	local target = Aim.target()
+	local close = target ~= nil and root ~= nil and (Aim.point() - root.Position).Magnitude < GUARD_RANGE
+	DragonController.setFoe(myKey, if target and (close or os.clock() - foughtAt < 4) then Aim.point() else nil)
 	for _, action in ACTIONS_BUFFERED do
 		tryFire(action)
 	end
@@ -201,6 +213,7 @@ function Combat.step(dt: number, root: BasePart?, riding: boolean, active: boole
 	end
 	if Predict.breathing() then
 		Predict.breathStep(dt, Aim.point(), Aim.target())
+		foughtAt = os.clock()
 	end
 	Predict.step(dt)
 end

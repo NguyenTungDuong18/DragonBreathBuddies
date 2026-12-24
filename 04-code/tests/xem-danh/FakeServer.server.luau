@@ -94,7 +94,7 @@ Players.PlayerAdded:Connect(function(p)
 	player = p
 	local stats = Instance.new("Folder")
 	stats.Name = "leaderstats"
-	for _, name in { "Vàng", "Gold", "Level" } do
+	for _, name in { "Vảy Vàng", "Tim Rồng" } do
 		local value = Instance.new("IntValue")
 		value.Name = name
 		value.Parent = stats
@@ -106,8 +106,8 @@ Players.PlayerAdded:Connect(function(p)
 	p:SetAttribute("Species", "FireCommon")
 	p:SetAttribute("Rarity", "Common")
 	p:SetAttribute("CompanionSpecies", "WindCommon")
-	p:SetAttribute("Hp", 600)
-	p:SetAttribute("HpMax", 600)
+	p:SetAttribute("Hp", 3000)
+	p:SetAttribute("HpMax", 3000)
 	p:SetAttribute("Mana", 100)
 	p:SetAttribute("ManaMax", 100)
 	for _, a in { "Skill1ReadyAt", "Skill2ReadyAt", "FusionReadyAt", "DashReadyAt" } do
@@ -251,7 +251,7 @@ RunService.Heartbeat:Connect(function(dt)
 			task.delay(0.9, function()
 				best.config:SetAttribute("State", "Idle")
 				if root.Parent and (root.Position * Vector3.new(1, 0, 1) - target).Magnitude < 9 + 2 then
-					local hp = math.max(0, p:GetAttribute("Hp") - 120)
+					local hp = math.max(0, p:GetAttribute("Hp") - 40)
 					p:SetAttribute("Hp", hp)
 					R("PlayerHit"):FireClient(p, { amount = 120, from = origin, kind = "Slam", hp = hp })
 					if hp <= 0 then
@@ -259,7 +259,7 @@ RunService.Heartbeat:Connect(function(dt)
 						R("PlayerDown"):FireAllClients({ userId = p.UserId, by = best.config.Name, untilAt = now() + 8 })
 						task.delay(8, function()
 							p:SetAttribute("DownUntil", nil)
-							p:SetAttribute("Hp", 600)
+							p:SetAttribute("Hp", 3000)
 							R("PlayerUp"):FireAllClients({ userId = p.UserId })
 						end)
 					end

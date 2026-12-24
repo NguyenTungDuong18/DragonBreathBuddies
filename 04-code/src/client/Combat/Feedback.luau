@@ -38,7 +38,7 @@ type Floating = {
 local active: { Floating } = {}
 local byMob: { [string]: Floating } = {} -- khóa = id quái + loại đòn, để số cháy không cắt ngang số phun
 local labelPool: { { label: TextLabel, scale: UIScale } } = {}
-local LIFE = 0.8
+local LIFE = 0.7
 local MERGE_WINDOW = 0.35
 local BURN_WINDOW = 0.75
 

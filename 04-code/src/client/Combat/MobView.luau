@@ -69,7 +69,7 @@ local DEFAULT_SIZE: { [string]: { number } } = {
 local FAR_NONE = 180 -- xa hơn: không dựng
 local FAR_SLOW = 90 -- xa hơn: cập nhật thưa
 local CAP = { High = 28, Medium = 20, Light = 12 } :: { [string]: number }
-local POOL_MAX = 4 -- mỗi loại giữ lại tối đa chừng này mô hình rảnh
+local POOL_MAX = 2 -- mỗi loại, mỗi biến thể giữ lại tối đa chừng này mô hình rảnh
 local THRESHOLD = 0.03 -- đủ ngưỡng nhận thưởng khi gây từ 3% máu tối đa
 
 local entries: { [string]: Entry } = {}
@@ -119,8 +119,13 @@ local function loadModules(root: Instance)
 end
 
 ------------------------------------------------------------ dựng và trả mô hình
-local function acquire(kind: string, boss: boolean): any
-	local list = pool[kind]
+-- Biến thể màu của quái thường (0..2), để bầy cùng loại không giống hệt nhau
+local function variantOf(entry: Entry): number
+	return if entry.info.boss or entry.info.kind == "TreTramDot" then 0 else entry.n % 3
+end
+
+local function acquire(kind: string, boss: boolean, variant: number): any
+	local list = pool[kind .. variant]
 	if list and #list > 0 then
 		local mob = table.remove(list) :: any
 		mob.model.Parent = folder
@@ -128,7 +133,7 @@ local function acquire(kind: string, boss: boolean): any
 	end
 	local module = if boss then animators.Boss else animators.Mob
 	if module then
-		local ok, result = pcall(module.new, kind, folder, Net.quality())
+		local ok, result = pcall(module.new, kind, folder, Net.quality(), variant)
 		if ok and result then
 			return result
 		end
@@ -137,11 +142,12 @@ local function acquire(kind: string, boss: boolean): any
 	return MobTemp.new(kind, folder)
 end
 
-local function release(kind: string, mob: any)
-	local list = pool[kind]
+local function release(kind: string, variant: number, mob: any)
+	local slot = kind .. variant
+	local list = pool[slot]
 	if not list then
 		list = {}
-		pool[kind] = list
+		pool[slot] = list
 	end
 	if #list < POOL_MAX then
 		pcall(mob.SetState, mob, "Idle")
@@ -154,7 +160,7 @@ end
 
 local function dropVisual(entry: Entry)
 	if entry.mob then
-		release(entry.info.kind, entry.mob)
+		release(entry.info.kind, variantOf(entry), entry.mob)
 		entry.mob = nil
 		visuals -= 1
 	end
@@ -229,11 +235,11 @@ local function startBuild(entry: Entry)
 	entry.building = true
 	building += 1
 	task.spawn(function()
-		local mob = acquire(entry.info.kind, entry.info.boss)
+		local mob = acquire(entry.info.kind, entry.info.boss, variantOf(entry))
 		building -= 1
 		entry.building = false
 		if entry.removed then
-			release(entry.info.kind, mob)
+			release(entry.info.kind, variantOf(entry), mob)
 			return
 		end
 		entry.mob = mob
@@ -482,8 +488,11 @@ function MobView.step(dt: number, camPos: Vector3)
 				continue
 			end
 			step, entry.sleep = entry.sleep, 0
+		elseif entry.sleep > 0 and now >= entry.stopUntil then
+			step, entry.sleep = math.min(0.1, dt + entry.sleep), 0
 		end
 		if now < entry.stopUntil then
+			entry.sleep += dt -- trả lại sau khi khựng, để đòn đang gồng vẫn trúng đúng giờ
 			continue -- khựng đòn nặng: quái trúng đứng hình một chút
 		end
 		pose(entry, step, renderT)
@@ -492,6 +501,7 @@ function MobView.step(dt: number, camPos: Vector3)
 			mob.SetPose(mob, CFrame.new(info.ground) * CFrame.Angles(0, entry.yaw, 0) * CFrame.Angles(entry.pitch, 0, entry.roll))
 			mob.SetSpeed(mob, entry.speed)
 			mob.Update(mob, step)
+			info.position = (mob.GetAnchor(mob, "Center") :: CFrame).Position
 			showBar(entry, now)
 		end
 	end
