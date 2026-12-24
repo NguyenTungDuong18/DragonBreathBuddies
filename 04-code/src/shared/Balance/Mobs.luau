@@ -79,8 +79,7 @@ return {
 			shape = "Ring",
 			radius = 16,
 			width = 3,
-			speed = 24,
-			gaps = { { angle = 0, width = 40 }, { angle = 180, width = 40 } },
+			gaps = { { angle = 60, width = 45 }, { angle = -60, width = 45 } }, -- khe lệch hai bên: phải bước ngang, đứng yên là trúng
 		},
 		xp = 85,
 		gold = 25,

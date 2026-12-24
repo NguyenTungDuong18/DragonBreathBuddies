@@ -48,7 +48,7 @@ export type Entry = {
 	slot: number?, -- chỉ số hàng sinh ra (rows), để sinh lại đúng chỗ
 	removeAt: number?,
 	burn: { [number]: { dps: number, untilAt: number } },
-	hist: { { t: number, x: number, y: number, z: number } },
+	hist: { { t: number, x: number, z: number } },
 	sent: { x: number, z: number },
 	shown: string, -- State đã ghi lên Instance
 }
@@ -75,17 +75,16 @@ type State = {
 export type MobService = typeof(setmetatable({} :: State, MobService))
 
 local C = Config.Combat
-local RULES: MobBrain.Rules = { MobSeparation = C.MobSeparation, MaxAttackersPerPlayer = C.MaxAttackersPerPlayer }
+local RULES: MobBrain.Rules = { MobSeparation = C.MobSeparation, HighAltitude = C.HighAltitude }
 local HISTORY = 4 -- giữ vài mẫu vị trí để bù trễ
-
 
 local function mobOf(self: MobService, brain: MobBrain.Mob): Entry
 	return self.mobs[brain.id]
 end
 
-local function hits(strike: MobBrain.Strike, now: number, p: MobBrain.Target): boolean
+local function hits(strike: MobBrain.Strike, mobY: number, now: number, p: MobBrain.Target): boolean
 	local a = strike.attack
-	if p.high and a.shape ~= "Circle" then
+	if a.shape ~= "Circle" and p.y - mobY > C.HighAltitude then
 		return false -- người bay cao thì chỉ đòn bắn tới được
 	elseif a.shape == "Cone" then
 		local dx, dz = CombatRules.dirOfYaw(strike.yaw)
@@ -96,15 +95,44 @@ local function hits(strike: MobBrain.Strike, now: number, p: MobBrain.Target): b
 	elseif a.shape == "Circle" then
 		return CombatRules.circleHit(strike.tx, strike.tz, a.radius or 4, p.x, p.z, p.radius)
 	end
-	local outer = math.min(a.radius or 0, (now - strike.started) * (a.speed or 20))
+	local outer = math.min(1, (now - strike.started) / a.windup) * (a.radius or 0)
 	return CombatRules.ringHit(strike.ox, strike.oz, strike.yaw, outer, a.width or 3, a.gaps, p.x, p.z, p.radius)
+end
+
+-- Hỏi bản đồ tốn 0,04 ms (độ cao) tới 0,2 ms (đi được không). Quái chỉ quanh quẩn trong trảng nên nhớ lại theo lưới 2 stud.
+local function remember<T>(ask: (number, number) -> T): (number, number) -> T
+	local known: { [number]: T } = {}
+	return function(cx, cz)
+		local key = (cx + 32768) * 65536 + cz + 32768
+		local value = known[key]
+		if value == nil then
+			value = ask(cx * 2, cz * 2)
+			known[key] = value
+		end
+		return value
+	end
+end
+
+-- Độ cao nội suy giữa bốn góc ô, nên quái đi trên dốc vẫn mượt
+local function smoothGround(groundAt: (number, number) -> number): (number, number) -> number
+	local corner = remember(groundAt)
+	return function(x, z)
+		local cx, cz = math.floor(x / 2), math.floor(z / 2)
+		local fx, fz = x / 2 - cx, z / 2 - cz
+		local low = corner(cx, cz) * (1 - fx) + corner(cx + 1, cz) * fx
+		local high = corner(cx, cz + 1) * (1 - fx) + corner(cx + 1, cz + 1) * fx
+		return low * (1 - fz) + high * fz
+	end
 end
 
 local function newEnv(self: MobService): MobBrain.Env
 	local layout = self.layout
+	local walkable = remember(layout.walkable)
 	return {
-		ground = layout.groundAt,
-		walkable = layout.walkable,
+		ground = smoothGround(layout.groundAt),
+		walkable = function(x, z)
+			return walkable(math.round(x / 2), math.round(z / 2))
+		end,
 		players = {},
 		neighbors = {},
 		requestSlot = function(userId)
@@ -116,7 +144,8 @@ local function newEnv(self: MobService): MobBrain.Env
 			return true
 		end,
 		releaseSlot = function(userId)
-			self.attackers[userId] = math.max(0, (self.attackers[userId] or 1) - 1)
+			local n = (self.attackers[userId] or 1) - 1
+			self.attackers[userId] = if n > 0 then n else nil
 		end,
 		random = function()
 			return self.rng:NextNumber()
@@ -127,7 +156,7 @@ local function newEnv(self: MobService): MobBrain.Env
 			local ox, oz = if circle then strike.tx else mob.x, if circle then strike.tz else mob.z
 			local act: Types.MobAct = {
 				id = mob.id,
-				act = "Attack",
+				act = if circle then "Shoot" else "Attack", -- bắn trả người bay cao thì phóng tại chỗ
 				at = workspace:GetServerTimeNow(),
 				hitAt = hitAt,
 				shape = a.shape :: any,
@@ -143,7 +172,7 @@ local function newEnv(self: MobService): MobBrain.Env
 		resolve = function(mob, strike, now)
 			local entry = mobOf(self, mob)
 			for _, p in self.targets do
-				if not strike.hit[p.userId] and hits(strike, now, p) then
+				if not strike.hit[p.userId] and hits(strike, mob.y, now, p) then
 					strike.hit[p.userId] = true
 					local session = self.players:Get(p.userId)
 					local level = if session and session.main then session.main.level else mob.level
@@ -223,6 +252,9 @@ function MobService.Spawn(self: MobService, kind: string, position: Vector3, lev
 	end
 	local opts: Options = options or {}
 	local n = self.nextN
+	while self.mobs["m" .. n] do -- số quay vòng sau 65535 con
+		n = n % 65535 + 1
+	end
 	self.nextN = n % 65535 + 1
 	local id = "m" .. n
 	local static = def.tier == "boss" or def.tier == "object"
@@ -379,6 +411,9 @@ end
 function MobService.SetAttr(self: MobService, id: string, name: string, value: any)
 	local entry = self.mobs[id]
 	if entry then
+		if name == "State" and not entry.dead then
+			entry.brain.state, entry.shown = value, value -- để lần đẩy sau không ghi đè
+		end
 		entry.inst:SetAttribute(name, value)
 	end
 end
@@ -441,7 +476,7 @@ function MobService.Pull(self: MobService, id: string, cx: number, cz: number, d
 	if length > 1 then
 		local step = math.min(distance, length - 1)
 		local nx, nz = b.x + dx / length * step, b.z + dz / length * step
-		if self.layout.walkable(nx, nz) then
+		if self.env.walkable(nx, nz) then
 			b.x, b.z = nx, nz
 			b.y = self.layout.groundAt(nx, nz) + (b.def.fly or 0)
 		end
@@ -449,13 +484,14 @@ function MobService.Pull(self: MobService, id: string, cx: number, cz: number, d
 end
 
 -- Quái còn sống trong bán kính (tính cả bán kính quái). Mỗi phần tử { entry, distance }.
-function MobService.Nearby(self: MobService, x: number, z: number, radius: number): { { entry: Entry, distance: number } }
+-- Có y thì bỏ con lệch cao quá C.MaxHeight, để người bay thật cao không đánh xuống an toàn được.
+function MobService.Nearby(self: MobService, x: number, z: number, radius: number, y: number?): { { entry: Entry, distance: number } }
 	local list = {}
 	for _, entry in self.mobs do
 		if not entry.dead then
 			local b = entry.brain
 			local d = math.sqrt((b.x - x) ^ 2 + (b.z - z) ^ 2)
-			if d <= radius + b.def.radius then
+			if d <= radius + b.def.radius and (not y or math.abs(b.y - y) <= C.MaxHeight) then
 				table.insert(list, { entry = entry, distance = d })
 			end
 		end
@@ -487,7 +523,6 @@ function MobService.PlayersIn(self: MobService, area: string, areaAt: (number, n
 	return list
 end
 
-
 -- Bảng sinh quái theo BambooLayout.Spawns: mỗi con một hàng, chết thì sinh lại đúng hàng đó
 function MobService.SpawnAll(self: MobService)
 	for _, row in self.layout.Spawns do
@@ -498,7 +533,7 @@ function MobService.SpawnAll(self: MobService)
 	end
 end
 
-function MobService.SpawnRow(self: MobService, index: number)
+function MobService.SpawnRow(self: MobService, index: number): boolean
 	local row = self.rows[index]
 	local def = Config.Mobs[row.kind]
 	local x, z = row.x, row.z
@@ -517,9 +552,10 @@ function MobService.SpawnRow(self: MobService, index: number)
 	if entry then
 		entry.slot = index
 	end
+	return entry ~= nil
 end
 
-local function sendMoves(self: MobService, moved: { Entry })
+local function sendMoves(self: MobService, moved: { MobCodec.Entry })
 	if #moved == 0 then
 		return
 	end
@@ -528,10 +564,10 @@ local function sendMoves(self: MobService, moved: { Entry })
 		local position = self.players:GetPosition(userId)
 		if position then
 			local list: { MobCodec.Entry } = {}
-			for _, entry in moved do
-				local b = entry.brain
-				if (b.x - position.X) ^ 2 + (b.z - position.Z) ^ 2 <= C.MobMoveRange ^ 2 then
-					table.insert(list, { n = entry.n, x = b.x, y = b.y, z = b.z, yaw = b.yaw })
+			for _, b in moved do
+				local dx, dz = b.x - position.X, b.z - position.Z
+				if dx * dx + dz * dz <= C.MobMoveRange * C.MobMoveRange then
+					table.insert(list, b)
 				end
 			end
 			if #list > 0 then
@@ -564,40 +600,46 @@ function MobService.Step(self: MobService, now: number)
 	for userId in self.players.sessions do
 		local p = self.players:GetPosition(userId)
 		if p and not self.combat:IsDown(userId, now) then
-			local ground = self.layout.groundAt(p.X, p.Z)
-			table.insert(targets, { userId = userId, x = p.X, y = p.Y, z = p.Z, radius = 2, high = p.Y - ground > C.HighAltitude })
+			table.insert(targets, { userId = userId, x = p.X, y = p.Y, z = p.Z, radius = 2 })
 		end
 	end
 	local env = self.env
-	env.players = targets
-	local alive = {}
+	local alive: { MobBrain.Mob } = {}
 	for _, entry in self.mobs do
 		if not entry.dead then
-			table.insert(alive, { id = entry.id, x = entry.brain.x, z = entry.brain.z, r = entry.brain.def.radius })
+			table.insert(alive, entry.brain)
 		end
 	end
 	env.neighbors = alive
 
 	local range2 = C.MobActiveRange ^ 2
-	local moved: { Entry } = {}
-	for id, entry in self.mobs do
-		local b = entry.brain
+	local moved: { MobCodec.Entry } = {}
+	for _, entry in self:List() do -- bản chép: hạ quái giữa vòng có thể làm Story sinh thêm con mới
+		local id, b = entry.id, entry.brain
 		if entry.dead then
 			if entry.removeAt and now >= entry.removeAt then
 				self:Remove(id)
 			end
 			continue
 		end
-		local active = false
+		local near: { MobBrain.Target } = {} -- não chỉ cần xét người ở gần
 		for _, p in targets do
-			if (p.x - b.x) ^ 2 + (p.z - b.z) ^ 2 <= range2 then
-				active = true
-				break
+			local dx, dz = p.x - b.x, p.z - b.z
+			if dx * dx + dz * dz <= range2 then
+				table.insert(near, p)
 			end
 		end
-		if active or entry.static then
+		env.players = near
+		if near[1] or entry.static then
 			if not entry.static then
+				local hp = b.hp
 				MobBrain.step(b, dt, now, env, RULES)
+				if b.hp > hp then -- vừa về chỗ vừa hồi máu: phần đã gây bị trừ tương ứng
+					CombatRules.heal(entry.contrib, b.hp - hp)
+					entry.dirty = true
+				end
+			elseif b.state == "Spawn" and now >= b.stateUntil then
+				b.state = "Idle"
 			end
 			for userId, burn in entry.burn do
 				if now >= burn.untilAt then
@@ -607,13 +649,12 @@ function MobService.Step(self: MobService, now: number)
 				end
 			end
 			local hist = entry.hist
-			table.insert(hist, { t = now, x = b.x, y = b.y, z = b.z })
-			if #hist > HISTORY then
-				table.remove(hist, 1)
-			end
+			local sample = if #hist >= HISTORY then table.remove(hist, 1) :: any else {} -- dùng lại mẫu cũ, khỏi cấp phát mỗi nhịp
+			sample.t, sample.x, sample.z = now, b.x, b.z
+			table.insert(hist, sample)
 			if (b.x - entry.sent.x) ^ 2 + (b.z - entry.sent.z) ^ 2 > 0.0025 then
 				entry.sent.x, entry.sent.z = b.x, b.z
-				table.insert(moved, entry)
+				table.insert(moved, { n = entry.n, x = b.x, y = b.y, z = b.z, yaw = b.yaw })
 			end
 		end
 		if entry.dirty or entry.shown ~= b.state then
@@ -624,9 +665,8 @@ function MobService.Step(self: MobService, now: number)
 
 	for i = #self.respawns, 1, -1 do
 		local respawn = self.respawns[i]
-		if now >= respawn.at then
+		if now >= respawn.at and self:SpawnRow(respawn.row) then
 			table.remove(self.respawns, i)
-			self:SpawnRow(respawn.row)
 		end
 	end
 	if now - self.feedAt >= 0.1 then

@@ -1,6 +1,6 @@
 --!strict
 -- CombatService: máu, mana, ngất, lướt, miễn thương, trói của người chơi. Trạng thái nằm ở Rules/Fighter; file này đẩy ra attribute và remote.
--- Hàm cho đội khác gọi: DamagePlayer, Heal, Stun, SetImmune, Dash, IsDown, OnDown, OnUp.
+-- Hàm cho đội khác gọi: DamagePlayer, Heal, Stun, Unstun, SetImmune, IsDown, Revive, SetOverride, OnDown, OnUp.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerScriptService = game:GetService("ServerScriptService")
 
@@ -19,7 +19,8 @@ export type Deps = {
 	areaAt: (number, number) -> string?,
 	gates: { [string]: Gate }, -- cổng từng vùng; thiếu thì dùng fallback
 	fallback: CFrame, -- chỗ tỉnh lại khi không rõ vùng
-	relax: (number, number) -> (), -- (userId, giây): MotionService nới giới hạn tốc độ
+	place: (number, CFrame) -> (), -- MotionService:Place
+	allow: (number, number, number) -> (), -- MotionService:Allow (userId, stud, now)
 	refresh: (number) -> (), -- GrowthService:Refresh: tính lại sức khi đổi cấp ép
 }
 type State = {
@@ -105,6 +106,7 @@ function CombatService.PublishTimers(self: CombatService, userId: number)
 	local session, f = self.players:Get(userId), self.fighters[userId]
 	if session and f then
 		local player = session.player
+		player:SetAttribute("Mana", math.floor(f.mana))
 		player:SetAttribute("Skill1ReadyAt", f.readyAt.skill1)
 		player:SetAttribute("Skill2ReadyAt", f.readyAt.skill2)
 		player:SetAttribute("FusionReadyAt", f.readyAt.fusion)
@@ -217,6 +219,15 @@ function CombatService.Stun(self: CombatService, userId: number, seconds: number
 	end
 end
 
+-- Phá Rễ Trói thì được thả ngay
+function CombatService.Unstun(self: CombatService, userId: number)
+	local f = self.fighters[userId]
+	if f then
+		f.stunUntil = 0
+		self:PublishTimers(userId)
+	end
+end
+
 function CombatService.SetImmune(self: CombatService, userId: number, seconds: number, now: number)
 	local f = self.fighters[userId]
 	if f then
@@ -233,9 +244,14 @@ function CombatService.Dash(self: CombatService, userId: number, direction: Vect
 	elseif not Fighter.dash(f, now, RULES) then
 		return false
 	end
-	self.deps.relax(userId, Config.Combat.Dash.seconds + 0.5)
+	self.deps.allow(userId, Config.Combat.Dash.distance, now)
 	self:PublishTimers(userId)
 	return true
+end
+
+-- BambooLayout.Gates: yaw là góc của hướng (sin, cos), ngược dấu với Roblox nên cộng nửa vòng
+function CombatService.gatePose(gate: Gate): CFrame
+	return CFrame.new(gate.x, gate.y + 4, gate.z) * CFrame.Angles(0, gate.yaw + math.pi, 0)
 end
 
 -- Tỉnh lại ở cổng của vùng đã ngất
@@ -248,15 +264,7 @@ function CombatService.Revive(self: CombatService, userId: number, now: number)
 	local area = self.areaAt[userId]
 	local gate = if area then self.deps.gates[area] else nil
 	local spot = self.reviveAt[userId]
-	if spot then
-		self.players:PlaceAt(userId, CFrame.new(spot))
-		self.deps.relax(userId, 1)
-	elseif gate then
-		self.players:PlaceAt(userId, CFrame.new(gate.x, gate.y + 4, gate.z) * CFrame.Angles(0, gate.yaw, 0))
-		self.deps.relax(userId, 1)
-	else
-		self.players:PlaceAt(userId, self.deps.fallback)
-	end
+	self.deps.place(userId, if spot then CFrame.new(spot) elseif gate then CombatService.gatePose(gate) else self.deps.fallback)
 	local up = { userId = userId }
 	Remotes.get("PlayerUp"):FireAllClients(up)
 	self:PublishTimers(userId)

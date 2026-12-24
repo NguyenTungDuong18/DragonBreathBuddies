@@ -17,8 +17,25 @@ local SkillService = {}
 SkillService.__index = SkillService
 
 type Skill = Config.Skill
-type Pending = { at: number, run: () -> () }
-type Zone = { x: number, z: number, radius: number, untilAt: number, nextAt: number, userId: number, skill: Skill, level: number, power: number, element: string, kind: string }
+type Pending = { at: number, run: (now: number) -> () }
+-- Một lần tung chiêu: gốc, hướng (đơn vị, mặt phẳng XZ), quãng tới điểm ngắm (đã cắt theo tầm), sức lúc bấm
+type Cast = {
+	userId: number,
+	skill: Skill,
+	x: number,
+	y: number,
+	z: number,
+	dx: number,
+	dz: number,
+	reach: number,
+	lag: number,
+	now: number,
+	start: number, -- lúc đạn rời miệng
+	power: number,
+	level: number,
+	element: string,
+}
+type Zone = { cast: Cast, x: number, z: number, untilAt: number, nextAt: number }
 type State = {
 	players: PlayerService.PlayerService,
 	combat: CombatService.CombatService,
@@ -26,13 +43,15 @@ type State = {
 	pending: { Pending },
 	zones: { Zone },
 	listeners: { (number, number, { string }, number) -> () },
-	teleport: (number, CFrame) -> (), -- đặt nhân vật và quên quãng đường cũ (StormStep)
+	place: (number, CFrame) -> (), -- MotionService:Place (Sấm Bước, Bão Cuốn)
 	rng: Random,
+	lastStep: number,
 }
 export type SkillService = typeof(setmetatable({} :: State, SkillService))
 
 local C = Config.Combat
 local ORIGIN_LIFT = Vector3.new(0, 2, 0)
+local DASH_IN = 0.25 -- Bão Cuốn: lướt vào tâm rồi bão mới nổi, khớp hiệu ứng của CHIEU
 local SLOT = { "skill1", "skill2" }
 
 -- Chiêu của hệ ở ô 1 hoặc 2
@@ -42,8 +61,8 @@ for id, skill in Config.Skills do
 	byElement[skill.element][skill.slot] = id
 end
 
-function SkillService.new(players: PlayerService.PlayerService, combat: CombatService.CombatService, mobs: MobService.MobService, teleport: (number, CFrame) -> ()): SkillService
-	local state: State = { players = players, combat = combat, mobs = mobs, pending = {}, zones = {}, listeners = {}, teleport = teleport, rng = Random.new() }
+function SkillService.new(players: PlayerService.PlayerService, combat: CombatService.CombatService, mobs: MobService.MobService, place: (number, CFrame) -> ()): SkillService
+	local state: State = { players = players, combat = combat, mobs = mobs, pending = {}, zones = {}, listeners = {}, place = place, rng = Random.new(), lastStep = 0 }
 	return setmetatable(state, SkillService)
 end
 
@@ -52,7 +71,7 @@ function SkillService.OnCast(self: SkillService, listener: (number, number, { st
 	table.insert(self.listeners, listener)
 end
 
-local function later(self: SkillService, at: number, run: () -> ())
+local function later(self: SkillService, at: number, run: (now: number) -> ())
 	table.insert(self.pending, { at = at, run = run })
 end
 
@@ -61,23 +80,33 @@ local function levelOf(session: PlayerService.Session): number
 	return if dragon then math.min(dragon.level, session.levelCap or dragon.level) else 1
 end
 
--- Một lần trúng: hệ số x sức, chênh cấp, khắc hệ
-local function strike(self: SkillService, userId: number, entry: MobService.Entry, power: number, element: string, level: number, coef: number): number
-	local amount = CombatRules.damage(power, coef, level, entry.level, element, entry.element, C)
-	return self.mobs:Damage(entry.id, amount, userId, "Skill")
+-- Một lần trúng: hệ số x sức, chênh cấp, khắc hệ, rồi làm chậm, đóng băng, đốt
+local function strike(self: SkillService, c: Cast, entry: MobService.Entry, now: number)
+	local skill, id = c.skill, entry.id
+	self.mobs:Damage(id, CombatRules.damage(c.power, skill.coef, c.level, entry.level, c.element, entry.element, C), c.userId, "Skill")
+	if skill.slowPct then
+		self.mobs:Slow(id, skill.slowPct / 100, skill.slowTime or 2, now)
+	end
+	if skill.freezeTime then
+		self.mobs:Freeze(id, skill.freezeTime, now)
+	end
+	if skill.burnCoef then
+		self.mobs:Burn(id, c.userId, skill.burnCoef * c.power, skill.burnTime or 3, now)
+	end
 end
 
--- Mục tiêu còn sống trong vạch, gần trước, tối đa n. Vị trí quái lùi theo độ trễ mạng (tối đa 0,2 giây).
-local function inLine(self: SkillService, ox: number, oz: number, dx: number, dz: number, length: number, width: number, lag: number, now: number, limit: number): { { entry: MobService.Entry, along: number } }
-	local list: { { entry: MobService.Entry, along: number } } = {}
-	for _, hit in self.mobs:Nearby(ox, oz, length + 10) do
-		local entry = hit.entry
-		local x, z = self.mobs:PositionAt(entry, lag, now)
-		if CombatRules.lineHit(ox, oz, dx, dz, length, width, x, z, entry.brain.def.radius) then
-			table.insert(list, { entry = entry, along = (x - ox) * dx + (z - oz) * dz })
+type Hit = { entry: MobService.Entry, along: number }
+-- Quái còn sống trong vạch, gần trước, tối đa limit. Vị trí quái lùi theo độ trễ mạng (tối đa 0,2 giây).
+local function inLine(self: SkillService, c: Cast, length: number, width: number, limit: number): { Hit }
+	local list: { Hit } = {}
+	for _, near in self.mobs:Nearby(c.x, c.z, length + 10, c.y) do
+		local entry = near.entry
+		local x, z = self.mobs:PositionAt(entry, c.lag, c.now)
+		if CombatRules.lineHit(c.x, c.z, c.dx, c.dz, length, width, x, z, entry.brain.def.radius) then
+			table.insert(list, { entry = entry, along = math.max(0, (x - c.x) * c.dx + (z - c.z) * c.dz) })
 		end
 	end
-	table.sort(list, function(a: { entry: MobService.Entry, along: number }, b: { entry: MobService.Entry, along: number })
+	table.sort(list, function(a: Hit, b: Hit)
 		return a.along < b.along
 	end)
 	while #list > limit do
@@ -86,171 +115,128 @@ local function inLine(self: SkillService, ox: number, oz: number, dx: number, dz
 	return list
 end
 
-local function inCircle(self: SkillService, cx: number, cz: number, radius: number, limit: number): { MobService.Entry }
-	local list: { MobService.Entry } = {}
-	for _, hit in self.mobs:Nearby(cx, cz, radius) do
-		table.insert(list, hit.entry)
-	end
-	while #list > limit do
-		table.remove(list)
-	end
-	return list
-end
-
--- Lửa đốt, Băng làm chậm... sau khi trúng
-local function applyEffects(self: SkillService, userId: number, entry: MobService.Entry, skill: Skill, power: number, now: number)
-	if skill.slowPct then
-		self.mobs:Slow(entry.id, skill.slowPct / 100, skill.slowTime or 2, now)
-	end
-	if skill.freezeTime then
-		self.mobs:Freeze(entry.id, skill.freezeTime, now)
-	end
-end
-
--- Vùng lửa, bão hút: gây sát thương theo nhịp trong vùng
-local function addZone(self: SkillService, zone: Zone)
-	table.insert(self.zones, zone)
-end
-
-local function explode(self: SkillService, userId: number, skill: Skill, x: number, z: number, power: number, level: number, element: string, now: number)
-	for _, entry in inCircle(self, x, z, skill.radius or 8, skill.maxTargets) do
-		strike(self, userId, entry, power, element, level, skill.coef)
-		applyEffects(self, userId, entry, skill, power, now)
-		if skill.burnCoef then
-			self.mobs:Burn(entry.id, userId, skill.burnCoef * power, skill.burnTime or 3, now)
-		end
-	end
-end
-
-
--- Ball: bay thẳng, nổ ở quái đầu tiên chạm hoặc cuối tầm
-local function castBall(self: SkillService, userId: number, skill: Skill, ox: number, oz: number, dx: number, dz: number, lag: number, now: number): { string }
-	local session = self.players:Get(userId) :: PlayerService.Session
-	local power, level, element = session.skillPower, levelOf(session), session.element :: string
-	local first = inLine(self, ox, oz, dx, dz, skill.range, 3, lag, now, 1)[1]
-	local distance = if first then first.along else skill.range
-	local ex, ez = ox + dx * distance, oz + dz * distance
-	later(self, now + distance / (skill.speed or 90), function()
-		local t = workspace:GetServerTimeNow()
-		explode(self, userId, skill, ex, ez, power, level, element, t)
+type Near = { entry: MobService.Entry, distance: number }
+-- Trúng mọi con trong vòng tròn, gần tâm trước, tối đa maxTargets
+local function blast(self: SkillService, c: Cast, x: number, z: number, now: number)
+	local list = self.mobs:Nearby(x, z, c.skill.radius or 8, c.y)
+	table.sort(list, function(a: Near, b: Near)
+		return a.distance < b.distance
 	end)
-	return if first then { first.entry.id } else {}
+	for i = 1, math.min(#list, c.skill.maxTargets) do
+		strike(self, c, list[i].entry, now)
+	end
 end
 
--- Beam: xuyên mọi quái trên vạch, trúng lần lượt theo khoảng cách
-local function castBeam(self: SkillService, userId: number, skill: Skill, ox: number, oz: number, dx: number, dz: number, lag: number, now: number): { string }
-	local session = self.players:Get(userId) :: PlayerService.Session
-	local power, level, element = session.skillPower, levelOf(session), session.element :: string
-	local ids = {}
-	for pass = 0, (skill.count or 1) - 1 do
-		for _, hit in inLine(self, ox, oz, dx, dz, skill.range, skill.width or 4, lag, now, skill.maxTargets) do
-			local entry = hit.entry
-			if pass == 0 then
-				table.insert(ids, entry.id)
-			end
-			later(self, now + hit.along / (skill.speed or 100) + pass * (skill.gap or 0), function()
-				strike(self, userId, entry, power, element, level, skill.coef)
-				applyEffects(self, userId, entry, skill, power, workspace:GetServerTimeNow())
+-- Đưa người chơi tới (x, z), đứng trên mặt đất ở đó. Đang bay thì giữ độ cao.
+local function jump(self: SkillService, c: Cast, x: number, z: number)
+	local session = self.players:Get(c.userId)
+	local character = session and session.player.Character
+	local position = self.players:GetPosition(c.userId)
+	if not session or not character or not position then
+		return
+	end
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	params.FilterDescendantsInstances = { character }
+	local hit = workspace:Raycast(Vector3.new(x, position.Y + 12, z), Vector3.new(0, -40, 0), params)
+	local y = if hit then hit.Position.Y + 3 else position.Y
+	if session.mounted then
+		y = math.max(y, position.Y)
+	end
+	self.place(c.userId, CFrame.new(x, y, z) * character:GetPivot().Rotation)
+end
+
+-- Mỗi kiểu chiêu trả về id các mục tiêu (để client dựng hình) và điểm nổ thật nếu khác điểm ngắm
+type Caster = (SkillService, Cast) -> ({ string }, Vector3?)
+local CASTERS: { [string]: Caster } = {}
+
+-- Ball: bay tới điểm ngắm, nổ ở quái đầu tiên chạm phải
+function CASTERS.Ball(self: SkillService, c: Cast): ({ string }, Vector3?)
+	local first = inLine(self, c, c.reach, 3, 1)[1]
+	local distance = if first then first.along else c.reach
+	local x, z = c.x + c.dx * distance, c.z + c.dz * distance
+	later(self, c.start + distance / (c.skill.speed or 90), function(now)
+		blast(self, c, x, z, now)
+	end)
+	if first then
+		return { first.entry.id }, Vector3.new(x, first.entry.brain.y + 1, z)
+	end
+	return {}, nil
+end
+
+-- Beam: xuyên mọi quái trên vạch, trúng lần lượt theo khoảng cách; Lưỡi Gió có 3 nhát
+function CASTERS.Beam(self: SkillService, c: Cast): ({ string }, Vector3?)
+	local skill, ids = c.skill, {}
+	for _, hit in inLine(self, c, skill.range, skill.width or 4, skill.maxTargets) do
+		table.insert(ids, hit.entry.id)
+		for pass = 0, (skill.count or 1) - 1 do
+			later(self, c.start + hit.along / (skill.speed or 100) + pass * (skill.gap or 0), function(now)
+				strike(self, c, hit.entry, now)
 			end)
 		end
 	end
-	return ids
+	return ids, nil
 end
 
--- Vortex: bão ở điểm ngắm, hút và gây sát thương mỗi nhịp
-local function castVortex(self: SkillService, userId: number, skill: Skill, ox: number, oz: number, dx: number, dz: number, _: number, now: number): { string }
-	local session = self.players:Get(userId) :: PlayerService.Session
-	local reach = math.min(skill.range, 25)
-	local seconds = skill.duration or 2
-	addZone(self, {
-		x = ox + dx * reach, z = oz + dz * reach, radius = skill.radius or 14, untilAt = now + seconds,
-		nextAt = now, userId = userId, skill = skill, level = levelOf(session), power = session.skillPower,
-		element = session.element :: string, kind = "Vortex",
-	})
-	return {}
-end
-
--- Burst: nở quanh mình sau một nhịp trễ, đóng băng
-local function castBurst(self: SkillService, userId: number, skill: Skill, ox: number, oz: number, _: number, _: number, _: number, now: number): { string }
-	local session = self.players:Get(userId) :: PlayerService.Session
-	local power, level, element = session.skillPower, levelOf(session), session.element :: string
-	later(self, now + (skill.delay or 0.3), function()
-		local center = self.players:GetPosition(userId)
-		local t = workspace:GetServerTimeNow()
-		local cx, cz = if center then center.X else ox, if center then center.Z else oz
-		for _, entry in inCircle(self, cx, cz, skill.radius or 16, skill.maxTargets) do
-			strike(self, userId, entry, power, element, level, skill.coef)
-			applyEffects(self, userId, entry, skill, power, t)
-		end
+-- Vortex: người lướt vào điểm ngắm, bão ở đó hút và gây sát thương theo nhịp
+function CASTERS.Vortex(self: SkillService, c: Cast): ({ string }, Vector3?)
+	local x, z = c.x + c.dx * c.reach, c.z + c.dz * c.reach
+	local start = c.now + DASH_IN
+	table.insert(self.zones, { cast = c, x = x, z = z, untilAt = start + (c.skill.duration or 2), nextAt = start })
+	later(self, start, function()
+		jump(self, c, x, z)
 	end)
-	return {}
+	return {}, nil
+end
+
+-- Burst: nở quanh mình sau một nhịp trễ
+function CASTERS.Burst(self: SkillService, c: Cast): ({ string }, Vector3?)
+	later(self, c.now + (c.skill.delay or 0.3), function(now)
+		local center = self.players:GetPosition(c.userId)
+		blast(self, c, if center then center.X else c.x, if center then center.Z else c.z, now)
+	end)
+	return {}, nil
 end
 
 -- Chain: nhảy giữa các quái gần nhau, mỗi bước một nhịp ngắn
-local function castChain(self: SkillService, userId: number, skill: Skill, ox: number, oz: number, dx: number, dz: number, lag: number, now: number): { string }
-	local session = self.players:Get(userId) :: PlayerService.Session
-	local power, level, element = session.skillPower, levelOf(session), session.element :: string
-	local first = inLine(self, ox, oz, dx, dz, skill.range, 6, lag, now, 1)[1]
+function CASTERS.Chain(self: SkillService, c: Cast): ({ string }, Vector3?)
+	local skill = c.skill
 	local ids: { string } = {}
-	if not first then
-		return ids
-	end
-	local used: { [string]: boolean } = {}
-	local current = first.entry
-	for hop = 0, (skill.hops or 4) - 1 do
-		used[current.id] = true
-		table.insert(ids, current.id)
+	local first = inLine(self, c, skill.range, 6, 1)[1]
+	local current: MobService.Entry? = if first then first.entry else nil
+	while current and #ids < (skill.hops or 4) do
 		local target = current
-		later(self, now + hop * (skill.step or 0.08), function()
-			strike(self, userId, target, power, element, level, skill.coef)
+		later(self, c.start + #ids * (skill.step or 0.08), function(now)
+			strike(self, c, target, now)
 		end)
-		local nextEntry, best = nil :: MobService.Entry?, math.huge
-		for _, near in self.mobs:Nearby(current.brain.x, current.brain.z, skill.jump or 18) do
-			if not used[near.entry.id] and near.distance < best then
-				nextEntry, best = near.entry, near.distance
+		table.insert(ids, target.id)
+		local best = math.huge
+		current = nil
+		for _, near in self.mobs:Nearby(target.brain.x, target.brain.z, skill.jump or 18, c.y) do
+			if not table.find(ids, near.entry.id) and near.distance < best then
+				current, best = near.entry, near.distance
 			end
 		end
-		if not nextEntry then
-			break
-		end
-		current = nextEntry
 	end
-	return ids
+	return ids, nil
 end
 
--- Step: dịch chuyển tới điểm ngắm (tối đa tầm), nổ hai đầu
-local function castStep(self: SkillService, userId: number, skill: Skill, ox: number, oz: number, dx: number, dz: number, _: number, now: number): { string }
-	local session = self.players:Get(userId) :: PlayerService.Session
-	local power, level, element = session.skillPower, levelOf(session), session.element :: string
-	local from = self.players:GetPosition(userId)
-	if not from then
-		return {}
-	end
-	local tx, tz = ox + dx * skill.range, oz + dz * skill.range
-	local params = RaycastParams.new()
-	params.FilterType = Enum.RaycastFilterType.Exclude
-	params.FilterDescendantsInstances = if session.player.Character then { session.player.Character } else {}
-	local hit = workspace:Raycast(Vector3.new(tx, from.Y + 60, tz), Vector3.new(0, -200, 0), params)
-	local ty = if hit then hit.Position.Y + 3 else from.Y
-	explode(self, userId, skill, ox, oz, power, level, element, now)
-	later(self, now + (skill.delay or 0.1), function()
-		local character = session.player.Character
-		if character then
-			self.teleport(userId, CFrame.new(tx, ty, tz) * character:GetPivot().Rotation)
-		end
-		explode(self, userId, skill, tx, tz, power, level, element, workspace:GetServerTimeNow())
+-- Step: dịch chuyển tới điểm ngắm, nổ hai đầu
+function CASTERS.Step(self: SkillService, c: Cast): ({ string }, Vector3?)
+	local x, z = c.x + c.dx * c.reach, c.z + c.dz * c.reach
+	blast(self, c, c.x, c.z, c.now)
+	later(self, c.now + (c.skill.delay or 0.1), function(now)
+		jump(self, c, x, z)
+		blast(self, c, x, z, now)
 	end)
-	return {}
+	return {}, nil
 end
 
-local CASTERS: { [string]: (SkillService, number, Skill, number, number, number, number, number, number) -> { string } } = {
-	Ball = castBall, Beam = castBeam, Vortex = castVortex, Burst = castBurst, Chain = castChain, Step = castStep,
-}
-
--- Tung chiêu ở ô slot (1 hoặc 2). Trả về lý do từ chối hoặc nil nếu thành công. Từ chối vì dữ liệu hỏng thì không trừ gì.
+-- Tung chiêu ở ô slot (1 hoặc 2). Trả về lý do từ chối hoặc nil nếu thành công. Bị từ chối thì không trừ gì.
 function SkillService.Cast(self: SkillService, userId: number, slot: any, aim: any, targetId: any, now: number): string?
 	local session, f = self.players:Get(userId), self.combat:Get(userId)
-	if not session or not f or not session.main or not session.element then
+	local position = self.players:GetPosition(userId)
+	if not session or not f or not position or not session.main or not session.element then
 		return "Invalid"
 	elseif slot ~= 1 and slot ~= 2 or typeof(aim) ~= "Vector3" or (targetId ~= nil and type(targetId) ~= "string") then
 		return "Invalid"
@@ -264,29 +250,43 @@ function SkillService.Cast(self: SkillService, userId: number, slot: any, aim: a
 	if reason then
 		return reason
 	end
-	local position = self.players:GetPosition(userId)
-	if not position then
-		return "Invalid"
-	end
 	local origin = position + ORIGIN_LIFT
 	local ux, uy, uz = CombatRules.aimDirection(origin.X, origin.Y, origin.Z, aim.X, aim.Y, aim.Z, C.MaxAimDistance)
-	if not ux or not uz then
+	if not ux or not uy or not uz then
 		return "Invalid"
 	end
-	local flat = math.sqrt(ux * ux + uz * uz)
-	if flat < 0.05 then
-		return "Invalid"
+	local dx, dz = ux, uz
+	local flat = math.sqrt(dx * dx + dz * dz)
+	if flat < 0.05 then -- ngắm thẳng đứng: lấy hướng nhân vật
+		local character = session.player.Character :: Model
+		local look = character:GetPivot().LookVector
+		dx, dz = look.X, look.Z
+		flat = math.max(0.05, math.sqrt(dx * dx + dz * dz))
 	end
+	local distance = (aim - origin).Magnitude
 	Fighter.spend(f, SLOT[slot] :: Fighter.Slot, skill.mana, skill.cooldown, now)
-	local dx, dz = ux / flat, uz / flat
-	local lag = math.min(session.player:GetNetworkPing(), C.LagCompensation)
-	local targets = CASTERS[skill.kind](self, userId, skill, position.X, position.Z, dx, dz, lag, now)
+	local targets, impact = CASTERS[skill.kind](self, {
+		userId = userId,
+		skill = skill,
+		x = position.X,
+		y = position.Y,
+		z = position.Z,
+		dx = dx / flat,
+		dz = dz / flat,
+		reach = math.min(distance * math.min(flat, 1), skill.range),
+		lag = math.min(session.player:GetNetworkPing(), C.LagCompensation),
+		now = now,
+		start = now + (skill.windup or 0),
+		power = session.skillPower,
+		level = levelOf(session),
+		element = session.element,
+	})
 	self.combat:PublishTimers(userId)
 	local fired: Types.SkillFired = {
 		key = "p" .. userId,
 		skill = id,
 		origin = origin,
-		aim = origin + Vector3.new(ux, uy :: number, uz) * math.min(skill.range, 60),
+		aim = impact or origin + Vector3.new(ux, uy, uz) * math.max(1, math.min(distance, skill.range)),
 		targets = targets,
 		at = now,
 		seed = self.rng:NextInteger(1, 1e6),
@@ -303,23 +303,23 @@ function SkillService.Step(self: SkillService, now: number)
 		local item = self.pending[i]
 		if now >= item.at then
 			table.remove(self.pending, i)
-			item.run()
+			item.run(now)
 		end
 	end
+	local dt = math.clamp(now - self.lastStep, 0, 0.2)
+	self.lastStep = now
 	for i = #self.zones, 1, -1 do
 		local zone = self.zones[i]
+		local c = zone.cast
 		if now >= zone.untilAt then
 			table.remove(self.zones, i)
-		elseif now >= zone.nextAt then
-			local skill = zone.skill
-			zone.nextAt = now + (skill.duration or 2) / (skill.ticks or 1)
-			for _, entry in inCircle(self, zone.x, zone.z, zone.radius, skill.maxTargets) do
-				strike(self, zone.userId, entry, zone.power, zone.element, zone.level, skill.coef)
+		elseif now >= c.now + DASH_IN then
+			for _, near in self.mobs:Nearby(zone.x, zone.z, c.skill.radius or 14, c.y) do
+				self.mobs:Pull(near.entry.id, zone.x, zone.z, (c.skill.pull or 18) * dt)
 			end
-		end
-		if zone.kind == "Vortex" and now < zone.untilAt then
-			for _, entry in inCircle(self, zone.x, zone.z, zone.radius, zone.skill.maxTargets) do
-				self.mobs:Pull(entry.id, zone.x, zone.z, (zone.skill.pull or 18) * 0.1)
+			if now >= zone.nextAt then
+				zone.nextAt += (c.skill.duration or 2) / (c.skill.ticks or 1)
+				blast(self, c, zone.x, zone.z, now)
 			end
 		end
 	end
@@ -327,7 +327,7 @@ end
 
 function SkillService.RemovePlayer(self: SkillService, userId: number)
 	for i = #self.zones, 1, -1 do
-		if self.zones[i].userId == userId then
+		if self.zones[i].cast.userId == userId then
 			table.remove(self.zones, i)
 		end
 	end

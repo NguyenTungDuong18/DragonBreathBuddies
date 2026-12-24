@@ -2,6 +2,7 @@
 -- MountService: trạng thái đang cưỡi do server giữ. Client chỉ xin, attribute Mounted là câu trả lời.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerScriptService = game:GetService("ServerScriptService")
+local Workspace = game:GetService("Workspace")
 
 local GrowthRules = require(ReplicatedStorage.DBB.GrowthRules)
 local Remotes = require(ReplicatedStorage.DBB.Remotes)
@@ -32,7 +33,7 @@ function MountService.Request(self: MountService, userId: number, want: boolean)
 	elseif not want then
 		set(session, false)
 	elseif session.element and self.players:GetPosition(userId) then
-		if GrowthRules.canRide(session.stage) then
+		if GrowthRules.canRide(session.stage) or Workspace:GetServerTimeNow() < (session.borrowUntil or 0) then
 			set(session, true)
 		else
 			Remotes.get("Notice"):FireClient(session.player, "NeedYouth")
