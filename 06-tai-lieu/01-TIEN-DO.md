@@ -1,15 +1,15 @@
 # Tiến độ
 
-Cập nhật: 25/12/2026. **Mốc 5 đã ghép xong, CHỜ DƯƠNG DUYỆT.** Bản chơi: `01-game/Moc5-DragonBreathBuddies.rbxlx`.
+Cập nhật: 25/12/2026. **Mốc 5 Dương đã chơi thử và báo ổn (25/12). Đang làm Mốc 6 và 7 cùng lúc**, hợp đồng chung ở `08-HOP-DONG-MOC-6-7.md`. Bản chơi: `01-game/Moc5-DragonBreathBuddies.rbxlx`.
 Cơ chế game: `06-CO-CHE-GAME-V2.md` (đã khóa). File đó thắng `02-CATALOG-THIET-KE.md` ở mọi chỗ khác nhau.
 
 ## Bản đồ các mốc
 
 ```text
 [x] Mốc 1-4  Nền game, 12 rồng, trứng, bản đồ, âm thanh
-[?] Mốc 5    Nâng cấp hình, tiếng, bản đồ ............ <- CHỜ DUYỆT
-[ ] Mốc 6    Lõi chiến đấu, Rừng tre 3 khu ........... <- VIỆC KẾ TIẾP
-[ ] Mốc 7    Mộc Tinh, tiến hóa, Hợp Hơi, người thật chơi thử
+[x] Mốc 5    Nâng cấp hình, tiếng, bản đồ
+[~] Mốc 6    Lõi chiến đấu, Rừng tre 3 khu ........... <- ĐANG LÀM
+[~] Mốc 7    Mộc Tinh, tiến hóa, Hợp Hơi ............. <- ĐANG LÀM (người thật chơi thử sau)
 [ ] Mốc 8    Quay trứng, chuồng, trang bị
 [ ] Mốc 9    3 vùng, 3 boss, 5 chiêu Hợp Hơi
 [ ] Mốc 10   Động Ngọc, Rồng Mẹ, Trưởng thành, chiêu 3
@@ -42,6 +42,8 @@ Cơ chế game: `06-CO-CHE-GAME-V2.md` (đã khóa). File đó thắng `02-CATAL
 **Ngân sách khối:** server đang dùng 2.489 trên hạn tự đặt 2.500. Trong đó 792 là ngọc sẽ bỏ khi có quái, 598 là 16 chuồng cũ. Bỏ ngọc trước rồi mới dựng chuồng mới; phần trang trí của chuồng dùng mesh do client vẽ, server chỉ giữ khối va chạm.
 
 Hai luật dễ quên: không ép cấp ngoài sân boss (Dương quyết, phải để ý người mới bị giành quái), và người mới khoảng phút 95 mới có Hợp Hơi (Dương sẽ tự thử).
+
+**Dương quyết 25/12:** làm Mốc 6 và 7 cùng lúc; nới hạn 2.500 khối; Cài đặt phải có chế độ giảm đồ họa, tắt bớt thứ phải tải cho máy yếu, bản thường giữ nguyên chất lượng; chú trọng nhất là combat.
 
 ## Quyết định cũ (trước V2, giữ để tra)
 
