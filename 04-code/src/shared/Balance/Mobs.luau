@@ -1,39 +1,7 @@
 --!strict
 -- Mobs: số của từng loại quái. hp, damage, xp là số ở cấp 1; cấp L nhân LevelGrowth^(L-1) (xem CombatRules).
 -- hp chọn theo thời gian hạ đúng cấp: thường 3-6 giây, tinh anh 20-30 giây.
-export type Shape = "Circle" | "Cone" | "Line" | "Ring"
-export type Attack = {
-	range: number, -- bắt đầu gồng khi mục tiêu trong tầm này (stud)
-	windup: number, -- giây báo trước, vệt đỏ vẽ trong khoảng này
-	cooldown: number, -- nghỉ giữa hai đòn (giây)
-	shape: Shape,
-	radius: number?, -- Circle, Ring: bán kính ngoài
-	angle: number?, -- Cone: góc cả nón (độ)
-	width: number?, -- Line: bề rộng; Ring: bề dày vòng
-	speed: number?, -- Ring: tốc độ lan (stud/giây)
-	gaps: { { angle: number, width: number } }?, -- Ring: khe hở (độ so với hướng quái)
-	dive: boolean?, -- lao tới cuối vạch rồi mới trúng (Cú Mộc)
-}
-export type Mob = {
-	level: { min: number, max: number },
-	tier: "normal" | "elite" | "boss" | "object",
-	hp: number,
-	damage: number,
-	speed: number, -- tốc độ đi (stud/giây); đuổi nhanh gấp 1.4
-	radius: number,
-	height: number,
-	aggro: number, -- thấy người trong tầm này thì đuổi
-	leash: number, -- đi quá chừng này khỏi chỗ sinh thì về
-	fly: number?, -- bay lơ lửng cách đất chừng này
-	attack: Attack?,
-	xp: number,
-	gold: number,
-	threshold: number, -- phần máu phải gây để nhận thưởng
-	maxRewarded: number, -- tối đa số người nhận
-	respawn: { number }?, -- { thấp, cao } giây
-	vi: string,
-	en: string,
-}
+-- Kiểu dữ liệu: Config.MobDef
 
 return {
 	MangTinh = {
@@ -132,7 +100,7 @@ return {
 		height = 30,
 		aggro = 120,
 		leash = 140,
-		xp = 1500,
+		xp = 600,
 		gold = 400,
 		threshold = 0.03,
 		maxRewarded = 99,
@@ -173,4 +141,4 @@ return {
 		vi = "Rễ Trói",
 		en = "Binding Root",
 	},
-} :: { [string]: Mob }
+}

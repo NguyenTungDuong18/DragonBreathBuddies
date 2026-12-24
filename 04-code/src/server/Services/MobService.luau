@@ -25,6 +25,8 @@ export type Options = {
 	home: Vector3?,
 	element: string?,
 	immune: boolean?, -- boss miễn nhiễm: Damage trả 0
+	hp: number?, -- máu tuyệt đối (boss, gốc ma); bỏ trống thì theo bảng và cấp
+	yaw: number?,
 }
 export type Entry = {
 	id: string,
@@ -38,6 +40,10 @@ export type Entry = {
 	contrib: CombatRules.Contrib,
 	dead: boolean,
 	immune: boolean,
+	static: boolean, -- boss, vật thể: không chạy AI, đội Story tự đặt tư thế
+	takenMult: number, -- choáng: nhận thêm sát thương
+	vuln: { mult: number, untilAt: number }?,
+	paid: { [number]: { gold: number, xp: number } }?, -- RewardService ghi trước khi gọi OnDown của người khác
 	dirty: boolean,
 	slot: number?, -- chỉ số hàng sinh ra (rows), để sinh lại đúng chỗ
 	removeAt: number?,
@@ -219,11 +225,13 @@ function MobService.Spawn(self: MobService, kind: string, position: Vector3, lev
 	local n = self.nextN
 	self.nextN = n % 65535 + 1
 	local id = "m" .. n
-	local hpMax = if def.tier == "boss" or def.tier == "object" then def.hp else CombatRules.atLevel(def.hp, level, Config.Stats.LevelGrowth)
+	local static = def.tier == "boss" or def.tier == "object"
+	local hpMax = opts.hp or if static then def.hp else CombatRules.atLevel(def.hp, level, Config.Stats.LevelGrowth)
 	local now = workspace:GetServerTimeNow()
 	local home = opts.home or position
-	local brain = MobBrain.new(id, kind, level, def, hpMax, position.X, position.Y, position.Z, now)
+	local brain = MobBrain.new(id, kind, level, def :: any, hpMax, position.X, position.Y, position.Z, now)
 	brain.homeX, brain.homeZ = home.X, home.Z
+	brain.yaw = opts.yaw or 0
 	local inst = Instance.new("Configuration")
 	inst.Name = id
 	inst:SetAttribute("Kind", kind)
@@ -242,6 +250,8 @@ function MobService.Spawn(self: MobService, kind: string, position: Vector3, lev
 		contrib = CombatRules.newContrib(),
 		dead = false,
 		immune = opts.immune == true,
+		static = static,
+		takenMult = 1,
 		dirty = false,
 		burn = {},
 		hist = {},
@@ -326,6 +336,8 @@ function MobService.Damage(self: MobService, id: string, amount: number, userId:
 		return 0
 	end
 	local b = entry.brain
+	local now = workspace:GetServerTimeNow()
+	amount *= entry.takenMult * (if entry.vuln and now < entry.vuln.untilAt then entry.vuln.mult else 1)
 	local dealt = math.min(b.hp, amount)
 	b.hp -= dealt
 	entry.dirty = true
@@ -334,11 +346,56 @@ function MobService.Damage(self: MobService, id: string, amount: number, userId:
 		feed(self, userId, id, dealt, kind, kind == "Skill" or kind == "Fusion")
 	end
 	if b.hp <= 0 then
-		kill(self, entry, workspace:GetServerTimeNow())
+		kill(self, entry, now)
 	elseif kind == "Skill" and entry.tier == "normal" and dealt >= b.hpMax * 0.08 then
-		MobBrain.stagger(b, 0.35, workspace:GetServerTimeNow(), self.env)
+		MobBrain.stagger(b, 0.35, now, self.env)
 	end
 	return dealt
+end
+
+function MobService.List(self: MobService): { Entry }
+	local list = {}
+	for _, entry in self.mobs do
+		table.insert(list, entry)
+	end
+	return list
+end
+
+function MobService.Contributions(self: MobService, id: string): { [number]: number }
+	local entry = self.mobs[id]
+	return if entry then entry.contrib.by else {}
+end
+
+-- Đội Story đặt tư thế cho boss và vật thể (không có AI)
+function MobService.SetPose(self: MobService, id: string, x: number, y: number, z: number, yaw: number)
+	local entry = self.mobs[id]
+	if entry then
+		local b = entry.brain
+		b.x, b.y, b.z, b.yaw = x, y, z, yaw
+		entry.dirty = true
+	end
+end
+
+function MobService.SetAttr(self: MobService, id: string, name: string, value: any)
+	local entry = self.mobs[id]
+	if entry then
+		entry.inst:SetAttribute(name, value)
+	end
+end
+
+function MobService.SetTakenMult(self: MobService, id: string, mult: number)
+	local entry = self.mobs[id]
+	if entry then
+		entry.takenMult = mult
+	end
+end
+
+-- Phá giáp: nhận thêm sát thương tới hết giờ
+function MobService.Vuln(self: MobService, id: string, mult: number, untilAt: number)
+	local entry = self.mobs[id]
+	if entry then
+		entry.vuln = { mult = mult, untilAt = untilAt }
+	end
 end
 
 function MobService.Slow(self: MobService, id: string, pct: number, seconds: number, now: number)
@@ -538,8 +595,10 @@ function MobService.Step(self: MobService, now: number)
 				break
 			end
 		end
-		if active then
-			MobBrain.step(b, dt, now, env, RULES)
+		if active or entry.static then
+			if not entry.static then
+				MobBrain.step(b, dt, now, env, RULES)
+			end
 			for userId, burn in entry.burn do
 				if now >= burn.untilAt then
 					entry.burn[userId] = nil

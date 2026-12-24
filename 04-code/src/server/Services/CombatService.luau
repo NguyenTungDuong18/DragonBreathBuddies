@@ -20,12 +20,14 @@ export type Deps = {
 	gates: { [string]: Gate }, -- cổng từng vùng; thiếu thì dùng fallback
 	fallback: CFrame, -- chỗ tỉnh lại khi không rõ vùng
 	relax: (number, number) -> (), -- (userId, giây): MotionService nới giới hạn tốc độ
+	refresh: (number) -> (), -- GrowthService:Refresh: tính lại sức khi đổi cấp ép
 }
 type State = {
 	players: PlayerService.PlayerService,
 	deps: Deps,
 	fighters: { [number]: Fighter.Fighter },
 	published: { [number]: { mana: number, at: number } },
+	reviveAt: { [number]: Vector3 }, -- sân boss: tỉnh lại ở chỗ này thay vì cổng vùng
 	areaAt: { [number]: string }, -- vùng cuối cùng người chơi đứng lúc còn tỉnh, để biết tỉnh lại ở cổng nào
 	downListeners: { (number, string?) -> () },
 	upListeners: { (number) -> () },
@@ -48,6 +50,7 @@ function CombatService.new(players: PlayerService.PlayerService, deps: Deps): Co
 		fighters = {},
 		published = {},
 		areaAt = {},
+		reviveAt = {},
 		downListeners = {},
 		upListeners = {},
 	}
@@ -71,7 +74,8 @@ local function limits(session: PlayerService.Session): (number, number)
 	if not dragon then
 		return Config.Stats.BaseHp, Config.Stats.BaseMana
 	end
-	return StatRules.hpMax(dragon.level, dragon.stats, 0, Config.Stats), StatRules.manaMax(dragon.stats, 0, Config.Stats)
+	local level = math.min(dragon.level, session.levelCap or dragon.level)
+	return StatRules.hpMax(level, dragon.stats, session.bonus.hp, Config.Stats), StatRules.manaMax(dragon.stats, session.bonus.mana, Config.Stats)
 end
 
 -- attribute: máu, mana, hồi chiêu. Hồi chiêu chỉ đổi khi tung chiêu nên đẩy riêng.
@@ -128,7 +132,31 @@ function CombatService.Recompute(self: CombatService, userId: number, now: numbe
 end
 
 function CombatService.Remove(self: CombatService, userId: number)
-	self.fighters[userId], self.published[userId], self.areaAt[userId] = nil, nil, nil
+	self.fighters[userId], self.published[userId], self.areaAt[userId], self.reviveAt[userId] = nil, nil, nil, nil
+end
+
+function CombatService.HpMax(self: CombatService, userId: number): number?
+	local f = self.fighters[userId]
+	return if f then f.hpMax else nil
+end
+
+function CombatService.AddMana(self: CombatService, userId: number, amount: number)
+	local f = self.fighters[userId]
+	if f and amount == amount then
+		f.mana = math.clamp(f.mana + amount, 0, f.manaMax)
+	end
+end
+
+-- Sân boss: ép cấp lực và máu về levelCap, ngất tính lại sau reviveAfter giây tại reviveAt. nil thì trả về như thường.
+function CombatService.SetOverride(self: CombatService, userId: number, override: { levelCap: number?, reviveAfter: number?, reviveAt: Vector3? }?)
+	local session, f = self.players:Get(userId), self.fighters[userId]
+	if not session or not f then
+		return
+	end
+	session.levelCap = if override then override.levelCap else nil
+	f.downSeconds = if override then override.reviveAfter else nil
+	self.reviveAt[userId] = if override then override.reviveAt else nil
+	self.deps.refresh(userId) -- GrowthService tính lại sức rồi báo ngược để Recompute chạy
 end
 
 function CombatService.IsDown(self: CombatService, userId: number, now: number): boolean
@@ -219,7 +247,11 @@ function CombatService.Revive(self: CombatService, userId: number, now: number)
 	Fighter.revive(f, now)
 	local area = self.areaAt[userId]
 	local gate = if area then self.deps.gates[area] else nil
-	if gate then
+	local spot = self.reviveAt[userId]
+	if spot then
+		self.players:PlaceAt(userId, CFrame.new(spot))
+		self.deps.relax(userId, 1)
+	elseif gate then
 		self.players:PlaceAt(userId, CFrame.new(gate.x, gate.y + 4, gate.z) * CFrame.Angles(0, gate.yaw, 0))
 		self.deps.relax(userId, 1)
 	else
