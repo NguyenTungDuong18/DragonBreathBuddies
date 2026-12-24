@@ -385,6 +385,23 @@ do
 		check(k .. " 600 khung: không đổi Size MeshPart, không thêm vật thể", same and count(root) == n0, count(root) - n0)
 		mob:Destroy()
 	end
+	-- Flash theo lực: nhịp phun chỉ ửng nhẹ và tắt sớm hơn; hết Highlight thì nhịp nhẹ không được dùng Neon
+	local crowd = {}
+	for i = 1, 21 do crowd[i] = newMob("MangTinh", root) end
+	local first = crowd[1]
+	first:Flash()
+	check("Flash không tham số = mạnh 1", math.abs(first.highlight.FillTransparency - 0.15) < 1e-3 and math.abs(first.flashT - 0.08) < 1e-6)
+	first:Flash(0.3)
+	check("Flash 0,3: trong hơn và ngắn hơn", math.abs(first.highlight.FillTransparency - 0.745) < 1e-3 and math.abs(first.flashT - 0.0576) < 1e-6)
+	for i = 2, 20 do crowd[i]:Flash(0.3) end
+	local last, neon = crowd[21], roblox.Enum.Material.Neon
+	last:Flash(0.3)
+	check("Hết Highlight: nhịp nhẹ không dùng Neon", last.highlight == nil and last.parts[1].part.Material ~= neon)
+	last:Flash(1)
+	check("Hết Highlight: đòn nặng dùng Neon", last.parts[1].part.Material == neon)
+	for _ = 1, 10 do last:Update(H) end
+	check("Neon tắt sau khi chớp xong", last.parts[1].part.Material ~= neon)
+	for _, m in crowd do m:Destroy() end
 	-- Flash: giảm hiệu ứng thì tối đa 3 lần mỗi giây
 	attrs.ReducedEffects = true
 	local mob = newMob("MangTinh", root)
