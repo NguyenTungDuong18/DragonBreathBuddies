@@ -58,7 +58,7 @@ function Skills.play(skill: string, ctx: Ctx): Handle
 		start = function(scene)
 			return def.start(scene, row :: any)
 		end,
-	})
+	}, nil)
 	if not ok then
 		warn("[Vfx] chiêu " .. skill .. " lỗi: " .. tostring(handle))
 		return idle

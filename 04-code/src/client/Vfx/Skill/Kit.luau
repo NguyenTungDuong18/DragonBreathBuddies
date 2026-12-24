@@ -1,4 +1,6 @@
 --!strict
+--!native
+--!optimize 2
 -- Kit: khung chung của mọi chiêu. Một chiêu = { meshes, start(scene, P) -> (t) -> boolean }, ba nhịp: tụ, tung, tan.
 -- Kit lo: mặt đất, ngân sách vật thể theo chất lượng, hạt (nhân với Settings "particles"), đèn, giới hạn chớp, tắt mềm khi Stop().
 -- Mọi mảnh chỉ co giãn bằng xương và độ trong; mảnh cứng giữ một cỡ cố định suốt đời chiêu (không đổi Size theo khung).
@@ -203,7 +205,8 @@ function Kit.twist(n: number, a0: number, da: number)
 	end
 end
 
-function Kit.run(ctx: Ctx, spec: Spec): Handle
+-- cleanup: gọi đúng một lần khi xong, dừng hoặc lỗi
+function Kit.run(ctx: Ctx, spec: Spec, cleanup: (() -> ())?): Handle
 	local level = LEVEL[ctx.quality] or LEVEL.Medium
 	local reduced = ctx.reduced == true
 	local element = if Kit.PALETTE[ctx.element] then ctx.element else "Fire"
@@ -394,6 +397,9 @@ function Kit.run(ctx: Ctx, spec: Spec): Handle
 		rig.puff:Clear()
 		rig.part.Parent = nil
 		table.insert(rigs, rig)
+		if cleanup then
+			cleanup()
+		end
 	end)
 
 	local handle = {}

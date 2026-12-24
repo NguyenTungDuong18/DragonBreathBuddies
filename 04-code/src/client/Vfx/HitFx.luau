@@ -1,4 +1,6 @@
 --!strict
+--!native
+--!optimize 2
 -- HitFx: phản hồi đòn đánh. Tất cả rất ngắn, chạy chung một Stage, gọi 20 lần mỗi giây vẫn rẻ.
 --   hit(element, position, normal, "Breath"|"Skill"|"Fusion", { quality, reduced, strong })   tia theo hệ, 0,18 giây
 --   purify(position, height, { quality, reduced, toward })   quái tan thành đom đóm và vảy vàng, bay cong về người hạ

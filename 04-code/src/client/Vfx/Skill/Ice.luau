@@ -1,4 +1,6 @@
 --!strict
+--!native
+--!optimize 2
 -- Chiêu Băng. Giáo Băng: mảnh pha lê bay vào hợp thành giáo xuyên thẳng. Vườn Băng: hoa băng mọc từ tâm ra, nở đúng giờ rồi vỡ.
 local AuraChoreo = require(script.Parent.Parent.AuraChoreo)
 local Kit = require(script.Parent.Kit)

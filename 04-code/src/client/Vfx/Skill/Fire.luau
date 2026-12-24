@@ -1,4 +1,6 @@
 --!strict
+--!native
+--!optimize 2
 -- Chiêu Lửa. Cầu Lửa: giọt lửa nhọn bay rồi nổ mặt trời trống đồng. Hỏa Long Cuộn: rồng lửa có đầu, thân xoáy lao thẳng.
 local AuraChoreo = require(script.Parent.Parent.AuraChoreo)
 local Kit = require(script.Parent.Kit)

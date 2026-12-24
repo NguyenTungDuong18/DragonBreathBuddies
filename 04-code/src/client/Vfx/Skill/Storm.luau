@@ -1,4 +1,6 @@
 --!strict
+--!native
+--!optimize 2
 -- Chiêu Sét. Tia Xích: sét gấp khúc nối thật giữa các mục tiêu, mỗi mục tiêu bị khóa bằng hai vòng. Sấm Bước: dịch chuyển, để lại bóng trống hội, nổ hai đầu.
 local AuraChoreo = require(script.Parent.Parent.AuraChoreo)
 local Kit = require(script.Parent.Kit)

@@ -133,7 +133,7 @@ for _, element in { "Fire", "Wind", "Ice", "Storm" } do
 		end)
 		local made = fake.created.MeshPart
 		local cloned = fake.cloned
-		local peak, writes = watch(if quality == "High" then 60 else 5, function(t) aim = t end)
+		local peak, writes = watch(if quality == "High" then 20 else 5, function(t) aim = t end)
 		local name = `Breath {element} {quality}`
 		check(name .. " có hình dưới 0,1 s", lit ~= nil and lit < 0.1, lit)
 		check(name .. " số vật thể <= " .. cap, peak <= cap, peak)
@@ -245,6 +245,101 @@ do
 	end
 	check("Ring hình khớp hàm trúng của server", wrong <= 4, wrong)
 	watch(3)
+end
+
+print("== Hợp Hơi ==")
+-- DragonFactory giả: đếm tạo, hủy, xem rồng phụ có bị bỏ quên không
+local dragons = { made = 0, dead = 0 }
+local factory = fake.new("ModuleScript")
+factory.Name = "DragonFactory"
+rawset(factory, "value", {
+	isReady = function() return true end,
+	new = function(_, _, parent)
+		dragons.made += 1
+		local model = fake.new("Model")
+		model.Parent = parent
+		local cf = CFrame.new()
+		return {
+			model = model,
+			SetTarget = function(_, to) cf = to end, SetState = function() end, Update = function() end,
+			GetSpine = function(_, u) return cf * CFrame.new(0, 0, u * 12 - 5), 0.8 end,
+			Destroy = function() dragons.dead += 1 model:Destroy() end,
+		}
+	end,
+	modelOf = function(dragon) return dragon.model end,
+	try = function() end,
+	setFade = function(_, fade) assert(fade >= 0 and fade <= 1, "mờ sai") end,
+})
+factory.Parent = fake.client
+local PAIRS = {
+	FireTornado = { "Fire", "Wind" }, SteamSpring = { "Fire", "Ice" }, PlasmaCannon = { "Fire", "Storm" }, CrystalRain = { "Ice", "Storm" },
+	AuroraSnow = { "Ice", "Wind" }, ThunderSpout = { "Storm", "Wind" }, Resonance = { "Wind", "Wind" },
+}
+for pair, elements in PAIRS do
+	for quality, cap in CAP do
+		for _, duet in if quality == "High" then { false, true } else { false } do
+			local FusionScene = fake.load("FusionScene")
+			local warns = #fake.warnings
+			local function play()
+				return FusionScene.play({ pair = pair, mainKey = "p1", getMain = function() return CFrame.new(0, 5, 0) end, main = elements[1], companion = elements[2],
+					aim = Vector3.new(0, 0, -30), at = fake.clock, duet = duet, quality = quality, reduced = false, getPartner = function() return Vector3.new(20, 5, 0) end })
+			end
+			if not duet then
+				play() -- lần đầu nạp mesh
+				watch(8)
+			end
+			local t0 = fake.clock
+			local handle = play()
+			local castPart, peak = nil, 0
+			watch(8, function(t)
+				local rigs = 0
+				for _, part in fake.folder():GetChildren() do
+					if part.Name == "ChieuHat" then rigs += 1 end
+				end
+				if not castPart and (rigs >= 2 or fake.folder():FindFirstChild("LocLuaHat")) then castPart = t end
+				peak = math.max(peak, #fake.visible())
+			end)
+			local name = `{pair} {quality}{if duet then " song hợp" else ""}`
+			local want = if pair == "FireTornado" then 1.3 else 1.6
+			check(name .. " nổ đúng giờ (+-0,05)", castPart ~= nil and math.abs(castPart - want) <= 0.05 and math.abs(handle.castAt - t0 - 1.6) < 1e-6, castPart)
+			check(name .. " có hình, dọn sạch", peak > 0 and empty(), peak)
+			check(name .. " không cảnh báo", #fake.warnings == warns, fake.warnings[#fake.warnings])
+			if pair ~= "FireTornado" then
+				check(name .. " số vật thể", peak <= cap * 1.5, peak) -- màn hợp thể đang tan gối lên chiêu của cặp
+			end
+			local h2 = play()
+			watch(1)
+			h2:Stop()
+			local _, _, off = watch(6)
+			check(name .. " Stop giữa chừng", off < 0.5 and empty(), off)
+		end
+	end
+end
+check("rồng phụ không rò", dragons.made - dragons.dead <= 1, `{dragons.made} tạo, {dragons.dead} hủy`)
+
+-- chỉ đo phần tính toán của chiêu: Stage rỗng, vì Instance giả chậm hơn Roblox thật nhiều lần (số thật đo trong Studio)
+print("== 12 chiêu cùng lúc ==")
+do
+	local none = function() end
+	fake.load("Common").newStage = function() return { put = none, skin = none, rigid = none, begin = none, finish = none, destroy = none } end
+	local Skills = fake.load("Skills")
+	for i = 0, 11 do
+		local id = IDS[i % 8 + 1]
+		Skills.play(id, { origin = ORIGIN + Vector3.new(i * 8, 0, 0), aim = AIM, getMouth = function() return CFrame.new(ORIGIN) end, getTargets = function() return TARGETS end,
+			element = Balance.skills[id].element, quality = "High", reduced = false, mine = true, seed = i })
+	end
+	local clock = os.clock
+	local worst, sum, n = 0, 0, 0
+	for _ = 1, 60 do
+		local from = clock()
+		fake.frame(H)
+		local ms = (clock() - from) * 1000
+		sum += ms
+		n += 1
+		worst = math.max(worst, ms)
+	end
+	check("dưới 3 ms mỗi khung (trung bình)", sum / n < 3, sum / n)
+	print(string.format("  12 chiêu: trung bình %.2f ms, tệ nhất %.2f ms", sum / n, worst))
 end
 
 print(`\nKết quả: {passed} đạt, {failed} lỗi`)

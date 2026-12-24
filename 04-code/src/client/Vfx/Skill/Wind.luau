@@ -1,4 +1,6 @@
 --!strict
+--!native
+--!optimize 2
 -- Chiêu Gió. Lưỡi Gió: ba liềm cong xuyên thẳng, mỗi nhát một góc, kéo dải mây và lá tre. Bão Cuốn: phễu dải gió hút quái, lá tre bay xoáy vào tâm.
 local AuraChoreo = require(script.Parent.Parent.AuraChoreo)
 local Kit = require(script.Parent.Kit)
