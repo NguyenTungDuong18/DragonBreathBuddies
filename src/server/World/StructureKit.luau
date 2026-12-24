@@ -58,7 +58,8 @@ local function build(model: Instance, s: WorldLayout.Struct)
 	end
 	for _, b in boxes do
 		-- bỏ các hộp nhỏ của đầu lan can cầu: không cần chắn
-		if not (s.mesh == "WorldStoneBridge" and b[5] < 2 and b[6] < 2) then
+		-- bỏ cột mảnh (cột nhà sàn, đầu lan can cầu): nhỏ hơn 2 x 2 stud, người và rồng không vướng; đỡ hàng trăm khối
+		if not ((b[4] < 2 and b[6] < 2) or (s.mesh == "WorldStoneBridge" and b[5] < 2 and b[6] < 2)) then
 			solid(part(model, "Va_" .. s.mesh, Vector3.new(b[4] * s.sx, b[5], b[6]), base * CFrame.new(b[1] * s.sx, b[2], b[3]), C.Stone))
 		end
 	end
