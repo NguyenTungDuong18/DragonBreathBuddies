@@ -1,5 +1,4 @@
 """Hộp đồ nghề âm thanh: bus, vang, nén, đo độ to, ghi OGG. Không dùng mẫu âm của ai cả."""
-import subprocess
 import numpy as np
 from numba import njit
 from scipy.signal import butter, fftconvolve, lfilter, sosfilt, sosfiltfilt
@@ -214,29 +213,38 @@ def _gain_env(level, thresh, ratio, att, rel):
     return out
 
 
-def compress(x, thresh_db=-20, ratio=2.0, attack=0.02, release=0.18):
-    """Nén nhẹ để dính các nhạc cụ vào nhau."""
+def compress_gain(x, thresh_db=-20, ratio=2.0, attack=0.02, release=0.18):
+    """Đường hệ số nén (1 chiều) để áp chung cho mọi lớp: các lớp cộng lại vẫn đúng bản trộn."""
     mono = np.sqrt(np.mean(x**2, axis=1) if x.ndim == 2 else x**2)
     level = 20 * np.log10(np.sqrt(lfilter([0.002], [1, -0.998], mono**2)) + 1e-7)
     red = _gain_env(level, thresh_db, ratio, 1 - np.exp(-1 / (attack * SR)), 1 - np.exp(-1 / (release * SR)))
-    g = db(-red)
+    return db(-red)
+
+
+def compress(x, thresh_db=-20, ratio=2.0, attack=0.02, release=0.18):
+    """Nén nhẹ để dính các nhạc cụ vào nhau."""
+    g = compress_gain(x, thresh_db, ratio, attack, release)
     return x * (g[:, None] if x.ndim == 2 else g)
 
 
-def limit(x, ceiling_db=-1.6, look=0.004, release=0.09):
-    """Chặn đỉnh có nhìn trước, đo trên bản tăng mẫu 4 lần để không vượt đỉnh thật."""
+def limit_gain(x, ceiling_db=-1.6, look=0.004, release=0.09):
+    """Hệ số chặn đỉnh có nhìn trước, đo trên bản tăng mẫu 4 lần để không vượt đỉnh thật."""
     from scipy.signal import resample_poly
+    from scipy.ndimage import minimum_filter1d, uniform_filter1d
     c = db(ceiling_db)
     up = np.abs(resample_poly(x, 4, 1, axis=0))
     pk = up.max(axis=1) if x.ndim == 2 else up
     pk = pk[: len(x) * 4].reshape(-1, 4).max(axis=1)
     need = np.minimum(1.0, c / np.maximum(pk, 1e-9))
-    from scipy.ndimage import minimum_filter1d, uniform_filter1d
     w = int(look * SR)
     need = minimum_filter1d(need, 2 * w + 1)
     r = np.exp(-1 / (release * SR))
     need = _release(need, r)
-    need = uniform_filter1d(need, w)
+    return uniform_filter1d(need, w)
+
+
+def limit(x, ceiling_db=-1.6, look=0.004, release=0.09):
+    need = limit_gain(x, ceiling_db, look, release)
     return x * (need[:, None] if x.ndim == 2 else need)
 
 
@@ -251,17 +259,35 @@ def _release(g, r):
 
 
 def write_ogg(path, x, kbps=128, title=""):
+    """Ghi OGG Vorbis (hoặc MP3 nếu đuôi .mp3) bằng soundfile; không cần ffmpeg. kbps chỉ gần đúng: Vorbis dùng chất lượng VBR."""
+    import soundfile as sf
     x = np.clip(np.asarray(x, dtype=np.float64), -1, 1)
+    p = str(path)
     ch = 1 if x.ndim == 1 else x.shape[1]
-    cmd = ["ffmpeg", "-y", "-loglevel", "error", "-f", "f32le", "-ar", str(SR), "-ac", str(ch), "-i", "-", "-map_metadata", "-1"]
-    if title:
-        cmd += ["-metadata", "title=" + title]
-    cmd += ["-c:a", "libvorbis", "-b:a", f"{kbps}k", path] if str(path).endswith(".ogg") else ["-c:a", "libmp3lame", "-b:a", f"{kbps}k", path]
-    subprocess.run(cmd, input=x.astype(np.float32).tobytes(), check=True)
+    if p.endswith(".mp3"):
+        fmt, sub, level = "MP3", "MPEG_LAYER_III", 0.2
+    else:
+        fmt, sub, level = "OGG", "VORBIS", min(0.9, max(0.05, 1.1 - kbps / 200.0))
+    # Ghi từng khối nhỏ: ghi một lần cả bài làm libsndfile bản Windows tràn ngăn xếp (đã gặp, chết im lặng)
+    with sf.SoundFile(p, "w", SR, ch, format=fmt, subtype=sub, compression_level=level) as f:
+        for i in range(0, len(x), 8192):
+            f.write(x[i : i + 8192])
 
 
 def read_audio(path):
-    probe = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "stream=channels", "-of", "csv=p=0", path], capture_output=True, text=True, check=True)
-    ch = int(probe.stdout.strip().split("\n")[0].strip(","))
-    raw = subprocess.run(["ffmpeg", "-loglevel", "error", "-i", path, "-f", "f32le", "-ar", str(SR), "-"], capture_output=True, check=True).stdout
-    return np.frombuffer(raw, np.float32).reshape(-1, ch).astype(np.float64)
+    """Đọc ra mảng (mẫu, kênh) float64 ở SR."""
+    import soundfile as sf
+    x, sr = sf.read(str(path), dtype="float64", always_2d=True)
+    if sr != SR:
+        from scipy.signal import resample_poly
+        from math import gcd
+        g = gcd(SR, sr)
+        x = resample_poly(x, SR // g, sr // g, axis=0)
+    return x
+
+
+def true_peak_db(x):
+    """Đỉnh thật (dBTP) đo trên bản tăng mẫu 4 lần."""
+    from scipy.signal import resample_poly
+    up = resample_poly(x, 4, 1, axis=0)
+    return float(20 * np.log10(np.max(np.abs(up)) + 1e-12))

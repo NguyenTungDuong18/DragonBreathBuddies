@@ -1,6 +1,6 @@
-"""Tiếng động trong game, tổng hợp hoàn toàn. Tên file = tên trong AudioIds.luau.
-python3 tieng_dong.py [tên...]"""
-import sys
+"""Tiếng động trong game, tổng hợp hoàn toàn. Mỗi tiếng ghép nhiều lớp: đầu va (transient), thân, đuôi, không gian (vang).
+Bản gốc của từng tiếng ghi vào out/tmp/<tên>.wav (không nén), dong_goi.py gộp thành gói rồi mới nén một lần.
+python tieng_dong.py [tên...]"""
 import zlib
 from instruments import *
 
@@ -10,9 +10,14 @@ CAVE = reverb_ir(2.8, 7, 0.03, 0.7)
 MADE = {}
 
 
-def sfx(kind="shot", loud=-15.0, seconds=None):
+def sfx(kind="shot", loud=-15.0, variants=1):
+    """Đăng ký một tiếng. variants > 1: sinh Tên1..TênN, hàm nhận thêm số thứ tự v (0..N-1) để đổi cao độ hoặc kiểu."""
     def deco(fn):
-        MADE[fn.__name__] = (fn, kind, loud)
+        if variants == 1:
+            MADE[fn.__name__] = (fn, kind, loud)
+        else:
+            for i in range(variants):
+                MADE[f"{fn.__name__}{i + 1}"] = ((lambda r, i=i: fn(r, i)), kind, loud)
         return fn
     return deco
 
@@ -78,16 +83,16 @@ def BreathLoopFire(r):
     return fire_bed(n, r) + 0.75 * crackle(n, r, 26)
 
 
-@sfx("shot", -16)
-def BreathStartFire(r):
+@sfx("shot", -16, 2)
+def BreathStartFire(r, v=0):
     t = T(0.6)
     y = fire_bed(len(t), r, 0.2) * np.minimum(1, t / 0.05) ** 1.5 * np.exp(-np.maximum(0, t - 0.12) / 0.16)
     y += 0.9 * np.sin(2 * np.pi * np.cumsum(55 + 80 * np.exp(-t / 0.07)) / SR) * np.exp(-t / 0.13) * np.minimum(1, t / 0.01)
     return fade(y + 0.4 * crackle(len(t), r, 30, False) * np.exp(-t / 0.3), 0.004, 0.15)
 
 
-@sfx("shot", -20)
-def BreathEndFire(r):
+@sfx("shot", -20, 2)
+def BreathEndFire(r, v=0):
     t = T(0.9)
     y = fire_bed(len(t), r) * np.exp(-t / 0.13)
     y = var_lowpass(y, 300 + 5000 * np.exp(-t / 0.12), float(SR)) + 0.55 * crackle(len(t), r, 24, False) * np.exp(-t / 0.35)
@@ -115,8 +120,8 @@ def BreathLoopWind(r):
     return wind_bed(n, r, 780, 0.45) + ring_whistle(n, r, 81, 0.15) + ring_whistle(n, r, 86, 0.09)
 
 
-@sfx("shot", -17)
-def BreathStartWind(r):
+@sfx("shot", -17, 2)
+def BreathStartWind(r, v=0):
     t = T(0.6)
     x = noise(len(t), r)
     y = resonator(x, 350 + 1900 * np.clip(t / 0.22, 0, 1) ** 1.5 * np.exp(-np.maximum(0, t - 0.22) / 0.4), np.full(len(t), 2.2), float(SR))
@@ -125,8 +130,8 @@ def BreathStartWind(r):
     return fade(norm(y * env) + 0.16 * norm(np.pad(s, (0, len(t) - len(s)))), 0.004, 0.15)
 
 
-@sfx("shot", -21)
-def BreathEndWind(r):
+@sfx("shot", -21, 2)
+def BreathEndWind(r, v=0):
     t = T(0.7)
     y = resonator(noise(len(t), r), 1300 * np.exp(-t / 0.35) + 250, np.full(len(t), 2.0), float(SR))
     return fade(y * np.exp(-t / 0.17), 0.02, 0.2)
@@ -150,8 +155,8 @@ def BreathLoopIce(r):
     return y + chimes[:n] + 0.35 * crackle(n, r, 16, True, 3500, 9500)
 
 
-@sfx("shot", -17)
-def BreathStartIce(r):
+@sfx("shot", -17, 2)
+def BreathStartIce(r, v=0):
     t = T(1.1)
     y = 0.5 * bp(noise(len(t), r), 2500, 9500) * np.clip(t / 0.08, 0, 1) * np.exp(-np.maximum(0, t - 0.1) / 0.12)
     for k, m in enumerate([86, 91, 95, 98]):
@@ -159,8 +164,8 @@ def BreathStartIce(r):
     return fade(y, 0.003, 0.2)
 
 
-@sfx("shot", -20)
-def BreathEndIce(r):
+@sfx("shot", -20, 2)
+def BreathEndIce(r, v=0):
     t = T(1.3)
     y = 0.3 * bp(noise(len(t), r), 3000, 9500) * np.exp(-t / 0.12)
     for k, m in enumerate([98, 95, 91]):
@@ -182,8 +187,8 @@ def BreathLoopStorm(r):
     return np.tanh(0.32 * buzz * gate) * 0.6 + 0.35 * hum + 1.1 * sparks + 0.3 * arc
 
 
-@sfx("shot", -16)
-def BreathStartStorm(r):
+@sfx("shot", -16, 2)
+def BreathStartStorm(r, v=0):
     t = T(0.55)
     f = 1800 * np.exp(-t / 0.05) + 96
     ph = 2 * np.pi * np.cumsum(f) / SR
@@ -192,8 +197,8 @@ def BreathStartStorm(r):
     return fade(y, 0.0008, 0.12)
 
 
-@sfx("shot", -20)
-def BreathEndStorm(r):
+@sfx("shot", -20, 2)
+def BreathEndStorm(r, v=0):
     t = T(0.6)
     ph = 2 * np.pi * np.cumsum(96 - 40 * t) / SR
     y = 0.5 * np.tanh(sum(np.sin(k * ph) / k for k in range(1, 9))) * np.exp(-t / 0.09) + crackle(len(t), r, 55, False, 2200, 10000) * np.exp(-t / 0.18)
@@ -205,10 +210,11 @@ def crystal_bar(r, midi, vel, sec=1.2, bright=1.0):
     return bar(midi, r, vel, [1, 1.51, 2.76, 3.9, 5.4, 7.3], [0.28, 0.2, 0.16, 0.1, 0.07, 0.05], [1, 0.5, 0.6 * bright, 0.4 * bright, 0.3 * bright, 0.2 * bright], 0.35, sec, 0.004)
 
 
-@sfx("shot", -18)
-def CrystalHit(r):
-    y = crystal_bar(r, 88, 0.8, 0.7) * 0.8
-    put(y, crystal_bar(r, 95, 0.5, 0.5), 0.012, 0.5)
+@sfx("shot", -18, 4)
+def CrystalHit(r, v=0):
+    a, b = [(88, 95), (91, 98), (86, 93), (93, 100)][v]
+    y = crystal_bar(r, a, 0.8, 0.7) * 0.8
+    put(y, crystal_bar(r, b, 0.5, 0.5), 0.012, 0.5)
     return fade(y + 0.35 * crackle(len(y), r, 25, False, 2500, 9000) * np.exp(-T(0.7)[: len(y)] / 0.08), 0.0004, 0.1)
 
 
@@ -220,16 +226,16 @@ def shatter(r, sec, pieces, spread, lo=80, hi=106):
     return y
 
 
-@sfx("shot", -16)
-def CrystalCrack(r):
+@sfx("shot", -16, 3)
+def CrystalCrack(r, v=0):
     t = T(0.8)
     y = shatter(r, 0.8, 7, 0.05, 84, 100) * 0.7
     y += 1.2 * bp(noise(len(t), r), 700, 6000) * np.exp(-t / 0.012) + 0.7 * crackle(len(t), r, 45, False, 1200, 7000) * np.exp(-t / 0.08)
     return fade(y, 0.0004, 0.15)
 
 
-@sfx("shot", -14)
-def CrystalBreak(r):
+@sfx("shot", -14, 3)
+def CrystalBreak(r, v=0):
     t = T(1.8)
     y = shatter(r, 1.8, 34, 0.16) * 0.75
     y += 1.6 * bp(noise(len(t), r), 500, 7000) * np.exp(-t / 0.03) + drum(95, r, 0.9, 0.16, 0.5, 0.6, 1.8)[: len(t)] * 0.8
@@ -238,10 +244,11 @@ def CrystalBreak(r):
     return wet(fade(y, 0.0004, 0.3), ROOM, 0.12, 0.3)
 
 
-@sfx("shot", -18)
-def Gold(r):
+@sfx("shot", -18, 3)
+def Gold(r, k=0):
     y = np.zeros(int(0.7 * SR))
-    for at, m, v in [(0, 95, 0.7), (0.055, 100, 0.9)]:
+    lo, hi = [(95, 100), (98, 103), (93, 98)][k]
+    for at, m, v in [(0, lo, 0.7), (0.055, hi, 0.9)]:
         put(y, bar(m, r, v, [1, 2.74, 5.2, 6.1], [0.22, 0.12, 0.06, 0.05], [1, 0.45, 0.3, 0.2], 0.25, 0.6, 0.004), at, 0.7)
     return y
 
@@ -256,15 +263,6 @@ def Heart(r):
 
 
 # ===== Trứng =====
-@sfx("shot", -18)
-def EggWobble(r):
-    y = np.zeros(int(0.5 * SR))
-    for k, at in enumerate([0, 0.1, 0.19, 0.27]):
-        put(y, drum(170 + 25 * (k % 2), r, 0.65 - 0.1 * k, 0.07, 0.15, 0.3, 0.3, 0.8), at)
-        put(y, rim(r, 0.25, 700), at + 0.004)
-    return fade(y, 0.001, 0.1)
-
-
 def egg_crack(step):
     def make(r):
         t = T(0.55 + 0.15 * step)
@@ -314,6 +312,11 @@ def voice(f0, sec, r, formants, rough=0.0, rough_hz=30.0, breath=0.15, tilt=1.0,
     return np.tanh(drive * 0.6 * out) / drive
 
 
+def fit_to(y, n):
+    """Cắt hoặc đệm lặng cho đúng n mẫu."""
+    return y[:n] if len(y) >= n else np.pad(y, (0, n - len(y)))
+
+
 def swell(t, points):
     x, y = zip(*points)
     return np.interp(t, x, y)
@@ -321,17 +324,21 @@ def swell(t, points):
 
 def adult_roar(kind):
     def make(r):
-        sec = [2.6, 3.0, 2.3][kind]
+        sec = [2.6, 3.0, 2.3, 2.0][kind]
         t = T(sec)
         u = t / sec
-        base = [62, 54, 70][kind]
+        base = [62, 54, 70, 66][kind]
         bend = swell(u, [(0, 0.72), (0.1, 1.15), (0.3, 1.25), (0.62, 1.05), (0.85, 0.82), (1, 0.6)])
         if kind == 1:  # hai đợt: gầm rồi ngân dài
             bend = swell(u, [(0, 0.7), (0.08, 1.1), (0.2, 1.0), (0.3, 1.3), (0.55, 1.2), (0.8, 0.9), (1, 0.6)])
+        if kind == 3:  # tiếng gầm cộc: vọt lên rồi tắt nhanh, như hất đầu
+            bend = swell(u, [(0, 0.9), (0.06, 1.3), (0.2, 1.1), (0.5, 0.95), (1, 0.7)])
         mouth = swell(u, [(0, 0.35), (0.12, 1.0), (0.55, 0.95), (0.85, 0.5), (1, 0.3)])
         env = swell(u, [(0, 0), (0.05, 0.75), (0.14, 1), (0.5, 0.88), (0.78, 0.42), (1, 0)]) ** 1.2
         if kind == 1:
             env = env * swell(u, [(0, 1), (0.15, 1), (0.21, 0.6), (0.3, 1.05), (1, 1)])
+        if kind == 3:
+            env = swell(u, [(0, 0), (0.03, 1), (0.2, 0.9), (0.55, 0.5), (1, 0)]) ** 1.1
         tract = lambda s: [(130 * s + 110 * mouth, 3, 1.15), (310 * s + 230 * mouth, 4, 0.8), (750 * s + 420 * mouth, 5, 0.3), (1900 * s + 500 * mouth, 5, 0.09)]
         chest = voice(base * bend, sec, r, tract(0.95), 0.4, 27, 0.25, 0.85, 0.45, 1.7, 0.008)
         throat = voice(base * 2.02 * bend, sec, r, tract(1.15), 0.5, 34, 0.3, 0.85, 0.3, 2.2, 0.012)
@@ -345,38 +352,48 @@ def adult_roar(kind):
         halo = np.zeros(len(t))
         put(halo, gong(base * 2, r, 0.6, sec, 1.4, 0.4), 0.1, 0.55)
         y = np.tanh(1.25 * y) + halo * 0.4
-        return wet(fade(y, 0.01, 0.35), HALL, 0.3, 1.1)
+        # Lớp ĐẦU VA: cú dậm ngực trầm và tiếng quật hơi ở đầu tiếng gầm, để tiếng gầm "đánh" vào tai trước khi nở ra
+        head = 0.75 * fit_to(big_drum(r, 0.8, base * 0.85), len(t)) * np.exp(-t / 0.35) + 0.45 * bp(noise(len(t), r), 120, 1800) * np.exp(-t / 0.05)
+        # Lớp ĐUÔI: hơi thở ra nặng nề sau khi gầm, nghe như lồng ngực xẹp xuống
+        outt = sec * 0.78
+        exhale = resonator(noise(len(t), r), 330 + 160 * np.exp(-np.maximum(0, t - outt) / 0.5), np.full(len(t), 1.5), float(SR))
+        exhale = exhale / (np.std(exhale) + 1e-9) * 0.16 * np.clip((t - outt) / 0.25, 0, 1) * np.exp(-np.maximum(0, t - outt - 0.1) / 0.45)
+        y = y + head + exhale
+        return wet(fade(y, 0.004, 0.35), HALL, 0.3, 1.1)
     return make
 
 
-for _k in (0, 1, 2):
+for _k in (0, 1, 2, 3):
     MADE[f"AdultRoar{_k + 1}"] = (adult_roar(_k), "shot", -11.5)
 
 
 def youth_call(kind):
     def make(r):
-        sec = [0.85, 1.05][kind]
+        sec = [0.85, 1.05, 0.75][kind]
         t = T(sec)
         u = t / sec
         if kind == 0:
             f = 235 * swell(u, [(0, 0.8), (0.15, 1.5), (0.45, 1.75), (0.8, 1.2), (1, 0.85)])
             env = swell(u, [(0, 0), (0.08, 1), (0.6, 0.85), (1, 0)])
-        else:  # hai tiếng: ngắn rồi dài
+        elif kind == 1:  # hai tiếng: ngắn rồi dài
             f = 225 * swell(u, [(0, 0.9), (0.1, 1.35), (0.24, 1.1), (0.34, 1.2), (0.5, 1.95), (0.8, 1.6), (1, 1.05)])
             env = swell(u, [(0, 0), (0.06, 1), (0.2, 0.7), (0.28, 0.05), (0.38, 1), (0.75, 0.8), (1, 0)])
+        else:  # hai tiếng ngắn gọn, như gật đầu đáp lại
+            f = 250 * swell(u, [(0, 1.0), (0.2, 1.6), (0.4, 1.2), (0.55, 1.55), (1, 1.0)])
+            env = swell(u, [(0, 0), (0.08, 1), (0.3, 0.5), (0.4, 0.1), (0.5, 1), (0.8, 0.6), (1, 0)])
         m = env
         y = voice(f, sec, r, [(420 + 420 * m, 4, 1), (1150 + 600 * m, 5, 0.7), (2700, 6, 0.3)], 0.35, 30, 0.22, 1.0, 0.25, 1.5, 0.015)
         return wet(fade(y * env, 0.005, 0.1), ROOM, 0.18, 0.4)
     return make
 
 
-for _k in (0, 1):
+for _k in (0, 1, 2):
     MADE[f"YouthCall{_k + 1}"] = (youth_call(_k), "shot", -15)
 
 
 def baby_chirp(kind):
     def make(r):
-        sec = [0.34, 0.5, 0.62][kind]
+        sec = [0.34, 0.5, 0.62, 0.42][kind]
         t = T(sec)
         u = t / sec
         if kind == 0:
@@ -385,37 +402,24 @@ def baby_chirp(kind):
         elif kind == 1:
             f = 600 * swell(u, [(0, 0.9), (0.25, 1.4), (0.42, 1.1), (0.55, 1.2), (0.8, 1.9), (1, 1.6)])
             env = swell(u, [(0, 0), (0.08, 1), (0.35, 0.6), (0.45, 0.02), (0.55, 1), (0.8, 0.8), (1, 0)])
-        else:  # ngáp nhỏ rồi rung như mèo
+        elif kind == 2:  # ngáp nhỏ rồi rung như mèo
             f = 560 * swell(u, [(0, 0.75), (0.35, 1.35), (0.7, 1.15), (1, 0.7)]) * (1 + 0.035 * np.sin(2 * np.pi * 24 * t))
             env = swell(u, [(0, 0), (0.15, 0.8), (0.4, 1), (1, 0)])
+        else:  # tiếng 'ư?' ngắn lên giọng
+            f = 700 * swell(u, [(0, 0.9), (0.3, 1.1), (1, 1.7)])
+            env = swell(u, [(0, 0), (0.15, 1), (0.7, 0.9), (1, 0)])
         y = voice(f, sec, r, [(1000 + 500 * env, 4, 1), (2500 + 400 * env, 6, 0.6), (4200, 6, 0.2)], 0.12 if kind < 2 else 0.35, 26, 0.12, 1.35, 0.0, 1.1, 0.01)
         return wet(fade(y * env, 0.004, 0.05), ROOM, 0.1, 0.25)
     return make
 
 
-for _k in (0, 1, 2):
+for _k in (0, 1, 2, 3):
     MADE[f"BabyChirp{_k + 1}"] = (baby_chirp(_k), "shot", -17)
 
 
 # ===== Cưỡi, bay =====
-@sfx("loop", -21)
-def FlightWind(r):
-    n = 6 * SR
-    return wind_bed(n, r, 430, 0.5) + 0.35 * ring_noise(n, r, band(60, 200, -0.3)) * (1 + 0.4 * ring_slow(n, r, 3)) + ring_whistle(n, r, 74, 0.05)
-
-
-@sfx("shot", -18)
-def MountHop(r):
-    t = T(0.55)
-    y = resonator(noise(len(t), r), 400 + 1500 * np.exp(-(((t - 0.12) / 0.08) ** 2)), np.full(len(t), 1.6), float(SR)) * np.exp(-(((t - 0.12) / 0.07) ** 2))
-    y = 0.8 * norm(y)
-    put(y, drum(120, r, 0.6, 0.09, 0.3, 0.35, 0.3), 0.24, 0.7)
-    put(y, sinh_tien(r, 0.6), 0.25, 0.6)
-    return fade(y, 0.005, 0.1)
-
-
-@sfx("shot", -11.5)
-def AdultLand(r):
+@sfx("shot", -11.5, 2)
+def AdultLand(r, v=0):
     t = T(2.2)
     y = 1.1 * big_drum(r, 1.0, 44)[: len(t)] + 0.8 * drum(66, r, 1.0, 0.35, 0.6, 0.5, 2.2)[: len(t)]
     y += 1.0 * bp(noise(len(t), r), 60, 700) * np.exp(-t / 0.16) + 0.4 * bp(noise(len(t), r), 700, 3500) * np.exp(-t / 0.05)
@@ -426,17 +430,19 @@ def AdultLand(r):
     return wet(fade(np.tanh(1.1 * y), 0.0005, 0.3), HALL, 0.2, 0.8)
 
 
-@sfx("shot", -17)
-def FootHeavy(r):
+@sfx("shot", -17, 4)
+def FootHeavy(r, v=0):
     t = T(0.6)
-    y = drum(58, r, 0.8, 0.13, 0.5, 0.25, 0.6, 0.2, 0.6)[: len(t)] + 0.5 * bp(noise(len(t), r), 90, 900) * np.exp(-t / 0.05) + 0.3 * crackle(len(t), r, 30, False, 600, 3000) * np.exp(-t / 0.1)
+    y = drum([58, 54, 62, 56][v], r, 0.8, 0.13, 0.5, 0.25, 0.6, 0.2, 0.6)[: len(t)] + 0.5 * bp(noise(len(t), r), 90, 900) * np.exp(-t / 0.05) + 0.3 * crackle(len(t), r, 30, False, 600, 3000) * np.exp(-t / 0.1)
     return fade(y, 0.0008, 0.15)
 
 
 # ===== Giao diện =====
-@sfx("shot", -20)
-def UiClick(r):
-    return fade(phach(r, 0.6)[: int(0.12 * SR)] + 0.5 * trung(86, r, 0.5)[: int(0.12 * SR)], 0.0004, 0.05)
+@sfx("shot", -20, 3)
+def UiClick(r, v=0):
+    n = int(0.14 * SR)
+    first = [phach(r, 0.6), tre(r, 0.7, 900), go(r, 0.7, 420)][v][:n]
+    return fade(np.pad(first, (0, n - len(first))) + 0.5 * np.pad(trung([86, 89, 84][v], r, 0.5)[:n], (0, 0)), 0.0004, 0.05)
 
 
 @sfx("shot", -20)
@@ -474,24 +480,24 @@ def UiBuy(r):
 
 
 # ===== Tiếng nền =====
-@sfx("shot", -21)
-def LanternBell(r):
-    y = bell(91, r, 0.6, 2.4)
+@sfx("shot", -21, 2)
+def LanternBell(r, v=0):
+    y = bell([91, 93][v], r, 0.6, 2.4)
     put(y, bell(95, r, 0.35, 1.8), 0.21)
     return wet(y, ROOM, 0.2, 0.3)
 
 
 def cave_drip(kind):
     def make(r):
-        y = drop_sound(r, [900, 1350][kind], 0.9)
+        y = drop_sound(r, [900, 1350, 1100, 1600][kind], 0.9)
         y = np.concatenate([y, np.zeros(int(0.5 * SR))])
-        if kind:
+        if kind % 2:
             put(y, drop_sound(r, 1700, 0.5), 0.13)
         return wet(y, CAVE, 0.45, 2.0)
     return make
 
 
-for _k in (0, 1):
+for _k in (0, 1, 2, 3):
     MADE[f"CaveDrip{_k + 1}"] = (cave_drip(_k), "shot", -21)
 
 
@@ -543,7 +549,7 @@ def finish(x, kind, loud):
         y = _k(np.pad(x, (0, w)))
         now = -0.691 + 10 * np.log10(np.max(np.convolve(y**2, np.ones(w) / w, "valid") if len(y) < 40000 else (np.cumsum(y**2)[w:] - np.cumsum(y**2)[:-w]) / w) + 1e-12)
     x = x * db(loud - now)
-    fn = lambda v: limit(v, -1.5, 0.002, 0.06)
+    fn = lambda v: limit(v, -2.3, 0.002, 0.06)
     return circ(fn, x, 0.5) if kind == "loop" else fade(fn(x), 0.0003, 0.02)
 
 
@@ -555,13 +561,3 @@ def _k(x):
 def render(name):
     fn, kind, loud = MADE[name]
     return finish(fn(rng_of(zlib.crc32(name.encode()))), kind, loud)
-
-
-if __name__ == "__main__":
-    for name in sys.argv[1:] or MADE:
-        y = render(name)
-        write_ogg(f"out/{name}.ogg", y, 96)
-        assert np.isfinite(y).all(), name
-        spec = np.abs(np.fft.rfft(y)) ** 2
-        fr = np.fft.rfftfreq(len(y), 1 / SR)
-        print(f"{name:18s} {len(y) / SR:5.2f}s đỉnh {20 * np.log10(np.abs(y).max()):5.1f} dB  trọng tâm {np.sum(fr * spec) / spec.sum():5.0f} Hz")
