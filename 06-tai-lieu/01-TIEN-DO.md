@@ -39,6 +39,8 @@ Cơ chế game: `06-CO-CHE-GAME-V2.md` (đã khóa). File đó thắng `02-CATAL
 4. Sau đó mới tới 4 hệ, chỉ số, Rừng tre 3 khu, ngưỡng sát thương.
 5. Chạy song song, không đụng mã chiến đấu: chuồng mới và cột đình (hình), khung giao diện lúc đánh, Cài đặt mới, bảng admin phần Thử nghiệm.
 
+**Ngân sách khối:** server đang dùng 2.489 trên hạn tự đặt 2.500. Trong đó 792 là ngọc sẽ bỏ khi có quái, 598 là 16 chuồng cũ. Bỏ ngọc trước rồi mới dựng chuồng mới; phần trang trí của chuồng dùng mesh do client vẽ, server chỉ giữ khối va chạm.
+
 Hai luật dễ quên: không ép cấp ngoài sân boss (Dương quyết, phải để ý người mới bị giành quái), và người mới khoảng phút 95 mới có Hợp Hơi (Dương sẽ tự thử).
 
 ## Quyết định cũ (trước V2, giữ để tra)

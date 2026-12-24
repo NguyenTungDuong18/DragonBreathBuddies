@@ -1200,7 +1200,7 @@ check("Terrain đảo đá đã ghi xong", terrainReady, voxelsWritten)
 local partCount = 0
 for _, name in { "DBBYard", "DBBWorld" } do
 	for _, item in Workspace[name]:GetDescendants() do
-		if item:IsA("BasePart") then
+		if item:IsA("BasePart") and item.Name ~= "LuaCo" and item.Name ~= "HuyHieu" then -- hai loại này do client vẽ
 			partCount += 1
 		end
 	end
