@@ -43,7 +43,7 @@ local seaLevel, windLevel, hiLevel, caveLevel = 0, 0, 0, 0
 local bellAt, dripAt, callAt, birdAt, breatheAt = 6, 3, 14, 9, 12
 
 -- Khớp với HatchScene và MomentChoreo (cách cũ, khi chưa có cue)
-local CRACK_AT, OPEN_AT = { 0.9, 1.9, 2.9 }, 3.8
+local CRACK_AT, OPEN_AT = { 1.5, 2.7, 3.8 }, 5.2
 local ASCEND_REVEAL = 3.1
 
 ---------------------------------------------------------------- tiện ích

@@ -1560,6 +1560,20 @@ do
 	local egg = payload.position + Vector3.new(0, 2.1, 0)
 	local last, lastStep, maxStep, maxJerk, closest, scriptable, cardAt, freedAt = camera.CFrame.Position, nil, 0, 0, math.huge, 0, nil, nil
 	local speedDuring, barsSeen, hiddenSeen = nil, false, false
+	-- rồng của mình và Bé Khói đứng gần trứng phải mờ đi trong lúc quay (độ mờ ghi lên LocalTransparencyModifier)
+	local dragonsRoot = Workspace:FindFirstChild("DBBDragons")
+	local nearParts, fadedMost = 0, 0
+	local function bystanders(fn)
+		for _, model in if dragonsRoot then dragonsRoot:GetChildren() else {} do
+			local ok, pivot = pcall(function() return model:GetPivot().Position end)
+			if model.ClassName == "Model" and ok and (pivot - payload.position).Magnitude < 12 then
+				for _, part in model:GetChildren() do
+					if part:IsA("BasePart") then fn(part) end
+				end
+			end
+		end
+	end
+	bystanders(function() nearParts += 1 end)
 	advance(11, function()
 		local at = camera.CFrame.Position
 		local step = at - last
@@ -1571,6 +1585,7 @@ do
 			speedDuring = math.min(speedDuring or 99, humanoid.WalkSpeed)
 			barsSeen = barsSeen or hatchUi():FindFirstChild("ThanhTren") ~= nil
 			hiddenSeen = hiddenSeen or not gui.Enabled
+			if clock - start > 2 and clock - start < 7 then bystanders(function(part) fadedMost = math.max(fadedMost, part.LocalTransparencyModifier) end) end
 		elseif not freedAt and scriptable > 30 then
 			freedAt = clock - start
 		end
@@ -1583,6 +1598,12 @@ do
 	check("phim: camera không chui vào trứng", closest > 3.2, closest)
 	check("phim: thanh đen hiện, giao diện chính ẩn, nhân vật đứng yên", barsSeen and hiddenSeen and speedDuring == 0, `{barsSeen} {hiddenSeen} {speedDuring}`)
 	check("phim xong: camera, giao diện, nhân vật được trả", restored(), `{camera.CameraType} {gui.Enabled} {humanoid.WalkSpeed}`)
+	check("phim: rồng đứng gần trứng mờ đi lúc quay và hiện lại sau phim", nearParts == 0 or fadedMost > 0.8, `{nearParts} mảnh gần, mờ nhất {fadedMost}`)
+	do
+		local left = 0
+		bystanders(function(part) if part.LocalTransparencyModifier > 0.5 and part.LocalTransparencyModifier ~= 1 then left += 1 end end)
+		check("phim xong: rồng hiện lại", left == 0, left)
+	end
 	reset()
 	-- (b) độc lập FPS: cùng thời điểm phim thì camera đứng đúng một chỗ dù 20 hay 120 khung/giây
 	local function cameraAt(seconds, rate)

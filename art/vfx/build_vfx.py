@@ -423,12 +423,12 @@ def build_drum():
     m = M('VfxDrumTeeth'); ring(m, 11.4, 16, 0, K, 60); drum_deer(m, G, G2); drum_rim(m, G, G2); fix_up(m); finish(m)
 
 # ---------------------------------------------------------------- trứng nở: chùm sáng mềm, khói
-def beams(name, w, n=15, seed=5):
+def beams(name, w, n=15, seed=5, zmin=-.18):
     """n tia sáng toả từ gốc, chủ yếu lên nửa vòm trên; mỗi tia hai tấm hình thoi dài chéo nhau, hai mặt, không viền mực.
     Dài 1. Ba bản A, B, C rộng dần: vẽ chồng với ba độ trong khác nhau thành chùm có rìa mềm."""
     m = M(name); gold = (1, 1, 1)
     for i in range(n):
-        t = (i + .5) / n; z = -.18 + 1.18 * t ** .8; rr = math.sqrt(max(0, 1 - z * z)); ph = i * 2.399963 + seed
+        t = (i + .5) / n; z = zmin + (1 - zmin) * t ** .8; rr = math.sqrt(max(0, 1 - z * z)); ph = i * 2.399963 + seed
         d = np.array([rr * math.cos(ph), rr * math.sin(ph), z]); L = .78 + .22 * rnd(seed, i, 1); pw = w * (.75 + .5 * rnd(seed, i, 2))
         up = np.array([0, 0, 1.0]) if abs(d[2]) < .9 else np.array([1.0, 0, 0]); u = np.cross(d, up); u /= np.linalg.norm(u); v = np.cross(d, u)
         for q in (u, v):
@@ -449,8 +449,29 @@ def icosphere(r, c, sub=1):
             ab, bc, ca = mid(a, b), mid(b, c2), mid(c2, a); G += [(a, ab, ca), (b, bc, ab), (c2, ca, bc), (ab, bc, ca)]
         F = G
     return [np.array(v) * r + c for v in V], F
+def eggchip(name, pts):
+    """mảnh vỏ trứng: đa giác lệch cong nhẹ, có độ dày, KHÔNG viền mực (mặt ngoài sáng, mặt trong xám nhạt); tô theo màu hệ bằng MeshPart.Color"""
+    m = M(name); P = np.array(pts, float); n = len(P); bend = lambda p, z: (p[0], p[1], z + .22 * (p[0] ** 2 + p[1] ** 2))
+    top = [bend(p, .03) for p in P]; bot = [bend(p * .94, -.03) for p in P]
+    m.poly(top, (1, 1, 1)); m.poly(bot[::-1], (.80, .80, .84))
+    for i in range(n):
+        j = (i + 1) % n; m.poly([top[i], bot[i], bot[j], top[j]][::-1], (.66, .66, .72))
+    finish(m)
+def windband(name):
+    """dải gió mềm: vành loe lên và xoắn nhẹ, hai mặt, không viền mực. Bán kính 1 ở chân, cao 1; vẽ chồng với độ trong lớn"""
+    m = M(name); k = 28; rows = 5
+    ring = lambda h: [(((1 + .45 * h) * math.cos(TAU * j / k + .9 * h)), ((1 + .45 * h) * math.sin(TAU * j / k + .9 * h)), h) for j in range(k + 1)]
+    for r in range(rows):
+        h0, h1 = r / rows, (r + 1) / rows; A, B = ring(h0), ring(h1); col = (1, 1, 1) if r % 2 == 0 else (.9, .94, .96)
+        for j in range(k):
+            if (j + r) % 7 == 0: continue                      # khuyết vài mảng cho dải đứt đoạn, nhẹ
+            q = [A[j], A[j + 1], B[j + 1], B[j]]; m.poly(q, col); m.poly(q[::-1], col)
+    finish(m)
 def build_hatch():
-    for name, w in (('VfxBeamA', .07), ('VfxBeamB', .17), ('VfxBeamC', .30)): beams(name, w, 12)
+    for name, w in (('VfxBeamA', .09), ('VfxBeamB', .20), ('VfxBeamC', .34)): beams(name, w, 8, 5, .08)   # ít chùm, toả lên và ra bên, mềm
+    for name, pts in (('VfxEggChipA', ((.50, .05), (.28, .46), (-.12, .52), (-.46, .22), (-.40, -.28), (.02, -.50), (.40, -.30))), ('VfxEggChipB', ((.44, .20), (.05, .50), (-.38, .30), (-.50, -.10), (-.18, -.46), (.30, -.40)))):
+        eggchip(name, pts)
+    windband('VfxWindBand')
     m = M('VfxSmoke')                                                       # đám khói mềm: bảy cụm cầu thấp đa giác, không viền; trên sáng, dưới xám nhạt
     for cx, cy, cz, r in ((0, 0, 0, 1.0), (1.05, .2, .15, .72), (-.95, .3, .05, .78), (.15, .95, .3, .62), (-.25, -.9, .1, .58), (.6, -.55, .55, .5), (-.6, .55, .62, .46)):
         V, F = icosphere(r, np.array([cx, cy, cz]), 1)
