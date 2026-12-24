@@ -188,7 +188,7 @@ def lighthouse(lod=0):
                 a = (j + 1) / n * 6.2832; c = V3(math.sin(a) * (r + .05), yy, math.cos(a) * (r + .05)); nn = V3(math.sin(a), 0, math.cos(a)); e = unit(np.cross(V3(0, 1, 0), nn))
                 face(m, [c - e * .55 - V3(0, 1.2, 0), c + e * .55 - V3(0, 1.2, 0), c + e * .55 + V3(0, 1.0, 0), c - e * .55 + V3(0, 1.0, 0)], INK, nn)
         door(m, V3(0, 4.2, 7.4), (1, 0, 0), (0, 0, 1), 3.4, 5.6, 2, RED)
-    lathe_open(m, [(6.6, 59.0), (7.6, 60.0), (8.4, 60.8), (8.4, 61.2)], 16 if lod == 0 else 8, lambda i, j: STONE[0] if i else STONE[2], phase=.5)     # ban công
+    lathe_open(m, [(6.6, 59.0), (7.6, 60.0), (8.4, 60.8), (8.4, 61.2)], 16 if lod == 0 else 8, lambda i, j: STONE[0] if i else STONE[2], phase=.5, caps=False)     # ban công
     face(m, [V3(math.sin(i / 16 * 6.2832) * 8.4, 61.2, math.cos(i / 16 * 6.2832) * 8.4) for i in range(16)], STONE[1], (0, 1, 0))
     if lod == 0:
         for i in range(16): a = i / 16 * 6.2832; block(m, (math.sin(a) * 8.2, 61.2, math.cos(a) * 8.2), (.5, 2.0, .5), stone_cols(STONE), 0, 1)
@@ -224,10 +224,10 @@ def dragon_statue(lod=0):
 # ---------------- trống đồng đứng ----------------
 def drum_monument(lod=0):
     arch.set_lod(lod); m = M(); R = 23.0; nn = 28
-    lathe_open(m, [(25.0, 0), (25.0, 2.2), (23.8, 2.8), (23.8, 4.4), (22.4, 4.9), (22.4, 6)], 24, lambda i, j: STONE[0] if i % 2 else STONE[1], phase=.5)           # bệ
+    lathe_open(m, [(25.0, 0), (25.0, 2.2), (23.8, 2.8), (23.8, 4.4), (22.4, 4.9), (22.4, 6)], 24, lambda i, j: STONE[0] if i % 2 else STONE[1], phase=.5, caps=False)           # bệ
     face(m, [V3(math.sin(i / 24 * 6.2832) * 22.4, 6, math.cos(i / 24 * 6.2832) * 22.4) for i in range(24)], STONE[1], (0, 1, 0))
     body = [(21.0, 6.2), (20.0, 8.4), (16.8, 11.6), (15.6, 16.0), (16.8, 21.0), (20.0, 26.0), (22.4, 30.6), (R, 33.4), (R + .4, 34.4)]
-    BRZ_ = [(176, 128, 70), (164, 118, 66), (150, 106, 60)]; PA = [(116, 180, 152), (88, 148, 124)]; GD = (226, 188, 108)
+    BRZ_ = [(176, 128, 70), (164, 118, 66), (150, 106, 60)]; PA = [(158, 168, 112), (134, 148, 100)]; GD = (226, 188, 108)
     band = [PA[0], GD, BRZ_[0], BRZ_[1], GD, BRZ_[0], PA[1], GD]                                                                                    # mỗi dải một màu: chân lục, đai vàng, thân đồng, tầng mũ gỉ xanh
     lathe_open(m, body, nn, lambda i, j: sh(band[i], 1.05 if j % 2 else .95), caps=False)
     for k, (yy, rr, up) in enumerate(((12.4, 16.9, 1.7), (23.0, 18.4, 1.9))):                                                                       # đai răng cưa nổi
@@ -249,7 +249,7 @@ def drum_monument(lod=0):
     BIRD = [(6.2, 0), (4.4, .5), (3.0, .5), (1.5, 2.4), (-.8, 5.4), (-2.0, 5.2), (-1.2, 2.2), (-3.4, 1.2), (-6.4, 2.2), (-6.0, .6), (-3.6, 0), (-6.0, -.6), (-6.4, -2.2), (-3.4, -1.2), (-1.2, -2.2), (-2.0, -5.2), (-.8, -5.4), (1.5, -2.4), (3.0, -.5), (4.4, -.5)]
     for i in range(10):                                                                                                      # vành chim Lạc bay (hình bóng)
         a = (i + .5) / 10 * 6.2832; rr0 = 54.2; mp = (lambda aa: (lambda x, r: (math.sin(aa) * (rr0 + r) * K + math.cos(aa) * x * K, -math.cos(aa) * (rr0 + r) * K + math.sin(aa) * x * K)))(a)
-        drum.plate(drum.Ctx(m, mp, 35.3, 30 + i), [(x * 1.5, y * 1.2) for x, y in BIRD], .3, .35, drum.GOLD[i % 2])
+        cb_ = drum.Ctx(m, mp, 35.3, 30 + i); cb_.pl = i % 4; drum.plate(cb_, [(x * 1.5, y * 1.2) for x, y in BIRD], .3, .35, drum.GOLD[i % 2])
     for i in range(4):                                                                                                       # bốn con cóc trên mép mặt trống
         a = i / 4 * 6.2832 + math.pi / 4; p = V3(math.sin(a) * (R - 2.2), 35.4, math.cos(a) * (R - 2.2)); o = V3(math.sin(a), 0, math.cos(a)); s = V3(math.cos(a), 0, -math.sin(a)); FG = ((176, 202, 140), (150, 180, 112), (120, 150, 92))
         m.blob(p + V3(0, 1.1, 0), (1.5, 1.0, 1.9), FG, i, .05, 5, 3, rotY(a)); m.blob(p + o * 1.7 + V3(0, 1.9, 0), (.9, .7, 1.0), FG, i + 5, .05, 5, 2, rotY(a))

@@ -7,6 +7,7 @@ import numpy as np
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from kit import M, V3, curve, rnd, unit
 sh = lambda c, k: tuple(max(0, min(255, int(v * k))) for v in c)
+mix2 = lambda a, b, t: tuple(int(x * (1 - t) + y * t) for x, y in zip(a, b))
 
 # ---------- bảng màu đồng cổ ----------
 GOLD = [(244, 212, 132), (232, 190, 106), (214, 164, 88)]            # mặt gờ sáng mòn
@@ -30,7 +31,7 @@ def top_at(r0, r1=None):
 def base_y(kind, r0, r1=None): return top_at(r0, r1) + .035 - CF[kind]
 
 def hashed(a, b, c=0): return rnd(a * 7.13, b * 3.71, c)
-def metal(seed, patina=.16, worn=.35):
+def metal(seed, patina=0.0, worn=.35):
     """(mặt, mái sáng, mái tối) cho một nét: phần lớn vàng đồng, có chỗ gỉ xanh, có chỗ mòn sáng"""
     t = rnd(seed, 1)
     if t < patina: p = PAT[int(rnd(seed, 2) * 3) % 3]; return p, tuple(min(255, int(c * 1.12)) for c in p), PAT_DK
@@ -40,9 +41,9 @@ def metal(seed, patina=.16, worn=.35):
 # ---------- bối cảnh dựng ----------
 class Ctx:
     """map(x, r) -> (X, Z); y là cao độ nền cục bộ của họa tiết; seed tạo biến thiên màu"""
-    def __init__(s, m, map, y, seed=1): s.m, s.map, s.y, s.seed = m, map, y, seed; s.k = 0
+    def __init__(s, m, map, y, seed=1): s.m, s.map, s.y, s.seed = m, map, y, seed; s.k = 0; s.lv = 0; s.pl = 0
     def p(s, x, r, dy=0.0): X, Z = s.map(x, r); return V3(X, s.y + dy * RELIEF, Z)
-    def tone(s, patina=.16, worn=.35): s.k += 1; return metal(s.seed * 131 + s.k, patina, worn)
+    def tone(s, patina=0.0, worn=.35): s.k += 1; return metal(s.seed * 131 + s.k, patina, worn)
 def arc_map(rc, a0):
     return lambda x, r: (math.sin(a0 + x / rc) * (rc + r), -math.cos(a0 + x / rc) * (rc + r))
 def polar_map(a):
@@ -74,6 +75,7 @@ def plate(c, poly, h=.16, b=.1, top=None, lit=GOLD_LIT, dark=GOLD_DK):
     """Mảng đặc nổi có vát cạnh"""
     from mathutils.geometry import tessellate_polygon
     m = c.m; poly = ccw(poly); top = top or c.tone()[0]; ins = inset(poly, b); n = len(poly)
+    h += .04 * (c.pl % 4); c.pl += 1                                                       # mảng chồng nhau lệch tầng >= 0,06 stud (sau RELIEF)
     B = [c.p(x, r) for x, r in poly]; T = [c.p(x, r, h) for x, r in ins]
     for i in range(n):
         j = (i + 1) % n; f = [B[i], B[j], T[j], T[i]]; up_face(m, f, shade_of(np.array(f), lit, dark))
@@ -82,10 +84,10 @@ def plate(c, poly, h=.16, b=.1, top=None, lit=GOLD_LIT, dark=GOLD_DK):
     for t in tr: up_face(m, [T[t[0]], T[t[1]], T[t[2]]], top)
 def circle(cx, cy, r, n=8, a0=0.0): return [(cx + math.cos(a0 + i / n * 6.2832) * r, cy + math.sin(a0 + i / n * 6.2832) * r) for i in range(n)]
 def dot(c, cx, cy, r, h=.2, n=7, top=None, lit=GOLD_LIT, dark=GOLD_DK):
-    if r < .36: up_face(c.m, [c.p(x, y, h * .8) for x, y in circle(cx, cy, r, 4, .8)], top or c.tone()[0]); return       # chấm nhỏ: một mảnh nổi
+    if r < .36: c.pl += 1; up_face(c.m, [c.p(x, y, h * .8 + .036 * (c.pl % 5)) for x, y in circle(cx, cy, r, 4, .8)], top or c.tone()[0]); return       # chấm nhỏ: một mảnh nổi
     plate(c, circle(cx, cy, r, n, .3), h, r * .32, top, lit, dark)
 
-def stroke(c, pts, w=.4, h=.15, top=None, lit=None, dark=None, closed=False, mode=None):
+def stroke(c, pts, w=.4, h=.15, top=None, lit=None, dark=None, closed=False, mode=None, lift=0.0):
     """Nét mảnh đều: gờ nổi hai mái (mode ridge: 4 tam giác mỗi đoạn; flat: 2). w số hoặc danh sách theo điểm"""
     m = c.m; pts = [np.array(p, float) for p in pts]; n = len(pts)
     if mode is None: mode = 'ridge' if (max(w) if hasattr(w, '__len__') else w) >= .44 else 'flat'                           # nét mảnh: một dải phẳng; nét đậm: gờ hai mái
@@ -102,7 +104,8 @@ def stroke(c, pts, w=.4, h=.15, top=None, lit=None, dark=None, closed=False, mod
             t1 = pts[i] - a; t2 = b - pts[i]; t1 = t1 / max(np.linalg.norm(t1), 1e-9); t2 = t2 / max(np.linalg.norm(t2), 1e-9)
             q = np.array([-t1[1] - t2[1], t1[0] + t2[0]]); l = np.linalg.norm(q)
             if l > .2: nr[-1] = q / l * min(1.8, 2 / l)
-    L = [c.p(*(pts[i] + nr[i] * W[i] / 2)) for i in range(n)]; R = [c.p(*(pts[i] - nr[i] * W[i] / 2)) for i in range(n)]; C = [c.p(*pts[i], h) for i in range(n)]
+    c.pl += 1; c.lv = c.pl % 6; d0 = (.05 + .036 * c.lv + lift) if mode == 'flat' else .02 + lift                                                    # nét phẳng cũng nổi cách nền tối thiểu 0,06 stud (sau khi nhân RELIEF)
+    L = [c.p(*(pts[i] + nr[i] * W[i] / 2), d0) for i in range(n)]; R = [c.p(*(pts[i] - nr[i] * W[i] / 2), d0) for i in range(n)]; C = [c.p(*pts[i], h) for i in range(n)]
     for i in range(n if closed else n - 1):
         j = (i + 1) % n
         if mode == 'flat': up_face(m, [L[i], L[j], R[j], R[i]], top); continue
@@ -193,7 +196,7 @@ def boat(c, ox, oy, k=1.0):
     stroke(c, T(line([(-8.2, .7), (-4, -.2), (0, -.45), (4, -.2), (8.2, .7)], 6)), .26, .14, GOLD[0])
     stroke(c, T(line([(9.2, 2.9), (9.9, 3.8), (10.6, 3.6), (11.5, 3.1)], 4)), [.55, .44, .36, .12], .16); dot(c, *T([(10.2, 3.5)])[0], .13, .2, 5, INK, INK, INK)
     stroke(c, T(line([(-8.8, 2.7), (-9.7, 3.6), (-10.3, 4.6)], 3)), [.5, .36, .16], .16)
-    for x in (-5.4, 0, 5.4): dancer(c, ox + x * k, oy + .05 * k, .6 * k, arms=int(x < 0))
+    for x in (-5.4, 0, 5.4): dancer(c, ox + x * k, oy + .05 * k, .72 * k, arms=int(x < 0))
     for x in (-3.6, 3.6): stroke(c, T(line([(x, .3), (x + 1.2, -2.7)], 2)), .22, .12, GOLD[2])
     plate(c, T(circle(0, 1.4, 1.15, 10)), .19, .12, GOLD[0]); plate(c, T(circle(0, 1.4, .55, 8)), .22, .1, GOLD[2]); dot(c, *T([(0, 1.4)])[0], .2, .26, 6, GOLD[0])
     for i, y in enumerate((-3.2, -3.9)): stroke(c, T(line([(-8 + i * 1.2, y), (-5 + i, y + .4), (-2 + i, y), (1 + i, y + .4), (4 + i, y), (7 + i, y + .4)], 5)), .26, .12, GOLD[2], mode='flat')
@@ -201,14 +204,15 @@ def boat(c, ox, oy, k=1.0):
 
 # ---------- nền, đường chỉ, hàng chấm ----------
 def underlay(c, kind, r0, r1, ang0, ang1, cell=3.0, rc=None, seed=0):
-    """Nền đồng loang màu: ô mặt trên, có mảng gỉ xanh và chỗ sáng mòn. ang theo radian quanh tâm trống"""
-    m = c.m; cols = BASE[kind]; rc = rc or (r0 + r1) / 2; na = max(1, int(round((ang1 - ang0) * rc / cell))); nr = max(1, int(round((r1 - r0) / cell)))
-    for i in range(na):
-        for j in range(nr):
-            a, b = ang0 + (ang1 - ang0) * i / na, ang0 + (ang1 - ang0) * (i + 1) / na; p, q = r0 + (r1 - r0) * j / nr, r0 + (r1 - r0) * (j + 1) / nr
-            t = rnd(seed, i, j, 9)
-            col = sh(cols[int(t * 3) % 3], .97 + .06 * rnd(seed, i, j, 5)) if t > .05 else tuple(int(x * .2 + y * .8) for x, y in zip(PAT[2], cols[0]))
-            up_face(m, [V3(math.sin(u) * w, c.y, -math.cos(u) * w) for u, w in ((a, p), (b, p), (b, q), (a, q))], col)
+    """Nền đồng: chuyển sắc mềm theo bán kính (mỗi vòng một màu, không loang ô), rỉ xanh nhạt chỉ ở hai mép vành. ang theo radian quanh tâm trống"""
+    m = c.m; cols = BASE[kind]; rc = rc or (r0 + r1) / 2; na = max(2, int(round((ang1 - ang0) * rc / cell))); nr = max(2, int(round((r1 - r0) / 2.4)))
+    for j in range(nr):
+        u = (j + .5) / nr; col = mix2(cols[0], cols[2], u); col = sh(col, 1.04 - .1 * math.sin(u * math.pi))
+        if j == 0 or j == nr - 1: col = mix2(col, PAT[2], .06)
+        p, q = r0 + (r1 - r0) * j / nr, r0 + (r1 - r0) * (j + 1) / nr
+        for i in range(na):
+            a, b = ang0 + (ang1 - ang0) * i / na, ang0 + (ang1 - ang0) * (i + 1) / na
+            up_face(m, [V3(math.sin(u_) * w, c.y, -math.cos(u_) * w) for u_, w in ((a, p), (b, p), (b, q), (a, q))], col)
 def ring_line(m, y, r, a0, a1, w=.4, seed=1, h=.14, n=None):
     """Đường chỉ tròn bán kính r từ góc a0 tới a1"""
     c = Ctx(m, arc_map(r, 0), y, seed); n = n or max(4, int((a1 - a0) * r / 3.0))
@@ -225,20 +229,20 @@ def star():
     ring_line(m, yh, 5.55, 0, 6.2832, .42, 4, n=48); ring_line(m, y, 7.3, 0, 6.2832, .34, 5, n=56)
     plate(ch, circle(0, 0, 5.0, 20), .12, .15, (250, 226, 158), GOLD_LIT, GOLD[2])                 # mặt trời giữa: đĩa, tia ngắn, chấm tâm
     for i in range(20):
-        a = i / 20 * 6.2832; stroke(ch, [(math.sin(a) * 3.1, math.cos(a) * 3.1), (math.sin(a) * 4.6, math.cos(a) * 4.6)], .3, .1, GOLD[2 - i % 2], mode='flat')
-    ring_line(m, yh + .12, 2.6, 0, 6.2832, .32, 6, n=40); dot(ch, 0, 0, 1.5, .24, 8, (255, 238, 176))
+        a = i / 20 * 6.2832; stroke(ch, [(math.sin(a) * 3.1, math.cos(a) * 3.1), (math.sin(a) * 4.6, math.cos(a) * 4.6)], .3, .1, GOLD[2 - i % 2], mode='flat', lift=.14)
+    ring_line(m, yh + .24, 2.6, 0, 6.2832, .32, 6, n=40); dot(ch, 0, 0, 1.5, .24, 8, (255, 238, 176))
     for i in range(14):
         a = i / 14 * 6.2832; d = math.pi / 14; cr = Ctx(m, polar_map(a), y, i); cf = Ctx(m, polar_map(a + d), y, i + 40)
         tone = (238, 200, 118) if i % 2 else (226, 184, 100)
         plate(cr, [(-1.6, 5.9), (-.35, 12), (0, 16.7), (.35, 12), (1.6, 5.9), (0, 6.4)], .2, .14, tone)                                # tia nhọn
-        stroke(cr, [(0, 7.2), (0, 15.8)], .3, .1, GOLD_DK, GOLD_DK, GOLD_DK, mode='flat')
-        stroke(cr, [(-1.1, 6.9), (-.5, 11.5), (-.12, 15.2)], .28, .13); stroke(cr, [(1.1, 6.9), (.5, 11.5), (.12, 15.2)], .28, .13)
+        stroke(cr, [(0, 7.2), (0, 15.8)], .3, .1, GOLD_DK, GOLD_DK, GOLD_DK, mode='flat', lift=.2)
+        stroke(cr, [(-1.1, 6.9), (-.5, 11.5), (-.12, 15.2)], .28, .13, mode='flat', lift=.2); stroke(cr, [(1.1, 6.9), (.5, 11.5), (.12, 15.2)], .28, .13, mode='flat', lift=.2)
         leaf = [(0, 7.4), (.7, 9.5), (.95, 12), (.5, 14.7), (0, 15.6), (-.5, 14.7), (-.95, 12), (-.7, 9.5)]  # lông công
         plate(cf, leaf, .16, .1, PAT[1] if i % 3 else PAT[0], PAT[0], PAT_DK)
         plate(cf, circle(0, 12.8, .5, 6), .2, .08, (60, 120, 112), PAT[1], PAT_DK)
         for j in range(4):
-            yy = 8.6 + j * 1.0; w = .85 - abs(j - 1.5) * .08; stroke(cf, [(-w, yy + .25), (0, yy - .2), (w, yy + .25)], .2, .11, GOLD[1 + j % 2])
-        stroke(cf, [(-.8, 8.6), (-.95, 12), (0, 15.9)], .22, .12, GOLD[0]); stroke(cf, [(.8, 8.6), (.95, 12), (0, 15.9)], .22, .12, GOLD[0])
+            yy = 8.6 + j * 1.0; w = .85 - abs(j - 1.5) * .08; stroke(cf, [(-w, yy + .25), (0, yy - .2), (w, yy + .25)], .2, .11, GOLD[1 + j % 2], mode='flat', lift=.17)
+        stroke(cf, [(-.8, 8.6), (-.95, 12), (0, 15.9)], .22, .12, GOLD[0], mode='flat', lift=.17); stroke(cf, [(.8, 8.6), (.95, 12), (0, 15.9)], .22, .12, GOLD[0], mode='flat', lift=.17)
     ring_line(m, y, 17.3, 0, 6.2832, .42, 7, n=56); ring_line(m, y, 19.2, 0, 6.2832, .46, 8, n=64); ring_dots(m, y, 18.25, 0, 6.2832, 3.5, .3, 5, .17, 9)
     return m
 def lac():
@@ -263,24 +267,18 @@ def boat_band():
     underlay(Ctx(m, lambda x, r: (x, r), y, 5), 'boat', 44.4, 53.0, 0, s8, 3.0, rc, 12)
     ring_line(m, y, 45.0, 0, s8, .4, 60); ring_line(m, y, 52.4, 0, s8, .4, 61)
     c = Ctx(m, arc_map(rc, s8 / 2), y, 70)
-    boat(c, 7.0, -.2, .72); stilt_house(c, -12.4, -.4, .8)
-    dancer(c, -18.0, -1.6, .66, arms=1); dancer(c, -5.2, -1.6, .66, arms=0)
+    boat(c, 9.2, -.2, .80); stilt_house(c, -9.6, -.4, .9)
     return m
 def geo():
     m = M(); s = 6.2832 / 12
     y = base_y('geo', 54.1, 59.9)                                                         # vành ngoài: răng lược + chữ S giữa hai đường chỉ
     underlay(Ctx(m, lambda x, r: (x, r), y, 5), 'geo', 54.3, 59.8, 0, s, 3.0, 57, 14)
     ring_line(m, y, 54.9, 0, s, .4, 80); ring_line(m, y, 59.2, 0, s, .4, 81)
-    for k in range(4):
-        c = Ctx(m, arc_map(57, k * s / 4 + s / 8), y, 90 + k)
-        if k % 2 == 0:
-            for i in range(-2, 3): stroke(c, [(i * 1.2, -1.9), (i * 1.2, 1.9)], .3, .13, GOLD[abs(i) % 2 + 1])
-            stroke(c, [(-3.5, 0), (3.5, 0)], .22, .12, GOLD[2], mode='flat')
-        else:
-            S = [(x, 1.5 * math.sin(x * 1.25)) for x in np.linspace(-3.7, 3.7, 17)]                                   # chuỗi chữ S nối nhau
-            stroke(c, S, .45, .16, mode='flat')
-            for x in (-3.9, 0, 3.9): dot(c, x * .62, 0, .5, .24, 6, GOLD[0])
-    for i in range(15): up_face(m, [Ctx(m, arc_map(57, (i + .5) / 15 * s), y, 120).p(*q, .14) for q in ((-1.0, 2.8), (1.0, 2.8), (0, 1.4))], GOLD[1])      # răng cưa mép ngoài
+    for k in range(3):                                                                    # ba chuỗi chữ S mỗi mảnh, giãn đều
+        c = Ctx(m, arc_map(57, (k + .5) * s / 3), y, 90 + k)
+        stroke(c, [(x, 1.5 * math.sin(x * 1.3)) for x in np.linspace(-4.2, 4.2, 13)], .55, .16, mode='ridge')
+        for x in (-4.2 + 4.2 * 0, 0, 4.2): dot(c, x, 0, .5, .24, 6, GOLD[0])
+    for i in range(10): up_face(m, [Ctx(m, arc_map(57, (i + .5) / 10 * s), y, 120).p(*q, .14) for q in ((-1.0, 2.8), (1.0, 2.8), (0, 1.3))], GOLD[1])   # răng cưa đều một cỡ
     y2 = base_y('geo', 33.4, 35.9); d = s / 3 * 34.6                                      # vòng tròn chấm có tiếp tuyến
     for i in range(3):
         c = Ctx(m, arc_map(34.6, (i + .5) / 3 * s), y2, 130 + i)

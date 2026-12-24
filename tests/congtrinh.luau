@@ -147,6 +147,69 @@ end
 local sum = drum.DrumStar.triangles + 6 * (drum.DrumLac.triangles + drum.DrumDeer.triangles) + 8 * drum.DrumBoat.triangles + 12 * drum.DrumGeo.triangles
 check("mặt trống ghép đủ <= 24000 tam giác", sum <= 24000, sum)
 
+-- Hai mặt phẳng hướng lên chồng nhau trên cùng (x, z) mà cách nhau dưới 0,06 stud sẽ nhấp nháy (z-fighting): đếm trên lưới 0,5 stud
+local function zfight(name: string): number
+	local text = fs.readFile("src/shared/MeshData/" .. name .. ".luau")
+	local block = text:sub(text:find("mesh={", 1, true) :: number)
+	block = block:sub(1, (block:find("}", 1, true) :: number))
+	local vertices, triangles = tonumber(block:match("vertices=(%d+)")) :: number, tonumber(block:match("triangles=(%d+)")) :: number
+	local scale = tonumber(block:match("scale=([%d%.eE%-]+)")) :: number
+	local pos, tri = decode(block:match('pos="([^"]*)"') :: string), decode(block:match('tri="([^"]*)"') :: string)
+	local function P(i: number): (number, number, number)
+		local c = {}
+		for a = 0, 2 do
+			local k = i * 6 + a * 2 + 1
+			local v = pos[k] + pos[k + 1] * 256
+			c[a + 1] = (if v >= 32768 then v - 65536 else v) * scale
+		end
+		return c[1], c[2], c[3]
+	end
+	local H = 0.5
+	local cells: { [number]: { number } } = {}
+	for t = 0, triangles - 1 do
+		local ia, ib, ic = tri[t * 6 + 1] + tri[t * 6 + 2] * 256, tri[t * 6 + 3] + tri[t * 6 + 4] * 256, tri[t * 6 + 5] + tri[t * 6 + 6] * 256
+		local ax, ay, az = P(ia)
+		local bx, by, bz = P(ib)
+		local cx, cy, cz = P(ic)
+		if math.abs(ay - by) < 0.003 and math.abs(by - cy) < 0.003 then
+			local cross = (bz - az) * (cx - ax) - (bx - ax) * (cz - az) -- dấu y của pháp tuyến
+			if cross > 0 then
+				local x0, x1 = math.min(ax, bx, cx), math.max(ax, bx, cx)
+				local z0, z1 = math.min(az, bz, cz), math.max(az, bz, cz)
+				for gx = math.ceil(x0 / H), math.floor(x1 / H) do
+					for gz = math.ceil(z0 / H), math.floor(z1 / H) do
+						local x, z = gx * H + 0.013, gz * H + 0.007
+						local d1 = (x - bx) * (az - bz) - (ax - bx) * (z - bz)
+						local d2 = (x - cx) * (bz - cz) - (bx - cx) * (z - cz)
+						local d3 = (x - ax) * (cz - az) - (cx - ax) * (z - az)
+						if not ((d1 < 0 or d2 < 0 or d3 < 0) and (d1 > 0 or d2 > 0 or d3 > 0)) then
+							local key = gx * 100003 + gz
+							local list = cells[key] or {}
+							cells[key] = list
+							table.insert(list, ay)
+						end
+					end
+				end
+			end
+		end
+	end
+	local bad = 0
+	for _, list in cells do
+		table.sort(list)
+		for i = 2, #list do
+			if list[i] - list[i - 1] < 0.06 then
+				bad += 1
+				break
+			end
+		end
+	end
+	return bad
+end
+for _, n in { "DrumStar", "DrumLac", "DrumDeer", "DrumBoat", "DrumGeo", "DrumMonument" } do
+	local bad = zfight("World" .. n)
+	check(n .. ": hai mặt phẳng chồng cách nhau < 0,06 stud (z-fighting) không quá 8 ô lưới 0,5", bad <= 8, bad) -- chỉ còn vài ô chạm mép của hai mảng nổi
+end
+
 print("Dung lượng")
 local sizeNow = 0
 for _, f in fs.readDir("src/shared/MeshData") do

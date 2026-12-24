@@ -18,9 +18,9 @@ Lưu ý MeshLoader đặt gốc MeshPart ở TÂM hộp bao, không phải ở c
 | WorldStiltHouse | 24.0 x 20.0 x 18.0 | 10.0 | 1354 | - | 450 | - |
 | WorldMarketStall | 10.0 x 10.0 x 8.0 | 5.0 | 980 | - | 300 | - |
 | WorldChamTower | 20.0 x 58.0 x 20.0 | 29.0 | 2746 | 116 | 1000 | 333 |
-| WorldLighthouse | 19.0 x 80.0 x 19.0 | 40.0 | 978 | 214 | 1500 | 500 |
+| WorldLighthouse | 19.0 x 80.0 x 19.0 | 40.0 | 964 | 214 | 1500 | 500 |
 | WorldDragonStatue | 24.0 x 60.0 x 24.0 | 30.0 | 3420 | 156 | 900 | 300 |
-| WorldDrumMonument | 46.0 x 38.2 x 46.0 | 19.1 | 3768 | 262 | 800 | 266 |
+| WorldDrumMonument | 46.0 x 38.2 x 46.0 | 19.1 | 3746 | 262 | 800 | 266 |
 | WorldWaterPavilion | 26.0 x 26.0 x 26.0 | 13.0 | 3220 | 90 | 700 | 233 |
 | WorldStoneLantern | 5.4 x 9.0 x 5.4 | 4.5 | 350 | - | 260 | - |
 | WorldPineTree | 26.1 x 30.0 x 25.1 | 15.0 | 1106 | - | 450 | - |
@@ -183,14 +183,14 @@ Mesh xa `<Tên>Far`: cùng cỡ bao, cùng dáng và màu, không có hộp va c
 | WorldTreeB | 238 | 196 | 12 | 10 | 11.4 x 11.4 x 6.9 |
 | WorldBanyan | 1676 | 1408 | 78 | 70 | 35.8 x 26.1 x 33.3 |
 | WorldMother | 8874 | 10066 | 795 | 894 | 113.9 x 80.7 x 118.2 |
-| WorldDrumStar | 192 | 2196 | 8 | 76 | 38.9 x 0.6 x 38.9 |
-| WorldDrumLac | 364 | 888 | 14 | 34 | 30.6 x 0.3 x 23.5 |
-| WorldDrumDeer | 336 | 548 | 12 | 20 | 37.2 x 0.3 x 25.3 |
-| WorldDrumBoat | 702 | 779 | 26 | 28 | 37.8 x 0.4 x 21.6 |
-| WorldDrumGeo | 153 | 519 | 6 | 19 | 29.9 x 0.7 x 30.8 |
+| WorldDrumStar | 192 | 2246 | 8 | 73 | 38.9 x 0.8 x 38.9 |
+| WorldDrumLac | 364 | 906 | 14 | 34 | 30.6 x 0.5 x 23.5 |
+| WorldDrumDeer | 336 | 548 | 12 | 19 | 37.2 x 0.5 x 25.3 |
+| WorldDrumBoat | 702 | 687 | 26 | 24 | 37.5 x 0.5 x 21.6 |
+| WorldDrumGeo | 153 | 618 | 6 | 23 | 29.9 x 0.9 x 30.8 |
 
 ## Mặt trống quảng trường
 
-Giữ tên mesh, tâm, bán kính ngoài (60) và cách đặt của SceneList: sao 1 bản, Lạc 6, Hươu 6, Thuyền 8, Hình học 12. Có thể phóng 1,25 lần. Tổng tam giác khi ghép đủ: 23272 (hạn 24.000).
+Giữ tên mesh, tâm, bán kính ngoài (60) và cách đặt của SceneList: sao 1 bản, Lạc 6, Hươu 6, Thuyền 8, Hình học 12. Có thể phóng 1,25 lần. Tổng tam giác khi ghép đủ: 23882 (hạn 24.000).
 
 Cao độ nền từng vành khớp các đĩa Part của YardBuilder (xem `TOPS` trong `art/world/drum.py`); nếu đổi cao độ đĩa thì sửa bảng đó rồi dựng lại.
