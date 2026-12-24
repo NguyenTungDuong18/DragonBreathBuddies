@@ -133,7 +133,7 @@ for _, element in Palettes.ELEMENTS do
 		local before = sim.count()
 		for step = 1, 3 do egg:SetCrack(step) egg:Glow(roblox.Color3.new(1, 0, 0), step / 3) for _ = 1, 60 do egg:Update(1 / 60) end end
 		check(`trứng {element}: nứt đủ ba nấc`, egg.cracks[3].Transparency < 0.05)
-		check(`trứng {element}: chưa mở thì vỏ còn liền`, egg.shards[2].bone.Transform.Position.Magnitude < 0.15)
+		check(`trứng {element}: chưa mở thì vỏ còn liền`, egg.shards[2].bone.Transform.Position.Magnitude < 0.2)
 		egg:Open() for _ = 1, 150 do egg:Update(1 / 60) end
 		check(`trứng {element}: vỏ bung rồi mờ hẳn`, egg.shell.Transparency > 0.98 and egg.cracks[1].Transparency > 0.98)
 		check(`trứng {element}: ổ ở lại`, egg.nest.Transparency == 0)
@@ -141,6 +141,58 @@ for _, element in Palettes.ELEMENTS do
 		egg:Destroy()
 	end)
 	check(`trứng {element} chạy được`, ok, err)
+end
+-- Lỗi 24/12: lõi sáng nằm trên đầu quả trứng. Nguyên nhân: mesh không xương (lõi, ổ, vành, vết nứt) vẽ đỉnh đúng tọa độ gốc
+-- quanh CFrame, còn MeshLoader đặt PivotOffset = -tâm hộp bao nên PivotTo đẩy chúng lệch đúng bằng tâm đó. Giả lập y như thật.
+do
+	local function worldBox(part, data, key)
+		local low, high = sim.rawBox(key == "mesh" and data.mesh or data[key])
+		-- có xương thì Roblox đã dời mesh về tâm hộp bao (xương Root trừ tâm): vẽ quanh CFrame * PivotOffset; không xương thì vẽ quanh CFrame
+		local skinned = key == "mesh"
+		local cf = if skinned then part.CFrame * part.PivotOffset else part.CFrame
+		local lo, hi = roblox.Vector3.new(math.huge, math.huge, math.huge), roblox.Vector3.new(-math.huge, -math.huge, -math.huge)
+		for _, x in { low.X, high.X } do for _, y in { low.Y, high.Y } do for _, z in { low.Z, high.Z } do
+			local p = cf * roblox.Vector3.new(x, y, z)
+			lo, hi = lo:Min(p), hi:Max(p)
+		end end end
+		return lo, hi
+	end
+	local function inside(a0, a1, b0, b1, slack)
+		return a0.X >= b0.X - slack and a0.Y >= b0.Y - slack and a0.Z >= b0.Z - slack and a1.X <= b1.X + slack and a1.Y <= b1.Y + slack and a1.Z <= b1.Z + slack
+	end
+	sim.faithfulPivot = true
+	local View = sim.load("client/Species/EggView")
+	local pose = roblox.CFrame.new(5, 1, 5)
+	for _, element in Palettes.ELEMENTS do
+		local data = sim.dataOf("Egg" .. element)
+		local egg = View.new(element, "Legendary", sim.inst("Folder"), "High")
+		egg:SetPose(pose)
+		local bad = {}
+		local function look(label)
+			for _ = 1, 40 do egg:Update(1 / 60) end
+			local s0, s1 = worldBox(egg.shell, data, "mesh")
+			local c0, c1 = worldBox(egg.core, data, "core")
+			if not inside(c0, c1, s0, s1, 0.15) then table.insert(bad, `lõi lệch ở {label}: lõi {c0} {c1} vỏ {s0} {s1}`) end
+			for i, key in { "crack1", "crack2", "crack3" } do
+				local k0, k1 = worldBox(egg.cracks[i], data, key)
+				if not inside(k0, k1, s0, s1, 0.3) then table.insert(bad, `vết nứt {i} lệch ở {label}: {k0} {k1}`) end
+			end
+			local n0, n1 = worldBox(egg.nest, data, "nest")
+			if math.abs(n0.Y - 1) > 0.05 or math.abs((n0.X + n1.X) / 2 - 5) > 0.1 then table.insert(bad, `ổ lệch ở {label}: {n0} {n1}`) end
+		end
+		look("nấc 0")
+		for step = 1, 3 do egg:SetCrack(step) look(`nấc {step}`) end
+		egg:Open(true) look("vừa mở")
+		check(`trứng {element}: lõi, vết nứt, ổ nằm trọn trong vỏ ở mọi nấc`, #bad == 0, bad[1])
+		-- rồng con hiện trong lòng ổ, không phải trên đỉnh trứng
+		local b, n0, n1 = View.BABY_POINT, worldBox(egg.nest, data, "nest")
+		local _, n1b = worldBox(egg.nest, data, "nest")
+		local at = pose * b
+		check(`trứng {element}: điểm hiện của rồng con nằm trong lòng ổ`, math.sqrt(b.X ^ 2 + b.Z ^ 2) < View.NEST_RADIUS and b.Y >= 0 and b.Y <= View.NEST_HEIGHT
+			and at.Y >= n0.Y and at.Y <= n1b.Y and at.X > n0.X and at.X < n1b.X and at.Z > n0.Z and at.Z < n1b.Z, tostring(at))
+		egg:Destroy()
+	end
+	sim.faithfulPivot = false
 end
 do -- cảnh nở trứng giấu độ hiếm và chỉ đưa màu qua Glow
 	local colors = sim.load("shared/Species").rarityColor

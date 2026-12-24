@@ -55,9 +55,37 @@ local folder = setmetatable({}, { __index = function(_, k)
 	if k == "WaitForChild" or k == "FindFirstChild" then return function(_, name) return dataOf(name) or nil end end
 end })
 local Loader = {}
+-- Hộp bao thô (tọa độ gốc của mesh) đọc thẳng từ MeshData: int16 * scale, base64
+local B64 = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
+local B64V = {} for i = 1, 64 do B64V[string.byte(B64, i)] = i - 1 end
+local boxes = {}
+local function rawBox(packed)
+	if boxes[packed] then return boxes[packed][1], boxes[packed][2] end
+	local text, bytes, n = packed.pos, {}, 0
+	for i = 1, #text - 3, 4 do
+		local a, b, c, d = string.byte(text, i, i + 3)
+		local v = B64V[a] * 262144 + B64V[b] * 4096 + (B64V[c] or 0) * 64 + (B64V[d] or 0)
+		bytes[n + 1], bytes[n + 2], bytes[n + 3] = v // 65536, v // 256 % 256, v % 256 n += 3
+	end
+	local low, high = v3.new(math.huge, math.huge, math.huge), v3.new(-math.huge, -math.huge, -math.huge)
+	local function i16(k) local x = bytes[k] + bytes[k + 1] * 256 return if x >= 32768 then x - 65536 else x end
+	for i = 0, packed.vertices - 1 do
+		local p = v3.new(i16(i * 6 + 1) * packed.scale, i16(i * 6 + 3) * packed.scale, i16(i * 6 + 5) * packed.scale)
+		low, high = low:Min(p), high:Max(p)
+	end
+	boxes[packed] = { low, high }
+	return low, high
+end
+M.rawBox = rawBox
+-- Bật thì MeshPart giả đặt PivotOffset = -tâm hộp bao như MeshLoader thật (mặc định tắt để không đổi hình xem trước)
+M.faithfulPivot = false
 function Loader.create(data, kind, look)
 	local part = inst("MeshPart")
 	local packed = data[kind or "mesh"] local own = owner[packed.pos]
+	if M.faithfulPivot then
+		local low, high = rawBox(packed)
+		part.PivotOffset = roblox.CFrame.new(-(low + high) / 2)
+	end
 	rawset(part, "_info", { mesh = own[1], kind = own[2], look = look, data = data, ratio = packed.scale / own[3] })
 	if data.bones then
 		local list = {}

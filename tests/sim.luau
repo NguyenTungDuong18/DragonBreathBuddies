@@ -824,6 +824,9 @@ task.spawn(runScript, client.Main)
 assert(#errors == 0, errors[1])
 advance(0.5)
 local gui = me.PlayerGui:FindFirstChild("DBBGui")
+-- Cảnh nở có giao diện riêng (thanh đen, nút Bỏ qua, thẻ tên) nằm trong DBBHatchUi
+local function hatchUi() return me.PlayerGui:FindFirstChild("DBBHatchUi") :: any end
+local function hatchCard() local ui = hatchUi() return if ui then ui:FindFirstChild("TheNoTrung") else nil end
 check("giao diện hiện và bảng chọn rồng mở", gui and gui.ChonRong.Visible, "không có gui")
 check("nhân vật có sẵn được đưa về chỗ xuất phát", (myRoot.Position - Vector3.new(0, 4, 20)).Magnitude < 1, myRoot.Position)
 key("E", true)
@@ -872,7 +875,7 @@ if soak then
 	local humanoid = character:FindFirstChildOfClass("Humanoid")
 	tap(gui.ChonRong:FindFirstChild("The_Fire", true) or gui.ChonRong:FindFirstChildWhichIsA("TextButton", true))
 	advance(12)
-	local go = gui:FindFirstChild("DiThoi", true)
+	local go = me.PlayerGui:FindFirstChild("DiThoi", true)
 	if go then
 		tap(go)
 	end
@@ -920,7 +923,7 @@ if soak then
 		press("E", 2)
 		press(if i % 2 == 0 then "J" else "K")
 		advance(9)
-		local later = gui:FindFirstChild("DeSau", true)
+		local later = me.PlayerGui:FindFirstChild("DeSau", true)
 		if later then
 			tap(later)
 		end
@@ -1022,7 +1025,7 @@ tap(gui.ChonRong:FindFirstChild("Fire", true))
 advance(1)
 check("chạm trứng Lửa: miễn phí, màn chọn đóng, trứng đang rung", #hatched == 1 and hatched[1].isFirst and hatched[1].isNew and not gui.ChonRong.Visible, #hatched)
 check("rồng chưa đi theo trước khi trứng nở xong", me:GetAttribute("Element") == nil, "lộ sớm")
-check("lần đầu không có nút bỏ qua", not gui.NutBoQua.Visible, "có nút")
+check("lần đầu không có nút bỏ qua", not hatchUi().NutBoQua.Visible, "có nút")
 -- Lỗi 24/12: cảnh nở quay từ sau lưng nên nhân vật che mất quả trứng
 advance(1)
 do
@@ -1032,12 +1035,12 @@ do
 	local angle = math.deg(math.acos(math.clamp(toEye.Unit:Dot(toMan.Unit), -1, 1)))
 	check("cảnh nở: camera đứng khác phía với nhân vật, không bị che", angle > 60 and toEye.Magnitude < 20, `{angle} độ, cách {toEye.Magnitude}`)
 end
-advance(5)
-check("hiện thẻ tên rồng mới", gui:FindFirstChild("TheNoTrung") ~= nil, "không có thẻ")
+advance(7) -- phim dài ~9 giây, thẻ hiện ở giây thứ 8,2
+check("hiện thẻ tên rồng mới", hatchCard() ~= nil, "không có thẻ")
 check("rồng con của cảnh nở có mặt", #Workspace.DBBHatch:GetChildren() >= 1 or useFakes or useReal, "không thấy")
-tap(gui.TheNoTrung.DiThoi)
+tap(hatchCard().DiThoi)
 advance(2.5)
-check("xong cảnh thì dọn sạch", gui:FindFirstChild("TheNoTrung") == nil and #Workspace.DBBHatch:GetChildren() == 0, #Workspace.DBBHatch:GetChildren())
+check("xong cảnh thì dọn sạch", hatchCard() == nil and #Workspace.DBBHatch:GetChildren() == 0, #Workspace.DBBHatch:GetChildren())
 check("chọn Lửa, bảng chọn đóng", me:GetAttribute("Element") == "Fire" and not gui.ChonRong.Visible, "chưa đóng")
 myRoot.CFrame = CFrame.new(-21, 3, 10)
 local stats = me.leaderstats
@@ -1509,11 +1512,11 @@ remote("HatchEgg"):FireServer("Ice") -- bấm hai lần liền
 advance(0.2)
 owned = #view.dragons
 check("ấp trừ đúng 60, bấm đúp chỉ tính một lần", #hatched == count + 1 and gold.Value == 40, gold.Value)
-check("quả sau có nút bỏ qua", gui.NutBoQua.Visible, "không có")
-tap(gui.NutBoQua)
+check("quả sau có nút bỏ qua", hatchUi().NutBoQua.Visible, "không có")
+tap(hatchUi().NutBoQua)
 advance(0.2)
-check("bỏ qua thì hiện thẻ ngay", gui:FindFirstChild("TheNoTrung") ~= nil, "chưa hiện")
-tap(gui.TheNoTrung.DeSau)
+check("bỏ qua thì hiện thẻ ngay", hatchCard() ~= nil, "chưa hiện")
+tap(hatchCard().DeSau)
 advance(0.5)
 gold.Value = 5000
 remote("HatchEgg"):FireServer("Fire", 9)
@@ -1557,8 +1560,8 @@ remote("ReleaseDragon"):FireServer(twin)
 advance(0.3)
 check("thả rồng trùng: bớt một con, rồng chính thêm XP", #view.dragons == before2 - 1 and me:GetAttribute("Level") * 1e6 + me:GetAttribute("Xp") > xpBefore, #view.dragons)
 advance(6)
-if gui:FindFirstChild("TheNoTrung") then
-	tap(gui.TheNoTrung.DeSau)
+if hatchCard() then
+	tap(hatchCard().DeSau)
 end
 
 -- Mở từng bảng bằng nút thật
@@ -1592,8 +1595,8 @@ tap(gui.BangTrung:FindFirstChild("TrungIce", true))
 tap(gui.BangTrung:FindFirstChild("Ap", true))
 advance(0.2)
 check("ấp qua bảng Trứng, bảng tự đóng", #hatched == count + 1 and hatched[#hatched].element == "Ice" and not gui.BangTrung.Visible, #hatched - count)
-advance(7)
-tap(gui.TheNoTrung.DeSau)
+advance(8.8) -- thẻ hiện ở giây 8,2 của phim
+tap(hatchCard().DeSau)
 tap(gui.ThanhMenu.NutCaiDat)
 tap(gui.BangCaiDat:FindFirstChild("Nhac", true))
 advance(0.2)
