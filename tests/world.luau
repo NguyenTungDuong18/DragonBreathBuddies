@@ -299,6 +299,43 @@ for x = L.Massif.minX, L.Massif.maxX, 8 do
 end
 check("không có tấm đá phẳng lơ lửng giữa các cột của Động Ngọc", slab == nil, slab)
 
+do
+	local light, statue
+	for _, s in L.Structures do
+		if s.mesh == "WorldLighthouse" then light = s elseif s.mesh == "WorldDragonStatue" and s.x < -1000 then statue = s end
+	end
+	local gap = light and statue and math.sqrt((light.x - statue.x) ^ 2 + (light.z - statue.z) ^ 2) or 0
+	check("tượng rồng ở Mũi Rồng cách hải đăng ít nhất 45 stud và lệch khỏi đường lên mũi", gap >= 45 and L.trailDistance(statue.x, statue.z) >= 20, gap)
+end
+
+-- Cây bám vách và cây trên đỉnh trụ đá phải chạm mặt đá thật (không lơ lửng giữa trời, không chôn)
+do
+	local C = require("../src/shared/CliffSpots")
+	local far, farName = 0, nil
+	for _, c in C.cliff do
+		local yaw, sc = c[4], c[5]
+		local rx, rz, fx, fz = math.cos(yaw), -math.sin(yaw), math.sin(yaw), math.cos(yaw)
+		for _, p in { { 0, 0 }, { 1, 1 }, { 1, -1 }, { -1, 1 }, { -1, -1 } } do
+			local d = K.depthAt(c[1] + rx * p[1] * 4.5 * sc + fx * p[2], c[2], c[3] + rz * p[1] * 4.5 * sc + fz * p[2])
+			if d < -1 or d > 3 then
+				far += 1
+				farName = farName or string.format("(%.0f, %.0f, %.0f) depth %.2f", c[1], c[2], c[3], d)
+			end
+		end
+	end
+	check("cây bám vách: tâm và 4 góc chân cách mặt đá -1..+3 stud", #C.cliff >= 40 and far == 0, farName or #C.cliff)
+	local topFar, topName = 0, nil
+	for _, c in C.top do
+		local d = K.depthAt(c[1], c[2], c[3])
+		local above = K.depthAt(c[1], c[2] + 4, c[3])
+		if d < -1 or d > 3 or above > 0 then
+			topFar += 1
+			topName = topName or string.format("(%.0f, %.0f, %.0f) depth %.2f", c[1], c[2], c[3], d)
+		end
+	end
+	check("cây trên đỉnh trụ đá: chân chạm mặt đá, trên đầu là trời", #C.top >= 300 and topFar == 0, topName or #C.top)
+end
+
 -- Mặt trống: các lớp chồng nhau phải cách nhau đủ xa để không nhấp nháy ở góc nhìn thấp
 do
 	local P = L.Plaza
@@ -525,49 +562,59 @@ check("hang xuyên núi có thật: giữa hang trong lòng núi, hai đầu m�
 -- Vòng 2: ruộng bậc thang đúng cỡ Mù Cang Chải, núi đá vôi trên đất có vách, vòng Nam khép kín, trống đồng ra khỏi sân
 do
 	local tt = L.TerraceTop
-	local widths, heights = {}, {}
-	for _, deg in { 20, 140, 260, 330 } do
-		local a = math.rad(deg)
-		local prev, run, runStart = nil, 0, nil
-		for r = 30, 280 do
-			local g = L.landHeight(tt.x + math.cos(a) * r, tt.z + math.sin(a) * r)
-			if g < SEA + 14 then
-				break
+	-- sườn ruộng: khối thật, 7-9 bậc, rộng khoảng 180, quay mặt về Hoa Lư (Đông), bờ cao 2,5-3 trên mặt đất
+	local S = L.TerraceSlope
+	local pieces = L.TerracePieces
+	local treads, minGap, bankLo, bankHi, poke = {}, 1e9, 1e9, -1e9, nil
+	for _, p in pieces do
+		treads[p.tread] = true
+		local ca, sa = math.cos(p.yaw), math.sin(p.yaw)
+		for _, o in { { -0.45, -0.45 }, { 0, 0 }, { 0.45, 0.45 }, { -0.45, 0.45 }, { 0.45, -0.45 } } do
+			-- cục bộ: +X dọc bờ, +Z lên dốc
+			local lx, lz = o[1] * p.len, o[2] * (p.depth - L.TerraceBank)
+			local g = L.landHeight(p.x + lx * ca + lz * sa, p.z - lx * sa + lz * ca)
+			minGap = math.min(minGap, p.level - g)
+			if g > p.level - 0.2 then
+				poke = `bậc {p.tread} tại ({math.floor(p.x)}, {math.floor(p.z)}): đất {g} mặt ruộng {p.level}`
 			end
-			if prev and math.abs(g - prev) < 0.12 then
-				run += 1
-			else
-				if prev and run >= 4 then
-					table.insert(widths, run)
-				end
-				if prev and math.abs(g - prev) > 0.3 then
-					table.insert(heights, 0)
-				end
-				run = 0
-			end
-			prev = g
+		end
+		-- mép dưới của tường bờ: mặt đất ngay trước tường
+		local fx, fz = p.x - math.sin(p.yaw) * 0, p.z
+		local gx = p.x + math.sin(p.yaw) * (-(p.depth / 2 + 0.5))
+		local gz = p.z + math.cos(p.yaw) * (-(p.depth / 2 + 0.5))
+		local bank = p.level + 0.3 - L.landHeight(gx, gz)
+		bankLo, bankHi = math.min(bankLo, bank), math.max(bankHi, bank)
+	end
+	local count = 0
+	for _ in treads do
+		count += 1
+	end
+	print(string.format("       sườn ruộng: %d bậc, %d mảnh, bờ cao %.1f-%.1f trên đất, mặt ruộng cách đất ít nhất %.1f", count, #pieces, bankLo, bankHi, minGap))
+	check("sườn ruộng bậc thang: 7-9 bậc, dài khoảng 180 stud, nằm phía Đông đồi (quay về Hoa Lư)", count >= 7 and count <= 9 and S.halfU * 2 >= 170 and S.halfU * 2 <= 190 and S.x > L.TerraceTop.x + 80, `{count} bậc`)
+	check("mặt ruộng cao hơn đất tự nhiên (Terrain không đội qua mặt ruộng)", poke == nil and minGap >= 0.2, poke or minGap)
+	check("tường bờ cao 2,5-3,5 stud trên mặt đất trước tường", bankLo >= 2.5 and bankHi <= 3.5, `{bankLo} .. {bankHi}`)
+	local width = S.step / S.s
+	check("bậc rộng 8-15 stud, cao 2-3 stud", width >= 8 and width <= 15 and S.step >= 2 and S.step <= 3, width)
+	local inside
+	local function inPatch(x: number, z: number): boolean
+		return L.onTerraceSlope(x, z) > 0.99 -- lõi sườn; vùng nối mềm quanh đó là đất thường
+	end
+	for _, r in L.Rings do
+		if inPatch(r.x, r.z) then
+			inside = `vòng ({r.x}, {r.z})`
 		end
 	end
-	table.sort(widths)
-	local median = widths[math.ceil(#widths / 2)] or 0
-	-- chiều cao bậc: nhảy giữa hai mặt phẳng liền nhau theo đường đồng mức
-	local steps = {}
-	for _, deg in { 20, 140, 260 } do
-		local a = math.rad(deg)
-		local last = nil
-		for r = 30, 260, 1 do
-			local g = L.landHeight(tt.x + math.cos(a) * r, tt.z + math.sin(a) * r)
-			local level = math.floor((g - SEA) / 2.5 + 0.5)
-			if last and level ~= last then
-				table.insert(steps, math.abs(level - last) * 2.5)
-			end
-			last = level
+	for _, c in L.CrystalSpots do
+		if inPatch(c.x, c.z) then
+			inside = `ngọc ({c.x}, {c.z})`
 		end
 	end
-	table.sort(steps)
-	local stepMedian = steps[math.ceil(#steps / 2)] or 0
-	print(string.format("       ruộng bậc thang: %d bậc đo được, bề rộng giữa %d stud, cao mỗi bậc %.1f stud", #widths, median, stepMedian))
-	check("ruộng bậc thang: bậc rộng 8-14 stud, cao 2-3 stud (mẫu dọc bốn hướng từ đỉnh)", #widths >= 12 and median >= 8 and median <= 14 and stepMedian >= 2 and stepMedian <= 3.2, `{#widths} bậc, rộng {median}, cao {stepMedian}`)
+	for _, st in L.Structures do
+		if st.on == "land" and inPatch(st.x, st.z) then
+			inside = `{st.mesh} ({st.x}, {st.z})`
+		end
+	end
+	check("sườn ruộng bậc thang không có vòng, ngọc hay công trình đứng trên đất", inside == nil, inside)
 	-- sườn không đối xứng: độ cao ở bốn hướng cách đỉnh 150 stud khác nhau rõ
 	local hs = {}
 	for _, deg in { 0, 90, 180, 270 } do

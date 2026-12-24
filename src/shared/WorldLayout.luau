@@ -215,9 +215,7 @@ local function terraceHeight(c: Comp, x: number, z: number): number
 	if base <= 0 then
 		return base
 	end
-	local u = base / c.step
-	local k0 = floor(u)
-	return (k0 + smoothstep(((u - k0) - 0.7) / 0.3)) * c.step
+	return base -- đồi trơn; bậc ruộng dựng bằng khối thật trên sườn TerraceSlope (Terrain 4 stud không thể hiện bậc 2 stud)
 end
 
 local function compHeight(c: Comp, x: number, z: number): number
@@ -268,6 +266,17 @@ WorldLayout.Streams = {
 	{ { -4, 1196 }, { 72, 1255 }, { 150, 1215 }, { 215, 1165 } },
 } :: { { { number } } }
 
+-- Sườn ruộng bậc thang: một mặt dốc đều (có uốn theo nhiễu) cắm vào đồi Terrace, quay mặt về phía Đông (Hoa Lư).
+-- Hệ tọa độ cục bộ: u = z - z0 chạy dọc đường đồng mức, v = x - x0 chạy xuống dốc. Cao độ = hc - s * (v + bend(u)).
+local Slope = { x = -500, z = 880, halfU = 90, halfV = 70, margin = 34, s = 0.16, step = 2.1, treads = 8, hc = 0, on = false }
+local function slopeBend(u: number): number
+	return 9 * noise(u * 0.018 + 3.1, 7.7, 2.2) + 3.5 * noise(u * 0.05, 1.3, 5.5)
+end
+local function slopeWeight(u: number, v: number): number
+	local du, dv = math.max(math.abs(u) - Slope.halfU, 0), math.max(math.abs(v) - Slope.halfV, 0)
+	return 1 - smoothstep(sqrt(du * du + dv * dv) / Slope.margin)
+end
+
 -- Cao độ mặt đất (y thật) tại (x, z); trả thêm thành phần cao nhất để chọn chất liệu. Dưới đáy thì là Floor.
 function WorldLayout.landHeight(x: number, z: number): (number, Comp?)
 	local best, owner, top = -100, nil :: Comp?, -100
@@ -281,6 +290,13 @@ function WorldLayout.landHeight(x: number, z: number): (number, Comp?)
 		end
 	end
 	local g = SEA + best
+	if Slope.on then
+		local u, v = z - Slope.z, x - Slope.x
+		local w = slopeWeight(u, v)
+		if w > 0 then
+			g += (Slope.hc - Slope.s * (v + slopeBend(u)) - g) * w
+		end
+	end
 	-- hồ và suối: lòng thấp hơn mực nước, bờ thoai thoải (nước do Terrain lấp ở y < mặt biển)
 	for _, l in WorldLayout.Lakes do
 		local dx, dz = x - l.x, z - l.z
@@ -399,11 +415,48 @@ do
 	pad(bx, bz, 14, 14, 22, best)
 end
 
--- Mặt ruộng bậc thang tại (x, z): "water" (ruộng nước phản chiếu trời), "green" (lúa xanh), "gold" (lúa chín); đổi theo mảng dọc từng bậc
-function WorldLayout.terraceField(x: number, z: number, g: number): string
-	local level = floor((g - SEA) / 2.5 + 0.5)
-	local v = noise(x * 0.012 + level * 5.3, z * 0.012 + level * 1.7, 6.1)
-	return if v < -0.12 then "water" elseif v < 0.16 then "green" else "gold"
+-- Bật sườn ruộng (hc = cao độ tự nhiên ở tâm) rồi tính các mảnh bậc: mỗi bậc rộng step / s stud, cao `step`.
+-- Mảnh: { tread, x, z, yaw, len, depth, level (mặt bậc), kind = "water" | "green" | "gold", u, v (tâm cục bộ) }.
+-- Khối tường bờ nằm ở mép dưới (xuống dốc) của mảnh, dày 1,5; mặt ruộng là phần còn lại.
+WorldLayout.TerraceSlope = Slope
+function WorldLayout.onTerraceSlope(x: number, z: number): number
+	return slopeWeight(z - Slope.z, x - Slope.x)
+end
+do
+	Slope.hc = (WorldLayout.landHeight(Slope.x, Slope.z))
+	Slope.on = true
+	local w = Slope.step / Slope.s
+	local pieces = {}
+	local SEG = 8
+	local len = Slope.halfU * 2 / SEG
+	for k = 1, Slope.treads do
+		local front0 = (Slope.treads * 0.5 - (k - 1)) * w -- mép dưới của bậc k khi chưa uốn
+		local back0 = front0 - w
+		local level = Slope.hc - Slope.s * back0 + 0.6
+		for i = 1, SEG do
+			local u0, u1 = -Slope.halfU + (i - 1) * len, -Slope.halfU + i * len
+			local ua, ub = u0 - 1.2, u1 + 1.2 -- chồng mép để không hở ở chỗ gãy
+			local v0, v1 = back0 - slopeBend(ua), back0 - slopeBend(ub)
+			local f0, f1 = v0 + w, v1 + w
+			local cu, cv = (ua + ub) / 2, (v0 + v1 + f0 + f1) / 4
+			local seg = sqrt((ub - ua) ^ 2 + (v1 - v0) ^ 2)
+			local n = noise(i * 0.77 + k * 3.1, k * 1.9, 5.5)
+			table.insert(pieces, {
+				tread = k,
+				x = Slope.x + cv,
+				z = Slope.z + cu,
+				yaw = -math.atan2(ub - ua, v1 - v0),
+				len = seg,
+				depth = w,
+				level = level,
+				kind = if n < -0.12 then "water" elseif n < 0.05 then "green" else "gold",
+				u = cu,
+				v = cv,
+			})
+		end
+	end
+	WorldLayout.TerracePieces = pieces
+	WorldLayout.TerraceBank = 1.5
 end
 
 -- Đường tắt tới Terrain: chất liệu theo cột (xem KarstShape.landMaterial)
@@ -889,7 +942,7 @@ end
 
 -- ---- Mũi Rồng: hải đăng và tượng rồng ----
 put("WorldLighthouse", -1100, 418, 0, "HaiDang", { y = SEA + 30 })
-put("WorldDragonStatue", -1064, 448, faceTo(-1064, 448, -1300, 300), "HaiDang", { y = SEA + 30 })
+put("WorldDragonStatue", -1052, 405, faceTo(-1052, 405, -1300, 300), "HaiDang", { y = SEA + 30 }) -- cách hải đăng 50 stud, lệch khỏi trục đường lên mũi
 
 -- ---- Đền Núi Thiên: sân đỉnh cao nhất ----
 put("WorldTemple", 760, -700, math.pi / 2, "DenThien", { y = SEA + 354 })
@@ -930,18 +983,29 @@ local function flatSpot(cx: number, cz: number, search: number, half: number): (
 end
 WorldLayout.flatSpot = flatSpot
 
--- ---- Ruộng bậc thang: chòi ruộng, vài nhà sàn lưng đồi ----
+-- ---- Ruộng bậc thang: bốn chòi ngay trên các bậc, vài chòi và nhà sàn rải ở phần đồi còn lại (ngoài sườn ruộng) ----
 do
 	local tt = WorldLayout.TerraceTop
-	for i, spec in { { 20, 70 }, { 95, 150 }, { 170, 90 }, { 240, 190 }, { 300, 120 }, { 345, 220 }, { 60, 230 }, { 200, 230 } } do
+	for _, spec in { { 2, 3 }, { 4, 6 }, { 6, 2 }, { 8, 5 } } do
+		for _, p in WorldLayout.TerracePieces do
+			if p.tread == spec[1] and p.u == (-WorldLayout.TerraceSlope.halfU + (spec[2] - 0.5) * WorldLayout.TerraceSlope.halfU * 2 / 8) then
+				put("WorldFieldHut", p.x, p.z, math.pi / 2, "RuongBacThang", { on = "fixed", y = p.level - 0.1 })
+			end
+		end
+	end
+	for i, spec in { { 95, 150 }, { 170, 90 }, { 240, 190 }, { 300, 120 }, { 345, 220 }, { 60, 230 }, { 200, 230 } } do
 		local a = math.rad(spec[1])
 		local x, z = flatSpot(tt.x + math.cos(a) * spec[2], tt.z + math.sin(a) * spec[2], 24, 4)
-		put("WorldFieldHut", x, z, a + math.pi + i * 0.4, "RuongBacThang")
+		if WorldLayout.onTerraceSlope(x, z) == 0 then
+			put("WorldFieldHut", x, z, a + math.pi + i * 0.4, "RuongBacThang")
+		end
 	end
-	for _, spec in { { 50, 120 }, { 150, 170 }, { 270, 150 } } do
+	for _, spec in { { 150, 170 }, { 200, 150 }, { 270, 150 } } do
 		local a = math.rad(spec[1])
 		local x, z = flatSpot(tt.x + math.cos(a) * spec[2], tt.z + math.sin(a) * spec[2], 30, 12)
-		put("WorldStiltHouse", x, z, a + math.pi, "RuongBacThang")
+		if WorldLayout.onTerraceSlope(x, z) == 0 then
+			put("WorldStiltHouse", x, z, a + math.pi, "RuongBacThang")
+		end
 	end
 end
 

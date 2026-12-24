@@ -10,6 +10,7 @@ local Bursts = require(script.Parent.Bursts)
 local Ambience = require(script.Parent.World.Ambience)
 local CaveLight = require(script.Parent.World.CaveLight)
 local NestDress = require(script.Parent.World.NestDress)
+local TerraceDress = require(script.Parent.World.TerraceDress)
 local Scenery = require(script.Parent.World.Scenery)
 
 local WorldView = {}
@@ -39,6 +40,7 @@ local function start()
 			Scenery.build(level)
 			Ambience.build(level)
 			NestDress.buildEggs(level)
+			TerraceDress.build(level)
 		end)
 		if not ok then
 			warn("[DBB] Cảnh vật dựng dở: " .. tostring(err))

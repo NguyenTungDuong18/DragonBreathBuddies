@@ -363,6 +363,20 @@ end
 
 -- Dựng phần khối ngay, phần đá Terrain ghi dần ở nền (gần quảng trường trước).
 -- Trả về: ngọc ngoài sân, 16 chỗ đứng trong tổ, chỗ đứng mua trứng, chỗ đứng xem Sổ Tay.
+-- Ruộng bậc thang: chỉ khối va chạm thô vô hình (mỗi mảnh một khối đặc từ mặt bậc xuống sâu quá chân dốc);
+-- tường bờ, mặt ruộng nước và lúa do client dựng (TerraceDress)
+local function buildTerraces(parent: Instance)
+	local folder = Instance.new("Folder")
+	folder.Name = "RuongBacThang"
+	for _, p in WorldLayout.TerracePieces do
+		local top = p.level - 0.1
+		local block = part(folder, "Bac" .. p.tread, Vector3.new(p.len, 6, p.depth), CFrame.new(p.x, top - 3, p.z) * CFrame.Angles(0, p.yaw, 0), C.WoodDark)
+		block.CanQuery = true
+		solid(block)
+	end
+	folder.Parent = parent
+end
+
 function WorldBuilder.build(yard: Model): Result
 	setupTerrain()
 	local world = Instance.new("Folder")
@@ -378,6 +392,7 @@ function WorldBuilder.build(yard: Model): Result
 	StructureKit.viewpoints(world)
 	buildMother(world)
 	buildPools(world)
+	buildTerraces(world)
 	local crystals = crystalSpots(yard)
 
 	task.spawn(function()
