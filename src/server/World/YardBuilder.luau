@@ -45,7 +45,7 @@ local function floor(yard: Instance)
 	for i, ring in rings do
 		disc(yard, "Vanh" .. i, ring[1], Plaza.DrumTop0 + (i - 1) * Plaza.DrumStep, if i == 1 then 10 else 0.6, ring[2])
 	end
-	decor(disc(yard, "TamTrong", 5.4, 0.3, 0.2, Color3.fromRGB(255, 232, 162)))
+	decor(disc(yard, "TamTrong", 5.4, Plaza.DrumTop0 + 10 * Plaza.DrumStep, 0.2, Color3.fromRGB(255, 232, 162)))
 end
 
 -- Tám trụ rồng quanh mặt trống, đỡ dây đèn lồng
@@ -333,7 +333,7 @@ function YardBuilder.build(): (Model, SpawnLocation, { Vector3 })
 	floor(yard)
 	local spawnLocation = Instance.new("SpawnLocation")
 	spawnLocation.Name = "Spawn"
-	disc(yard, "SanXuatPhat", 4.5, 0.32, 0.4, C.Jade, Vector3.new(Plaza.Spawn.x, 0, Plaza.Spawn.z))
+	disc(yard, "SanXuatPhat", 4.5, 0.66, 0.4, C.Jade, Vector3.new(Plaza.Spawn.x, 0, Plaza.Spawn.z))
 	spawnLocation.Size = Vector3.new(6, 0.2, 6)
 	spawnLocation.CFrame = CFrame.new(Plaza.Spawn.x, Plaza.Spawn.y, Plaza.Spawn.z) -- nhìn về -Z (giữa sân, cổng, Động Ngọc)
 	spawnLocation.Transparency = 1

@@ -50,7 +50,7 @@ WorldLayout.Plaza = {
 	DrumRadius = 60, -- mặt trống
 	Radius = 100, -- sân đá quanh mặt trống
 	EdgeRadius = 110, -- mép ngoài của bậc thang xuống nước
-	Spawn = { x = 0, y = 0.35, z = 20 }, -- nhìn về Bắc
+	Spawn = { x = 0, y = 0.69, z = 20 }, -- nhìn về Bắc
 	DuelRadius = 19, -- vòng giữa để dành cho Đấu Hơi Thở (mốc 6)
 	-- Tam quan đứng trên bệ cao, ô giữa rộng 26 cao 26: rồng Trưởng thành bay lọt
 	Gate = { x = 0, z = -98, base = 4, openWidth = 26, openHeight = 26, halfWidth = 31 },
@@ -63,10 +63,10 @@ WorldLayout.Plaza = {
 	Monuments = { { x = -40, z = 170, yaw = math.pi }, { x = 40, z = 170, yaw = math.pi } }, -- hai bên cầu Nam, cách sân 70 stud
 	Bridgehead = { x = 0, z = 104 },
 	-- Mặt trống: đĩa Part chồng nhau, mặt trên cách nhau DrumStep (bảng TOPS trong art/world/drum.py khớp số này);
-	-- mesh WorldDrum* nâng thêm DrumLift so với chỗ đã dựng sẵn để không dính mặt đĩa dưới (chống nhấp nháy z-fighting)
+	-- mesh WorldDrum* đã tự nâng 0,07 so với đĩa trong art/world/drum.py nên DrumLift = 0
 	DrumTop0 = -0.36,
-	DrumStep = 0.055,
-	DrumLift = 0.07,
+	DrumStep = 0.1,
+	DrumLift = 0,
 }
 
 -- ===== 16 tổ rồng: hai cánh cung Đông và Tây, chừa trống hướng Bắc (cổng) và Nam (cầu) =====
@@ -402,8 +402,8 @@ end
 -- Mặt ruộng bậc thang tại (x, z): "water" (ruộng nước phản chiếu trời), "green" (lúa xanh), "gold" (lúa chín); đổi theo mảng dọc từng bậc
 function WorldLayout.terraceField(x: number, z: number, g: number): string
 	local level = floor((g - SEA) / 2.5 + 0.5)
-	local v = noise(x * 0.02 + level * 5.3, z * 0.02 + level * 1.7, 6.1)
-	return if v < -0.2 then "water" elseif v < 0.2 then "green" else "gold"
+	local v = noise(x * 0.012 + level * 5.3, z * 0.012 + level * 1.7, 6.1)
+	return if v < -0.12 then "water" elseif v < 0.16 then "green" else "gold"
 end
 
 -- Đường tắt tới Terrain: chất liệu theo cột (xem KarstShape.landMaterial)

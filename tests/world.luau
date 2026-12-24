@@ -309,12 +309,12 @@ do
 	-- mặt đĩa Part kề nhau (mặt đĩa trong nằm trên mặt đĩa ngoài) và sàn sân dưới mép trống
 	local tight
 	for i = 2, 10 do
-		if tops[i] - tops[i - 1] < 0.05 then
+		if tops[i] - tops[i - 1] < 0.099 then
 			tight = i
 		end
 	end
-	check("đĩa Part của mặt trống cách nhau ít nhất 0,05 stud", tight == nil, tight)
-	check("mesh mặt trống nâng khỏi đĩa Part ít nhất 0,06 stud (khoảng hở thêm trên 0,035 dựng sẵn)", P.DrumLift >= 0.06, P.DrumLift)
+	check("đĩa Part của mặt trống cách nhau ít nhất 0,1 stud", tight == nil, tight)
+	check("mesh mặt trống đặt đúng cao độ dựng sẵn (DrumLift = 0, bước đĩa 0,1)", P.DrumLift == 0 and P.DrumStep >= 0.1, P.DrumStep)
 	check("mặt trống cao hơn sàn gạch quanh nó (không bị sàn nuốt)", tops[1] > -0.5 + 0.08 - 0.001 or tops[1] >= -0.36, tops[1])
 end
 

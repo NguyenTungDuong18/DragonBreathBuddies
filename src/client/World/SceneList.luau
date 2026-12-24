@@ -62,17 +62,16 @@ function SceneList.build(): { Item }
 	end
 
 	-- 1. Mặt trống Đông Sơn: ghép vòng từ các mảnh cung
-	local lift = Plaza.DrumLift -- nâng mesh khỏi mặt đĩa Part: cách ít nhất 0,07 stud ở mọi chỗ, không còn nhấp nháy ở góc nhìn thấp
-	add("WorldDrumStar", CFrame.new(0, 0.17 + lift, 0), 260, 1)
+	add("WorldDrumStar", CFrame.new(0, 0, 0), 260, 1)
 	for i = 0, 5 do
-		add("WorldDrumLac", CFrame.new(0, 0.05 + lift, 0) * CFrame.Angles(0, -i / 6 * math.pi * 2, 0), 230, 1)
-		add("WorldDrumDeer", CFrame.new(0, -0.05 + lift, 0) * CFrame.Angles(0, -i / 6 * math.pi * 2, 0), 230, 1, { light = false })
+		add("WorldDrumLac", CFrame.new(0, 0, 0) * CFrame.Angles(0, -i / 6 * math.pi * 2, 0), 230, 1)
+		add("WorldDrumDeer", CFrame.new(0, 0, 0) * CFrame.Angles(0, -i / 6 * math.pi * 2, 0), 230, 1, { light = false })
 	end
 	for i = 0, 7 do
-		add("WorldDrumBoat", CFrame.new(0, -0.17 + lift, 0) * CFrame.Angles(0, -i / 8 * math.pi * 2, 0), 230, 1)
+		add("WorldDrumBoat", CFrame.new(0, 0, 0) * CFrame.Angles(0, -i / 8 * math.pi * 2, 0), 230, 1)
 	end
 	for i = 0, 11 do
-		add("WorldDrumGeo", CFrame.new(0, -0.05 + lift, 0) * CFrame.Angles(0, -i / 12 * math.pi * 2, 0), 230, 1, { light = false })
+		add("WorldDrumGeo", CFrame.new(0, 0, 0) * CFrame.Angles(0, -i / 12 * math.pi * 2, 0), 230, 1, { light = false })
 	end
 
 	-- 2. Công trình quanh sân

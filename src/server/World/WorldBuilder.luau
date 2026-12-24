@@ -54,7 +54,7 @@ local function setupTerrain()
 	local terrain = Workspace.Terrain
 	terrain:SetMaterialColor(Enum.Material.Limestone, Color3.fromRGB(186, 196, 200))
 	terrain:SetMaterialColor(Enum.Material.LeafyGrass, Color3.fromRGB(116, 188, 92))
-	terrain:SetMaterialColor(Enum.Material.Grass, Color3.fromRGB(206, 190, 88)) -- lúa chín
+	terrain:SetMaterialColor(Enum.Material.Grass, Color3.fromRGB(238, 208, 64)) -- lúa chín
 	terrain:SetMaterialColor(Enum.Material.Glacier, Color3.fromRGB(110, 188, 228)) -- ruộng nước phản chiếu trời
 	terrain:SetMaterialColor(Enum.Material.Sand, Color3.fromRGB(250, 228, 178))
 	terrain:SetMaterialColor(Enum.Material.Sandstone, Color3.fromRGB(190, 132, 90)) -- đất đỏ bậc thang, vách đồi và cát đá
