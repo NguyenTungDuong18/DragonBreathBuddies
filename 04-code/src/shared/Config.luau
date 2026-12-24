@@ -14,20 +14,35 @@ local function readLayout(): any
 end
 local layout = readLayout()
 
+-- Bảng cân bằng nằm ở Balance/*. Trong Roblox nạp theo script.Parent, trong lune nạp theo đường dẫn.
+local function balance(name: string): any
+	local source: any = if script then (script.Parent :: any).Balance[name] else "./Balance/" .. name
+	return (require :: any)(source)
+end
+local skillData = balance("Skills")
+local LEVEL_GROWTH = 1.05 -- sức tăng 5% mỗi cấp, cộng dồn; rồng, quái và đường cong XP dùng chung
+
 export type Zone = { id: string, price: number, minX: number, maxX: number, minZ: number, maxZ: number }
 
 local Config = {
 	Elements = { "Fire", "Ice", "Storm", "Wind" }, -- thứ tự hiện trong bảng chọn rồng
 
 	Breath = {
-		Duration = 2, -- thổi tối đa (giây)
-		Cooldown = 1, -- nghỉ sau khi thổi (giây)
-		TickInterval = 0.25, -- nhịp trừ máu (giây)
-		Range = 32, -- tầm thổi tính từ nhân vật (stud)
-		RidingRange = 46, -- đang cưỡi thì thổi xa hơn vì bay nhanh
-		RangeTolerance = 6, -- nới thêm trên server để bù trễ mạng
-		BasePower = 10, -- sức hơi = sát thương mỗi giây
+		Duration = 2, -- cũ, FusionService/BuddyService còn dùng tới khi gỡ
+		Cooldown = 1,
+		TickInterval = 0.25,
+		Range = 32,
+		RidingRange = 46,
+		RangeTolerance = 6,
+		BasePower = 10, -- sức hơi = sát thương mỗi giây của rồng Thường cấp 1
 		MaxRequestsPerSecond = 5,
+		Tick = skillData.breath.tick,
+		ConeRange = skillData.breath.range,
+		HalfAngle = skillData.breath.halfAngle,
+		MaxTargets = skillData.breath.maxTargets,
+		ConeTolerance = skillData.breath.rangeTolerance,
+		Element = skillData.breath.element :: { [string]: { [string]: number } },
+		AimPerSecond = 10, -- BreathAim tối đa mỗi giây
 	},
 
 	Fusion = {
@@ -41,18 +56,19 @@ local Config = {
 		StormDelay = 0.4, -- chờ hiệu ứng tụ lại rồi mới gây sát thương
 	},
 
-	-- Độ hiếm: weight = phần trăm khi ấp, power = sức hơi cấp 1, release = XP khi thả rồng trùng
+	-- Độ hiếm: weight = phần trăm khi ấp, power = sức hơi cấp 1 (hệ số 1,00 / 1,10 / 1,22 / 1,35 / 1,50), release = XP khi thả rồng trùng
 	Rarity = {
 		Common = { weight = 60, power = 10, release = 15 },
-		Rare = { weight = 25, power = 14, release = 30 },
-		Epic = { weight = 11, power = 20, release = 80 },
-		Legendary = { weight = 3.5, power = 30, release = 300 },
-		Mythic = { weight = 0.5, power = 45, release = 1000 },
+		Rare = { weight = 25, power = 11, release = 30 },
+		Epic = { weight = 11, power = 12.2, release = 80 },
+		Legendary = { weight = 3.5, power = 13.5, release = 300 },
+		Mythic = { weight = 0.5, power = 15, release = 1000 },
 	} :: { [string]: { weight: number, power: number, release: number } },
 
 	Hearts = { DailyMax = 60 }, -- Tim Rồng kiếm được mỗi ngày
 
 	Egg = {
+		Price = 60, -- Vảy Vàng một quả (Mốc 8 làm lại bảng quay)
 		PityAt = 40, -- 39 quả liền không ra Huyền thoại trở lên thì quả thứ 40 chắc chắn ra
 		RevealTime = 14, -- cảnh nở trứng đầu tiên dài nhất chừng này giây rồi rồng tự đi theo
 		Cooldown = 1.5, -- giữa hai lần ấp, chống bấm nhầm hai lần
@@ -97,20 +113,74 @@ local Config = {
 		FusionScale = 0.6,
 	},
 
-	-- Trưởng thành: XP tới cấp kế = XpBase * cấp ^ XpExponent
+	-- Lớn lên. Đường cong cấp nằm ở GrowthRules, tính từ Anchors (phút) x KillsPerMinute x XP một quái thường.
 	Growth = {
-		XpBase = 12,
-		XpExponent = 1.45,
-		XpPerHealth = 0.6, -- ngọc 30 máu = 18 XP
-		FusionXp = 5,
-		PowerPerLevel = 0.1,
 		MaxLevel = 50,
-		Stages = { -- xếp từ nhỏ tới lớn
+		LevelGrowth = LEVEL_GROWTH,
+		EvolveAt = { 20, 50 }, -- cấp trần của giai đoạn 1 và 2; chưa tiến hóa thì không lên quá
+		OverflowLevels = 2, -- chưa tiến hóa: XP dồn lại tối đa chừng này cấp
+		CompanionShare = 0.5, -- rồng phụ đi theo nhận chừng này phần XP của rồng chính
+		KillsPerMinute = 8, -- người đánh quái đúng cấp hạ được chừng này con mỗi phút
+		NormalXp = 20, -- XP một quái thường cấp 1
+		-- { cấp, phút tới đó, phút mỗi cấp tại đó } theo mục 5 của tài liệu V2
+		Anchors = {
+			{ 5, 3.0, 1.1 }, { 10, 10.6, 2.3 }, { 15, 26.5, 4.9 }, { 20, 60, 9.5 }, { 25, 114, 14.2 },
+			{ 30, 198, 21.1 }, { 35, 324, 31.5 }, { 40, 510, 46.9 }, { 45, 786, 72 }, { 50, 1200, 102 },
+		} :: { { number } },
+		-- Dùng cho client cũ cho tới khi chuyển sang dragon.stage (Mốc 7 gỡ)
+		Stages = {
 			{ name = "Baby", from = 1, power = 1 },
-			{ name = "Youth", from = 10, power = 1.5 },
-			{ name = "Adult", from = 25, power = 2.25 },
+			{ name = "Youth", from = 20, power = 1 },
+			{ name = "Adult", from = 50, power = 1 },
 		},
 	},
+
+	-- Bốn chỉ số: hp, atk (tấn công thường), skill (tấn công chiêu), mana
+	Stats = {
+		PerLevel = 3,
+		Max = 100,
+		LevelGrowth = LEVEL_GROWTH,
+		PerPoint = { hp = 0.01, atk = 0.005, skill = 0.005, mana = 0.01 } :: { [string]: number },
+		BaseHp = 100,
+		BaseMana = 100,
+		ManaRegen = 5, -- mỗi giây
+		HpRegenOutOfCombat = 0.08, -- phần máu tối đa hồi mỗi giây sau 5 giây không đánh
+		HpRegenIdleAfter = 5,
+		-- pha loãng phần cộng từ trang bị: tới 40% trọn vẹn, 40-80% một nửa, trên 80% một phần tư
+		Dilute = { { 0.4, 1 }, { 0.8, 0.5 }, { math.huge, 0.25 } } :: { { number } },
+	},
+
+	Combat = {
+		DownSeconds = 8,
+		LevelDealt = 0.92, -- quái cao hơn mình 1 cấp: gây ra x0.92 và nhận vào x1.08
+		LevelTaken = 1.08,
+		ElementAdvantage = 1.25,
+		XpFloor = 0.3, -- vùng thấp hơn 10 cấp còn 30% kinh nghiệm
+		XpStep = 0.07,
+		Beats = { Fire = "Wind", Wind = "Storm", Storm = "Ice", Ice = "Fire" } :: { [string]: string },
+		MaxAimDistance = 400, -- aim xa hơn thì bỏ
+		AimTolerance = 4, -- sai số giữa tầm client báo và tầm server tính
+		LagCompensation = 0.2, -- bù trễ tối đa (giây)
+		Dash = { distance = 14, seconds = 0.28, immune = 0.35, cooldown = 3 },
+		MaxAttackersPerPlayer = 3, -- tối đa số quái cùng ra đòn vào một người
+		HighAltitude = 25, -- bay cao hơn thì quái bắn trả
+		MobAiHz = 10,
+		MobActiveRange = 160, -- chỉ chạy AI cho quái có người trong tầm này
+		MobMoveRange = 260,
+		MobSeparation = 1.1, -- khoảng cách tách nhau tính theo tổng bán kính
+		Respawn = { 6, 10 },
+		StunBind = 2,
+		FastRegenAfter = 5,
+		MaxMobs = 120,
+		Purify = 1.2, -- giây ở trạng thái Purify trước khi xóa
+		TravelBlock = 5, -- vừa đánh trong chừng này giây thì không dùng Travel
+	},
+
+	Mobs = balance("Mobs"),
+	Skills = skillData.skills,
+	Fusion2 = skillData.fusion,
+	Boss = balance("Boss"),
+	Items = balance("Items"),
 
 	-- Cưỡi và bay (stud/giây)
 	Ride = {
