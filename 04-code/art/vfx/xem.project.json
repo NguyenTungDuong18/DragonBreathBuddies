@@ -1,0 +1,20 @@
+{
+ "name": "XemChieu",
+ "tree": {
+  "$className": "DataModel",
+  "ReplicatedStorage": { "DBB": { "$path": "../../src/shared" } },
+  "StarterPlayer": {
+   "StarterPlayerScripts": {
+    "DBB": {
+     "$className": "Folder",
+     "Vfx": { "$path": "../../src/client/Vfx" },
+     "Xem": { "$path": "xem.client.luau" }
+    }
+   }
+  },
+  "Lighting": { "$properties": { "Technology": "ShadowMap", "ClockTime": 17.5, "Brightness": 2 } },
+  "Workspace": {
+   "Floor": { "$className": "Part", "$properties": { "Anchored": true, "Size": [400, 2, 400], "Position": [0, -1, 0], "Color": [0.42, 0.52, 0.45], "Material": "Grass" } }
+  }
+ }
+}
