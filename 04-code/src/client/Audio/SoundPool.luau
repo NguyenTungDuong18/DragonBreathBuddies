@@ -14,7 +14,7 @@ local SoundBook = require(script.Parent.SoundBook)
 
 local SoundPool = {}
 
-export type Source = { id: string, speed: number, volume: number, from: number, to: number, real: boolean, slow: boolean? } -- slow: nằm trong gói dài, khoảng 0,08 giây sau Play() mới ra tiếng
+export type Source = { id: string, speed: number, volume: number, from: number, to: number, real: boolean, slow: boolean } -- slow: nằm trong gói dài, khoảng 0,08 giây sau Play() mới ra tiếng
 export type Voice = {
 	sound: Sound,
 	anchor: Attachment?, -- nil: tiếng phẳng, không có vị trí
@@ -78,7 +78,8 @@ function SoundPool.sourceOf(name: string): Source?
 	end
 	local found: Source? = nil
 	local own = normalise(AudioIds[name])
-	local region, pack: string? = nil :: { any }?, nil
+	local region: { any }? = nil
+	local pack: string? = nil
 	for _, book in { AudioPack, AudioPackFast, AudioPackFight } do -- region[3] = "Sfx", "Loop", "Fast1".. hoặc "Fight"
 		region = book[name]
 		pack = if region then normalise(AudioIds[tostring(region[3]) .. "Pack"]) else nil
@@ -87,13 +88,13 @@ function SoundPool.sourceOf(name: string): Source?
 		end
 	end
 	if own then
-		found = { id = own, speed = 1, volume = 1, from = 0, to = 0, real = true }
+		found = { id = own, speed = 1, volume = 1, from = 0, to = 0, real = true, slow = false }
 	elseif pack and region then
-		found = { id = pack, speed = 1, volume = 1, from = region[1] :: number, to = region[2] :: number, real = true, slow = string.find(tostring(region[3]), "^Fast") == nil }
+		found = { id = pack, speed = 1, volume = 1, from = region[1] :: number, to = region[2] :: number, real = true, slow = not string.find(tostring(region[3]), "^Fast") }
 	else
 		local ref = Fallback.refs[name] or Fallback.refs[(string.gsub(name, "%d$", ""))]
 		if ref then
-			found = { id = ref.file, speed = ref.speed, volume = ref.volume, from = 0, to = 0, real = false }
+			found = { id = ref.file, speed = ref.speed, volume = ref.volume, from = 0, to = 0, real = false, slow = false }
 		end
 		-- Chỉ ghi nhận khi thật sự tiếng này có trong sách tiếng (tên lạ gọi nhầm không làm bẩn nhật ký)
 		if SoundBook.entries[name] or SoundBook.entries[(string.gsub(name, "%d$", ""))] then

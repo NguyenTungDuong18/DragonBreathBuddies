@@ -395,7 +395,7 @@ local function ping(pitch: number, volume: number)
 	pingIndex = pingIndex % 8 + 1
 	local sound = pings[pingIndex]
 	if not sound then
-		local source: SoundPool.Source = { id = Fallback.PING, speed = 1, volume = 1, from = 0, to = 0, real = false }
+		local source: SoundPool.Source = { id = Fallback.PING, speed = 1, volume = 1, from = 0, to = 0, real = false, slow = false }
 		sound = SoundPool.newVoice("NhacTam", { group = "Music", volume = 1, near = 10, far = 60, voices = 8, vary = 0, loop = false, variants = 1, gap = 0, priority = 1 }, source, false).sound
 		local echo = Instance.new("ReverbSoundEffect") -- ngân dài cho đỡ khô
 		echo.DecayTime = 3

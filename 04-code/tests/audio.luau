@@ -677,13 +677,12 @@ w.controller.cue("Dash", CFrame.new(0, 3, 0))
 w.advance(2)
 check("chưa có mã: chiêu, trúng, bị trúng, lướt không kêu và không lỗi", w.count("FireBall") + w.count("HitFire") + w.count("PlayerHurt") + w.count("Dash") == 0, w.count("FireBall"))
 check("tiếng thiếu mã được ghi log (tên và trạng thái)", w.pool.fallbackLog.FireBallCast1 == "thiếu" or w.pool.fallbackLog.FireBallCast2 == "thiếu" or w.pool.fallbackLog.FireBallCast3 == "thiếu", "")
-local logged = 0
+local seen, doubled = {}, 0
 for _, text in w.warns do
-	if string.find(text, "Cast") then
-		logged += 1
-	end
+	doubled += if seen[text] then 1 else 0
+	seen[text] = true
 end
-check("Studio in cảnh báo mỗi tiếng thiếu mã đúng một lần", logged >= 1 and logged <= 3, logged)
+check("Studio in cảnh báo mỗi tiếng thiếu mã đúng một lần", #w.warns > 0 and doubled == 0, doubled)
 
 local stray = {}
 for name, region in require("../src/client/Audio/AudioPackFast") do
