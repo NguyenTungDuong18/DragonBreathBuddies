@@ -205,15 +205,15 @@ type Fly = { part: Part, trail: Trail }
 local flies: { Fly } = {}
 
 local function newFly(): Fly
-	local part = Common.anchorPart("DomDom", Vector3.new(0.34, 0.34, 0.34))
+	local part = Common.anchorPart("DomDom", Vector3.new(0.2, 0.2, 0.2))
 	part.Shape = Enum.PartType.Ball
 	part.Material = Enum.Material.Neon
 	local a, b = Instance.new("Attachment"), Instance.new("Attachment")
-	a.Position, b.Position = Vector3.new(0, 0.16, 0), Vector3.new(0, -0.16, 0)
+	a.Position, b.Position = Vector3.new(0, 0.08, 0), Vector3.new(0, -0.08, 0)
 	a.Parent, b.Parent = part, part
 	local trail = Instance.new("Trail")
 	trail.Attachment0, trail.Attachment1 = a, b
-	trail.Lifetime = 0.22
+	trail.Lifetime = 0.16
 	trail.FaceCamera = true
 	trail.LightInfluence = 0
 	trail.LightEmission = 0.6
@@ -223,8 +223,8 @@ local function newFly(): Fly
 	return { part = part, trail = trail }
 end
 
-local FLIES = { [0] = 4, 5, 8, 12 }
-local SCALES = { [0] = 0, 2, 4, 6 }
+local FLIES = { [0] = 3, 4, 6, 8 }
+local SCALES = { [0] = 0, 1, 2, 3 }
 
 function HitFx.purify(position: Vector3, height: number, opts: Opts)
 	local level = Kit.LEVEL[opts.quality] or Kit.LEVEL.Medium
@@ -255,7 +255,7 @@ function HitFx.purify(position: Vector3, height: number, opts: Opts)
 		local a = i * 2.39996 + seed
 		local out = Vector3.new(cos(a), 0, sin(a))
 		local from = position + out * 0.5 + up * ((hash(i, seed) - 0.5) * height * 0.8)
-		local mid = from + out * (1.6 + 1.8 * hash(i, 3)) + away * 0.8 + up * (1 + height * 0.35 * hash(i, 5))
+		local mid = from + out * (0.8 + 1.2 * hash(i, 3)) + away * 0.8 + up * (1 + height * 0.35 * hash(i, 5))
 		local fly: Fly? = nil
 		if i <= count then
 			local made = table.remove(flies) or newFly()
@@ -299,14 +299,14 @@ function HitFx.purify(position: Vector3, height: number, opts: Opts)
 					arrived += 1
 				end
 			elseif not done then -- vảy vàng lật lấp lánh
-				stage.put("s" .. i, "VfxPetal", 0, at.X, at.Y, at.Z, 9 * t + i, 5 * t, 7 * t + i * 2, 1.1, 1.1, 1.1, gone, 1.6, 1.25, 0.45)
+				stage.put("s" .. i, "VfxPetal", 0, at.X, at.Y, at.Z, 9 * t + i, 5 * t, 7 * t + i * 2, 0.55, 0.55, 0.55, gone, 1.6, 1.25, 0.45)
 			end
 			-- nhịp hút cuối: con cuối cùng tới thì lóe một chùm vàng
 			if done and i == count and arrived >= count and home then
 				arrived = -1000
 				tool.part.Parent = Common.getFolder()
 				tool.part.CFrame = CFrame.lookAlong(goal, up)
-				tool.sparks.Fire:Emit(floor(22 * level.fx * (if opts.reduced then 0.5 else 1) + 1))
+				tool.sparks.Fire:Emit(floor(12 * level.fx * (if opts.reduced then 0.5 else 1) + 1))
 			end
 		end
 		stage.finish()

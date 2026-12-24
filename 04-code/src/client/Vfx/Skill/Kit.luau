@@ -229,6 +229,11 @@ function Kit.run(ctx: Ctx, spec: Spec, cleanup: (() -> ())?): Handle
 	local used: { [string]: boolean } = {}
 	local usedCount = 0
 	local cap = level.parts - 1 -- một suất cho Part hạt
+	-- mảnh sát ống kính thì bỏ: không gì được che màn hình người chơi
+	local lens = Vector3.new(0, 1e6, 0)
+	local function clear(x: number, y: number, z: number): boolean
+		return (x - lens.X) ^ 2 + (y - lens.Y) ^ 2 + (z - lens.Z) ^ 2 > 45
+	end
 	local function allow(slot: string): boolean
 		if used[slot] then
 			return true
@@ -243,12 +248,12 @@ function Kit.run(ctx: Ctx, spec: Spec, cleanup: (() -> ())?): Handle
 	local put, skin = stage.put, stage.skin
 	local fade = 1 -- độ hiện chung, về 0 khi Stop()
 	scene.put = function(slot: string, mesh: string, mode: number, x: number, y: number, z: number, a: number, b: number, c: number, sx: number, sy: number, sz: number, tr: number, r: number, g: number, b2: number)
-		if allow(slot) then
+		if clear(x, y, z) and allow(slot) then
 			put(slot, mesh, mode, x, y, z, a, b, c, sx, sy, sz, 1 - (1 - tr) * fade, r, g, b2)
 		end
 	end
 	scene.skin = function(slot: string, mesh: string, x: number, y: number, z: number, size: number, tr: number, r: number, g: number, b: number, count: number)
-		if allow(slot) then
+		if clear(x, y, z) and allow(slot) then
 			skin(slot, mesh, x, y, z, size, 1 - (1 - tr) * fade, r, g, b, count)
 		end
 	end
@@ -258,7 +263,7 @@ function Kit.run(ctx: Ctx, spec: Spec, cleanup: (() -> ())?): Handle
 	local rigid = stage.rigid
 	local B = Choreo.bones
 	scene.solid = function(slot: string, mesh: string, pos: Vector3, fwd: Vector3, upHint: Vector3, roll: number, sx: number, sy: number, sz: number, tr: number, tint: { number }?, longX: boolean?)
-		if not allow(slot) then
+		if not clear(pos.X, pos.Y, pos.Z) or not allow(slot) then
 			return
 		end
 		local right: Vector3, up: Vector3, back: Vector3
@@ -308,6 +313,7 @@ function Kit.run(ctx: Ctx, spec: Spec, cleanup: (() -> ())?): Handle
 		local bind = AuraChoreo.bindOf(Common.META, mesh)
 		local k = radius * 2 / Common.META[mesh].size[1]
 		local n = #bind // 3
+		a = -a -- mesh vầng chỉ có một mặt, quay về -Z: lật để mặt nhìn thấy là a x b
 		local nrm = a:Cross(b)
 		local ct, st = cos(turn), sin(turn)
 		for i = 1, n do
@@ -387,6 +393,10 @@ function Kit.run(ctx: Ctx, spec: Spec, cleanup: (() -> ())?): Handle
 			end
 		end
 		stage.begin(ORIGIN_FALLBACK, 1)
+		local camera = Workspace.CurrentCamera
+		if camera then
+			lens = camera.CFrame.Position
+		end
 		local alive = frameFn(scene.t)
 		stage.finish()
 		return alive

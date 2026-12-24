@@ -13,7 +13,7 @@ local sin, cos, pi, tau, min, floor = math.sin, math.cos, math.pi, math.pi * 2, 
 local Storm = {}
 
 -- tia sét gấp khúc từ a tới b (b là đầu bay): các khớp trượt êm sang dáng mới mỗi ~0,07 giây, không tắt bật nên không chớp
-local function bolt(scene: Kit.Scene, slot: string, mesh: string, n: number, a: Vector3, b: Vector3, amp: number, id: number, t: number, tr: number, soft: boolean)
+local function bolt(scene: Kit.Scene, slot: string, mesh: string, n: number, a: Vector3, b: Vector3, amp: number, id: number, t: number, tr: number, soft: boolean, bow: number)
 	local axis = b - a
 	local len = axis.Magnitude
 	if len < 0.2 then
@@ -31,7 +31,7 @@ local function bolt(scene: Kit.Scene, slot: string, mesh: string, n: number, a: 
 		local n0, n1 = hash(i + id * 13, epoch), hash(i + id * 13, epoch + 1)
 		local r = amp * edge * (0.4 + 0.9 * (n0 + (n1 - n0) * mix))
 		local ang = id * 2.1 + 2.9 * s + (if i % 2 == 0 then pi else 0) + 1.5 * (hash(i, epoch + id) - 0.5)
-		local q = b - f * (s * len) + (side * cos(ang) + lift * sin(ang)) * r
+		local q = b - f * (s * len) + (side * cos(ang) + lift * sin(ang)) * r + Vector3.yAxis * (bow * sin(pi * s)) -- vồng lên khỏi đầu quái
 		PX[i], PY[i], PZ[i] = q.X, q.Y, q.Z
 		local nrm = side * cos(ang + 1.2) + lift * sin(ang + 1.2)
 		NX[i], NY[i], NZ[i] = nrm.X, nrm.Y, nrm.Z
@@ -41,7 +41,7 @@ local function bolt(scene: Kit.Scene, slot: string, mesh: string, n: number, a: 
 	else
 		Kit.chain(n, 0.2, 1, 0.1)
 		local m = (n + 1) // 2
-		scene.skin(slot, mesh, PX[m], PY[m], PZ[m], 1, tr, 1, 1, 1, n)
+		scene.skin(slot, mesh, PX[m], PY[m], PZ[m], 1.7, if tr < 0.6 then 0 else 1, 1, 1, 1, n)
 	end
 end
 
@@ -99,11 +99,12 @@ Storm.StormChain = {
 					local a, b = points[k], points[k + 1]
 					local g = outCubic(min(1, lt / step))
 					local head = a:Lerp(b, g)
-					bolt(scene, "bolt" .. k, "VfxBolt", 10, a, head, 0.9, k, t, 1 - fade, false)
-					bolt(scene, "zig" .. k, "VfxAuZig", 14, a, head, 1.3, k + 7, t, 1 - 0.7 * fade, true)
+					local bow = if k == 1 then 0.5 else 3.2 * g
+					bolt(scene, "bolt" .. k, "VfxBolt", 10, a, head, 0.9, k, t, 1 - fade, false, bow)
+					bolt(scene, "zig" .. k, "VfxAuZig", 14, a, head, 1.3, k + 7, t, 1 - 0.7 * fade, true, bow)
 					if lt >= step and not struck[k] then
 						struck[k] = true
-						scene.spark(b, up, 16, 26, 70)
+						scene.spark(b, up, 7, 22, 70)
 						scene.puff(b, up, 2, 5, 70)
 					end
 				end
@@ -163,7 +164,7 @@ Storm.StormStep = {
 			if not blasted then
 				blasted = true
 				for _, g in { g0, g1 } do
-					scene.spark(g + Vector3.new(0, 0.6, 0), Vector3.yAxis, 24, 34, 75)
+					scene.spark(g + Vector3.new(0, 0.6, 0), Vector3.yAxis, 12, 28, 75)
 					scene.puff(g + Vector3.new(0, 1, 0), Vector3.yAxis, 5, 8, 80)
 					for k = 1, 5 do
 						local a = k / 5 * tau
@@ -182,8 +183,8 @@ Storm.StormStep = {
 			local streak = 1 - span(u, 0.05, 0.4)
 			if streak > 0.02 then
 				local a, b = g0 + Vector3.new(0, 3, 0), g1 + Vector3.new(0, 3, 0)
-				bolt(scene, "s1", "VfxBolt", 10, a, b, 1.2, 1, t, 1 - streak, false)
-				bolt(scene, "s2", "VfxAuZig", 14, a, b, 1.8, 5, t, 1 - 0.8 * streak, true)
+				bolt(scene, "s1", "VfxBolt", 10, a, b, 1.2, 1, t, 1 - streak, false, 1)
+				bolt(scene, "s2", "VfxAuZig", 14, a, b, 1.8, 5, t, 1 - 0.8 * streak, true, 1)
 			end
 			-- bóng trống hội ở chỗ cũ: cung bảy trống đứng, mờ dần
 			local ghost = 1 - span(u, 0, 0.8)
