@@ -128,10 +128,10 @@ local function envelope(D: number, a: number): (number, number, number)
 	return ch * (1 - rs), rs * (1 - fall), af
 end
 
--- thời điểm so với lúc trúng (âm: chưa tới). Không có đòn thì rất xa.
+-- thời điểm so với lúc trúng (âm: chưa tới). Không có đòn, hoặc đòn bắn xa ("Shoot", không lao người) thì rất xa.
 local function sinceHit(self: Mob): number
 	local a = self.act
-	return if a then a.a - a.D else -100
+	return if a and a.name ~= "Shoot" then a.a - a.D else -100
 end
 
 -- nghiêng theo hướng đòn: xoay quanh trục (lz, 0, -lx); k là phần góc mà xương này gánh
@@ -263,14 +263,14 @@ local function poseTreGay(self: Mob)
 	end
 end
 
-local UNCURL = 0.5 -- mỗi đốt đuôi duỗi ra chừng này khi quật
+local UNCURL = -0.5 -- mỗi đốt đuôi duỗi ra chừng này khi quật
 local function poseTreTramDot(self: Mob)
 	local I, T = self.I, self.T
 	local w, ph, t = self.walkW, self.ph, self.t
 	local ch, st, af, stg = self.che, self.st, self.af, self.stg
 	local a = self.act
 	local lx, lz, sq = self.lx, self.lz, self.sq
-	local slam = a ~= nil and a.name == "Slam"
+	local slam = a ~= nil and (a.name == "Slam" or a.name == "Shoot")
 	-- quật tròn: cuộn chặt lấy đà, rồi quay một vòng, đuôi bung khỏi cuộn quét rộng dẫn đầu vòng gai
 	local spin, bump = 0, 0
 	if a and not slam then

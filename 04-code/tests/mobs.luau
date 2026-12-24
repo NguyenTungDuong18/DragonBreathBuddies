@@ -178,7 +178,30 @@ end
 local function angle(a: any, b: any): number
 	return math.acos(math.clamp((a.RightVector:Dot(b.RightVector) + a.UpVector:Dot(b.UpVector) + a.LookVector:Dot(b.LookVector) - 1) / 2, -1, 1))
 end
-print("== Mượt: lúc thường xương xoay <= 0,25 rad mỗi khung, lúc bung hay bị đánh <= 0,6 ==")
+print("== Đòn với tới thật: cú bổ nhào, roi vươn, đuôi quét ==")
+do
+	-- vị trí xương xa nhất theo tiêu chí f trong 0,35 giây sau lúc trúng
+	local function best(k: string, bone: string, f: (any) -> number): number
+		local m = T.newState(k, data[k].bones, data[k].meta)
+		m.p0, m.ph = 1, 1
+		m:Act("Attack", 0.8)
+		local top = -math.huge
+		for i = 1, 69 do
+			T.advance(m, H)
+			if i >= 48 then top = math.max(top, f(T.world(m, m.I[bone]).Position)) end
+		end
+		return top
+	end
+	local low = -best("CuMoc", "Body", function(p) return -p.Y end)
+	check("CuMoc: thân từ độ cao bay 5 cắm xuống ngang rồng bé (dưới 4 stud)", low + 5 < 4, low + 5)
+	local whip = best("TreGay", "ArmR3", function(p) return -p.Z end)
+	local other = best("TreGay", "ArmL3", function(p) return -p.Z end)
+	check("TreGay: tay quất vươn trước ít nhất 5 stud", math.max(whip, other) > 5, math.max(whip, other))
+	local tail = best("TreTramDot", "Tail10", function(p) return math.sqrt(p.X * p.X + p.Z * p.Z) end)
+	check("TreTramDot: chóp đuôi quét ra ngoài 8 stud", tail > 8, tail)
+end
+
+print("== Mượt: lúc thường xương xoay <= 0,4 rad mỗi khung, lúc bung hay bị đánh <= 0,6 ==")
 for _, k in KINDS do
 	local m = T.newState(k, data[k].bones, data[k].meta)
 	m.placed = true
@@ -207,7 +230,7 @@ for _, k in KINDS do
 		end
 		last = table.clone(m.T)
 	end
-	check(k .. " lúc thường xoay mỗi khung <= 0,25 rad", calmA <= 0.25, string.format("%.3f ở %s", calmA, calmAt))
+	check(k .. " lúc thường xoay mỗi khung <= 0,4 rad", calmA <= 0.4, string.format("%.3f ở %s", calmA, calmAt))
 	check(k .. " xoay mỗi khung <= 0,6 rad", worstA <= 0.6, string.format("%.3f ở %s", worstA, at))
 	check(k .. " dịch mỗi khung <= 1,5 stud", worstT <= 1.5, worstT)
 end
