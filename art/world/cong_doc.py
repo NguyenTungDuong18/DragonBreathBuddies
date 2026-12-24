@@ -54,6 +54,7 @@ o += ['', '## Mặt trống quảng trường', '', 'Giữ tên mesh, tâm, bán
 d = {k: info('World' + k)[2] for k in ('DrumStar', 'DrumLac', 'DrumDeer', 'DrumBoat', 'DrumGeo')}
 tot = d['DrumStar'] + 6 * (d['DrumLac'] + d['DrumDeer']) + 8 * d['DrumBoat'] + 12 * d['DrumGeo']
 o[-1] = o[-1].replace('Tổng tam giác khi ghép đủ: ', f'Tổng tam giác khi ghép đủ: {tot} (hạn 24.000).')
+o += ['', '### Số cần đổi bên map (vòng 2, mặt trống phẳng hơn)', '', '- `WorldLayout.Plaza.DrumStep = 0.1` (cũ 0.055), `DrumTop0 = -0.36` giữ nguyên, `DrumLift = 0` (mesh đã tự nâng 0,07 so với đĩa).', '- `YardBuilder` đĩa `TamTrong`: mặt trên = `DrumTop0 + 10 * DrumStep` = 0.64 (cũ 0.3).', '- `SceneList`: mọi mesh WorldDrumStar/Lac/Deer/Boat/Geo đặt ở `CFrame.new(0, 0, 0)` (bỏ các số 0.17, 0.05, -0.05, -0.17 và lift); chỉ xoay quanh trục Y như cũ.', '- Gờ họa tiết nổi 0,10 đến 0,20 stud, mặt trên phẳng; ảnh Studio: anh\\congtrinh\\studio\\.', '']
 o += ['', 'Cao độ nền từng vành khớp các đĩa Part của YardBuilder (xem `TOPS` trong `art/world/drum.py`); nếu đổi cao độ đĩa thì sửa bảng đó rồi dựng lại.', '']
 open(os.path.join(H, 'CONG-TRINH.md'), 'w', encoding='utf-8', newline='\n').write('\n'.join(o))
 print('ok', tot)
