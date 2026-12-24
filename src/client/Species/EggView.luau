@@ -3,10 +3,9 @@
 -- Màu ánh sáng qua khe nứt cho biết độ hiếm TRƯỚC khi thấy rồng; Thần thoại chạy bảy sắc.
 -- SetPose(cf): cf là đáy ổ, trứng cao khoảng 4 stud. Gọi Update(dt) mỗi khung hình.
 --
--- BÀI HỌC (lỗi "lõi nằm trên đầu trứng"): MeshPart dựng từ EditableMesh chỉ được Roblox dời về tâm hộp bao khi
--- có xương (xương Root đã trừ tâm). Mesh KHÔNG xương (ổ, lõi, vành, vết nứt) vẽ đỉnh đúng như tọa độ gốc quanh CFrame,
--- nên PivotOffset = -tâm của MeshLoader đẩy chúng lệch đúng bằng tâm hộp bao (lõi lệch 2,1 stud lên trên).
--- Phần không xương phải để PivotOffset = identity. Canh: tests/species.luau "trứng: lõi nằm trong vỏ".
+-- BÀI HỌC (lỗi "lõi nằm trên đầu trứng"): mesh KHÔNG xương (ổ, lõi, vành, vết nứt) từng bị vẽ lệch đúng một tâm hộp bao.
+-- Đã sửa tận gốc ở MeshLoader (trừ tâm khỏi đỉnh khi không có xương) nên PivotTo ở đây đặt đúng gốc model vào cf.
+-- Canh: tests/species.luau "trứng: lõi nằm trong vỏ" và "MeshLoader: gốc model nằm đúng cf".
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("DBB")
 local MeshLoader = require(Shared:WaitForChild("MeshLoader") :: any) :: any
@@ -86,9 +85,6 @@ function EggView.new(element: string, rarity: string?, parent: Instance, quality
 	local function part(key: string, neon: boolean): MeshPart
 		local made: MeshPart = if key == "mesh" then MeshLoader.create(data) else MeshLoader.create({ mesh = data[key] })
 		made.Name = key
-		if key ~= "mesh" then
-			made.PivotOffset = CFrame.identity -- mesh không xương: xem BÀI HỌC ở đầu file
-		end
 		if neon then
 			made.Material = Enum.Material.Neon
 			made.CastShadow = false

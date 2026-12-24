@@ -147,8 +147,11 @@ end
 do
 	local function worldBox(part, data, key)
 		local low, high = sim.rawBox(key == "mesh" and data.mesh or data[key])
-		-- có xương thì Roblox đã dời mesh về tâm hộp bao (xương Root trừ tâm): vẽ quanh CFrame * PivotOffset; không xương thì vẽ quanh CFrame
+		-- Quy luật đo ở Studio: có xương thì xương Root trừ tâm nên vẽ quanh CFrame * PivotOffset; không xương thì engine vẽ đỉnh thô quanh
+		-- CFrame, và MeshLoader thật đã trừ vertexShift (tâm hộp bao) khỏi mọi đỉnh lúc dựng
 		local skinned = key == "mesh"
+		local shift = rawget(part, "_shift") or roblox.Vector3.zero
+		low, high = low - shift, high - shift
 		local cf = if skinned then part.CFrame * part.PivotOffset else part.CFrame
 		local lo, hi = roblox.Vector3.new(math.huge, math.huge, math.huge), roblox.Vector3.new(-math.huge, -math.huge, -math.huge)
 		for _, x in { low.X, high.X } do for _, y in { low.Y, high.Y } do for _, z in { low.Z, high.Z } do
@@ -190,6 +193,19 @@ do
 		local at = pose * b
 		check(`trứng {element}: điểm hiện của rồng con nằm trong lòng ổ`, math.sqrt(b.X ^ 2 + b.Z ^ 2) < View.NEST_RADIUS and b.Y >= 0 and b.Y <= View.NEST_HEIGHT
 			and at.Y >= n0.Y and at.Y <= n1b.Y and at.X > n0.X and at.X < n1b.X and at.Z > n0.Z and at.Z < n1b.Z, tostring(at))
+		-- MeshLoader: sau PivotTo(cf), gốc (0,0,0) của model phải nằm đúng cf, kể cả khi phóng Size (Scenery.stamp: PivotOffset = -tâm * tỉ lệ)
+		for key, part in { nest = egg.nest, core = egg.core } do
+			local low, high = sim.rawBox(data[key])
+			local center = (low + high) / 2
+			local shift = rawget(part, "_shift")
+			for _, scale in { 1, 2.5 } do
+				part.PivotOffset = roblox.CFrame.new(-center * scale)
+				local cf = roblox.CFrame.new(10, 20, 30) * roblox.CFrame.Angles(0, 1, 0)
+				part:PivotTo(cf)
+				local origin = part.CFrame * ((roblox.Vector3.zero - shift) * scale)
+				check(`MeshLoader {element} {key} x{scale}: gốc model nằm đúng cf sau PivotTo`, (origin - cf.Position).Magnitude < 1e-3, tostring(origin - cf.Position))
+			end
+		end
 		egg:Destroy()
 	end
 	sim.faithfulPivot = false

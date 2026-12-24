@@ -1,9 +1,10 @@
 --!strict
 -- Dựng MeshPart từ dữ liệu do art/lib/meshpack.py xuất ra. Không cần tải asset lên Roblox.
-local AssetService = game:GetService("AssetService")
-
 local LruCache = require(script.Parent.LruCache)
-local EncodingService = game:GetService("EncodingService")
+-- Dịch vụ lấy muộn (lúc dựng thật) để module nạp được cả ngoài Roblox khi kiểm thử hàm thuần
+local function service(name: string): any
+	return game:GetService(name)
+end
 
 export type Packed = {
 	scale: number,
@@ -32,11 +33,37 @@ local packedIds: { [any]: number } = {}
 local nextPackedId = 0
 
 local function decode(text: string): buffer
-	return EncodingService:Base64Decode(buffer.fromstring(text))
+	return service("EncodingService"):Base64Decode(buffer.fromstring(text))
+end
+
+-- Hộp bao của các đỉnh (tọa độ gốc trong file mesh). decodeFn: chuỗi base64 -> buffer, mặc định là của Roblox.
+function MeshLoader.bounds(packed: Packed, decodeFn: ((string) -> buffer)?): (Vector3, Vector3)
+	local pos = (decodeFn or decode)(packed.pos)
+	local s = packed.scale
+	local low: any = Vector3.new(math.huge, math.huge, math.huge)
+	local high: any = -low
+	for i = 0, packed.vertices - 1 do
+		local point = Vector3.new(buffer.readi16(pos, i * 6) * s, buffer.readi16(pos, i * 6 + 2) * s, buffer.readi16(pos, i * 6 + 4) * s)
+		low = low:Min(point)
+		high = high:Max(point)
+	end
+	return low, high
+end
+
+-- QUY LUẬT ĐÃ ĐO TRONG STUDIO: MeshPart dựng từ EditableMesh được vẽ đỉnh đúng tọa độ trong mesh quanh CFrame (engine KHÔNG
+-- dời về tâm hộp bao); riêng mesh có xương thì xương Root (đã trừ tâm) bù lại. Vì vậy mesh KHÔNG xương phải được trừ tâm hộp bao
+-- khỏi mọi đỉnh lúc dựng; PivotOffset = -tâm khi đó mới cho PivotTo(cf) đặt đúng gốc (0,0,0) của model vào cf.
+-- Trả về phần phải trừ khỏi mọi đỉnh.
+function MeshLoader.vertexShift(packed: Packed, hasBones: boolean, decodeFn: ((string) -> buffer)?): Vector3
+	if hasBones then
+		return Vector3.zero
+	end
+	local low, high = MeshLoader.bounds(packed, decodeFn)
+	return low:Lerp(high, 0.5)
 end
 
 local function buildMesh(packed: Packed, bones: { BoneInfo }?, look: Look?): (EditableMesh, Vector3)
-	local mesh = AssetService:CreateEditableMesh()
+	local mesh = service("AssetService"):CreateEditableMesh()
 	assert(mesh, "Không tạo được EditableMesh: hết hạn mức bộ nhớ, hoặc chưa bật Allow Mesh / Image APIs")
 	local pos, nrm, col, tri = decode(packed.pos), decode(packed.nrm), decode(packed.col), decode(packed.tri)
 	local uv = if packed.uv then decode(packed.uv) else nil
@@ -58,6 +85,7 @@ local function buildMesh(packed: Packed, bones: { BoneInfo }?, look: Look?): (Ed
 	local s = packed.scale
 	local low: any = Vector3.new(math.huge, math.huge, math.huge)
 	local high: any = -low
+	local shift = MeshLoader.vertexShift(packed, bones ~= nil)
 	-- Model chỉ có vài chục màu phẳng nên nhớ kết quả đổi màu theo từng màu
 	local recolored: { [number]: Color3 } = {}
 	local function colorAt(i: number): Color3
@@ -78,7 +106,7 @@ local function buildMesh(packed: Packed, bones: { BoneInfo }?, look: Look?): (Ed
 			Vector3.new(buffer.readi16(pos, i * 6) * s, buffer.readi16(pos, i * 6 + 2) * s, buffer.readi16(pos, i * 6 + 4) * s)
 		low = low:Min(point)
 		high = high:Max(point)
-		v[i + 1] = mesh:AddVertex(point)
+		v[i + 1] = mesh:AddVertex(point - shift)
 		nn[i + 1] = mesh:AddNormal(
 			Vector3.new(buffer.readi8(nrm, i * 3), buffer.readi8(nrm, i * 3 + 1), buffer.readi8(nrm, i * 3 + 2)).Unit
 		)
@@ -161,7 +189,7 @@ local function getEntry(packed: Packed, bones: { BoneInfo }?, look: Look?): Entr
 		local mesh, center = buildMesh(packed, bones, look)
 		local content = Content.fromObject(mesh)
 		local frozenOk, status, frozen = pcall(function()
-			return AssetService:CreateDataModelContentAsync(content)
+			return service("AssetService"):CreateDataModelContentAsync(content)
 		end)
 		if frozenOk and status == Enum.CreateContentResult.Success then
 			mesh:Destroy()
@@ -184,13 +212,14 @@ local function getEntry(packed: Packed, bones: { BoneInfo }?, look: Look?): Entr
 end
 
 -- Trả về MeshPart mới (Anchored, không va chạm). part = "mesh" | "outline".
--- PivotTo(cf) đặt đúng gốc tọa độ (0,0,0) của model Blender vào cf. Tâm hộp bao nằm ở attribute "Center".
+-- PivotTo(cf) đặt đúng gốc tọa độ (0,0,0) của model Blender vào cf, cả mesh có và không xương, cả sau khi đổi Size hay Clone
+-- (đỉnh nằm quanh tâm MeshPart, PivotOffset = -tâm). Tâm hộp bao (tọa độ gốc) nằm ở attribute "Center".
 -- Nếu có xương thì các Bone đã được tạo sẵn; xoay bằng bone.Transform.
 -- look: đổi màu theo loài rồng, bỏ trống = màu gốc.
 function MeshLoader.create(data: Data, part: string?, look: Look?): MeshPart
 	local packed = (data :: any)[part or "mesh"] :: Packed
 	local entry = getEntry(packed, data.bones, look)
-	local meshPart = AssetService:CreateMeshPartAsync(entry.content, {
+	local meshPart = service("AssetService"):CreateMeshPartAsync(entry.content, {
 		CollisionFidelity = Enum.CollisionFidelity.Box,
 		RenderFidelity = Enum.RenderFidelity.Precise,
 	})
