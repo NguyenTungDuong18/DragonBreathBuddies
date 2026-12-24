@@ -182,7 +182,7 @@ end
 -- Số thưởng bay lên tại chỗ quái tan; Reward mới có gold, xp, items
 function Hud.popReward(reward: any)
 	local position = reward.position
-	if not position then
+	if not position or (reward.gold or 0) <= 0 then
 		return
 	end
 	local anchor = Instance.new("Attachment")
@@ -193,10 +193,8 @@ function Hud.popReward(reward: any)
 	board.AlwaysOnTop = true
 	board.Adornee = anchor
 	board.Parent = anchor
-	local hearts = reward.hearts or 0
-	local icon: UiKit.Icon = if hearts > 0 then "Heart" else "Gold"
-	UiKit.icon(board, icon, 38, UDim2.fromOffset(12, 3))
-	local label = UiKit.label(board, "+" .. (if hearts > 0 then hearts else reward.gold or 0), 30, Palette.Cream, UDim2.fromOffset(60, 44), UDim2.fromOffset(52, 0))
+	UiKit.icon(board, "Gold", 38, UDim2.fromOffset(12, 3))
+	local label = UiKit.label(board, `+{reward.gold}`, 30, Palette.Cream, UDim2.fromOffset(60, 44), UDim2.fromOffset(52, 0))
 	label.TextXAlignment = Enum.TextXAlignment.Left
 	label.TextStrokeColor3 = Palette.Brown
 	label.TextStrokeTransparency = 0
