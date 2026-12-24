@@ -1,0 +1,221 @@
+== NHẠC (đọc lại từ file đã nén) ==
+  ĐẠT  Bay: các lớp bằng nhau từng mẫu {'Nen': 5096000, 'GiaiDieu': 5096000, 'Trong': 5096000}
+  Bay     dài 115.556 s | tổng -17.98 LUFS | đỉnh thật -4.30 dBTP | DC 0.00000 | nối: nhảy 0.0008 / thường 0.0466, gai 0.06
+          lớp: Nen -26.3 LUFS, GiaiDieu -19.9 LUFS, Trong -24.6 LUFS
+  ĐẠT  Bay: độ to quanh -18 LUFS -17.98
+  ĐẠT  Bay: đỉnh thật <= -1 dBTP -4.30
+  ĐẠT  Bay: không có DC 0.00000
+  ĐẠT  Bay: lặp liền không lách tách nhảy 0.0008, gai 0.06
+  ĐẠT  Bay/Nen: đỉnh và hữu hạn -12.15
+  ĐẠT  Bay/GiaiDieu: đỉnh và hữu hạn -6.28
+  ĐẠT  Bay/Trong: đỉnh và hữu hạn -7.05
+          dải 30-60..8k-16k (dB so với tổng): -34 -6 -9 -8 -5 -9 -16 -22 -27
+  ĐẠT  Bay: dải tần cân (không chói, có thân) 
+  ĐẠT  Flight: các lớp bằng nhau từng mẫu {'Nen': 5096000, 'GiaiDieu': 5096000, 'Trong': 5096000}
+  Flight  dài 115.556 s | tổng -17.99 LUFS | đỉnh thật -4.50 dBTP | DC 0.00002 | nối: nhảy 0.0107 / thường 0.0464, gai 0.78
+          lớp: Nen -27.3 LUFS, GiaiDieu -21.0 LUFS, Trong -22.1 LUFS
+  ĐẠT  Flight: độ to quanh -18 LUFS -17.99
+  ĐẠT  Flight: đỉnh thật <= -1 dBTP -4.50
+  ĐẠT  Flight: không có DC 0.00002
+  ĐẠT  Flight: lặp liền không lách tách nhảy 0.0107, gai 0.78
+  ĐẠT  Flight/Nen: đỉnh và hữu hạn -12.80
+  ĐẠT  Flight/GiaiDieu: đỉnh và hữu hạn -6.74
+  ĐẠT  Flight/Trong: đỉnh và hữu hạn -6.68
+          dải 30-60..8k-16k (dB so với tổng): -33 -5 -7 -8 -6 -10 -16 -22 -25
+  ĐẠT  Flight: dải tần cân (không chói, có thân) 
+  ĐẠT  Plaza: các lớp bằng nhau từng mẫu {'Nen': 4656960, 'GiaiDieu': 4656960, 'Trong': 4656960}
+  Plaza   dài 105.600 s | tổng -17.97 LUFS | đỉnh thật -3.56 dBTP | DC 0.00001 | nối: nhảy 0.0109 / thường 0.0453, gai 0.50
+          lớp: Nen -26.9 LUFS, GiaiDieu -19.7 LUFS, Trong -24.8 LUFS
+  ĐẠT  Plaza: độ to quanh -18 LUFS -17.97
+  ĐẠT  Plaza: đỉnh thật <= -1 dBTP -3.56
+  ĐẠT  Plaza: không có DC 0.00001
+  ĐẠT  Plaza: lặp liền không lách tách nhảy 0.0109, gai 0.50
+  ĐẠT  Plaza/Nen: đỉnh và hữu hạn -12.79
+  ĐẠT  Plaza/GiaiDieu: đỉnh và hữu hạn -5.36
+  ĐẠT  Plaza/Trong: đỉnh và hữu hạn -8.01
+          dải 30-60..8k-16k (dB so với tổng): -37 -9 -8 -8 -5 -7 -15 -23 -25
+  ĐẠT  Plaza: dải tần cân (không chói, có thân) 
+  ĐẠT  Cave: các lớp bằng nhau từng mẫu {'': 5292000}
+  Cave    dài 120.000 s | tổng -17.98 LUFS | đỉnh thật -2.89 dBTP | DC 0.00001 | nối: nhảy 0.0022 / thường 0.0297, gai 1.03
+  ĐẠT  Cave: độ to quanh -18 LUFS -17.98
+  ĐẠT  Cave: đỉnh thật <= -1 dBTP -2.89
+  ĐẠT  Cave: không có DC 0.00001
+  ĐẠT  Cave: lặp liền không lách tách nhảy 0.0022, gai 1.03
+  ĐẠT  Cave/Mix: đỉnh và hữu hạn -2.89
+          dải 30-60..8k-16k (dB so với tổng): -10 -10 -12 -6 -4 -10 -19 -27 -40
+  ĐẠT  Cave: dải tần cân (không chói, có thân) 
+  ĐẠT  Hatch: các lớp bằng nhau từng mẫu {'': 441000}
+  Hatch   dài  10.000 s | tổng -19.03 LUFS | đỉnh thật -5.05 dBTP | DC 0.00002 | nối: nhảy 0.0001 / thường 0.0642, gai 0.37
+  ĐẠT  Hatch: độ to quanh -18 LUFS -19.03
+  ĐẠT  Hatch: đỉnh thật <= -1 dBTP -5.05
+  ĐẠT  Hatch: không có DC 0.00002
+  ĐẠT  Hatch/Mix: đỉnh và hữu hạn -5.05
+          dải 30-60..8k-16k (dB so với tổng): -21 -3 -8 -8 -13 -10 -15 -15 -22
+  ĐẠT  Hatch: dải tần cân (không chói, có thân) 
+  ĐẠT  Night: các lớp bằng nhau từng mẫu {'': 4410000}
+  Night   dài 100.000 s | tổng -19.98 LUFS | đỉnh thật -3.91 dBTP | DC 0.00000 | nối: nhảy 0.0034 / thường 0.0243, gai 0.54
+  ĐẠT  Night: độ to quanh -18 LUFS -19.98
+  ĐẠT  Night: đỉnh thật <= -1 dBTP -3.91
+  ĐẠT  Night: không có DC 0.00000
+  ĐẠT  Night: lặp liền không lách tách nhảy 0.0034, gai 0.54
+  ĐẠT  Night/Mix: đỉnh và hữu hạn -3.91
+          dải 30-60..8k-16k (dB so với tổng): -42 -18 -9 -3 -6 -12 -17 -25 -34
+  ĐẠT  Night: dải tần cân (không chói, có thân) 
+  ĐẠT  Bay và Flight dài bằng nhau từng mẫu (chia chung đồng hồ) 5096000 / 5096000
+== TIẾNG ĐỘNG (bản gốc trước khi gói) ==
+  ĐẠT  không vỡ tiếng, không DC, đỉnh <= -1 dBTP 
+  ĐẠT  mọi tiếng lặp nối liền 
+  tên | dài | độ to (LUFS) | đỉnh thật
+  AdultBreathe1              2.20 s   -22.0  -10.83
+  AdultBreathe2              2.50 s   -22.0  -11.42
+  AdultBreathe3              2.00 s   -22.0   -9.72
+  AdultGrowl1                2.10 s   -15.0   -3.98
+  AdultGrowl2                2.40 s   -15.0   -5.46
+  AdultGrowl3                1.90 s   -15.0   -5.95
+  AdultLand1                 3.00 s   -12.1   -2.30
+  AdultLand2                 3.00 s   -12.0   -2.30
+  AdultRoar1                 3.70 s   -11.6   -2.30
+  AdultRoar2                 4.10 s   -11.5   -2.30
+  AdultRoar3                 3.40 s   -11.5   -2.30
+  AdultRoar4                 3.10 s   -11.9   -2.30
+  BabyChirp1                 0.59 s   -17.0   -8.32
+  BabyChirp2                 0.75 s   -17.0   -9.23
+  BabyChirp3                 0.87 s   -17.0  -10.15
+  BabyChirp4                 0.67 s   -17.0   -9.39
+  BabyPeek1                  0.80 s   -18.0  -10.22
+  BabyPeek2                  0.80 s   -18.0   -9.40
+  BabyShake1                 1.00 s   -18.0   -8.24
+  BabyShake2                 1.00 s   -18.0   -8.45
+  BirdCall1                  2.60 s   -26.0  -19.68
+  BirdCall2                  2.60 s   -26.0  -22.71
+  BirdCall3                  2.60 s   -26.0  -17.57
+  BirdCall4                  2.60 s   -26.0  -19.25
+  BreathEndFire1             0.90 s   -20.0   -2.30
+  BreathEndFire2             0.90 s   -20.6   -2.30
+  BreathEndIce1              1.30 s   -20.0  -11.17
+  BreathEndIce2              1.30 s   -20.0  -11.60
+  BreathEndStorm1            0.60 s   -21.5   -2.30
+  BreathEndStorm2            0.60 s   -22.5   -2.30
+  BreathEndWind1             0.70 s   -21.0   -5.23
+  BreathEndWind2             0.70 s   -21.0   -5.70
+  BreathLoopFire             3.00 s   -20.0   -6.22  (lặp)
+  BreathLoopIce              3.00 s   -21.0   -9.91  (lặp)
+  BreathLoopStorm            3.00 s   -20.5   -2.48  (lặp)
+  BreathLoopWind             3.00 s   -20.5   -8.06  (lặp)
+  BreathStartFire1           0.60 s   -16.0   -3.47
+  BreathStartFire2           0.60 s   -16.0   -3.21
+  BreathStartIce1            1.10 s   -17.0   -6.22
+  BreathStartIce2            1.10 s   -17.0   -5.22
+  BreathStartStorm1          0.55 s   -17.4   -2.30
+  BreathStartStorm2          0.55 s   -18.5   -2.30
+  BreathStartWind1           0.60 s   -17.0   -3.89
+  BreathStartWind2           0.60 s   -17.0   -2.63
+  CaveAir                    8.00 s   -29.0  -12.52  (lặp)
+  CaveDrip1                  2.85 s   -21.0   -6.42
+  CaveDrip2                  2.85 s   -21.0   -8.90
+  CaveDrip3                  2.85 s   -21.0   -6.12
+  CaveDrip4                  2.85 s   -21.0   -9.07
+  CrystalBreak1              2.10 s   -14.0   -2.46
+  CrystalBreak2              2.10 s   -14.0   -4.27
+  CrystalBreak3              2.10 s   -14.2   -2.30
+  CrystalCrack1              0.80 s   -16.2   -2.30
+  CrystalCrack2              0.80 s   -16.0   -3.97
+  CrystalCrack3              0.80 s   -16.5   -2.30
+  CrystalHit1                0.70 s   -18.0   -5.05
+  CrystalHit2                0.70 s   -18.0   -7.40
+  CrystalHit3                0.70 s   -18.0   -6.91
+  CrystalHit4                0.70 s   -18.0   -7.24
+  DismountLand1              0.75 s   -17.2   -2.30
+  DismountLand2              0.75 s   -17.6   -2.30
+  EggBurst                   2.20 s   -14.1   -2.30
+  EggCrack1                  0.70 s   -20.4   -2.30
+  EggCrack2                  0.85 s   -18.1   -2.30
+  EggCrack3                  1.00 s   -16.2   -2.30
+  EggHold                    3.00 s   -23.0  -10.96  (lặp)
+  EggShake1                  0.85 s   -18.0   -3.28
+  EggShake2                  0.85 s   -18.0   -3.23
+  EggShake3                  0.85 s   -18.0   -3.96
+  FlightWindHi               6.00 s   -19.0   -7.04  (lặp)
+  FlightWindLo               6.00 s   -26.0  -13.43  (lặp)
+  FootBaby1                  0.30 s   -23.0   -8.20
+  FootBaby2                  0.30 s   -23.0   -7.18
+  FootBaby3                  0.30 s   -23.0   -7.68
+  FootHeavy1                 0.60 s   -17.6   -2.30
+  FootHeavy2                 0.60 s   -17.0   -2.30
+  FootHeavy3                 0.60 s   -17.4   -2.30
+  FootHeavy4                 0.60 s   -17.5   -2.30
+  FootYouth1                 0.55 s   -20.1   -2.30
+  FootYouth2                 0.55 s   -20.0   -2.81
+  FootYouth3                 0.55 s   -20.0   -3.74
+  Gold1                      0.70 s   -18.0   -8.21
+  Gold2                      0.70 s   -18.0   -7.39
+  Gold3                      0.70 s   -18.0   -8.29
+  HatchReveal_Common         1.70 s   -15.0   -6.27
+  HatchReveal_Epic           3.00 s   -13.5   -4.35
+  HatchReveal_Legendary      4.20 s   -11.9   -2.30
+  HatchReveal_Mythic         5.60 s   -12.3   -3.46
+  HatchReveal_Rare           2.30 s   -13.1   -5.05
+  Heart                      1.80 s   -18.0   -6.68
+  LanternBell1               2.70 s   -21.0  -13.67
+  LanternBell2               2.70 s   -21.0  -14.70
+  MountFlip1                 1.60 s   -17.0   -7.34
+  MountFlip2                 1.60 s   -17.0   -7.35
+  MountLand1                 2.10 s   -13.3   -2.30
+  MountLand2                 2.10 s   -13.0   -2.30
+  MountLand3                 2.10 s   -13.4   -2.30
+  MountLeap1                 1.00 s   -16.0   -4.86
+  MountLeap2                 1.00 s   -16.0   -3.58
+  MountRunStep1              0.70 s   -19.0   -2.30
+  MountRunStep2              0.70 s   -17.8   -2.30
+  MountRunStep3              0.70 s   -18.5   -2.30
+  MountRunStep4              0.70 s   -18.7   -2.30
+  SeaLoop                   16.00 s   -22.0   -6.39  (lặp)
+  StingAscend                8.20 s   -10.4   -2.30
+  StingFusion                3.20 s   -12.1   -2.81
+  StingLevelUp               2.00 s   -12.6   -4.98
+  TornadoBurst               2.80 s   -11.5   -2.55
+  TornadoLoop                4.00 s   -18.0   -4.96  (lặp)
+  UiBuy                      1.30 s   -17.0   -7.23
+  UiClick1                   0.14 s   -20.6   -2.30
+  UiClick2                   0.14 s   -20.0   -2.64
+  UiClick3                   0.14 s   -20.0   -2.53
+  UiClose                    0.65 s   -21.0  -10.70
+  UiError                    0.55 s   -20.0   -5.83
+  UiOpen1                    0.85 s   -20.0   -9.02
+  UiOpen2                    0.85 s   -20.0   -9.22
+  YouthCall1                 1.25 s   -15.0   -7.92
+  YouthCall2                 1.45 s   -15.0   -7.99
+  YouthCall3                 1.15 s   -15.0   -6.91
+  ĐẠT  các biến thể cùng tiếng chênh nhau < 3 dB MountRunStep 1.2, BreathStartStorm 1.1, BreathEndStorm 1.0
+== GIỚI HẠN CỦA ROBLOX ==
+  ĐẠT  số file tải lên <= 20 14
+  ĐẠT  goi-tieng-dong.ogg 3.19 MB, 198.0 s, 44100 Hz
+  ĐẠT  goi-vong-lap.ogg 1.21 MB, 60.7 s, 44100 Hz
+  ĐẠT  nhac-bay-nen.ogg 2.41 MB, 115.6 s, 44100 Hz
+  ĐẠT  nhac-bay-giai-dieu.ogg 2.39 MB, 115.6 s, 44100 Hz
+  ĐẠT  nhac-bay-trong.ogg 2.45 MB, 115.6 s, 44100 Hz
+  ĐẠT  nhac-cuoi-may-nen.ogg 2.42 MB, 115.6 s, 44100 Hz
+  ĐẠT  nhac-cuoi-may-giai-dieu.ogg 2.51 MB, 115.6 s, 44100 Hz
+  ĐẠT  nhac-cuoi-may-trong.ogg 2.79 MB, 115.6 s, 44100 Hz
+  ĐẠT  nhac-quang-truong-nen.ogg 2.18 MB, 105.6 s, 44100 Hz
+  ĐẠT  nhac-quang-truong-giai-dieu.ogg 2.19 MB, 105.6 s, 44100 Hz
+  ĐẠT  nhac-quang-truong-trong.ogg 2.32 MB, 105.6 s, 44100 Hz
+  ĐẠT  nhac-dong-ngoc.ogg 2.60 MB, 120.0 s, 44100 Hz
+  ĐẠT  nhac-trung-no.ogg 0.21 MB, 10.0 s, 44100 Hz
+  ĐẠT  nhac-dem-em.ogg 2.24 MB, 100.0 s, 44100 Hz
+  ĐẠT  danh sách: SfxPack đủ trường 
+  ĐẠT  danh sách: LoopPack đủ trường 
+  ĐẠT  danh sách: MusicBayNen đủ trường 
+  ĐẠT  danh sách: MusicBayGiaiDieu đủ trường 
+  ĐẠT  danh sách: MusicBayTrong đủ trường 
+  ĐẠT  danh sách: MusicFlightNen đủ trường 
+  ĐẠT  danh sách: MusicFlightGiaiDieu đủ trường 
+  ĐẠT  danh sách: MusicFlightTrong đủ trường 
+  ĐẠT  danh sách: MusicPlazaNen đủ trường 
+  ĐẠT  danh sách: MusicPlazaGiaiDieu đủ trường 
+  ĐẠT  danh sách: MusicPlazaTrong đủ trường 
+  ĐẠT  danh sách: MusicCave đủ trường 
+  ĐẠT  danh sách: MusicHatch đủ trường 
+  ĐẠT  danh sách: MusicNight đủ trường 
+
+Tổng: 0 mục lỗi

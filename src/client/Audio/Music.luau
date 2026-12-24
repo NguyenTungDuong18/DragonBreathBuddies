@@ -1,5 +1,9 @@
 --!strict
--- Music: nhạc nền theo vùng, chuyển bài êm, lớp "Cưỡi mây" chạy song song đúng nhịp với "Vịnh Rồng Hạ".
+-- Music: nhạc nền theo vùng, phối LỚP THẬT. Plaza, Bay, Flight mỗi bài có 3 lớp cùng độ dài từng mẫu, phát đồng bộ:
+--   Nen (dây nền + trầm), GiaiDieu (sáo, đàn tranh, đàn bầu, nhị), Trong (bộ gõ).
+-- Mỗi tình huống chọn mức từng lớp; đổi mức chỉ bắt đầu ở phách kế tiếp (chuyển lớp theo nhịp) rồi trượt êm trong 2-3 phách.
+-- Bay và Flight cùng nhịp, cùng hòa thanh, cùng độ dài nên chia chung một đồng hồ: chuyển qua lại không lệch.
+-- Cave, Hatch (cảnh trứng nở, 10 giây, một lần), Night (treo máy) chỉ một file.
 -- Chưa có mã nhạc thì chơi một giai điệu rất thưa bằng tiếng ping có sẵn.
 local Fallback = require(script.Parent.Fallback)
 local SoundBook = require(script.Parent.SoundBook)
@@ -7,34 +11,57 @@ local SoundPool = require(script.Parent.SoundPool)
 
 local Music = {}
 
-type Track = { name: string, voice: SoundPool.Voice?, weight: number, goal: number, idle: number, playing: boolean }
+type Stem = { name: string, stem: string, voice: SoundPool.Voice?, playing: boolean, level: number, goal: number, idle: number }
+type Set = { name: string, family: string, stems: { Stem }, weight: number, goal: number, beat: number, length: number }
 
-local FADE = 2.5 -- giây chuyển bài
+-- Nhịp (giây mỗi phách) và độ dài vòng của từng bài, khớp art/audio/nhac_*.py
+local BEAT: { [string]: number } = { Plaza = 0.6, Bay = 60 / 108, Flight = 60 / 108, Cave = 1, Hatch = 1, Night = 1 }
+local LENGTH: { [string]: number } = { Plaza = 105.6, Bay = 115.5556, Flight = 115.5556, Cave = 120, Hatch = 10, Night = 100 }
+local FAMILY: { [string]: string } = { Plaza = "Plaza", Bay = "Bay", Flight = "Bay", Cave = "Cave", Hatch = "Hatch", Night = "Night" }
+local SET_FADE = 2.5 -- giây chuyển bài (Plaza sang Bay, vào hang)
 local KEEP = 20 -- im lặng quá lâu thì dừng hẳn cho nhẹ máy
-local tracks: { Track } = {}
-local byName: { [string]: Track } = {}
+local DRIFT = 0.03 -- lệch quá 30 ms giữa các lớp thì kéo lại
+local HATCH_SECONDS = 10
+
+local sets: { [string]: Set } = {}
+local order: { Set } = {}
 local zone, flight = "Plaza", false
 local duck, duckGoal, duckUntil = 1, 1, 0
 local level = -1
 local clock, syncTimer = 0, 0
 local on, focus = true, true
 
--- nhạc tự sinh
+-- tình huống: nền luôn có; giai điệu và bộ gõ thêm bớt theo người chơi đang làm gì
+local still, speed, mounted, flying = 0, 0, false, false
+local burstUntil = 0
+local sceneName: string? = nil
+local sceneStart = 0
+local idleFor = 0
+local applied: { [string]: number } = { Nen = 1, GiaiDieu = 0.5, Trong = 0 } -- mức đã chốt ở phách trước
+local wantedLevels: { [string]: number } = table.clone(applied)
+local pendingAt: number? = nil
+local layerAt: number? = nil
+local appliedSet = "Plaza"
+local pendingSet: string? = nil
+
+-- nhạc tự sinh khi chưa có file
 local pings: { Sound } = {}
 local pingIndex, cell, cellTimer = 0, 0, 0
 
 function Music.init()
-	for _, name in { "MusicPlaza", "MusicBay", "MusicFlight", "MusicCave" } do
-		local track: Track = { name = name, voice = nil, weight = 0, goal = 0, idle = 0, playing = false }
-		local source = SoundPool.sourceOf(name)
-		if source then
-			track.voice = SoundPool.newVoice(name, SoundBook.entries[name], source, false)
+	for setName, stems in SoundBook.MUSIC_SETS do
+		local set: Set = { name = setName, family = FAMILY[setName], stems = {}, weight = 0, goal = 0, beat = BEAT[setName], length = LENGTH[setName] }
+		for _, stem in stems do
+			local name = "Music" .. setName .. stem
+			local item: Stem = { name = name, stem = stem, voice = nil, playing = false, level = 0, goal = 0, idle = 0 }
+			local source = SoundPool.sourceOf(name)
+			if source then
+				item.voice = SoundPool.newVoice(name, SoundBook.entries[name], source, false)
+			end
+			table.insert(set.stems, item)
 		end
-		table.insert(tracks, track)
-		byName[name] = track
-	end
-	if not byName.MusicFlight.voice then
-		byName.MusicFlight = byName.MusicBay
+		sets[setName] = set
+		table.insert(order, set)
 	end
 end
 
@@ -44,6 +71,44 @@ end
 
 function Music.setFlight(isFast: boolean)
 	flight = isFast
+end
+
+-- Người chơi đang làm gì: cưỡi hay không, tốc độ, đang bay. Dùng để chọn lớp.
+function Music.setSituation(isMounted: boolean, velocity: number, isFlying: boolean)
+	mounted, speed, flying = isMounted, velocity, isFlying
+end
+
+function Music.setIdle(seconds: number)
+	idleFor = seconds
+end
+
+-- Phun hơi, Hợp Hơi: bộ gõ và nền bùng lên trong vài giây
+function Music.burst(seconds: number)
+	burstUntil = math.max(burstUntil, clock + seconds)
+end
+
+-- Cảnh nền riêng (trứng nở): "Hatch" phát đúng một lần từ đầu
+function Music.scene(name: string?)
+	if name == sceneName then
+		return
+	end
+	sceneName = name
+	if name then
+		sceneStart = clock
+		local set = sets[name]
+		if set then
+			for _, item in set.stems do
+				if item.voice then
+					item.voice.sound.TimePosition = 0
+					item.playing = false -- start() sẽ Play lại từ đầu
+				end
+			end
+		end
+	end
+end
+
+function Music.sceneName(): string?
+	return sceneName
 end
 
 -- Hạ nhạc trong lúc có khoảnh khắc lớn
@@ -62,75 +127,225 @@ function Music.setFocus(value: boolean)
 	focus = value
 end
 
-local function wanted(): Track
-	return byName[if zone == "Bay" then (if flight then "MusicFlight" else "MusicBay") else "Music" .. zone]
+---------------------------------------------------------------- chọn bài và lớp
+local function wantedSet(): string
+	if sceneName then
+		return sceneName
+	elseif idleFor > 60 and zone ~= "Cave" and not mounted then
+		return "Night"
+	elseif zone == "Bay" and flight then
+		return "Flight"
+	end
+	return zone
 end
 
-local function start(track: Track)
-	local voice = track.voice :: SoundPool.Voice
-	if track.playing then
+-- Mức từng lớp cho tình huống hiện tại
+local function layerGoals(setName: string): { [string]: number }
+	if SoundBook.MUSIC_SETS[setName][1] == "" then
+		return { [""] = 1 }
+	end
+	local goals: { [string]: number }
+	if setName == "Flight" then
+		goals = { Nen = 1, GiaiDieu = 1, Trong = 1 }
+	elseif mounted and (speed > 6 or flying) then
+		goals = { Nen = 1, GiaiDieu = 1, Trong = 0.7 } -- cưỡi nhanh: thêm trống
+	elseif speed > 1 then
+		goals = { Nen = 1, GiaiDieu = 0.75, Trong = if setName == "Plaza" then 0.35 else 0 } -- đi bộ: nền và giai điệu nhẹ
+	elseif still > 4 then
+		goals = { Nen = 1, GiaiDieu = 0.45, Trong = 0 } -- đứng yên: rút bớt
+	else
+		goals = { Nen = 1, GiaiDieu = 0.6, Trong = 0 }
+	end
+	if clock < burstUntil then
+		goals.Nen = 1.1
+		goals.GiaiDieu = 1
+		goals.Trong = 1.2
+	end
+	return goals
+end
+
+local function reference(set: Set): Sound?
+	for _, item in set.stems do
+		if item.voice and item.playing then
+			return item.voice.sound
+		end
+	end
+	return nil
+end
+
+-- Giây còn lại tới phách kế tiếp của bài đang phát
+local function secondsToBeat(): number
+	local set = sets[appliedSet]
+	local ref = if set then reference(set) else nil
+	if not set or not ref then
+		return 0
+	end
+	local into = ref.TimePosition % set.beat
+	return set.beat - into
+end
+
+local function start(set: Set, item: Stem)
+	local voice = item.voice
+	if not voice or item.playing then
 		return
 	end
-	-- Hai bài của vịnh luôn chạy chung đồng hồ
-	local twin = if track.name == "MusicBay" then byName.MusicFlight elseif track.name == "MusicFlight" then byName.MusicBay else nil
-	track.playing = true
+	-- Cùng họ (Bay và Flight) thì vào đúng chỗ bài đang chạy; Hatch luôn từ đầu
+	local position = 0
+	if set.name ~= "Hatch" then
+		for _, other in order do
+			if other.family == set.family and other ~= set then
+				local ref = reference(other)
+				if ref then
+					position = ref.TimePosition
+					break
+				end
+			end
+		end
+		for _, mate in set.stems do
+			if mate ~= item and mate.voice and mate.playing then
+				position = mate.voice.sound.TimePosition
+				break
+			end
+		end
+	end
+	item.playing = true
+	voice.sound.TimePosition = position
 	voice.sound:Play()
-	if twin and twin ~= track and twin.voice and twin.playing then
-		voice.sound.TimePosition = twin.voice.sound.TimePosition
-	end
 end
 
-local function stepTracks(dt: number)
-	local want = wanted()
-	for _, track in tracks do
-		local voice = track.voice
-		if voice then
-			local target = if track == want and on then 1 else 0
-			if target > 0 then
-				start(track)
+local function stepSets(dt: number)
+	local want = wantedSet()
+	if not on or not focus then
+		-- tắt nhạc hay rời cửa sổ: trượt về 0 nhanh, không đợi phách
+		for _, set in order do
+			set.goal = 0
+		end
+	else
+		-- Đổi bài đợi tới phách kế (tối đa nửa giây) để đỡ chênh nhịp
+		if want ~= appliedSet then
+			if pendingSet ~= want then
+				pendingSet = want
+				pendingAt = clock + math.min(0.6, secondsToBeat())
 			end
-			if track.weight ~= target then
-				local change = dt / (if track.name == "MusicFlight" or (want.name == "MusicFlight" and track.name == "MusicBay") then 1.4 else FADE)
-				track.weight = if track.weight < target then math.min(target, track.weight + change) else math.max(target, track.weight - change)
-				-- Hai bản của vịnh giống nhau phần giai điệu nên cộng thẳng; bài khác nhau thì giữ đều công suất
-				local shape = if zone == "Bay" and track.name ~= "MusicPlaza" and track.name ~= "MusicCave" then track.weight else math.sin(track.weight * math.pi / 2)
-				voice.sound.Volume = SoundBook.entries[track.name].volume * shape
+			if pendingAt and clock >= pendingAt then
+				appliedSet = want
+				pendingSet, pendingAt = nil, nil
 			end
-			if track.weight == 0 and track.playing then
-				track.idle += dt
-				if track.idle > KEEP then
-					voice.sound:Pause()
-					track.playing = false
+		else
+			pendingSet, pendingAt = nil, nil
+		end
+		for _, set in order do
+			set.goal = if set.name == appliedSet then 1 else 0
+		end
+	end
+	-- Lớp: mức muốn đổi thì chốt ở phách kế tiếp, không đổi giữa phách
+	local goals = layerGoals(appliedSet)
+	local differs = false
+	for stem, value in goals do
+		if math.abs((applied[stem] or 0) - value) > 0.01 then
+			differs = true
+		end
+	end
+	if differs then
+		wantedLevels = goals
+		local due = layerAt or (clock + secondsToBeat())
+		layerAt = due
+		if clock >= due then
+			for stem, value in wantedLevels do
+				applied[stem] = value
+			end
+			layerAt = nil
+		end
+	else
+		layerAt = nil
+	end
+	for _, set in order do
+		local beat = set.beat
+		-- cùng họ (Bay, Flight) chuyển nhanh để khớp nhịp, khác họ thì trượt lâu hơn
+		local rate = if set.name == "Flight" or appliedSet == "Flight" and set.name == "Bay" then 1 / (2 * beat) else 1 / SET_FADE
+		if set.weight ~= set.goal then
+			local change = dt * rate
+			set.weight = if set.weight < set.goal then math.min(set.goal, set.weight + change) else math.max(set.goal, set.weight - change)
+		end
+		for _, item in set.stems do
+			local voice = item.voice
+			if voice then
+				local target = (applied[item.stem] or (if item.stem == "" then 1 else 0)) * set.weight
+				item.goal = target
+				-- Mức từng lớp trượt trong khoảng hai phách, vào chậm hơn một chút để không bật gắt
+				local step = dt / (if target > item.level then 2 * beat else 3 * beat)
+				item.level = if item.level < target then math.min(target, item.level + step) else math.max(target, item.level - step)
+				if set.weight > 0 and (item.stem == "" or (applied[item.stem] or 0) > 0 or item.level > 0) then
+					start(set, item)
 				end
-			else
-				track.idle = 0
+				local volume = SoundBook.entries[item.name].volume * item.level
+				-- Hatch tàn dần ở giây cuối
+				if set.name == "Hatch" and sceneName == "Hatch" then
+					local left = HATCH_SECONDS - (clock - sceneStart)
+					volume *= math.clamp(left / 1.2, 0, 1)
+				end
+				voice.sound.Volume = volume
+				if item.level <= 0.0005 and item.playing then
+					item.idle += dt
+					if item.idle > KEEP or set.name == "Hatch" then
+						voice.sound:Pause()
+						item.playing = false
+						item.idle = 0
+					end
+				else
+					item.idle = 0
+				end
 			end
 		end
 	end
-	syncTimer += dt
-	if syncTimer > 2 then
-		syncTimer = 0
-		local bay, fast = byName.MusicBay, byName.MusicFlight
-		if bay ~= fast and bay.voice and fast.voice and bay.playing and fast.playing then
-			local a, b = bay.voice.sound, fast.voice.sound
-			-- Chỉ chỉnh bản đang im để không nghe tiếng giật
-			if math.abs(a.TimePosition - b.TimePosition) > 0.04 then
-				if bay.weight == 0 then
-					a.TimePosition = b.TimePosition
-				elseif fast.weight == 0 then
-					b.TimePosition = a.TimePosition
+	-- Hatch xong thì trả lại nhạc thường
+	if sceneName == "Hatch" and clock - sceneStart > HATCH_SECONDS then
+		sceneName = nil
+	end
+end
+
+-- Giữ các lớp của cùng một bài khít nhau: lệch quá 30 ms thì kéo về lớp đầu tiên đang phát
+local function syncStems()
+	for _, set in order do
+		if set.name ~= "Hatch" then
+			local head: Sound? = nil
+			for _, item in set.stems do
+				local voice = item.voice
+				if voice and item.playing then
+					if not head then
+						head = voice.sound
+					else
+						local diff = voice.sound.TimePosition - head.TimePosition
+						local half = set.length / 2
+						diff = (diff + half) % set.length - half
+						if math.abs(diff) > DRIFT then
+							voice.sound.TimePosition = head.TimePosition
+						end
+					end
 				end
 			end
 		end
 	end
+	-- Bay và Flight chung đồng hồ
+	local bay, fast = sets.Bay, sets.Flight
+	local a, b = reference(bay), reference(fast)
+	if a and b then
+		local diff = b.TimePosition - a.TimePosition
+		local half = bay.length / 2
+		diff = (diff + half) % bay.length - half
+		if math.abs(diff) > DRIFT then
+			(if bay.weight <= fast.weight then a else b).TimePosition = (if bay.weight <= fast.weight then b else a).TimePosition
+		end
+	end
 end
 
+---------------------------------------------------------------- nhạc tự sinh
 local function ping(pitch: number, volume: number)
 	pingIndex = pingIndex % 8 + 1
 	local sound = pings[pingIndex]
 	if not sound then
 		local source: SoundPool.Source = { id = Fallback.PING, speed = 1, volume = 1, from = 0, to = 0, real = false }
-		sound = SoundPool.newVoice("NhacTam", { group = "Music", volume = 1, near = 10, far = 60, voices = 8, vary = 0, loop = false, variants = 1, gap = 0 }, source, false).sound
+		sound = SoundPool.newVoice("NhacTam", { group = "Music", volume = 1, near = 10, far = 60, voices = 8, vary = 0, loop = false, variants = 1, gap = 0, priority = 1 }, source, false).sound
 		local echo = Instance.new("ReverbSoundEffect") -- ngân dài cho đỡ khô
 		echo.DecayTime = 3
 		echo.WetLevel = -4
@@ -142,8 +357,18 @@ local function ping(pitch: number, volume: number)
 	sound:Play()
 end
 
+local function hasVoice(setName: string): boolean
+	for _, item in sets[setName].stems do
+		if item.voice then
+			return true
+		end
+	end
+	return false
+end
+
 local function stepTune(dt: number)
-	local tune = Fallback.tunes[zone]
+	local name = if zone == "Bay" or zone == "Plaza" or zone == "Cave" then zone else "Plaza"
+	local tune = Fallback.tunes[name]
 	if not tune or not on or not focus then
 		return
 	end
@@ -166,8 +391,14 @@ end
 
 function Music.step(dt: number)
 	clock += dt
-	stepTracks(dt)
-	if not wanted().voice then
+	still = if speed < 1 and not mounted then still + dt else 0
+	stepSets(dt)
+	syncTimer += dt
+	if syncTimer > 1 then
+		syncTimer = 0
+		syncStems()
+	end
+	if not hasVoice(wantedSet()) then
 		stepTune(dt)
 	end
 	if clock >= duckUntil then
@@ -181,9 +412,25 @@ function Music.step(dt: number)
 	end
 end
 
--- Cho bài kiểm tra
-function Music.state(): (string, number, number, number)
-	return wanted().name, byName.MusicBay.weight, byName.MusicFlight.weight, duck
+---------------------------------------------------------------- cho bài kiểm tra
+-- Tên bài đang chọn, mức đã chốt của ba lớp, mức hạ nhạc
+function Music.state(): (string, { [string]: number }, number)
+	return appliedSet, applied, duck
+end
+
+-- Mức hiện tại (đang trượt) của một lớp: Music.levelOf("Bay", "Trong")
+function Music.levelOf(setName: string, stem: string): number
+	local set = sets[setName]
+	for _, item in set.stems do
+		if item.stem == stem then
+			return item.level
+		end
+	end
+	return 0
+end
+
+function Music.weightOf(setName: string): number
+	return sets[setName].weight
 end
 
 return Music

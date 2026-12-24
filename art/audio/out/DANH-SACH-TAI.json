@@ -1,0 +1,100 @@
+[
+  {
+    "key": "SfxPack",
+    "file": "goi-tieng-dong.ogg",
+    "seconds": 198.0,
+    "displayName": "SFX Pack",
+    "description": "110 short sound effects joined into one file: dragon voices, footsteps, mount moves, eggs, crystals, UI, stingers."
+  },
+  {
+    "key": "LoopPack",
+    "file": "goi-vong-lap.ogg",
+    "seconds": 60.7,
+    "displayName": "Loop Pack",
+    "description": "10 looping sounds joined into one file: elemental breaths, wind, sea, tornado, cave air, egg hum. Each loop is padded on both sides."
+  },
+  {
+    "key": "MusicBayNen",
+    "file": "nhac-bay-nen.ogg",
+    "seconds": 115.556,
+    "displayName": "Bay Theme - Bed",
+    "description": "Bay area music, foundation layer: warm strings and bass. Seamless loop, 115.6 s."
+  },
+  {
+    "key": "MusicBayGiaiDieu",
+    "file": "nhac-bay-giai-dieu.ogg",
+    "seconds": 115.556,
+    "displayName": "Bay Theme - Melody",
+    "description": "Bay area music, melody layer: bamboo flute, zither, monochord, fiddle. Same length as the other Bay layers."
+  },
+  {
+    "key": "MusicBayTrong",
+    "file": "nhac-bay-trong.ogg",
+    "seconds": 115.556,
+    "displayName": "Bay Theme - Drums",
+    "description": "Bay area music, percussion layer: drums, clappers, gongs. Same length as the other Bay layers."
+  },
+  {
+    "key": "MusicFlightNen",
+    "file": "nhac-cuoi-may-nen.ogg",
+    "seconds": 115.556,
+    "displayName": "Flight Theme - Bed",
+    "description": "Fast flight music, foundation layer. Same tempo and harmony as the Bay theme."
+  },
+  {
+    "key": "MusicFlightGiaiDieu",
+    "file": "nhac-cuoi-may-giai-dieu.ogg",
+    "seconds": 115.556,
+    "displayName": "Flight Theme - Melody",
+    "description": "Fast flight music, melody layer. Same tempo and harmony as the Bay theme."
+  },
+  {
+    "key": "MusicFlightTrong",
+    "file": "nhac-cuoi-may-trong.ogg",
+    "seconds": 115.556,
+    "displayName": "Flight Theme - Drums",
+    "description": "Fast flight music, war drum layer. Same tempo and harmony as the Bay theme."
+  },
+  {
+    "key": "MusicPlazaNen",
+    "file": "nhac-quang-truong-nen.ogg",
+    "seconds": 105.6,
+    "displayName": "Plaza Theme - Bed",
+    "description": "Village plaza festival music, foundation layer. Seamless loop."
+  },
+  {
+    "key": "MusicPlazaGiaiDieu",
+    "file": "nhac-quang-truong-giai-dieu.ogg",
+    "seconds": 105.6,
+    "displayName": "Plaza Theme - Melody",
+    "description": "Village plaza festival music, melody layer: xylophone, flute, fiddle."
+  },
+  {
+    "key": "MusicPlazaTrong",
+    "file": "nhac-quang-truong-trong.ogg",
+    "seconds": 105.6,
+    "displayName": "Plaza Theme - Drums",
+    "description": "Village plaza festival music, percussion layer."
+  },
+  {
+    "key": "MusicCave",
+    "file": "nhac-dong-ngoc.ogg",
+    "seconds": 120.0,
+    "displayName": "Cave Theme",
+    "description": "Mysterious cave ambience with stone chimes and monochord. Seamless loop, one file."
+  },
+  {
+    "key": "MusicHatch",
+    "file": "nhac-trung-no.ogg",
+    "seconds": 10.0,
+    "displayName": "Hatch Build-up",
+    "description": "10 second rising cue under the egg hatching cutscene. Not a loop."
+  },
+  {
+    "key": "MusicNight",
+    "file": "nhac-dem-em.ogg",
+    "seconds": 100.0,
+    "displayName": "Calm Night Theme",
+    "description": "Soft lullaby version of the main theme for idle moments. Seamless loop."
+  }
+]

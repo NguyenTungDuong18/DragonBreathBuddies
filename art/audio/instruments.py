@@ -527,3 +527,62 @@ def drop_sound(rng, f=1100, vel=0.8):
     y = np.sin(2 * np.pi * np.cumsum(rise) / SR) * np.exp(-t / 0.045) * np.minimum(1, t / 0.002)
     y += 0.25 * bp(noise(n, rng), 2500, 7000) * np.exp(-t / 0.004)
     return fade(y * vel, 0.0005, 0.03) * 0.5
+
+
+def nhi(events, spb, seconds, scale, seed=4, late=0.0):
+    """Đàn nhị: hai dây tơ, vĩ kéo giữa hai dây, mặt da trăn làm tiếng mũi, nhiều luyến vuốt. Mô hình: dây kéo vĩ (răng cưa mềm,
+    dập bồi âm trên 1,5 kHz theo formant của hộp da), ma sát vĩ có nhiễu, áp lực vĩ phồng xẹp theo từng nốt."""
+    rng = rng_of(seed)
+    pitch, vibs, spans = contour(events, spb, seconds, scale, rng, 0.11, 0.3, 5.9, 0.55, late)
+    m = len(pitch)
+    press = np.zeros(m)
+    for i, (a, b, midi, flag, joined, sec) in enumerate(spans):
+        t = np.arange(b - a) / CR
+        level = (1.16 if "!" in flag else 0.6 if "p" in flag else 0.9) * (1 + 0.06 * rng.normal())
+        env = level * (1 - np.exp(-t / (0.02 if joined else 0.06)))
+        env = env * (0.88 + 0.18 * np.sin(np.pi * np.clip(t / max(sec, 0.01), 0, 1) ** 0.9))  # vĩ đẩy rồi kéo: phồng giữa nốt
+        nxt = spans[i + 1] if i + 1 < len(spans) else None
+        if nxt is None or not nxt[4]:
+            env = env * np.clip((b - a) / CR - t, 0, 0.1) / 0.1
+        press[a:b] = env
+    press = np.convolve(press, np.hanning(9) / np.hanning(9).sum(), "same")
+    n = int(seconds * SR)
+    p = np.maximum(0, to_audio_rate(press, n)) * (1 + 0.05 * smooth_noise(n, 6, rng))
+    midi_a = to_audio_rate(pitch, n) + to_audio_rate(vibs, n) + 0.05 * smooth_noise(n, 4.5, rng)
+    f0 = hz(midi_a)
+    phase = 2 * np.pi * np.cumsum(f0) / SR
+    slip = 1 + 0.06 * smooth_noise(n, 31, rng)  # ma sát vĩ dính-trượt
+    out = np.zeros(n)
+    for k in range(1, 28):
+        fk = k * f0
+        formant = 1 + 2.4 * np.exp(-(((fk - 1650) / 650) ** 2)) + 1.2 * np.exp(-(((fk - 2900) / 900) ** 2))  # hộp da: giọng mũi
+        amp = formant / k**1.05 * np.clip((15000 - fk) / 3000, 0, 1) * np.clip(p, 0, 1.3) ** (1 + 0.16 * k)
+        out += amp * np.sin(k * phase + 0.5 * k * k * 0.07)
+    out = out * slip
+    grit = bp(noise(n, rng), 1800, 7000) * p * 0.018 * (1 + 0.5 * smooth_noise(n, 20, rng))
+    out = out + grit
+    out = out + 0.3 * bp(out, 900, 2300)
+    return hp(lp(out, 7600, 1), 190) * 0.5
+
+
+def cong(f, rng, vel=0.8, seconds=4.5):
+    """Cồng Tây Nguyên: núm giữa nhô lên nên tiếng sáng và gọn hơn chiêng, ngân vừa."""
+    return gong(f, rng, vel, seconds, 1.5, 0.05) * 1.1
+
+
+def tre(rng, vel=0.8, f=780):
+    """Gõ ống tre: thân rỗng cộng hưởng, nghe 'cộc' ấm."""
+    n = int(0.45 * SR)
+    t = np.arange(n) / SR
+    y = sum(a * np.sin(2 * np.pi * f * r * (1 + 0.004 * rng.normal()) * t + rng.random() * 6) * np.exp(-t / d) for r, a, d in [(1, 1, 0.07), (2.4, 0.5, 0.035), (4.1, 0.25, 0.018), (6.2, 0.12, 0.01)])
+    y += 0.8 * bp(noise(n, rng), 900, 4800) * np.exp(-t / 0.004)
+    return fade(y * vel, 0.0003, 0.06) * 0.5
+
+
+def go(rng, vel=0.8, f=330):
+    """Gõ mõ gỗ: trầm hơn tre, tắt nhanh."""
+    n = int(0.3 * SR)
+    t = np.arange(n) / SR
+    y = sum(a * np.sin(2 * np.pi * f * r * t + rng.random() * 6) * np.exp(-t / d) for r, a, d in [(1, 1, 0.05), (1.9, 0.6, 0.03), (3.3, 0.3, 0.015)])
+    y += 0.6 * bp(noise(n, rng), 400, 3000) * np.exp(-t / 0.005)
+    return fade(y * vel, 0.0003, 0.05) * 0.55
