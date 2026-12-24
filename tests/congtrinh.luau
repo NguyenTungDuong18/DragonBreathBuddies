@@ -84,7 +84,7 @@ end
 local NEW: { [string]: { number } } = {
 	PagodaTower = { 34, 110, 34 }, GateGrand = { 90, 60, 0 }, WallSeg = { 40, 18, 8 }, WallTower = { 16, 34, 16 }, CommunalHouse = { 60, 34, 34 }, Temple = { 50, 46, 50 },
 	StoneBridge = { 60, 0, 14 }, StiltHouse = { 24, 20, 18 }, MarketStall = { 10, 10, 8 }, ChamTower = { 20, 58, 20 }, Lighthouse = { 0, 80, 0 }, DragonStatue = { 24, 60, 24 },
-	DrumMonument = { 46, 0, 46 }, WaterPavilion = { 26, 26, 26 }, StoneLantern = { 0, 9, 0 }, PineTree = { 0, 30, 0 }, GateRuin = { 30, 24, 0 }, CliffStairs = { 0, 20, 40 },
+	DrumMonument = { 46, 0, 46 }, RiceField = { 12, 0, 12 }, RiceGold = { 12, 0, 12 }, FieldHut = { 6, 8, 6 }, RockCliffTree = { 10, 0, 0 }, WaterPavilion = { 26, 26, 26 }, StoneLantern = { 0, 9, 0 }, PineTree = { 0, 30, 0 }, GateRuin = { 30, 24, 0 }, CliffStairs = { 0, 20, 40 },
 }
 local FAR = { "PagodaTower", "GateGrand", "WallTower", "ChamTower", "Lighthouse", "DragonStatue", "DrumMonument", "CommunalHouse", "Temple", "StoneBridge", "WaterPavilion" }
 -- Mesh cũ nâng cấp: hộp bao cũ (rộng, cao, sâu) và trần tam giác (bằng bản gốc; riêng Stele chỉ có một bản trong cảnh nên cho tới 1100), vì cảnh nhìn từ sân đã gần giới hạn 200 nghìn
