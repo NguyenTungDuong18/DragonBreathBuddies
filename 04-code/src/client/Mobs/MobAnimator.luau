@@ -687,7 +687,6 @@ local function highlightFor(self: Mob): Highlight?
 	local ok, h = pcall(function()
 		local x = Instance.new("Highlight")
 		x.FillColor = Color3.new(1, 1, 1)
-		x.FillTransparency = 0.25
 		x.OutlineTransparency = 1
 		x.DepthMode = Enum.HighlightDepthMode.Occluded
 		x.Enabled = false
@@ -702,7 +701,9 @@ local function highlightFor(self: Mob): Highlight?
 	return self.highlight
 end
 
-function Mob.Flash(self: Mob)
+-- strength 0..1: 1 = đòn nặng (trắng gần kín), nhỏ = nhịp phun (chỉ ửng lên, không che mặt quái)
+function Mob.Flash(self: Mob, strength: number?)
+	local k = if strength and strength == strength then clamp(strength, 0, 1) else 1
 	-- giảm hiệu ứng: tối đa 3 lần mỗi giây
 	local reduced = false
 	pcall(function()
@@ -718,13 +719,14 @@ function Mob.Flash(self: Mob)
 		end
 		self.flashCount += 1
 	end
-	self.flashT = FLASH_TIME
+	self.flashT = FLASH_TIME * (0.6 + 0.4 * k)
 	local body = self.parts[1]
 	local h = highlightFor(self)
 	if h and body then
 		h.Adornee = body.part
+		h.FillTransparency = 1 - 0.85 * k
 		h.Enabled = true
-	elseif body then
+	elseif body and k >= 0.5 then
 		body.part.Material = Enum.Material.Neon -- không còn Highlight: sáng bằng chất liệu
 	end
 end
