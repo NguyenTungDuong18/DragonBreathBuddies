@@ -3,6 +3,7 @@ local fs = require("@lune/fs")
 local luau = require("@lune/luau")
 local roblox = require("@lune/roblox")
 local WorldLayout = require("../src/shared/WorldLayout")
+local Skills = require("../src/shared/Balance/Skills")
 local Vector3, CFrame = roblox.Vector3, roblox.CFrame
 
 local passed, failed = 0, 0
@@ -134,20 +135,6 @@ local function build(ids, packs)
 	W.warns = {}
 	W.camera = { CFrame = CFrame.new(0, 5, 10) }
 	service("Workspace").CurrentCamera = W.camera
-	local crystal = new("Model")
-	local pearl = new("Part")
-	pearl.Position = Vector3.new(5, 2, 5)
-	pearl.Parent = crystal
-	crystal.attributes = { Health = 30, MaxHealth = 30, Alive = true }
-	W.crystal = crystal
-	local tags = service("CollectionService")
-	function tags:GetTagged()
-		return { crystal }
-	end
-	local added = signal()
-	function tags:GetInstanceAddedSignal()
-		return added
-	end
 	service("ContentProvider").PreloadAsync = function() end
 	-- cây module
 	local client, audio, shared = new("Folder"), new("Folder"), new("Folder")
@@ -161,6 +148,9 @@ local function build(ids, packs)
 	local mobs = new("Folder")
 	mobs.Name = "DBBMobs"
 	mobs.Parent = service("ReplicatedStorage")
+	function W.mob(id)
+		return mobs:FindFirstChild(id)
+	end
 	function W.addMob(id, kind, x, z, extra)
 		local mob = new("Configuration")
 		mob.Name = id
@@ -171,8 +161,8 @@ local function build(ids, packs)
 		mob.Parent = mobs
 		return mob
 	end
-	for _, name in { "BreathBegan", "BreathEnded", "FusionFired", "Reward", "Evolved", "Hatched", "SkillFired", "Hits", "MobAct", "MobDown", "PlayerHit", "BossEvent", "FusionStarted", "LevelUp", "SkillDenied" } do
-		local remote = new("RemoteEvent")
+	for _, name in { "BreathBegan", "BreathEnded", "Reward", "Evolved", "Hatched", "SkillFired", "Hits", "MobAct", "MobDown", "PlayerHit", "BossEvent", "FusionStarted", "LevelUp", "SkillDenied" } do
+		local remote = new(if name == "Hits" then "UnreliableRemoteEvent" else "RemoteEvent")
 		remote.Name = name
 		remote.OnClientEvent = signal()
 		remote.Parent = remotes
@@ -188,6 +178,10 @@ local function build(ids, packs)
 		return item
 	end
 	module("WorldLayout", shared, WorldLayout)
+	local balance = new("Folder")
+	balance.Name = "Balance"
+	balance.Parent = shared
+	module("Skills", balance, Skills)
 	W.settings = { values = {} }
 	function W.settings.get(key)
 		return W.settings.values[key]
@@ -356,8 +350,21 @@ w.remotes.BreathEnded:Fire({ key = "p7", readyAt = 0 })
 w.advance(0.5)
 check("thả nút thì vòng lặp tắt", w.active("BreathLoopFire") == 0, w.active("BreathLoopFire"))
 w.remotes.BreathBegan:Fire({ key = "p7", element = "Wind", targetId = "", at = 0, endsAt = 2 })
-w.advance(3)
-check("mất gói BreathEnded vẫn tự tắt", w.active("BreathLoopWind") == 0, w.active("BreathLoopWind"))
+w.advance(8)
+check("giữ phun 8 giây: hơi vẫn kêu và đã lắng xuống", w.active("BreathLoopWind") == 1 and sound(w, "BreathLoopWind").Volume < 0.4, sound(w, "BreathLoopWind").Volume)
+w.me:SetAttribute("DownUntil", 99)
+w.advance(0.5)
+check("ngất lúc đang phun thì hơi tắt dù thiếu BreathEnded", w.active("BreathLoopWind") == 0, w.active("BreathLoopWind"))
+w.me:SetAttribute("DownUntil", nil)
+w.me:SetAttribute("Element", "Storm")
+w.controller.cue("BreathOn", CFrame.new(0, 3, 0))
+w.remotes.BreathBegan:Fire({ key = "p7", element = "Storm", at = 0 })
+w.advance(0.5)
+check("cue BreathOn: kêu ngay, Remote tới sau không mở lại", w.count("BreathStartStorm") == 1 and w.active("BreathLoopStorm") == 1, w.count("BreathStartStorm"))
+w.controller.cue("BreathOff", CFrame.new(0, 3, 0))
+w.advance(0.5)
+check("cue BreathOff: tắt ngay", w.active("BreathLoopStorm") == 0, w.active("BreathLoopStorm"))
+w = build()
 for _ = 1, 40 do
 	w.remotes.BreathBegan:Fire({ key = "p7", element = "Ice", targetId = "", at = 0, endsAt = 2 })
 	w.advance(0.05)
@@ -367,10 +374,6 @@ for _, s in w.sounds do
 	made += if s.Name == "BreathLoopIce" then 1 else 0
 end
 check("gọi dồn dập không tạo quá số tiếng cho phép", made <= w.book.entries.BreathLoopIce.voices, made)
-w.crystal:SetAttribute("Health", 27)
-w.crystal:SetAttribute("Health", 15)
-w.crystal:SetAttribute("Alive", false)
-check("ngọc: trúng, nứt, vỡ", w.count("CrystalHit") == 1 and w.count("CrystalCrack") == 1 and w.count("CrystalBreak") == 1, "thiếu")
 
 print("== Trứng nở: không kêu đôi ==")
 w = build()
@@ -440,9 +443,8 @@ w.advance(1)
 check("bật lại thì kêu tiếp", w.count("Gold") == 2 and w.count("Heart") == 1, w.count("Gold"))
 w.controller.play("GongKhongCo")
 check("tên lạ không gây lỗi", true)
-w.remotes.FusionFired:Fire({ position = Vector3.new(3000, 0, 0), scale = 1, keys = {}, recipe = "FireTornado" })
-w.advance(1)
-check("ngoài tầm nghe thì bỏ qua", w.count("StingFusion") == 0, w.count("StingFusion"))
+w.controller.play("MountLand", Vector3.new(3000, 0, 0))
+check("ngoài tầm nghe thì bỏ qua", w.count("MountLand") == 0, w.count("MountLand"))
 
 print("== Biến thể, giới hạn số tiếng ==")
 w = build()
@@ -470,7 +472,7 @@ for _ in speeds do
 end
 check("tiếng gầm có 4 biến thể, không lặp liền bản vừa kêu", kindCount == 4 and repeats == 0, `{kindCount} bản, {repeats} lần lặp liền`)
 check("cao độ biến thiên nhẹ từng lần", speedCount > 5, speedCount)
-local crowd = { "CrystalHit", "Gold", "MountRunStep", "FootHeavy", "FootYouth", "FootBaby", "BabyChirp", "BabyPeek", "BabyShake", "EggShake", "CaveDrip", "BirdCall", "LanternBell", "MountLeap", "MountFlip", "DismountLand", "AdultGrowl", "AdultBreathe", "BreathStartFire", "BreathStartIce", "BreathStartWind", "BreathStartStorm", "CrystalCrack" }
+local crowd = { "Heart", "Gold", "MountRunStep", "FootHeavy", "FootYouth", "FootBaby", "BabyChirp", "BabyPeek", "BabyShake", "EggShake", "CaveDrip", "BirdCall", "LanternBell", "MountLeap", "MountFlip", "DismountLand", "AdultGrowl", "AdultBreathe", "BreathStartFire", "BreathStartIce", "BreathStartWind", "BreathStartStorm" }
 w.advance(2)
 local plays = w.plays
 for _, name in crowd do
@@ -492,7 +494,7 @@ local IDS = {
 	MusicCave = "401", MusicHatch = "501", MusicNight = "601",
 	SfxPack = "701", LoopPack = "702", UiError = "666",
 }
-local PACKS = { CrystalBreak1 = { 10, 12, "Sfx" }, CrystalBreak2 = { 10, 12, "Sfx" }, CrystalBreak3 = { 10, 12, "Sfx" }, BreathLoopFire = { 20, 22, "Loop" }, UiError = { 1, 2, "Sfx" } }
+local PACKS = { MountLand1 = { 10, 12, "Sfx" }, MountLand2 = { 10, 12, "Sfx" }, MountLand3 = { 10, 12, "Sfx" }, BreathLoopFire = { 20, 22, "Loop" }, UiError = { 1, 2, "Sfx" } }
 w = build(IDS, PACKS)
 w.advance(4)
 check("quảng trường: chỉ nhạc quảng trường, nền và giai điệu", w.active("MusicPlazaNen") == 1 and w.active("MusicPlazaGiaiDieu") == 1 and w.active("MusicBay") == 0 and w.count("NhacTam") == 0, w.active("MusicBay"))
@@ -500,7 +502,7 @@ check("đứng yên: bộ gõ rút hết", w.active("MusicPlazaTrong") == 0, w.a
 check("đứng yên: giai điệu nhỏ hơn nền", sound(w, "MusicPlazaGiaiDieu").Volume < sound(w, "MusicPlazaNen").Volume, sound(w, "MusicPlazaGiaiDieu").Volume)
 check("các lớp nhạc phát đồng bộ (lệch dưới 30 ms)", math.abs(sound(w, "MusicPlazaNen").TimePosition - sound(w, "MusicPlazaGiaiDieu").TimePosition) < 0.03, "")
 check("nhạc lặp, riêng Hatch thì không", sound(w, "MusicPlazaNen").Looped == true, "")
-w.controller.play("CrystalBreak")
+w.controller.play("MountLand")
 local pack = w.sounds[#w.sounds]
 check("tiếng trong gói phát đúng khúc, đúng gói", pack.SoundId == "rbxassetid://701" and pack.TimePosition == 10 and pack.PlaybackRegion.Max == 12, pack.SoundId)
 w.remotes.BreathBegan:Fire({ key = "p7", element = "Fire", targetId = "", at = 0, endsAt = 2 })
@@ -780,9 +782,43 @@ for cue, name in { HitSkill = "HitIceHeavy", HitStrong = "HitIceHeavy", MobPurif
 	check("cue " .. cue .. " kêu " .. name .. " ngay", w.count(name) == 1, w.count(name))
 end
 w = fight()
-w.controller.cue("MobWarn", CFrame.new(-9, 3, 4))
+w.remotes.Hits:Fire({ { id = "m1", amount = 3, kind = "Breath", strong = false } })
+w.controller.cue("HitBreath", CFrame.new(8, 3, 8))
+w.advance(0.1)
+check("Remote Hits kêu trước, cue cùng khung hình tới sau: không kêu đôi", w.count("HitIceLight") == 1, w.count("HitIceLight"))
+w = fight()
+w.controller.cue("HitSkill", CFrame.new(8, 3, 8))
+w.remotes.Hits:Fire({ { id = "m1", amount = 9, kind = "Skill", strong = false } })
+w.advance(0.1)
+check("đã có cue trúng: quái vẫn kêu đau", w.count("HitIceHeavy") == 1 and w.count("MangHurt") == 1, w.count("MangHurt"))
+w.controller.cue("StingLevelUp", CFrame.new(0, 3, 0))
+w.me:SetAttribute("Stage", "Adult")
+w.me:SetAttribute("Mounted", true)
+w.advance(2.6)
+check("cue lạ không làm tắt tiếng tự đoán lúc lên rồng", w.count("AdultLand") == 1, w.count("AdultLand"))
+local STRIKE = { id = "m2", act = "Swoop", shape = "Cone", origin = Vector3.new(-9, 1, 4), yaw = 0, range = 12, radius = 4, angle = 60 }
+local function strikeIn(f, seconds)
+	local act = table.clone(STRIKE)
+	act.at, act.hitAt = f.clock, f.clock + seconds
+	f.remotes.MobAct:Fire(act)
+end
+w = fight()
+strikeIn(w, 0.6)
+w.advance(0.4)
+w.controller.cue("Dash", CFrame.new(0, 3, 0))
+w.advance(0.5)
+check("lướt ngay trước lúc đòn giáng, chỗ cũ trong tầm: tiếng né sát", w.count("DashPerfect") == 1, w.count("DashPerfect"))
+w = fight()
+w.controller.cue("Dash", CFrame.new(0, 3, 0))
+strikeIn(w, 0.9)
+w.advance(1.2)
+check("lướt quá sớm thì không tính né sát", w.count("DashPerfect") == 0, w.count("DashPerfect"))
+w = fight()
+strikeIn(w, 0.6)
 w.advance(0.2)
-check("cue MobWarn: gồng đòn theo loại quái gần nhất (Cú Mộc)", w.count("CuMocWindup") == 1, w.count("CuMocWindup"))
+w.mob("m2"):SetAttribute("State", "Purify")
+w.advance(0.8)
+check("quái bị hạ lúc đang gồng: không có tiếng ra đòn", w.count("CuMocWindup") == 1 and w.count("CuMocStrike") == 0, w.count("CuMocStrike"))
 
 -- Quái gồng, đánh, tan; boss
 w = fight()
@@ -799,7 +835,9 @@ w.advance(1.2)
 check("Mộc Tinh: vòng gai, rễ, quật cành mỗi đòn một tiếng", w.count("BossThorns") == 1 and w.count("BossRoots") == 1 and w.count("BossSlam") == 1, `{w.count("BossThorns")} {w.count("BossRoots")} {w.count("BossSlam")}`)
 w = fight()
 w.remotes.MobDown:Fire({ id = "m1", kind = "MangTinh", position = Vector3.new(8, 1, 8), by = { 7 } })
+w.me:SetAttribute("Area", "SanMocTinh")
 w.remotes.MobDown:Fire({ id = "boss", kind = "MocTinh", position = Vector3.new(0, 1, -60), by = { 7 } })
+w.remotes.BossEvent:Fire({ kind = "Down", boss = "MocTinh", area = "SanMocTinh", at = 0 })
 w.advance(0.3)
 check("hạ quái: thanh tẩy; hạ boss: thanh tẩy lớn và nhạc hạ xuống", w.count("MobPurify") == 1 and w.count("BossPurify") == 1 and select(3, w.music.state()) < 0.5, `{w.count("MobPurify")} {w.count("BossPurify")}`)
 w = fight()
@@ -807,6 +845,7 @@ w.remotes.PlayerHit:Fire({ amount = 40, from = Vector3.zero, kind = "Mob", hp = 
 w.advance(0.3)
 check("bị trúng: tiếng đau, nhạc hạ khi đòn nặng", w.count("PlayerHurt") == 1 and select(3, w.music.state()) < 0.8, w.count("PlayerHurt"))
 w = fight()
+w.me:SetAttribute("Area", "SanMocTinh")
 w.remotes.BossEvent:Fire({ kind = "Soon", boss = "MocTinh", area = "SanMocTinh", at = 0 })
 w.advance(2.5)
 local gongs = w.count("BossGong")

@@ -175,13 +175,11 @@ local function wantedSet(): string
 	elseif zone == "Bay" and flight then
 		pick = "Flight"
 	end
-	while not sets[pick] or (pick ~= zone and not hasVoice(pick)) do
-		local nextPick = FALLBACK_SET[pick]
-		if not nextPick then
-			pick = if sets[zone] then zone else "Plaza"
-			break
-		end
-		pick = nextPick
+	while not hasVoice(pick) and FALLBACK_SET[pick] do
+		pick = FALLBACK_SET[pick]
+	end
+	if not hasVoice(pick) then
+		pick = if sets[zone] then zone else "Plaza"
 	end
 	return pick
 end

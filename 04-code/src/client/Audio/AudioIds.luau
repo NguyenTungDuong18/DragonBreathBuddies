@@ -17,13 +17,13 @@ local AudioIds: { [string]: string } = {
 	MusicCave = "100106159153406", -- nhac-dong-ngoc.ogg
 	MusicHatch = "137689840425878", -- nhac-trung-no.ogg
 	MusicNight = "98331845010315", -- nhac-dem-em.ogg
-	-- Mốc 6+7 (chưa tải: file ở 07-am-thanh/nang-cap, danh sách ở DANH-SACH-TAI-CHIEN.json). Trống thì im lặng và Studio ghi log
-	FightPack = "", -- goi-chien-dau.ogg (đi cặp với AudioPackFight.luau)
-	MusicBambooNen = "", -- nhac-rung-tre-nen.ogg
-	MusicBambooGiaiDieu = "", -- nhac-rung-tre-giai-dieu.ogg
-	MusicBambooTrong = "", -- nhac-rung-tre-trong.ogg
-	MusicBoss1 = "", -- nhac-moc-tinh-1.ogg
-	MusicBoss2 = "", -- nhac-moc-tinh-2.ogg
+	-- Mốc 6+7 (file ở 07-am-thanh/nang-cap, đã tải 25/12/2026)
+	FightPack = "71454096902715", -- goi-chien-dau.ogg (đi cặp với AudioPackFight.luau)
+	MusicBambooNen = "98589708282516", -- nhac-rung-tre-nen.ogg
+	MusicBambooGiaiDieu = "118240530514708", -- nhac-rung-tre-giai-dieu.ogg
+	MusicBambooTrong = "75359874373986", -- nhac-rung-tre-trong.ogg
+	MusicBoss1 = "133140244381247", -- nhac-moc-tinh-1.ogg
+	MusicBoss2 = "94013083195677", -- nhac-moc-tinh-2.ogg
 }
 
 return AudioIds

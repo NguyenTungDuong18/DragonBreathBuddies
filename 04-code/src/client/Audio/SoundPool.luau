@@ -281,7 +281,7 @@ local function prepare(name: string, position: Vector3?, volume: number, speed: 
 		return nil, nil
 	end
 	local now = SoundPool.clock
-	if now - (lastPlay[base] or -1) < entry.gap or (position and not near(position, entry.far)) then
+	if now - (lastPlay[base] or -math.huge) < entry.gap or (position and not near(position, entry.far)) then
 		return nil, nil
 	end
 	local pick = name

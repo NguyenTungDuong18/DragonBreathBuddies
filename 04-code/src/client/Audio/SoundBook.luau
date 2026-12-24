@@ -35,10 +35,7 @@ for _, element in SoundBook.ELEMENTS do
 	add("BreathEnd" .. element, 0.45, 14, 110, { voices = 4, variants = 2 })
 end
 
--- Ngọc, quà
-add("CrystalHit", 0.4, 12, 90, { voices = 3, vary = 0.09, gap = 0.08, variants = 4 })
-add("CrystalCrack", 0.55, 14, 110, { voices = 3, vary = 0.06, variants = 3 })
-add("CrystalBreak", 0.75, 18, 150, { voices = 3, variants = 3 })
+-- Quà
 add("Gold", 0.45, 12, 80, { voices = 4, vary = 0.05, variants = 3 })
 add("Heart", 0.5, 12, 80)
 
@@ -77,12 +74,9 @@ add("CaveDrip", 0.4, 10, 90, { variants = 4, voices = 3, vary = 0.14 })
 add("CaveAir", 0.35, 10, 60, { voices = 1, loop = true, vary = 0 })
 add("BirdCall", 0.35, 14, 110, { variants = 4, voices = 2, vary = 0.1, gap = 1.2 })
 add("SeaLoop", 0.3, 10, 60, { voices = 1, loop = true, vary = 0 })
-add("TornadoBurst", 0.9, 30, 260, { voices = 3, priority = 2 })
-add("TornadoLoop", 0.7, 26, 220, { voices = 3, loop = true })
 
 -- Khúc hiệu: nhạc ngắn nhưng thuộc nhóm tiếng động, để tắt nhạc vẫn nghe
 add("StingAscend", 0.85, 40, 300, { voices = 1, vary = 0, priority = 2 })
-add("StingFusion", 0.6, 40, 220, { vary = 0, priority = 2 })
 add("StingLevelUp", 0.6, 20, 120, { vary = 0, priority = 2 })
 
 -- Giao diện
@@ -117,7 +111,7 @@ fight("SkillReady", 0.5, 10, 50, 3, 2, { group = "Ui", gap = 0.1 })
 fight("UiPoints", 0.45, 10, 50, 3, 2, { group = "Ui", gap = 0.05 })
 fight("UiMerge", 0.5, 10, 50, 1, 3, { group = "Ui" })
 fight("MobPurify", 0.6, 26, 220, 3, 2, { gap = 0.06 })
-fight("BossPurify", 1, 60, 500, 1, 3, { voices = 1 })
+fight("BossPurify", 1, 60, 500, 1, 3, { voices = 1, gap = 2 })
 fight("PlayerHurt", 0.8, 12, 100, 3, 3, { gap = 0.12, voices = 2, vary = 0.04 })
 fight("Heartbeat", 0.35, 10, 40, 2, 2, { gap = 0.2, voices = 2, vary = 0.02 })
 fight("PlayerDown", 0.9, 14, 140, 1, 3, { voices = 2 })
@@ -150,7 +144,7 @@ for _, element in SoundBook.ELEMENTS do
 		entries["Breath" .. kind .. element].group = "Dragon"
 	end
 end
-for _, name in { "BirdCall", "CaveDrip", "LanternBell", "MountRunStep", "FootHeavy", "FootYouth", "FootBaby", "CrystalHit" } do
+for _, name in { "BirdCall", "CaveDrip", "LanternBell", "MountRunStep", "FootHeavy", "FootYouth", "FootBaby" } do
 	entries[name].priority = 0
 end
 
