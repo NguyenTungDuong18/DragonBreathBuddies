@@ -133,6 +133,7 @@ AuraChoreo.QUALITY = {
 	High = { samples = 20, nape = 2, flanks = 2, extras = 3, arcs = 3, birds = 3, rainbow = true, particles = 84, max = 16 },
 	Medium = { samples = 14, nape = 1, flanks = 1, extras = 1, arcs = 2, birds = 2, rainbow = true, particles = 40, max = 9 },
 	Light = { samples = 10, nape = 0, flanks = 0, extras = 0, arcs = 0, birds = 0, rainbow = false, particles = 0, max = 4 },
+	Potato = { samples = 10, nape = 0, flanks = 0, extras = 0, arcs = 0, birds = 0, rainbow = false, particles = 0, max = 3 },
 } :: { [string]: Level }
 
 -- Mesh linh khí không viền mực (art/vfx/aura_meshes.py). Độ hiện/tắt chỉ qua Transparency, KHÔNG bao giờ đổi Size.

@@ -100,6 +100,14 @@ function Net.setting(key: string, default: any): any
 	return default
 end
 
+-- Chữ trong Strings của GIAODIEN; chưa có khóa thì dùng chữ dự phòng. Tải muộn để khỏi vòng require.
+function Net.text(key: string, fallback: string): string
+	local ok, text = pcall(function()
+		return (require(script.Parent.Parent.Strings) :: any).get(key)
+	end)
+	return if ok and type(text) == "string" and text ~= key then text else fallback
+end
+
 -- Dòng nhắc ngắn trên màn hình (khóa nằm trong Strings của GIAODIEN). Tải muộn để khỏi vòng require.
 function Net.hint(stringKey: string)
 	pcall(function()

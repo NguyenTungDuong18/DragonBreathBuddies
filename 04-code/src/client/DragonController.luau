@@ -29,7 +29,6 @@ type Evolution = { startedAt: number, dragon: any, seconds: number, ascend: bool
 type Slot = {
 	key: string,
 	player: Player,
-	isHelper: boolean,
 	element: string,
 	look: DragonFactory.Look, -- hình dáng cần có
 	shownLook: DragonFactory.Look?, -- hình dáng đang hiện
@@ -87,6 +86,8 @@ type Slot = {
 	extraState: string?, -- gầm, mừng thêm một lúc sau khi lên
 	extraUntil: number,
 	-- đánh nhau
+	foe: Vector3?, -- quái chủ đang khóa: đứng thế đánh
+	guard: number?, -- 0..1, mức đã vào thế đánh
 	castUntil: number?, -- đang tung chiêu tới lúc này: đầu ngó điểm ngắm, dáng phun
 	castPoint: Vector3?,
 	castAt: number?,
@@ -108,6 +109,8 @@ local HIDDEN = CFrame.new(0, -400, 0)
 local SEAT_GUESS = { Baby = Vector3.new(0, 4.4, 0), Youth = Vector3.new(0, 4.2, -0.4), Adult = Vector3.new(0, 9, -1) } :: { [string]: Vector3 }
 -- Chỗ rồng đi theo: cách bên, lùi sau. Rồng lớn đứng xa để không che tầm nhìn.
 local FOLLOW = { Baby = { side = 4.8, back = 1.2 }, Youth = { side = 7.5, back = 1.2 }, Adult = { side = 14, back = 5 } } :: { [string]: { side: number, back: number } }
+-- Thế đánh: rồng bước lên trước chủ, quay mặt về phía quái, để hơi thở bắn ra xa camera và không che người
+local GUARD = { Baby = { side = 3.6, back = -3 }, Youth = { side = 7, back = -5 }, Adult = { side = 13, back = -5 } } :: { [string]: { side: number, back: number } }
 
 local vfx: { Aura: any, FlightTrail: any, Ascend: any, MountFx: any } = { Aura = nil, FlightTrail = nil, Ascend = nil, MountFx = nil }
 local vfxLoaded = false
@@ -191,7 +194,7 @@ end
 local function attachExtras(slot: Slot)
 	local dragon = slot.dragon
 	slot.auraReduced = Settings.reduced()
-	if not dragon or DragonFactory.modelOf(dragon) == nil or type(dragon.GetSpine) ~= "function" or slot.isHelper then
+	if not dragon or DragonFactory.modelOf(dragon) == nil or type(dragon.GetSpine) ~= "function" then
 		return
 	end
 	slot.dress = DragonFactory.dress(dragon, slot.look, slot.species)
@@ -345,11 +348,13 @@ local function removeSlot(slot: Slot)
 	slot.dragon = nil
 end
 
-local function ensure(key: string, player: Player, isHelper: boolean, element: string)
+local function ensure(key: string, player: Player, element: string)
 	local slot = slots[key]
 	local quality = qualityFor(player)
-	local look: DragonFactory.Look = if isHelper then "Baby" else DragonFactory.lookOf(player:GetAttribute("Stage") :: string?)
-	local species = if isHelper then nil else player:GetAttribute("Species")
+	-- Còi Rồng Cổ: đang mượn thì cưỡi một con Trưởng thành cùng hệ, dù rồng của mình còn Bé
+	local borrowed = player:GetAttribute("BorrowedDragon") ~= nil
+	local look: DragonFactory.Look = if borrowed then "Adult" else DragonFactory.lookOf(player:GetAttribute("Stage") :: string?)
+	local species = if borrowed then element .. "Common" else player:GetAttribute("Species")
 	if type(species) ~= "string" or string.sub(species, 1, #element) ~= element then
 		species = nil -- attribute loài tới sau hệ: chờ, đừng tô nhầm màu
 	end
@@ -357,7 +362,6 @@ local function ensure(key: string, player: Player, isHelper: boolean, element: s
 		local new: Slot = {
 			key = key,
 			player = player,
-			isHelper = isHelper,
 			element = element,
 			look = look,
 			quality = quality,
@@ -375,7 +379,7 @@ local function ensure(key: string, player: Player, isHelper: boolean, element: s
 			farTime = 0,
 			groundTimer = 0,
 			movedAt = -10,
-			happyUntil = if isHelper then clock + 1.5 else 0,
+			happyUntil = 0,
 			airborne = false,
 			mounted = false,
 			blend = 0,
@@ -415,12 +419,12 @@ local function reconcile()
 		if type(element) == "string" and rootOf(player) then
 			local key = "p" .. player.UserId
 			wanted[key] = true
-			ensure(key, player, false, element)
+			ensure(key, player, element)
 		end
 	end
 	for key, slot in slots do
 		-- Chủ đang chờ hồi sinh thì giữ rồng lại
-		if not wanted[key] and not (slot.player.Parent and slot.player:GetAttribute("Element") and not slot.isHelper) then
+		if not wanted[key] and not (slot.player.Parent and slot.player:GetAttribute("Element")) then
 			removeSlot(slot)
 		end
 	end
@@ -429,14 +433,15 @@ end
 
 ---------------------------------------------------------------- đi theo chủ
 local function turnFacing(slot: Slot, want: Vector3, dt: number)
-	if slot.look ~= "Adult" then
+	local guard = slot.guard or 0
+	if slot.look ~= "Adult" and guard < 0.02 then
 		slot.facing = want
 		return
 	end
 	-- thân dài: quay người từ tốn, đầu ngoảnh trước
 	local now = math.atan2(-slot.facing.X, -slot.facing.Z)
 	local delta = wrap(math.atan2(-want.X, -want.Z) - now)
-	local yaw = now + math.clamp(delta * (1 - math.exp(-3.2 * dt)), -2.6 * dt, 2.6 * dt)
+	local yaw = now + (if slot.look ~= "Adult" then delta * (1 - math.exp(-16 * dt)) else math.clamp(delta * (1 - math.exp(-(3.2 + 5 * guard) * dt)), -(2.6 + 3 * guard) * dt, (2.6 + 3 * guard) * dt))
 	slot.facing = Vector3.new(-math.sin(yaw), 0, -math.cos(yaw))
 end
 
@@ -446,8 +451,20 @@ local function place(slot: Slot, root: BasePart, dt: number)
 	local forward = flat(rootCf.LookVector, slot.facing)
 	local right = forward:Cross(Vector3.yAxis)
 	local follow = FOLLOW[slot.look]
-	local side = if slot.isHelper then -4.8 else follow.side
+	local side = follow.side
 	local anchor = rootCf.Position + right * side - forward * follow.back
+	local breathTarget = slot.breathTarget
+	local castPoint = if slot.castUntil and clock < slot.castUntil then slot.castPoint else nil
+	local foe = if breathTarget then breathTarget() else castPoint or slot.foe
+	local guard = (slot.guard or 0) + ((if foe then 1 else 0) - (slot.guard or 0)) * (1 - math.exp(-7 * dt))
+	slot.guard = guard
+	if foe then
+		local ahead = flat(foe - rootCf.Position, forward)
+		local stance = GUARD[slot.look]
+		-- quái sát người thì đứng ngang chủ, không bước đè lên quái
+		local front = math.min(-stance.back, math.max(0, (foe - rootCf.Position).Magnitude - 8))
+		anchor = anchor:Lerp(rootCf.Position + ahead:Cross(Vector3.yAxis) * stance.side + ahead * front, guard)
+	end
 	local velocity = root.AssemblyLinearVelocity
 	local moving = Vector3.new(velocity.X, 0, velocity.Z).Magnitude > 1.5
 	local ground = slot.ground
@@ -455,7 +472,7 @@ local function place(slot: Slot, root: BasePart, dt: number)
 	local facing = slot.facing
 
 	-- Chủ đứng yên và chỉ xoay người thì rồng đứng nguyên, không chạy vòng quanh
-	if not ground or moving or slot.airborne or gap > (if adult then 22 else side * 2 + 3) or (gap > 18 and not adult) then
+	if not ground or moving or slot.airborne or (foe and gap > 0.3) or gap > (if adult then 22 else side * 2 + 3) or (gap > 18 and not adult) then
 		if moving then
 			slot.movedAt = clock
 			facing = flat(velocity, slot.facing)
@@ -473,8 +490,11 @@ local function place(slot: Slot, root: BasePart, dt: number)
 			y = rootCf.Position.Y - 2
 		end
 		local spot = Vector3.new(anchor.X, y, anchor.Z)
-		if adult and ground and (spot - ground).Magnitude < 60 then
-			spot = ground:Lerp(spot, 1 - math.exp(-5 * dt)) -- thân nặng: đuổi theo có đà
+		if ground and (adult or guard > 0.02) and (spot - ground).Magnitude < 60 then
+			spot = ground:Lerp(spot, 1 - math.exp(-(if adult then 5 else 10) * dt)) -- thân nặng, hoặc đang bước vào thế đánh: có đà
+			if foe and not breathTarget and (spot - ground).Magnitude > 4 * dt then
+				slot.movedAt = clock -- đang bước thì chân phải chạy
+			end
 		end
 		ground = spot
 		slot.ground = ground
@@ -483,12 +503,8 @@ local function place(slot: Slot, root: BasePart, dt: number)
 		facing = flat(forward + flat(rootCf.Position - ground, forward) * 1.25, slot.facing)
 	end
 
-	local breathTarget = slot.breathTarget
-	local castPoint = if slot.castUntil and clock < slot.castUntil then slot.castPoint else nil
-	if breathTarget and ground then
-		facing = flat(breathTarget() - ground, slot.facing)
-	elseif castPoint and ground then
-		facing = flat(castPoint - ground, slot.facing)
+	if foe and ground then
+		facing = flat(foe - ground, slot.facing)
 	end
 	turnFacing(slot, facing, dt)
 	if ground then
@@ -518,7 +534,7 @@ local function followState(slot: Slot): string
 		return slot.extraState
 	elseif clock < slot.happyUntil then
 		return "Happy"
-	elseif slot.player:GetAttribute("Idle") == true and not slot.isHelper then
+	elseif slot.player:GetAttribute("Idle") == true then
 		return "Sleep"
 	elseif slot.look == "Adult" and clock - slot.movedAt > 5 then
 		-- nằm cuộn mắt mở (nếu animator có dáng này)
@@ -929,6 +945,8 @@ local function aimHead(slot: Slot, root: BasePart?)
 		DragonFactory.try(slot.dragon, "SetAim", target())
 	elseif slot.castUntil and clock < slot.castUntil and slot.castPoint then
 		DragonFactory.try(slot.dragon, "SetAim", slot.castPoint)
+	elseif slot.foe and not slot.mounted then
+		DragonFactory.try(slot.dragon, "SetAim", slot.foe)
 	elseif root and not slot.mounted and slot.look ~= "Baby" and not slot.evolution and clock - slot.movedAt > 1 and (root.Position - slot.pose.Position).Magnitude < 30 then
 		DragonFactory.try(slot.dragon, "SetAim", root.Position + Vector3.new(0, 1.5, 0))
 	else
@@ -1032,7 +1050,7 @@ local function stepSlot(slot: Slot, dt: number)
 		return -- khựng đòn nặng: đứng hình, không cập nhật gì
 	end
 	local root = rootOf(slot.player)
-	local mounted = root ~= nil and not slot.isHelper and slot.look ~= "Baby" and slot.player:GetAttribute("Mounted") == true
+	local mounted = root ~= nil and slot.look ~= "Baby" and slot.player:GetAttribute("Mounted") == true
 	mounted = mounted and not isDown(slot.player)
 	if mounted ~= slot.mounted then
 		setMounted(slot, mounted, root)
@@ -1205,6 +1223,14 @@ function DragonController.setBreathTarget(key: string, getTarget: (() -> Vector3
 	local slot = slots[key]
 	if slot then
 		slot.breathTarget = getTarget
+	end
+end
+
+-- Quái chủ đang nhắm (nil = thôi): rồng bước lên thế đánh trước cả khi bấm phun
+function DragonController.setFoe(key: string, position: Vector3?)
+	local slot = slots[key]
+	if slot then
+		slot.foe = position
 	end
 end
 
