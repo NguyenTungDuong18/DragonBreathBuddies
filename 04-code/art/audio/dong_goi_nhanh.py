@@ -9,8 +9,8 @@ from dsp import SR, write_ogg, read_audio, fade
 from chien_dau import CHIEN
 from dong_goi_chien import OUT, TMP, LUA, DEST
 
-GROUPS_NHANH = ("hitL", "hitH", "cast", "hurt", "dash")
-THEM = ("NoMana1", "NoMana2", "NoMana3")
+# Mỗi lô xếp riêng: thêm lô mới thì file của lô cũ (đã tải) không đổi. Tên nhóm đo hoặc tên tiếng
+LO = [("hitL", "hitH", "cast", "hurt", "dash", "NoMana1", "NoMana2", "NoMana3"), ("purify", "hurtMob")]
 MAX, GAP = 9.9, 0.12
 
 
@@ -23,16 +23,19 @@ def tia_duoi(x):
 
 
 def main():
-    clips = {n: tia_duoi(sf.read(str(TMP / f"{n}.wav"), dtype="float64")[0]) for n, (_, g) in CHIEN.items() if g in GROUPS_NHANH or n in THEM}
-    bins = []
-    for n in sorted(clips, key=lambda n: (-len(clips[n]), n)):  # xếp cái dài trước cho kín file
-        need = len(clips[n]) / SR + GAP
-        spot = next((b for b in bins if b["t"] + need <= MAX), None)
-        if not spot:
-            spot = {"t": GAP, "names": []}
-            bins.append(spot)
-        spot["names"].append(n)
-        spot["t"] += need
+    clips, bins = {}, []
+    for lo in LO:
+        moi = {n: tia_duoi(sf.read(str(TMP / f"{n}.wav"), dtype="float64")[0]) for n, (_, g) in CHIEN.items() if g in lo or n in lo}
+        clips.update(moi)
+        dau = len(bins)
+        for n in sorted(moi, key=lambda n: (-len(moi[n]), n)):  # xếp cái dài trước cho kín file
+            need = len(moi[n]) / SR + GAP
+            spot = next((b for b in bins[dau:] if b["t"] + need <= MAX), None)
+            if not spot:
+                spot = {"t": GAP, "names": []}
+                bins.append(spot)
+            spot["names"].append(n)
+            spot["t"] += need
     lua, items = [], []
     for i, b in enumerate(bins, 1):
         at, pieces = int(GAP * SR), [np.zeros(int(GAP * SR))]

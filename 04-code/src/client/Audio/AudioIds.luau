@@ -24,6 +24,7 @@ local AudioIds: { [string]: string } = {
 	Fast3Pack = "140702000496509", -- goi-nhanh-3.ogg
 	Fast4Pack = "120350410871861", -- goi-nhanh-4.ogg
 	Fast5Pack = "114786002858837", -- goi-nhanh-5.ogg
+	Fast6Pack = "", -- goi-nhanh-6.ogg (hạ quái, quái kêu đau)
 	MusicBambooNen = "98589708282516", -- nhac-rung-tre-nen.ogg
 	MusicBambooGiaiDieu = "118240530514708", -- nhac-rung-tre-giai-dieu.ogg
 	MusicBambooTrong = "75359874373986", -- nhac-rung-tre-trong.ogg
