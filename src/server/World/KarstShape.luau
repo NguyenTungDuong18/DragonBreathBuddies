@@ -300,11 +300,12 @@ function KarstShape.landMaterial(x: number, y: number, z: number, g: number, own
 			end
 			return if moss > 0.12 and slope < 2.2 and y > SEA + 6 then "LeafyGrass" else "Limestone"
 		elseif kind == "Terrace" then
-			if slope > 0.3 then
-				-- bờ ruộng: nửa dưới lộ đất đỏ, nửa trên phủ cỏ
-				local step = (owner :: Comp).step
-				local u = (g - SEA) / step
-				return if u - math.floor(u) < 0.5 then "Earth" else "LeafyGrass"
+			local step = (owner :: Comp).step
+			local u = (g - SEA) / step
+			local frac = u - math.floor(u)
+			if frac > 0.12 and frac < 0.88 then
+				-- bờ ruộng: một dải hẹp lộ đất đỏ ở chân, còn lại phủ cỏ
+				return if frac < 0.4 then "Earth" else "LeafyGrass"
 			end
 			local field = WorldLayout.terraceField(x, z, g)
 			return if field == "water" then "Glacier" elseif field == "green" then "LeafyGrass" else "Grass"
