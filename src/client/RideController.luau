@@ -28,6 +28,8 @@ type Ride = {
 	minZoom: number,
 	guided: boolean, -- màn leo lên đang đưa nhân vật tới chỗ cưỡi
 	lift: number, -- từ HumanoidRootPart xuống bàn chân lúc đứng
+	zoomGoal: number, -- khoảng lùi camera tối thiểu khi cưỡi
+	zoomNow: number,
 	first: boolean,
 }
 
@@ -148,13 +150,16 @@ local function start(character: Model, humanoid: Humanoid, root: BasePart)
 	humanoid.AutoRotate = false
 	humanoid:ChangeState(Enum.HumanoidStateType.Physics)
 	local look = root.CFrame.LookVector
-	-- chiều cao đứng của nhân vật: đo từ mặt đất dưới chân (nếu đang đứng), không thì lấy theo Humanoid
+	-- chiều cao đứng của nhân vật (từ HumanoidRootPart xuống đất): R15 tính theo Humanoid cho đúng chỗ Humanoid sẽ đặt lại khi đáp
+	-- (đo từ mặt đất lúc mount hay lệch vì đang đi dốc); R6 thì đo, không đo được thì 3
 	local lift = 3
-	local floor = Ground.below(root.Position, 6)
-	if floor and root.Position.Y - floor > 1.8 and root.Position.Y - floor < 6 then
-		lift = root.Position.Y - floor
-	elseif humanoid.RigType == Enum.HumanoidRigType.R15 then
+	if humanoid.RigType == Enum.HumanoidRigType.R15 then
 		lift = humanoid.HipHeight + root.Size.Y / 2
+	else
+		local floor = Ground.below(root.Position, 6)
+		if floor and root.Position.Y - floor > 1.8 and root.Position.Y - floor < 6 then
+			lift = root.Position.Y - floor
+		end
 	end
 	local new: Ride = {
 		character = character,
@@ -167,10 +172,15 @@ local function start(character: Model, humanoid: Humanoid, root: BasePart)
 		minZoom = player.CameraMinZoomDistance,
 		guided = false,
 		lift = lift,
+		zoomGoal = 0,
+		zoomNow = 0,
 		first = true,
 	}
 	-- lùi ra để thấy cả con rồng; rồng lớn thì lùi xa hơn
-	player.CameraMinZoomDistance = math.min(if DragonController.sizeOf(myKey) > 1 then 21 else 13, player.CameraMaxZoomDistance)
+	-- (nâng dần trong step: đặt một phát thì camera của Roblox bị bật ra xa trong một khung hình)
+	new.zoomGoal = math.min(if DragonController.sizeOf(myKey) > 1 then 21 else 13, player.CameraMaxZoomDistance)
+	local camera = Workspace.CurrentCamera
+	new.zoomNow = if camera then math.clamp((camera.CFrame.Position - camera.Focus.Position).Magnitude, 0, new.zoomGoal) else new.zoomGoal
 	-- Lên rồng khi đang ở trên cao (vừa rời rồng giữa trời) thì bay tiếp ngay
 	wasClimbing = true
 	wasMoving = true
@@ -413,6 +423,10 @@ function RideController.step(dt: number)
 	end
 	if not current then
 		return
+	end
+	if current.zoomNow < current.zoomGoal then
+		current.zoomNow = math.min(current.zoomGoal, current.zoomNow + 12 * dt)
+		player.CameraMinZoomDistance = current.zoomNow
 	end
 	if current.humanoid:GetState() ~= Enum.HumanoidStateType.Physics then
 		current.humanoid:ChangeState(Enum.HumanoidStateType.Physics)
