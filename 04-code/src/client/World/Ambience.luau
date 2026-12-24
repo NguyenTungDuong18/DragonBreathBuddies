@@ -1,10 +1,11 @@
 --!strict
 -- Ambience: mọi thứ cử động trong cảnh: thuyền nhấp nhô, đèn đung đưa, lửa, mây, chim lạc, thác, đom đóm, Rồng Mẹ thở.
--- Không tạo bảng hay Instance mới trong step; chỉ làm việc với vật đang hiện và ở gần.
+-- Chim, đom đóm, thác chỉ dựng khi cài đặt cho phép (decor, water, particles) và gỡ ngay khi tắt; thác chỉ dựng khi lại gần.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 
 local WorldLayout = require(ReplicatedStorage.DBB.WorldLayout)
+local Spec = require(script.Parent.Parent.Quality.Spec)
 local Scenery = require(script.Parent.Scenery)
 
 local Ambience = {}
@@ -13,122 +14,173 @@ local sin, cos = math.sin, math.cos
 local REACH: { [string]: number } = { Boat = 420, Lantern = 130, Flame = 170, Cloud = math.huge, Shaft = 400, Mother = math.huge }
 
 type Bird = { part: MeshPart, left: Bone?, right: Bone?, x: number, y: number, z: number, radius: number, speed: number, phase: number }
-type Fall = { strips: { MeshPart }, base: CFrame, height: number, puffs: { BasePart }, shown: boolean }
+type Fall = { strips: { MeshPart }, base: CFrame, height: number, puffs: { BasePart }, width: number, built: boolean }
 type Glint = { part: BasePart, x: number, y: number, z: number, phase: number }
 local birds: { Bird } = {}
 local falls: { Fall } = {}
 local glints: { Glint } = {}
 local breathA: { Bone }, breathB: { Bone }, heads: { Bone } = {}, {}, {}
 local home: Folder? = nil
-local motherReady = false
+local motherPart: MeshPart?, motherRim: MeshPart? = nil, nil
+local fallBase: MeshPart? = nil
+local want = { birds = 15, glints = 40, water = true }
 local STRIP = 9 -- khoảng cách hai dải nước nối nhau
 local FALLS = WorldLayout.Waterfalls -- chỗ rơi, độ cao đỉnh, hướng quay ra, bề rộng
 -- Đàn chim lượn quanh năm vùng: sân, Rồng Mẹ, làng chài, đồi tre, bậc thang
 local FLOCKS = { { 0, -130 }, { 255, -250 }, { -480, 160 }, { 560, 820 }, { -640, 840 } }
 
-local function buildBirds(parent: Instance, count: number)
-	local original = Scenery.original("WorldBird")
-	if not original then
+local function makeBird(i: number, original: MeshPart): Bird
+	local flock = i % 5
+	local part = original:Clone()
+	part.Name = "ChimLac"
+	part.CastShadow = false
+	part.Parent = home
+	return {
+		part = part,
+		left = part:FindFirstChild("WingL", true) :: Bone?,
+		right = part:FindFirstChild("WingR", true) :: Bone?,
+		x = FLOCKS[flock + 1][1],
+		y = 58 + flock * 16 + (i % 4) * 5,
+		z = FLOCKS[flock + 1][2],
+		radius = 110 + flock * 22 + (i % 5) * 9,
+		speed = 0.13 + 0.02 * flock,
+		phase = i * 0.16 + flock * 2,
+	}
+end
+
+local function makeGlint(i: number): Glint
+	local part = Instance.new("Part")
+	part.Name = "DomDom"
+	part.Shape = Enum.PartType.Ball
+	part.Size = Vector3.one * (0.35 + (i % 3) * 0.12)
+	part.Material = Enum.Material.Neon
+	part.Color = if i % 3 == 0 then Color3.fromRGB(198, 150, 255) else Color3.fromRGB(150, 255, 214)
+	part.Anchored = true
+	part.CanCollide = false
+	part.CanQuery = false
+	part.CanTouch = false
+	part.CastShadow = false
+	local gallery = i % 4 == 0
+	return {
+		part = part,
+		x = if gallery then -106 + sin(i * 3.1) * 24 else sin(i * 2.4) * 30,
+		y = 9 + (i * 7 % 26),
+		z = if gallery then -400 + cos(i * 1.9) * 20 else -300 - (i * 37 % 170),
+		phase = i * 1.7,
+	}
+end
+
+local function dropFall(fall: Fall)
+	for _, strip in fall.strips do
+		strip:Destroy()
+	end
+	for _, puff in fall.puffs do
+		puff:Destroy()
+	end
+	fall.strips, fall.puffs, fall.built = {}, {}, false
+end
+
+-- Dựng thác khi lại gần: dải nước nối nhau và bọt chân thác
+local function buildFall(fall: Fall, original: MeshPart)
+	for i = 1, math.ceil(fall.height / STRIP) + 1 do
+		local strip = original:Clone()
+		strip.Size *= Vector3.new(fall.width, 1, 1)
+		local center = original:GetAttribute("Center")
+		if typeof(center) == "Vector3" then
+			strip.PivotOffset = CFrame.new(-center.X * fall.width, -center.Y, -center.Z)
+		end
+		strip.Name = "Thac"
+		strip.Transparency = 0.12
+		strip.CastShadow = false
+		strip.Parent = home
+		fall.strips[i] = strip
+	end
+	for i = 1, 7 do
+		local puff = Instance.new("Part")
+		puff.Name = "BotThac"
+		puff.Shape = Enum.PartType.Ball
+		puff.Material = Enum.Material.SmoothPlastic
+		puff.Color = Color3.fromRGB(240, 254, 255)
+		puff.Anchored = true
+		puff.CanCollide = false
+		puff.CanQuery = false
+		puff.CanTouch = false
+		puff.CastShadow = false
+		puff.Transparency = 0.15
+		puff.Size = Vector3.one * (4 + i % 3 * 1.6)
+		puff.CFrame = fall.base * CFrame.new((i - 4) * 1.5 * fall.width, 0.6, (i % 2) * 2)
+		puff.Parent = home
+		fall.puffs[i] = puff
+	end
+	fall.built = true
+end
+
+-- Đưa số chim, đom đóm, thác về đúng cài đặt; có thể yield (đợi bản gốc chim và thác)
+local function reconcile()
+	if not home then
 		return
 	end
-	for i = 1, count do
-		local flock = i % 5
-		local part = original:Clone()
-		part.Name = "ChimLac"
-		part.CastShadow = false
-		part.Parent = parent
-		birds[i] = {
-			part = part,
-			left = part:FindFirstChild("WingL", true) :: Bone?,
-			right = part:FindFirstChild("WingR", true) :: Bone?,
-			x = FLOCKS[flock + 1][1],
-			y = 58 + flock * 16 + (i % 4) * 5,
-			z = FLOCKS[flock + 1][2],
-			radius = 110 + flock * 22 + (i % 5) * 9,
-			speed = 0.13 + 0.02 * flock,
-			phase = i * 0.16 + flock * 2,
-		}
-	end
-end
-
-local function buildFalls(parent: Instance)
-	local original = Scenery.original("WorldFall")
-	if not original then
-		return
-	end
-	for _, f in FALLS do
-		local height = f.top - f.foot
-		local fall: Fall = { strips = {}, puffs = {}, base = CFrame.new(f.x, f.foot, f.z) * CFrame.Angles(0, f.yaw, 0), height = height, shown = false }
-		for i = 1, math.ceil(height / STRIP) + 1 do
-			local strip = original:Clone()
-			strip.Size *= Vector3.new(f.width, 1, 1)
-			local center = original:GetAttribute("Center")
-			if typeof(center) == "Vector3" then
-				strip.PivotOffset = CFrame.new(-center.X * f.width, -center.Y, -center.Z)
-			end
-			strip.Name = "Thac"
-			strip.Transparency = 0.12
-			strip.CastShadow = false
-			fall.strips[i] = strip
+	if want.birds > 0 and #birds < want.birds then
+		local original = Scenery.original("WorldBird")
+		for i = #birds + 1, if original then want.birds else 0 do
+			birds[i] = makeBird(i, original :: MeshPart)
 		end
-		for i = 1, 7 do
-			local puff = Instance.new("Part")
-			puff.Name = "BotThac"
-			puff.Shape = Enum.PartType.Ball
-			puff.Material = Enum.Material.SmoothPlastic
-			puff.Color = Color3.fromRGB(240, 254, 255)
-			puff.Anchored = true
-			puff.CanCollide = false
-			puff.CanQuery = false
-			puff.CanTouch = false
-			puff.CastShadow = false
-			puff.Transparency = 0.15
-			puff.Size = Vector3.one * (4 + i % 3 * 1.6)
-			puff.CFrame = fall.base * CFrame.new((i - 4) * 1.5 * f.width, 0.6, (i % 2) * 2)
-			fall.puffs[i] = puff
+	end
+	while #birds > want.birds do
+		table.remove(birds).part:Destroy()
+	end
+	if want.birds == 0 then
+		Scenery.release("WorldBird")
+	end
+	while #glints < want.glints do
+		glints[#glints + 1] = makeGlint(#glints + 1)
+	end
+	while #glints > want.glints do
+		table.remove(glints).part:Destroy()
+	end
+	if want.water and not fallBase then
+		fallBase = Scenery.original("WorldFall")
+	elseif not want.water then
+		for _, fall in falls do
+			dropFall(fall)
 		end
-		table.insert(falls, fall)
+		fallBase = nil
+		Scenery.release("WorldFall")
 	end
 end
 
-local function buildGlints(parent: Instance, count: number)
-	for i = 1, count do
-		local part = Instance.new("Part")
-		part.Name = "DomDom"
-		part.Shape = Enum.PartType.Ball
-		part.Size = Vector3.one * (0.35 + (i % 3) * 0.12)
-		part.Material = Enum.Material.Neon
-		part.Color = if i % 3 == 0 then Color3.fromRGB(198, 150, 255) else Color3.fromRGB(150, 255, 214)
-		part.Anchored = true
-		part.CanCollide = false
-		part.CanQuery = false
-		part.CanTouch = false
-		part.CastShadow = false
-		local gallery = i % 4 == 0
-		glints[i] = {
-			part = part,
-			x = if gallery then -106 + sin(i * 3.1) * 24 else sin(i * 2.4) * 30,
-			y = 9 + (i * 7 % 26),
-			z = if gallery then -400 + cos(i * 1.9) * 20 else -300 - (i * 37 % 170),
-			phase = i * 1.7,
-		}
-	end
+-- Cài đặt: decor (chim, đom đóm), water (thác), particles (số lượng). Gọi lúc nào cũng được
+function Ambience.configure(options: { decor: boolean, water: boolean, particles: number })
+	want.birds = if options.decor then math.floor(15 * options.particles + 0.5) else 0
+	want.glints = if options.decor then math.floor(40 * options.particles + 0.5) else 0
+	want.water = options.water
+	task.spawn(reconcile)
 end
 
--- Gọi trong task.spawn, sau khi cảnh chính đã dựng
-function Ambience.build(level: string)
+-- Gọi trong task.spawn, sau khi cảnh chính đã dựng. level: đặt luôn theo bảng mức (công cụ, bài kiểm tra); bỏ trống thì theo Ambience.configure
+function Ambience.build(level: string?)
 	local folder = Instance.new("Folder")
 	folder.Name = "DBBAmbience"
 	folder.Parent = Workspace
 	home = folder
-	buildBirds(folder, if level == "Light" then 6 elseif level == "Medium" then 10 else 15)
-	buildFalls(folder)
-	buildGlints(folder, if level == "Light" then 12 elseif level == "Medium" then 24 else 40)
+	for _, f in FALLS do
+		table.insert(falls, { strips = {}, puffs = {}, built = false, base = CFrame.new(f.x, f.foot, f.z) * CFrame.Angles(0, f.yaw, 0), height = f.top - f.foot, width = f.width })
+	end
+	local preset = if level then Spec.PRESETS[level] else nil
+	if preset then
+		Ambience.configure({ decor = preset.decor, water = preset.water, particles = preset.particles })
+	else
+		task.spawn(reconcile)
+	end
 end
 
 local function stepMother(clock: number, prop: Scenery.Prop)
-	if not motherReady then
-		motherReady = true
+	if motherPart ~= prop.part or motherRim ~= prop.rim then
+		-- Rồng Mẹ (hoặc viền) vừa được dựng lại: lấy lại xương
+		motherPart, motherRim = prop.part, prop.rim
+		table.clear(breathA)
+		table.clear(breathB)
+		table.clear(heads)
 		for _, part in { prop.part, prop.rim } :: { any } do
 			for name, list in { ThoA = breathA, ThoB = breathB, Dau = heads } :: { [string]: { Bone } } do
 				local bone = part:FindFirstChild(name, true)
@@ -202,17 +254,13 @@ function Ambience.step(clock: number, eye: Vector3, cave: number)
 		end
 	end
 	for _, fall in falls do
-		local near = (fall.base.Position - eye).Magnitude < 420
-		if near ~= fall.shown then
-			fall.shown = near
-			for _, strip in fall.strips do
-				strip.Parent = if near then home else nil
-			end
-			for _, puff in fall.puffs do
-				puff.Parent = if near then home else nil
-			end
+		local distance = (fall.base.Position - eye).Magnitude
+		if not fall.built and distance < 420 and fallBase then
+			buildFall(fall, fallBase)
+		elseif fall.built and distance > 520 then
+			dropFall(fall)
 		end
-		if near then
+		if fall.built then
 			local slide = (clock * 24) % STRIP
 			for i, strip in fall.strips do
 				local down = (i - 1) * STRIP + slide
@@ -224,7 +272,7 @@ function Ambience.step(clock: number, eye: Vector3, cave: number)
 		end
 	end
 	local lit = cave > 0.02
-	for i, glint in glints do
+	for _, glint in glints do
 		if lit then
 			local t = clock * 0.5 + glint.phase
 			glint.part.CFrame = CFrame.new(glint.x + 4 * sin(t * 1.3), glint.y + 2.6 * sin(t * 1.9), glint.z + 4 * cos(t))
