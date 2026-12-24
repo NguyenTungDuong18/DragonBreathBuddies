@@ -193,4 +193,12 @@ Mesh xa `<Tên>Far`: cùng cỡ bao, cùng dáng và màu, không có hộp va c
 
 Giữ tên mesh, tâm, bán kính ngoài (60) và cách đặt của SceneList: sao 1 bản, Lạc 6, Hươu 6, Thuyền 8, Hình học 12. Có thể phóng 1,25 lần. Tổng tam giác khi ghép đủ: 23526 (hạn 24.000).
 
+### Số cần đổi bên map (vòng 2, mặt trống phẳng hơn)
+
+- `WorldLayout.Plaza.DrumStep = 0.1` (cũ 0.055), `DrumTop0 = -0.36` giữ nguyên, `DrumLift = 0` (mesh đã tự nâng 0,07 so với đĩa).
+- `YardBuilder` đĩa `TamTrong`: mặt trên = `DrumTop0 + 10 * DrumStep` = 0.64 (cũ 0.3).
+- `SceneList`: mọi mesh WorldDrumStar/Lac/Deer/Boat/Geo đặt ở `CFrame.new(0, 0, 0)` (bỏ các số 0.17, 0.05, -0.05, -0.17 và lift); chỉ xoay quanh trục Y như cũ.
+- Gờ họa tiết nổi 0,10 đến 0,20 stud, mặt trên phẳng; ảnh Studio: anh\congtrinh\studio\.
+
+
 Cao độ nền từng vành khớp các đĩa Part của YardBuilder (xem `TOPS` trong `art/world/drum.py`); nếu đổi cao độ đĩa thì sửa bảng đó rồi dựng lại.
