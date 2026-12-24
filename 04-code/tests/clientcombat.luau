@@ -158,6 +158,15 @@ check("không có số cũ thì tạo mới", n1.amount == 10 and not merged1)
 check("cùng loại trong nhịp thì cộng dồn", n2.amount == 22 and merged2)
 check("khác loại thì tách", n3.amount == 5 and not merged3)
 check("quá nhịp thì tách", n4.amount == 5 and not merged4 and n4.strong)
+local chain, mergedAll = nil, 0
+for i = 0, 29 do -- phun liên tục 3 giây, mỗi 0,1 giây một nhịp
+	local made, did = Rules.mergeNumber(chain, 5 + i * 0.1, 10, false, "Breath", 0.35)
+	if not did then
+		mergedAll += 1
+	end
+	chain = made
+end
+check("phun liên tục 3 giây: số tách mỗi 0,35 giây, không cộng mãi", mergedAll >= 8 and mergedAll <= 10, mergedAll)
 check("đòn nặng to hơn", Rules.numberSize(true, "Skill", 100) > Rules.numberSize(false, "Skill", 100))
 check("đốt nhỏ hơn phun hơi", Rules.numberSize(false, "Burn", 5) < Rules.numberSize(false, "Breath", 5))
 

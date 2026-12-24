@@ -190,12 +190,12 @@ function Rules.rateAllowed(history: { number }, now: number, maxCount: number): 
 	return true
 end
 
--- Số sát thương gộp nhịp: cùng quái, cùng loại, trong `window` giây thì cộng dồn
+-- Số sát thương gộp nhịp: cùng quái, cùng loại, trong `window` giây KỂ TỪ LẦN ĐẦU thì cộng dồn (không kéo dài mãi khi phun liên tục)
 export type Number = { amount: number, at: number, strong: boolean, kind: string }
 
 function Rules.mergeNumber(old: Number?, now: number, amount: number, strong: boolean, kind: string, window: number): (Number, boolean)
 	if old and old.kind == kind and now - old.at <= window then
-		return { amount = old.amount + amount, at = now, strong = old.strong or strong, kind = kind }, true
+		return { amount = old.amount + amount, at = old.at, strong = old.strong or strong, kind = kind }, true
 	end
 	return { amount = amount, at = now, strong = strong, kind = kind }, false
 end

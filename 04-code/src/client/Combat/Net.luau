@@ -32,17 +32,20 @@ export type PlayerHit = { amount: number, from: Vector3, kind: string, hp: numbe
 export type MobDown = { id: string, kind: string, position: Vector3, by: { number } }
 export type FusionStarted = { userId: number, pair: string, main: string, companion: string, origin: Vector3, aim: Vector3, at: number, duet: boolean }
 
-local cache: { [string]: RemoteEvent? } = {}
+local cache: { [string]: any } = {}
 
-function Net.get(name: string): RemoteEvent?
+function Net.get(name: string): any
 	local found = cache[name]
 	if found then
 		return found
 	end
 	local ok, remote = pcall(Remotes.get, name)
+	if not ok then
+		ok, remote = pcall(Remotes.unreliable, name) -- BreathAim, BreathAims, Hits, MobMove
+	end
 	if ok then
-		cache[name] = remote
-		return remote
+		cache[name] = remote :: any
+		return remote :: any
 	end
 	return nil
 end

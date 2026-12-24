@@ -40,7 +40,7 @@ end
 local pendingHandle: { [number]: any } = {}
 local predictedAt: { [number]: number } = {} -- giờ server lúc mình đoán chiêu ở ô này
 local skillData: any = nil
-local dashing: { dir: Vector3, t: number }? = nil
+local dashing: { dir: Vector3, t: number, mover: LinearVelocity?, attachment: Attachment? }? = nil
 local lastDenied: { slot: number, reason: string, at: number }? = nil
 local breathOn = false
 local breathTimer, flashTimer = 0, 0
@@ -282,6 +282,19 @@ local function castFusion(point: Vector3, targetId: string?)
 	Net.fire("FusionCast", point, targetId)
 end
 
+local function endDash()
+	local d = dashing
+	if d then
+		if d.mover then
+			d.mover:Destroy()
+		end
+		if d.attachment then
+			d.attachment:Destroy()
+		end
+	end
+	dashing = nil
+end
+
 local function startDash()
 	local character = player.Character
 	local root = character and character:FindFirstChild("HumanoidRootPart")
@@ -294,6 +307,20 @@ local function startDash()
 	local dir = if move.Magnitude > 0.1 then move.Unit else Vector3.new(look.X, 0, look.Z).Unit
 	setCooldown(4, cooldownOf(4))
 	dashing = { dir = dir, t = 0 }
+	local d = dashing :: any
+	if player:GetAttribute("Mounted") ~= true then
+		-- Bộ đẩy vật lý thay vì đặt vận tốc: ma sát của Humanoid không ăn bớt quãng lướt
+		d.attachment = Instance.new("Attachment")
+		d.attachment.Parent = root
+		local mover = Instance.new("LinearVelocity")
+		mover.Attachment0 = d.attachment
+		mover.RelativeTo = Enum.ActuatorRelativeTo.World
+		mover.VelocityConstraintMode = Enum.VelocityConstraintMode.Vector
+		mover.ForceLimitsEnabled = false
+		mover.VectorVelocity = dir * (DASH.distance / DASH.seconds)
+		mover.Parent = root
+		d.mover = mover
+	end
 	Feedback.dash(root.CFrame, root.CFrame + dir * DASH.distance)
 	AudioBridge.cue("Dash", root.CFrame)
 	Net.fire("Dash", dir)
@@ -322,22 +349,19 @@ function Predict.step(dt: number)
 	local character = player.Character
 	local root = character and character:FindFirstChild("HumanoidRootPart")
 	if d.t >= DASH.seconds or not root or not root:IsA("BasePart") then
-		dashing = nil
+		endDash()
 		RideController.setOverride(nil)
 		return
 	end
-	local velocity = d.dir * (DASH.distance / DASH.seconds)
 	if player:GetAttribute("Mounted") == true then
-		RideController.setOverride(velocity)
-	else
-		root.AssemblyLinearVelocity = Vector3.new(velocity.X, root.AssemblyLinearVelocity.Y, velocity.Z)
+		RideController.setOverride(d.dir * (DASH.distance / DASH.seconds))
 	end
 end
 
 -- Ngất hoặc mất rồng: bỏ hết phần đang đoán
 function Predict.cancelAll()
 	Predict.breathStop()
-	dashing = nil
+	endDash()
 	RideController.setOverride(nil)
 end
 
