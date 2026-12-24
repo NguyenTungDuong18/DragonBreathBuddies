@@ -85,23 +85,64 @@ local function clouds(d: Draw, o: Frame, t: number, start: number, n: number, r0
 		end
 	end
 end
--- mặt trống đồng nở bằng lò xo rồi tan
+-- Cỡ chỉ có vài bậc thưa (20%): mỗi cỡ mới bắt Roblox dựng thêm một bản mesh, nên hiệu ứng mới không phóng to mượt từng khung
+local COARSE = math.log(1.2)
+local function coarse(x: number): number
+	return exp(floor(math.log(max(x, 0.03)) / COARSE + 0.5) * COARSE)
+end
+-- Rất thưa (x1,5): cho mảnh có viền mực (không được làm mờ nên không thể hiện dần bằng độ trong)
+local CHUNK = math.log(1.5)
+local function chunk(x: number): number
+	return exp(floor(math.log(max(x, 0.03)) / CHUNK + 0.5) * CHUNK)
+end
+-- chùm sáng mềm: ba lớp rộng dần chồng nhau với ba độ trong, rìa tan dần. fade 0 = đậm nhất, 1 = tắt hẳn
+local BEAM: { { mesh: string, tr: number } } = { { mesh = "VfxBeamA", tr = 0.28 }, { mesh = "VfxBeamB", tr = 0.58 }, { mesh = "VfxBeamC", tr = 0.82 } }
+local function beams(d: Draw, name: string, y: number, size: number, spin: number, fade: number, c: RGB, layers: number)
+	if size > 0.05 and fade < 0.97 then
+		size = coarse(size)
+		for i = 1, layers do
+			local layer = BEAM[i]
+			local whiten = if i == 1 then 0.55 elseif i == 2 then 0.2 else 0
+			d.put(slot(name, i), layer.mesh, 0, 0, y, 0, 0.25 * sin(spin * 0.7), 0.2 * cos(spin * 0.5), spin * (1 + 0.15 * i), size, size, size, layer.tr + (1 - layer.tr) * fade,
+				c[1] + (1 - c[1]) * whiten, c[2] + (1 - c[2]) * whiten, c[3] + (1 - c[3]) * whiten)
+		end
+	end
+end
+-- khói mềm bốc lên từ chỗ nổ: mỗi đám giữ nguyên cỡ, chỉ trôi, quay và mờ dần
+local function smoke(d: Draw, o: Frame, t: number, start: number, n: number, r0: number, r1: number, size: number, life: number)
+	local dust = DUST[o.element] or DUST.Fire
+	for i = 1, n do
+		local s0 = start + 0.07 * hash(i, o.seed + 4)
+		local u = span(t, s0, s0 + life * (0.8 + 0.4 * hash(i, 11)))
+		if u > 0 and u < 1 then
+			local a = tau * i / n + hash(i, o.seed + 6) + 0.5 * u
+			local r = r0 + (r1 * (0.7 + 0.5 * hash(i, 12)) - r0) * outCubic(u)
+			local s = coarse(size * (0.6 + 0.8 * hash(i, 13)))
+			local fade = 1 - (0.62 * smooth(u, 0, 0.18)) * (1 - smooth(u, 0.45, 1))
+			d.put(slot("smoke", i), "VfxSmoke", 0, cos(a) * r, 0.5 * s + (1.6 + 2.2 * hash(i, 14)) * u, -sin(a) * r, 0.3 * sin(u * 3 + i), 2 * u + i, 0.2 * cos(u * 2 + i), s, s * 0.8, s, fade, dust[1], dust[2], dust[3])
+		end
+	end
+end
+-- Mặt trống Đông Sơn kiểu Ngọc Lũ mở dần từng vành như khắc bằng ánh sáng: nền sẫm mờ, rồi sao giữa, vòng chấm tiếp tuyến,
+-- chim Lạc, hươu, răng cưa ngoài. Cỡ cố định (không phóng to từng khung), chỉ mờ hiện, xoay ngược chiều nhau.
+local DRUM_RINGS: { { mesh: string, y: number } } = { { mesh = "VfxDrumCore", y = 0.26 }, { mesh = "VfxDrumDots", y = 0.23 }, { mesh = "VfxDrumLac", y = 0.21 }, { mesh = "VfxDrumDeer", y = 0.19 }, { mesh = "VfxDrumRim", y = 0.17 } }
 local function drum(d: Draw, t: number, start: number, scale: number, hold: number, full: boolean)
 	local q = t - start
 	if q <= 0 or q > hold + 0.5 then
 		return
 	end
 	local fade = smooth(q, hold, hold + 0.5)
-	local turn = 0.6 * q + 1.0 * (1 - exp(-6 * q))
-	local s1, s2 = max(0.05, scale * spring(q, 12, 16)), max(0.05, scale * spring(q - 0.03, 10, 13))
-	d.put("star", "VfxDrumStar", 0, 0, 0.24, 0, 0, 0, turn, s1, 1, s1, fade, 1, 1, 1)
-	if full then
-		d.put("birds", "VfxDrumBirds", 0, 0, 0.18, 0, 0, 0, -0.8 * turn, s2, 1, s2, fade, 1, 1, 1)
-	end
-	local wide = scale * (0.4 + 1.7 * outCubic(span(q, 0.02, 0.55)))
-	local gone = smooth(q, 0.25, 0.55)
-	if gone < 0.97 then
-		d.put("teeth", "VfxDrumTeeth", 0, 0, 0.12, 0, 0, 0, -1.4 * q, wide, 1, wide, gone, 1, 1, 1)
+	local s = coarse(scale)
+	d.put("base", "VfxDrumBase", 0, 0, 0.1, 0, 0, 0, 0, s, 1, s, 1 - (1 - fade) * 0.58 * smooth(q, 0, 0.22), 1, 1, 1)
+	local count = 0
+	for i, ring in DRUM_RINGS do
+		if full or i == 1 or i == 5 then
+			count += 1
+			local delay = 0.10 * count
+			local open = smooth(q, delay, delay + 0.2)
+			local turn = (if i % 2 == 0 then 1 else -1) * (0.12 * q + 0.35 * (1 - exp(-4 * q))) * (1 - 0.12 * i)
+			d.put(slot("ring", i), ring.mesh, 0, 0, ring.y, 0, 0, 0, turn, s, 1, s, 1 - open * (1 - fade), 1, 1, 1)
+		end
 	end
 end
 -- cú nổ theo hệ, toả tròn trên mặt đất
@@ -259,7 +300,7 @@ end
 ----------------------------------------------------------------- 2. Trứng nở
 MomentChoreo.CRACK_TIME = 0.85
 MomentChoreo.BURST_AT = 0.6 -- ánh độ hiếm 0,6 giây, rồi vỏ bung
-MomentChoreo.BURST_TIME = 2.0
+MomentChoreo.BURST_TIME = 2.6
 MomentChoreo.PILLAR_TIME = 7.0
 
 local function chip(d: Draw, i: number, q: number, seed: number, y0: number, power: number, size: number, r: number, g: number, b: number)
@@ -282,7 +323,8 @@ function MomentChoreo.crack(t: number, step: number, rarity: string, o: Frame, d
 	local w = (3 - step) * 0.4
 	r, g, b = r + (1 - r) * w, g + (0.97 - g) * w, b + (0.86 - b) * w
 	local glow = min(1, t * 9) * (1 - smooth(t, 0.25, MomentChoreo.CRACK_TIME))
-	rays(d, "rays", 1.7, 5.2 * k * glow, 0.7 * step + 0.9 * t, 0.15 + 0.35 * (1 - glow), r, g, b)
+	-- ánh sáng lọt qua khe vỏ: chùm mềm toả từ ruột trứng, phần trong vỏ bị vỏ che nên chỉ thấy phần ló ra ngoài
+	beams(d, "beam", 1.9, 7.0 * k, 0.6 * step + 0.7 * t, 1 - glow, { r, g, b }, if o.quality == "Light" or o.reduced then 2 else 3)
 	local u = span(t, 0, 0.5)
 	hoop(d, "hoop0", 0.2, 1 + 3.2 * k * outCubic(u), 2, u ^ 1.5, { r, g, b })
 	for i = 1, step + 1 do
@@ -295,10 +337,10 @@ function MomentChoreo.burst(t: number, rarity: string, o: Frame, d: Draw)
 	local r, g, b = rarityTint(rarity, t)
 	local at = MomentChoreo.BURST_AT
 	local c = { r, g, b }
-	if t < at + 0.25 then -- ánh sáng lộ độ hiếm, vòng sáng hút vào trứng
+	if t < at + 0.25 then -- ánh sáng lộ độ hiếm dồn vào trứng: chùm mềm lớn dần, vòng sáng hút vào
 		local u = span(t, 0, at)
 		local out = 1 - smooth(t, at, at + 0.25)
-		rays(d, "rays", 1.8, (2.4 + 3.2 * u + 0.6 * rank * u + 0.25 * sin(14 * t)) * min(1, t * 8) * (0.5 + 0.5 * out), 1.0 * t + 1.6 * u * u, 0.12 + 0.8 * (1 - out), r, g, b)
+		beams(d, "beam", 1.9, 5.2 + 3.6 * u + 0.9 * rank * u, 0.9 * t + 1.4 * u * u, 1 - min(1, t * 6) * (0.45 + 0.55 * out) * (0.55 + 0.45 * u), c, if o.quality == "Light" or o.reduced then 2 else 3)
 		for i = 0, 1 do
 			local v = (u * 1.6 + i * 0.5) % 1
 			if t < at then
@@ -310,18 +352,21 @@ function MomentChoreo.burst(t: number, rarity: string, o: Frame, d: Draw)
 	if q <= 0 then
 		return
 	end
+	-- chùm sáng bung theo vỏ rồi tan dần
+	beams(d, "burstbeam", 2.0, 9 + 1.2 * rank, 0.5 * q, smooth(q, 0.05, 0.9), c, if o.quality == "Light" then 1 else 2)
 	for i = 1, amount(o, 14, 9, 6) do
 		chip(d, i, q, o.seed, 2.0, 9, 0.75, if i % 3 == 0 then r else 1, if i % 3 == 0 then g else 0.97, if i % 3 == 0 then b else 0.9)
 	end
-	drum(d, q, 0, 0.32 + 0.05 * rank, 0.6, rank >= 3)
+	drum(d, q, 0, 0.32 + 0.05 * rank, 1.2, rank >= 3)
 	shock(d, o, q, 0, 0.42 + 0.05 * rank)
-	clouds(d, o, q, 0.02, amount(o, 6, 4, 2), 1, 5 + 0.6 * rank, 0.62, 0.7)
+	smoke(d, o, q, 0.02, amount(o, 7, 5, 3), 1.2, 5 + 0.6 * rank, 0.9, 1.4)
 	bits(d, o, q, 0.02, amount(o, 6 + 2 * rank, 4 + rank, 3), 1.8, 5 + rank, 9 + rank, 0.55, 1.0)
 	local u = span(q, 0, 0.8)
 	hoop(d, "hoop2", 0.3 + 2.5 * u, 1.5 + (5 + rank) * outCubic(u), 3, u ^ 1.4, c)
 	if rank >= 4 then -- vành chim Lạc vàng nở phía sau rồng con
 		local s = 0.55 * spring(q - 0.05, 8, 11) * (1 - smooth(q, 1.0, 1.4))
-		if s > 0.03 then
+		if s > 0.1 then
+			s = chunk(s)
 			d.put("crown", "VfxCrown", 1, 0, 3.2, 0, 2.5, 0.9 * q, 0, s, s, s, 0, 1, 1, 1)
 		end
 	end
@@ -329,7 +374,8 @@ end
 
 function MomentChoreo.pillar(t: number, rarity: string, o: Frame, d: Draw)
 	local life = MomentChoreo.PILLAR_TIME
-	local up = outCubic(span(t, 0, 0.55))
+	-- cột sáng cao sẵn, hiện dần và tan dần bằng độ trong (không phóng cao từng khung hình)
+	local rise = smooth(t, 0, 0.6)
 	local gone = smooth(t, life - 1.6, life)
 	local mythic = rarity == "Mythic"
 	for i = 1, if mythic then 3 else 2 do
@@ -337,9 +383,11 @@ function MomentChoreo.pillar(t: number, rarity: string, o: Frame, d: Draw)
 		if i == 1 then -- lõi sáng
 			r, g, b = 0.5 + 0.5 * r, 0.5 + 0.5 * g, 0.5 + 0.5 * b
 		end
-		local wide = (0.55 + 0.85 * (i - 1)) * (1 - 0.8 * gone) * (1 + 0.07 * sin(2.6 * t + i * 2)) * (1.5 - 0.5 * up)
-		d.put(slot("pillar", i), "VfxPillar", 0, 0, 0, 0, 0, 0, (if i % 2 == 0 then -0.5 else 0.7) * t, wide, max(0.02, up * (1 + 0.25 * gone)), wide, (0.10 + 0.27 * (i - 1)) + (0.85 - 0.27 * (i - 1)) * gone, r, g, b)
+		local wide = 0.55 + 0.85 * (i - 1)
+		local base = 0.10 + 0.27 * (i - 1)
+		d.put(slot("pillar", i), "VfxPillar", 0, 0, 0, 0, 0, 0, (if i % 2 == 0 then -0.5 else 0.7) * t, wide, 1.25, wide, 1 - (1 - base) * rise * (1 - gone), r, g, b)
 	end
+	local up = outCubic(span(t, 0, 0.55))
 	for i = 0, amount(o, 5, 3, 2) - 1 do -- vòng sáng trôi lên dọc cột
 		local n = amount(o, 5, 3, 2)
 		local v = (0.28 * t + i / n) % 1
@@ -347,7 +395,8 @@ function MomentChoreo.pillar(t: number, rarity: string, o: Frame, d: Draw)
 		hoop(d, slot("hoop", i), 1 + 44 * v * up, (2.4 + 1.4 * sin(pi * v)) * (1 - 0.6 * gone), 5, max(1 - sin(pi * v) ^ 0.5, gone), { r, g, b })
 	end
 	local s = 0.8 * spring(t - 0.25, 7, 9) * (1 - gone)
-	if s > 0.03 then
+	if s > 0.12 then
+		s = chunk(s)
 		d.put("crown", "VfxCrown", 0, 0, 20 + 0.8 * sin(1.3 * t), 0, pi / 2 + 0.12 * sin(0.9 * t), 0.12 * cos(0.8 * t), 0.5 * t, s, s, s, 0, 1, 1, 1)
 	end
 end
@@ -512,13 +561,13 @@ function MomentChoreo.meshes(what: string, element: string): { string }
 	end
 	add(SHOCK[element] or SHOCK.Fire)
 	if what == "Hatch" then
-		add({ "VfxRays", "VfxChip", "VfxDrumStar", "VfxDrumTeeth", "VfxDrumBirds" })
+		add({ "VfxBeamA", "VfxBeamB", "VfxBeamC", "VfxSmoke", "VfxChip", "VfxCrown", "VfxDrumBase", "VfxDrumCore", "VfxDrumDots", "VfxDrumLac", "VfxDrumDeer", "VfxDrumRim" })
 	elseif what == "Pillar" then
 		return { "VfxPillar", "VfxHoop", "VfxCrown" }
 	elseif what == "Ascend" then
-		add({ "VfxDrumStar", "VfxDrumBirds", "VfxDrumTeeth", "VfxRays", "VfxShade", "VfxShock", "VfxPillar", AuraChoreo.TRAIL[element] or "VfxRibbonFire" })
+		add({ "VfxDrumStar", "VfxDrumBirds", "VfxDrumTeeth", "VfxDrumBase", "VfxDrumCore", "VfxDrumDots", "VfxDrumLac", "VfxDrumDeer", "VfxDrumRim", "VfxRays", "VfxShade", "VfxShock", "VfxPillar", AuraChoreo.TRAIL[element] or "VfxRibbonFire" })
 	elseif what == "Adult" then
-		add({ "VfxDrumStar", "VfxDrumTeeth", "VfxDrumBirds", "VfxShock", "VfxCrack", "VfxRays" })
+		add({ "VfxDrumBase", "VfxDrumCore", "VfxDrumDots", "VfxDrumLac", "VfxDrumDeer", "VfxDrumRim", "VfxShock", "VfxCrack", "VfxRays" })
 	end
 	return list
 end
