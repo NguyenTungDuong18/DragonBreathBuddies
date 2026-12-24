@@ -432,7 +432,7 @@ def beams(name, w, n=15, seed=5):
         d = np.array([rr * math.cos(ph), rr * math.sin(ph), z]); L = .78 + .22 * rnd(seed, i, 1); pw = w * (.75 + .5 * rnd(seed, i, 2))
         up = np.array([0, 0, 1.0]) if abs(d[2]) < .9 else np.array([1.0, 0, 0]); u = np.cross(d, up); u /= np.linalg.norm(u); v = np.cross(d, u)
         for q in (u, v):
-            P = [np.zeros(3), d * .08 * L + q * pw * .5, d * .34 * L + q * pw, d * .70 * L + q * pw * .42, d * L, d * .70 * L - q * pw * .42, d * .34 * L - q * pw, d * .08 * L - q * pw * .5]
+            P = [np.zeros(3), d * .06 * L + q * pw * .45, d * .30 * L + q * pw, d * .62 * L + q * pw * .62, d * .90 * L + q * pw * .24, d * L, d * .90 * L - q * pw * .24, d * .62 * L - q * pw * .62, d * .30 * L - q * pw, d * .06 * L - q * pw * .45]
             m.poly(P, gold); m.poly(P[::-1], gold)
     finish(m)
 def icosphere(r, c, sub=1):
@@ -450,7 +450,7 @@ def icosphere(r, c, sub=1):
         F = G
     return [np.array(v) * r + c for v in V], F
 def build_hatch():
-    for name, w in (('VfxBeamA', .035), ('VfxBeamB', .085), ('VfxBeamC', .17)): beams(name, w)
+    for name, w in (('VfxBeamA', .07), ('VfxBeamB', .17), ('VfxBeamC', .30)): beams(name, w, 12)
     m = M('VfxSmoke')                                                       # đám khói mềm: bảy cụm cầu thấp đa giác, không viền; trên sáng, dưới xám nhạt
     for cx, cy, cz, r in ((0, 0, 0, 1.0), (1.05, .2, .15, .72), (-.95, .3, .05, .78), (.15, .95, .3, .62), (-.25, -.9, .1, .58), (.6, -.55, .55, .5), (-.6, .55, .62, .46)):
         V, F = icosphere(r, np.array([cx, cy, cz]), 1)

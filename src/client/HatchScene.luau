@@ -109,6 +109,7 @@ function HatchScene.init(gui: ScreenGui)
 	cineGui.ResetOnSpawn = false
 	cineGui.IgnoreGuiInset = true
 	cineGui.DisplayOrder = 30
+	cineGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 	cineGui.Parent = gui.Parent
 	skipButton = UiKit.button(cineGui, Strings.get("Skip"), 20, UDim2.fromOffset(130, 52), UDim2.new(1, -20, 1, -20), Palette.Cream, Palette.Brown)
 	skipButton.Name = "NutBoQua"
@@ -235,20 +236,20 @@ end
 local function fullKeys(line: Timeline): { Key }
 	local c1, c2, c3, hold, open = line.crack[1], line.crack[2], line.crack[3], line.hold, line.open
 	return {
-		{ t = 1.1, az = 14, el = 26, d = 15.0, fy = 2.6, fov = 54 }, -- toàn cảnh từ trên cao nhìn xuống ổ
-		{ t = c1 - 0.15, az = 18, el = 24, d = 14.2, fy = 2.5, fov = 53 },
-		{ t = c1 + 0.45, az = -52, el = 9, d = 8.6, fy = 2.0, fov = 46 }, -- nứt 1: thấp, lệch trái
-		{ t = c2 - 0.1, az = -58, el = 8, d = 7.9, fy = 2.0, fov = 45 },
-		{ t = c2 + 0.45, az = 48, el = 20, d = 7.4, fy = 2.5, fov = 44 }, -- nứt 2: vòng sang phải, cao hơn
-		{ t = c3 - 0.1, az = 52, el = 22, d = 6.8, fy = 2.5, fov = 43 },
-		{ t = c3 + 0.5, az = -8, el = 3, d = 5.4, fy = 1.9, fov = 40 }, -- nứt 3: sát, thấp, chính diện
-		{ t = hold, az = -6, el = 4, d = 5.0, fy = 1.9, fov = 38 },
-		{ t = open - 0.02, az = -4, el = 5, d = 4.2, fy = 1.9, fov = 35 }, -- nín: tiến chậm vào
-		{ t = open + 0.35, az = -78, el = 11, d = 7.4, fy = 1.4, fov = 50 }, -- bung: lùi ra, bắt đầu vòng nửa vòng
-		{ t = open + 1.6, az = -52, el = 12, d = 7.6, fy = 1.7, fov = 50 },
-		{ t = open + 2.9, az = 8, el = 10, d = 7.0, fy = 1.8, fov = 48 },
-		{ t = line.card + 0.3, az = 62, el = 9, d = 6.2, fy = 1.9, fov = 46 },
-		{ t = line.cineEnd, az = 66, el = 9, d = 6.0, fy = 1.9, fov = 46 },
+		{ t = 1.1, az = 14, el = 26, d = 17.0, fy = 2.4, fov = 52 }, -- toàn cảnh từ trên cao nhìn xuống ổ
+		{ t = c1 - 0.15, az = 18, el = 24, d = 16.0, fy = 2.4, fov = 51 },
+		{ t = c1 + 0.45, az = -52, el = 9, d = 11.0, fy = 2.3, fov = 46 }, -- nứt 1: thấp, lệch trái
+		{ t = c2 - 0.1, az = -58, el = 8, d = 10.4, fy = 2.3, fov = 45 },
+		{ t = c2 + 0.45, az = 48, el = 20, d = 10.0, fy = 2.4, fov = 45 }, -- nứt 2: vòng sang phải, cao hơn
+		{ t = c3 - 0.1, az = 52, el = 22, d = 9.4, fy = 2.4, fov = 44 },
+		{ t = c3 + 0.5, az = -8, el = 3, d = 8.6, fy = 2.3, fov = 42 }, -- nứt 3: sát, thấp, chính diện
+		{ t = hold, az = -6, el = 4, d = 8.0, fy = 2.3, fov = 41 },
+		{ t = open - 0.02, az = -4, el = 5, d = 6.9, fy = 2.3, fov = 39 }, -- nín: tiến chậm vào
+		{ t = open + 0.3, az = -70, el = 24, d = 12.5, fy = 1.5, fov = 52 }, -- bung: giật lùi ra và nhìn từ trên xuống, bắt đầu vòng nửa vòng
+		{ t = open + 1.6, az = -42, el = 21, d = 11.5, fy = 1.7, fov = 50 },
+		{ t = open + 2.9, az = 10, el = 15, d = 9.6, fy = 1.9, fov = 48 },
+		{ t = line.card + 0.3, az = 56, el = 12, d = 8.6, fy = 1.9, fov = 46 },
+		{ t = line.cineEnd, az = 62, el = 11, d = 8.4, fy = 1.9, fov = 46 },
 	}
 end
 
@@ -749,6 +750,7 @@ function HatchScene.play(payload: Types.Hatched)
 	scene.egg = scene.egg or simpleEgg(payload.element)
 	eggCall(scene, "SetPose", scene.pose)
 	table.insert(scenes, scene)
+	HatchScene.preload(payload.element) -- thường đã dựng sẵn lúc mở bảng trứng; chưa thì dựng ngay, nhờ vậy nhịp nứt đầu tiên cũng đủ mảnh
 	if mine then
 		skipButton.Visible = not payload.isFirst
 		beginCinematic(scene)

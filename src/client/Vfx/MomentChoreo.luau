@@ -96,7 +96,7 @@ local function chunk(x: number): number
 	return exp(floor(math.log(max(x, 0.03)) / CHUNK + 0.5) * CHUNK)
 end
 -- chùm sáng mềm: ba lớp rộng dần chồng nhau với ba độ trong, rìa tan dần. fade 0 = đậm nhất, 1 = tắt hẳn
-local BEAM: { { mesh: string, tr: number } } = { { mesh = "VfxBeamA", tr = 0.28 }, { mesh = "VfxBeamB", tr = 0.58 }, { mesh = "VfxBeamC", tr = 0.82 } }
+local BEAM: { { mesh: string, tr: number } } = { { mesh = "VfxBeamA", tr = 0.34 }, { mesh = "VfxBeamB", tr = 0.66 }, { mesh = "VfxBeamC", tr = 0.90 } }
 local function beams(d: Draw, name: string, y: number, size: number, spin: number, fade: number, c: RGB, layers: number)
 	if size > 0.05 and fade < 0.97 then
 		size = coarse(size)
@@ -324,7 +324,7 @@ function MomentChoreo.crack(t: number, step: number, rarity: string, o: Frame, d
 	r, g, b = r + (1 - r) * w, g + (0.97 - g) * w, b + (0.86 - b) * w
 	local glow = min(1, t * 9) * (1 - smooth(t, 0.25, MomentChoreo.CRACK_TIME))
 	-- ánh sáng lọt qua khe vỏ: chùm mềm toả từ ruột trứng, phần trong vỏ bị vỏ che nên chỉ thấy phần ló ra ngoài
-	beams(d, "beam", 1.9, 7.0 * k, 0.6 * step + 0.7 * t, 1 - glow, { r, g, b }, if o.quality == "Light" or o.reduced then 2 else 3)
+	beams(d, "beam", 1.9, 5.6 * k, 0.6 * step + 0.7 * t, 1 - glow, { r, g, b }, if o.quality == "Light" or o.reduced then 2 else 3)
 	local u = span(t, 0, 0.5)
 	hoop(d, "hoop0", 0.2, 1 + 3.2 * k * outCubic(u), 2, u ^ 1.5, { r, g, b })
 	for i = 1, step + 1 do
@@ -340,7 +340,7 @@ function MomentChoreo.burst(t: number, rarity: string, o: Frame, d: Draw)
 	if t < at + 0.25 then -- ánh sáng lộ độ hiếm dồn vào trứng: chùm mềm lớn dần, vòng sáng hút vào
 		local u = span(t, 0, at)
 		local out = 1 - smooth(t, at, at + 0.25)
-		beams(d, "beam", 1.9, 5.2 + 3.6 * u + 0.9 * rank * u, 0.9 * t + 1.4 * u * u, 1 - min(1, t * 6) * (0.45 + 0.55 * out) * (0.55 + 0.45 * u), c, if o.quality == "Light" or o.reduced then 2 else 3)
+		beams(d, "beam", 1.9, 3.6 + 1.2 * u + 0.2 * rank * u, 0.9 * t + 1.4 * u * u, 1 - min(1, t * 6) * (0.4 + 0.6 * out) * (0.5 + 0.35 * u), c, if o.quality == "Light" or o.reduced then 2 else 3)
 		for i = 0, 1 do
 			local v = (u * 1.6 + i * 0.5) % 1
 			if t < at then
@@ -353,12 +353,12 @@ function MomentChoreo.burst(t: number, rarity: string, o: Frame, d: Draw)
 		return
 	end
 	-- chùm sáng bung theo vỏ rồi tan dần
-	beams(d, "burstbeam", 2.0, 9 + 1.2 * rank, 0.5 * q, smooth(q, 0.05, 0.9), c, if o.quality == "Light" then 1 else 2)
+	beams(d, "burstbeam", 2.0, 5.6 + 0.3 * rank, 0.5 * q, smooth(q, 0.05, 0.9), c, if o.quality == "Light" then 1 else 2)
 	for i = 1, amount(o, 14, 9, 6) do
 		chip(d, i, q, o.seed, 2.0, 9, 0.75, if i % 3 == 0 then r else 1, if i % 3 == 0 then g else 0.97, if i % 3 == 0 then b else 0.9)
 	end
 	drum(d, q, 0, 0.32 + 0.05 * rank, 1.2, rank >= 3)
-	shock(d, o, q, 0, 0.42 + 0.05 * rank)
+	shock(d, o, q, 0, 0.26 + 0.03 * rank)
 	smoke(d, o, q, 0.02, amount(o, 7, 5, 3), 1.2, 5 + 0.6 * rank, 0.9, 1.4)
 	bits(d, o, q, 0.02, amount(o, 6 + 2 * rank, 4 + rank, 3), 1.8, 5 + rank, 9 + rank, 0.55, 1.0)
 	local u = span(q, 0, 0.8)
@@ -383,8 +383,8 @@ function MomentChoreo.pillar(t: number, rarity: string, o: Frame, d: Draw)
 		if i == 1 then -- lõi sáng
 			r, g, b = 0.5 + 0.5 * r, 0.5 + 0.5 * g, 0.5 + 0.5 * b
 		end
-		local wide = 0.55 + 0.85 * (i - 1)
-		local base = 0.10 + 0.27 * (i - 1)
+		local wide = 0.4 + 0.5 * (i - 1) -- hẹp để vẫn thấy rồng con trong cột sáng
+		local base = 0.30 + 0.22 * (i - 1)
 		d.put(slot("pillar", i), "VfxPillar", 0, 0, 0, 0, 0, 0, (if i % 2 == 0 then -0.5 else 0.7) * t, wide, 1.25, wide, 1 - (1 - base) * rise * (1 - gone), r, g, b)
 	end
 	local up = outCubic(span(t, 0, 0.55))
