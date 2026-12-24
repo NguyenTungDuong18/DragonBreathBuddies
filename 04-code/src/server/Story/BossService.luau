@@ -496,7 +496,7 @@ function BossService.Join(self: BossService, userId: number, now: number)
 	end
 end
 
-function BossService.Leave(self: BossService, userId: number, now: number)
+function BossService.Leave(self: BossService, userId: number)
 	local f = self.fight
 	if f then
 		f.inside[userId] = nil

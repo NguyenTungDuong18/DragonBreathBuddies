@@ -2,18 +2,18 @@
 -- Quests: chuỗi nhiệm vụ chính Rừng tre, điều kiện tiến hóa, Còi Rồng Cổ. Chữ nằm ở QuestText (khóa trùng id).
 -- cond: loại điều kiện. Loại "kill" được đếm khi hạ quái đủ ngưỡng; các loại khác đọc thẳng từ hồ sơ mỗi giây, nên làm trước cũng được tính.
 export type Cond = { t: string, n: number?, kind: string?, id: string? }
-export type Dest = { area: string?, place: string?, x: number?, z: number? } -- đích chỉ đường: vùng, cổng (Nest, Plaza), hoặc toạ độ
+export type Dest = { area: string?, place: string? } -- đích chỉ đường: vùng, hoặc cổng (Nest, Plaza)
 export type Reward = { gold: number?, xp: number?, items: { { id: string, count: number } }? }
 export type Step = { id: string, cond: Cond, dest: Dest, narrator: string, tutorial: boolean?, reward: Reward }
 
-return {
-	-- Tiến hóa lần 1: cấp trần 20 (GrowthRules) + việc này + nguyên liệu. Quái đếm cho rồng đang đi theo, mỗi rồng một bộ đếm.
+local Quests = {
+	-- Tiến hóa lần 1: cấp 20 + việc này + nguyên liệu. Mỗi rồng một bộ đếm: rồng chính đếm từ đầu, rồng phụ đếm từ khi đủ cấp 20 (nhiệm vụ riêng).
 	-- LaTre rớt 15-20% mỗi quái, nên chừng 40 chiếc gom xong quanh cấp 17-19; NhuaThieng 50% từ tinh anh, chắc chắn từ boss.
-	evolve = { toStage = 2, kills = 40, elites = 1, materials = { LaTre = 40, NhuaThieng = 3 } },
+	evolve = { kills = 40, elites = 1, materials = { { id = "LaTre", count = 40, area = "RungSau" }, { id = "NhuaThieng", count = 3, area = "RungSau" } } },
 	companion = { minMainLevel = 8 }, -- đeo rồng phụ từ cấp 8 của rồng chính
 	whistle = { minLevel = 10, ride = 60, wait = 300 }, -- chở bay 60 giây, chờ 5 phút
 	fusion = { minLevel = 20, minStage = 2 }, -- rồng phụ phải cấp 20 và đã tiến hóa
-	narrators = { "HonRongCo", "BaThen" },
+	legacyLevel = 5, -- hồ sơ cũ đã có rồng từ cấp này thì bỏ qua hướng dẫn
 	-- Chuỗi chính. 5 bước đầu là hướng dẫn 5 phút (bỏ qua được).
 	chain = {
 		{ id = "m01_hatch", cond = { t = "dragons", n = 1 }, dest = { place = "Nest" }, narrator = "HonRongCo", tutorial = true, reward = { gold = 30 } },
@@ -38,3 +38,18 @@ return {
 		},
 	} :: { Step },
 }
+
+-- Mục tiêu và vùng của một bước, cho giao diện theo dõi nhiệm vụ
+function Quests.get(id: string): { id: string, goal: number, area: string?, place: string?, kind: string, narrator: string, tutorial: boolean }?
+	for _, step in Quests.chain do
+		if step.id == id then
+			return {
+				id = id, goal = step.cond.n or 1, area = step.dest.area, place = step.dest.place,
+				kind = step.cond.t, narrator = step.narrator, tutorial = step.tutorial == true,
+			}
+		end
+	end
+	return nil
+end
+
+return Quests

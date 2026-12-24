@@ -73,7 +73,7 @@ function fake.new(seed: number?): any
 	function w.count(remote: string, kind: string?): number
 		local n = 0
 		for _, item in w.sent do
-			if item.remote == remote and (not kind or item.payload.kind == kind or item.payload.act == kind) then
+			if not item.to and item.remote == remote and (not kind or item.payload.kind == kind or item.payload.act == kind) then
 				n += 1
 			end
 		end

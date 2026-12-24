@@ -60,6 +60,9 @@ local function act(w: any, p: any)
 		end
 	end
 	target = target or boss
+	if not target then
+		return
+	end
 	-- Yếu máu thì lùi ra thở (luật chung: 5 giây không đánh là hồi 8% mỗi giây); trong Rừng Nổi Giận thì phải phá gốc
 	p.resting = target == boss and f.hp < f.hpMax * (if p.resting then 0.9 else 0.45)
 	if p.resting then
@@ -374,7 +377,7 @@ test("không ai trong sân 30 giây thì hồi đầy; thoát game giữa trận
 	w.hit(boss.id, boss.hpMax * 0.05, 1)
 	local p = w.players[1]
 	w.players[1] = nil
-	w.boss:Leave(1, w.t)
+	w.boss:Leave(1)
 	for _ = 1, 50 do
 		step(w)
 	end
