@@ -118,14 +118,22 @@ function PanelKit.toggle(window: Window)
 	end
 end
 
--- Co khung cho vừa màn hình, chừa lề 8 px
-function PanelKit.fit(gui: ScreenGui, frame: Frame, width: number, height: number)
+-- Co khung cho vừa màn hình, chừa lề 8 px. Màn hình thấp (điện thoại ngang): tràn lên cả dải thanh Roblox
+-- để nút không bị thu dưới 48 điểm; khi đó đầu bảng chừa chỗ cho nút Roblox ở góc trái (onLow nhận bề rộng cần chừa).
+function PanelKit.fit(gui: ScreenGui, frame: Frame, width: number, height: number, onLow: ((number) -> ())?)
 	local scale = Instance.new("UIScale")
 	scale.Parent = frame
 	local function update()
 		local size = gui.AbsoluteSize
 		if size.X > 0 and size.Y > 0 then
-			scale.Scale = math.clamp(math.min((size.X - 16) / width, (size.Y - 16) / height), 0.45, 1.25)
+			local band = if onLow and size.Y < height + 16 then GuiService:GetGuiInset().Y else 0
+			local ratio = math.clamp(math.min((size.X - 16) / width, (size.Y + band - 16) / height), 0.45, 1.25)
+			scale.Scale = ratio
+			frame.Position = UDim2.new(0.5, 0, 0.5, -band / 2)
+			if onLow then
+				local left = (size.X - width * ratio) / 2
+				onLow(if band > 0 then math.max(0, (GuiService.TopbarInset.Min.X - left) / ratio) else 0)
+			end
 		end
 	end
 	gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(update)
@@ -149,7 +157,6 @@ function PanelKit.window(gui: ScreenGui, name: string, titleKey: string, width: 
 	panel.Name = "Khung"
 	panel.AnchorPoint = Vector2.new(0.5, 0.5)
 	UiKit.stroke(panel, Palette.Brown, 4)
-	PanelKit.fit(gui, panel, width, height)
 	local anim = Instance.new("UIScale") -- phóng nhẹ lúc mở, tách khỏi UIScale vừa màn hình
 	anim.Name = "Mo"
 	anim.Parent = panel
@@ -159,6 +166,16 @@ function PanelKit.window(gui: ScreenGui, name: string, titleKey: string, width: 
 	local title = UiKit.label(panel, "", 28, Palette.Brown, UDim2.new(1, -90, 0, HEADER), UDim2.fromOffset(20, 0))
 	Strings.bind(title, titleKey)
 	title.TextXAlignment = Enum.TextXAlignment.Left
+	local tabs = Instance.new("Frame")
+	tabs.Name = "Trang"
+	tabs.BackgroundTransparency = 1
+	tabs.Size = UDim2.new(1, -220, 0, 48)
+	tabs.Parent = panel
+	PanelKit.fit(gui, panel, width, height, function(lead)
+		title.Position = UDim2.fromOffset(math.max(20, lead + 8), 0)
+		title.Visible = lead == 0 or #tabs:GetChildren() == 0
+		tabs.Position = UDim2.fromOffset(math.max(150, lead + 8), 5)
+	end)
 	local closeButton = UiKit.button(panel, "X", 22, UDim2.fromOffset(48, 48), UDim2.new(1, -56, 0, 7), Palette.Elements.Fire.light, Palette.Brown)
 	closeButton.Name = "Dong"
 	closeButton.Activated:Connect(function()
@@ -172,6 +189,33 @@ function PanelKit.window(gui: ScreenGui, name: string, titleKey: string, width: 
 	body.Size = UDim2.new(1, -32, 1, -HEADER - 14)
 	body.Parent = panel
 	return { overlay = overlay, body = body, title = title, focus = nil, onOpen = function() end, onClose = function() end }
+end
+
+-- Hàng nút chuyển trang cạnh tiêu đề. Trả về hàm chọn trang theo số.
+function PanelKit.tabs(window: Window, keys: { string }, width: number, pages: { Frame }, onShow: (number) -> ()): (number) -> ()
+	local buttons: { TextButton } = {}
+	local function show(index: number)
+		for i, button in buttons do
+			button.BackgroundColor3 = if i == index then Palette.Gold else Palette.Sand
+			pages[i].Visible = i == index
+		end
+		onShow(index)
+	end
+	local row = (window.body.Parent :: Instance):FindFirstChild("Trang") :: Frame
+	for i, key in keys do
+		local button = UiKit.button(row, "", 17, UDim2.fromOffset(width, 48), UDim2.fromOffset((i - 1) * (width + 6), 0), Palette.Sand, Palette.Brown)
+		Strings.bind(button, key)
+		button.Name = "Tab" .. i
+		button.Activated:Connect(function()
+			AudioBridge.ui("Click")
+			show(i)
+		end)
+		buttons[i] = button
+	end
+	if row.Position.X.Offset > 150 then -- màn hình thấp: hết chỗ cho tiêu đề
+		window.title.Visible = false
+	end
+	return show
 end
 
 -- Vùng cuộn xếp thẻ theo lưới

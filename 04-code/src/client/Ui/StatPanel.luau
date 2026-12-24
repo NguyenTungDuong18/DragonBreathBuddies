@@ -33,7 +33,7 @@ local MAX_POINTS = Config.Stats.Max
 local player = Players.LocalPlayer
 local window: PanelKit.Window
 local pages: { Frame } = {}
-local tabs: { TextButton } = {}
+local showPage: (number) -> ()
 local preview: DragonPreview.DragonPreview
 local nameLabel: TextLabel
 local infoLabel: TextLabel
@@ -84,7 +84,7 @@ local function refreshStats()
 	end
 	local level = ProfileStore.levelOf(dragon)
 	local left = pointsOf(dragon) - pendingCount()
-	preview:Show(dragon.species, level, true)
+	preview:Show(dragon.species, Config.Growth.Stages[dragon.stage].from, true)
 	nameLabel.Text = ProfileStore.nameOf(dragon)
 	infoLabel.Text = Strings.format("LevelPower", level, math.floor(ProfileStore.powerOf(dragon) + 0.5))
 	pointsLabel.Text = Strings.format("PointsLeft", left)
@@ -132,7 +132,7 @@ local function refreshDetail()
 	local view = Data.profile() :: Types.ProfileView
 	local isMain = ProfileStore.isMain(dragon)
 	local level = ProfileStore.levelOf(dragon)
-	detailPreview:Show(dragon.species, level, true)
+	detailPreview:Show(dragon.species, Config.Growth.Stages[dragon.stage].from, true)
 	detailName.Text = ProfileStore.nameOf(dragon)
 	detailInfo.Text = `{ProfileStore.speciesName(dragon.species)} · {Strings.get(if info then info.rarity else "Common")}\n{Strings.format("LevelPower", level, math.floor(ProfileStore.powerOf(dragon) + 0.5))}`
 	Strings.bind(mainButton, if isMain then "IsMain" else "MakeMain")
@@ -184,16 +184,6 @@ local function refresh()
 	end
 	refreshDetail()
 	refreshStats()
-end
-
-local function showPage(index: number)
-	page = index
-	for i, frame in pages do
-		frame.Visible = i == index
-	end
-	for i, tab in tabs do
-		tab.BackgroundColor3 = if i == index then Palette.Gold else Palette.Sand
-	end
 end
 
 local function button(parent: Instance, key: string, size: Vector2, at: Vector2, color: Color3): TextButton
@@ -405,15 +395,7 @@ function StatPanel.init(gui: ScreenGui)
 	end
 	window = PanelKit.window(gui, "BangRong", "StatTitle", 640, 358)
 	local frameOf = window.overlay:FindFirstChild("Khung") :: Instance
-	for i, key in { "TabStats", "TabDragons" } do
-		local tab = UiKit.button(frameOf, "", 18, UDim2.fromOffset(132, 48), UDim2.fromOffset(150 + (i - 1) * 138, 5), Palette.Sand, Palette.Brown)
-		Strings.bind(tab, key)
-		tab.Name = "Tab" .. i
-		tab.Activated:Connect(function()
-			AudioBridge.ui("Click")
-			showPage(i)
-		end)
-		tabs[i] = tab
+	for i = 1, 2 do
 		local frame = Instance.new("Frame")
 		frame.Name = "Trang" .. i
 		frame.BackgroundTransparency = 1
@@ -421,6 +403,9 @@ function StatPanel.init(gui: ScreenGui)
 		frame.Parent = window.body
 		pages[i] = frame
 	end
+	showPage = PanelKit.tabs(window, { "TabStats", "TabDragons" }, 132, pages, function(index)
+		page = index
+	end)
 	buildStats(pages[1])
 	buildDragons(pages[2])
 	window.focus = confirmButton

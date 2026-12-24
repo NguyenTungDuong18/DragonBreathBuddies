@@ -28,7 +28,7 @@ end
 
 local window: PanelKit.Window
 local pages: { Frame } = {}
-local tabs: { TextButton } = {}
+local showPage: (number) -> ()
 local scroll: ScrollingFrame
 local preview: DragonPreview.DragonPreview
 local nameLabel: TextLabel
@@ -149,16 +149,6 @@ local function refresh()
 	refreshLists(view)
 end
 
-local function showPage(index: number)
-	page = index
-	for i, frame in pages do
-		frame.Visible = i == index
-	end
-	for i, tab in tabs do
-		tab.BackgroundColor3 = if i == index then Palette.Gold else Palette.Sand
-	end
-end
-
 local function newList(parent: Instance): ScrollingFrame
 	local list = PanelKit.grid(parent, UDim2.fromScale(1, 1), UDim2.new(), Vector2.new(0, 0), 6)
 	local grid = list:FindFirstChildOfClass("UIGridLayout")
@@ -174,16 +164,7 @@ end
 
 function BookPanel.init(gui: ScreenGui)
 	window = PanelKit.window(gui, "BangSoTay", "BookTitle", 640, 358)
-	local frameOf = window.overlay:FindFirstChild("Khung") :: Instance
-	for i, key in { "TabSpecies", "TabMobs", "TabBosses" } do
-		local tab = UiKit.button(frameOf, "", 17, UDim2.fromOffset(104, 48), UDim2.fromOffset(150 + (i - 1) * 110, 5), Palette.Sand, Palette.Brown)
-		Strings.bind(tab, key)
-		tab.Name = "Tab" .. i
-		tab.Activated:Connect(function()
-			AudioBridge.ui("Click")
-			showPage(i)
-		end)
-		tabs[i] = tab
+	for i = 1, 3 do
 		local frame = Instance.new("Frame")
 		frame.Name = "Trang" .. i
 		frame.BackgroundTransparency = 1
@@ -191,6 +172,9 @@ function BookPanel.init(gui: ScreenGui)
 		frame.Parent = window.body
 		pages[i] = frame
 	end
+	showPage = PanelKit.tabs(window, { "TabSpecies", "TabMobs", "TabBosses" }, 104, pages, function(index)
+		page = index
+	end)
 	local body = pages[1]
 	scroll = PanelKit.grid(body, UDim2.fromOffset(330, 286), UDim2.new(), Vector2.new(98, 104), 8)
 	local x = 342
