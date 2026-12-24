@@ -400,7 +400,7 @@ end
 
 function ACTS.Dazed(self: any, t: number, T: number): any
 	local down = smooth(seg(t, 0, 0.6)) * (1 - smooth(seg(t, T - 0.7, T)))
-	local r: any = { arm = {}, dy = -3.2 * down, tp = 0.42 * down, hp = 0.05 * down + sin(t * 1.3) * 0.08 * down, lid = 0.65 * down, door = lerp(0.18, 1, down), brow = lerp(0.35, -0.7, down), glow = lerp(0.35, 1, down),
+	local r: any = { arm = {}, dy = -1.4 * down, tp = -0.06 * down, hp = 0.22 * down + sin(t * 1.3) * 0.08 * down, lid = 0.65 * down, door = lerp(0.18, 1, down), brow = lerp(0.35, -0.7, down), glow = lerp(0.35, 1, down),
 		eye = lerp(0.6, 0.2, down), spread = -0.3 * down, raise = -0.4 * down, jaw = 0.12 * down, tr = sin(t * 1.7) * 0.07 * down, ty = sin(t * 1.1) * 0.1 * down, core = 1 }
 	for _, side in { "L", "R" } do
 		local a, f = self.armData[side], if side == "L" then -1 else 1
@@ -1120,14 +1120,14 @@ function BossAnimator.new(kind: string, parent: Instance, quality: string): Mob
 		core.CanCollide, core.CanQuery, core.CanTouch, core.CastShadow, core.Transparency = false, false, false, false, 1
 		core.Color = Color3.new(0.78 * NEON_DIM, 0.52 * NEON_DIM, 1 * NEON_DIM)
 		local pl = Instance.new("PointLight")
-		pl.Color, pl.Range, pl.Brightness, pl.Parent = Color3.fromRGB(190, 130, 255), 24, 0, core
+		pl.Color, pl.Range, pl.Brightness, pl.Parent = Color3.fromRGB(190, 130, 255), 11, 0, core -- chỉ hắt quanh hốc ngực, không nhuộm cả thân
 		core.Parent = model
 		self.extra.core, self.extra.coreLight = core, pl
 		if not light then
 			local shield = Instance.new("Part")
-			shield.Name, shield.Shape, shield.Material, shield.Size, shield.Anchored = "Shield", Enum.PartType.Ball, Enum.Material.Neon, V3(46, 46, 46), true
+			shield.Name, shield.Shape, shield.Material, shield.Size, shield.Anchored = "Shield", Enum.PartType.Ball, Enum.Material.ForceField, V3(46, 46, 46), true
 			shield.CanCollide, shield.CanQuery, shield.CanTouch, shield.CastShadow, shield.Transparency = false, false, false, false, 1
-			shield.Color = Color3.new(1 * NEON_DIM, 0.82 * NEON_DIM, 0.4 * NEON_DIM)
+			shield.Color = Color3.fromRGB(255, 190, 70) -- chỉ sáng ở mép nên không che boss
 			shield.Parent = model
 			self.extra.shield = shield
 		end
@@ -1190,12 +1190,12 @@ function Mob.Update(self: any, dt: number)
 		core.CFrame = self:GetAnchor("Core")
 		local a = clamp(self.coreA, 0, 1) * pulse
 		core.Transparency = 1 - clamp(a, 0, 1)
-		light.Brightness = a * 1.6
+		light.Brightness = a * 0.8
 	end
 	if e.shield then
 		local s = e.shield
 		s.CFrame = pivot * CF(0, self.height * 0.5 - 2, 0)
-		s.Transparency = 1 - clamp(self.shieldA.x, 0, 1) * (0.2 + 0.05 * sin(self.time * 7))
+		s.Transparency = 1 - clamp(self.shieldA.x, 0, 1) * (0.9 + 0.1 * sin(self.time * 7))
 	end
 end
 

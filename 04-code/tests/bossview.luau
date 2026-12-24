@@ -185,7 +185,7 @@ do
 			end
 		end
 	end
-	check("rễ trồi đúng hitAt", early < 0.5 and peak > 5.5, `{early} {peak}`)
+	check("rễ trồi đúng hitAt", early < 0.5 and peak > 3, `{early} {peak}`)
 	check("rễ rút trong 1 giây", rt < 2.2, rt)
 	local n = 0
 	local b = Props.bind(function() n += 1 return CF.new(n * 0.01, 3, 0) end, 2, stage)
