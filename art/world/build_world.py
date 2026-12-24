@@ -414,12 +414,12 @@ def big_head(m, cols, mane, eyes, jaw=0.0, k=1.0, moss=True):
         H.blob((s * 4.8, 8.4, 37), (2.7, 2, 2.7), (cols[0], cols[1], cols[2]), 4, .02, 7, 3); H.blob((s * 5.4, 7.9, 39.2), (1.1, .9, 1), (INK,) * 3, 1, 0, 5, 2)
         H.blade((s * 5.6, -.4, 35), (s * 5.8, -5, 35.6), 1, .8, [WHITE, CREAM], n=3); H.blade((s * 7.2, -.4, 26), (s * 7.4, -3, 26.4), .8, .7, [WHITE], n=2)
         H.tube(curve([(s * 7, 5, 36), (s * 14, 8, 40), (s * 21, 3, 37), (s * 25, -6, 31), (s * 29, -9, 34), (s * 33, -5, 33)], 18), lambda t: 1.0 * (1 - t) + .22, lambda i, j: GILT if j % 2 else GILTD, 5)  # râu
-        A = [(s * 5, 13, 5), (s * 8, 21, 0), (s * 10, 28, -7), (s * 9, 36, -13), (s * 12, 43, -16)]; H.tube(curve(A, 11), lambda t: 1.9 - 1.5 * t, lambda i, j: CREAM if i < 8 else GILT, 6)
-        for b, e in (((s * 8.2, 21.6, -.4), (s * 13, 28, 4)), ((s * 10, 28.4, -7.4), (s * 17, 33, -9)), ((s * 9.2, 34, -12), (s * 5, 41, -8))): H.tube(curve([b, lerp(b, e, .5) + V3(0, -1, 0), e], 5), [1.2, 1, .8, .55, .15], lambda i, j: CREAM if i < 3 else GILT, 5)
+        A = [(s * 5, 13, 5), (s * 8, 21, 0), (s * 10, 28, -7), (s * 9, 36, -13), (s * 12, 43, -16)]; H.tube(curve(A, 15), lambda t: 1.9 - 1.5 * t, lambda i, j: CREAM if i < 11 else GILT, 7)
+        for b, e in (((s * 8.2, 21.6, -.4), (s * 13, 28, 4)), ((s * 10, 28.4, -7.4), (s * 17, 33, -9)), ((s * 9.2, 34, -12), (s * 5, 41, -8))): H.tube(curve([b, lerp(b, e, .5) + V3(0, -1, 0), e], 6), [1.2, 1.05, .9, .7, .45, .15], lambda i, j: CREAM if i < 3 else GILT, 6)
         H.blade((s * 10.5, 9, 3), (s * 20, 14, -6), 3, .9, [cols[1], cols[0], PINK[0]], bend=(0, 1, 2), side=(0, 1, .3), n=4)      # tai
         for q in range(9):                                                                                             # bờm ba tầng
             row = q // 3; a = .35 + (q % 3) * .62; b = V3(s * math.sin(a) * 11, math.cos(a) * 11 + 1, 1 - row * 4.5); e = V3(s * math.sin(a + .2) * (18 + row * 3), math.cos(a) * 20 - 1 - row * 3, -13 - row * 7 - (q % 2) * 4)
-            H.blade(b, e, 3.6, 1.2, [mane[2], mane[1], mane[1], mane[0], (255, 244, 206)], bend=V3(s * 2, 4, 0), side=np.cross(unit(e - b), unit(V3(s * math.sin(a), math.cos(a), 0))), n=6)
+            H.blade(b, e, 3.6, 1.2, [mane[2], mane[1], mane[1], mane[0], (255, 244, 206)], bend=V3(s * 2, 4, 0), side=np.cross(unit(e - b), unit(V3(s * math.sin(a), math.cos(a), 0))), n=7)
         for q in range(3): b = V3(s * (6.6 - q * 1.8), -7, 14 + q * 6); H.blade(b, b + V3(s * 1.6, -7 + q, -4), 1.6, .7, [mane[2], mane[1], mane[0]], bend=(0, 0, 1.6), n=4)
     for q in range(4): b = V3(0, 14.4 - q * .3, 6 - q * 4); H.blade(b, b + V3(0, 10 - q, -11), 2.8, 1.2, [mane[2], mane[1], mane[0], (255, 244, 206)], bend=(0, 4, 2), side=(1, 0, 0), n=5)
     for q in range(3): b = V3(0, 9.6 - q, 21 + q * 5); H.blade(b, b + V3(0, 3.4, -3.4), 1.5, .7, [GILTD, GILT], n=3)
@@ -428,14 +428,15 @@ def big_head(m, cols, mane, eyes, jaw=0.0, k=1.0, moss=True):
 def coil(t):
     a = -.5 + t * math.pi * 2 * 1.18; r = 56 - 22 * t; b = 3 + 11 * min(1, t * 1.9) ** .7; return V3(math.sin(a) * r, -4 + b * .45, math.cos(a) * r), b
 def mother():
-    m = M(); MN = [(255, 214, 122), (246, 148, 84), (208, 92, 76)]; C = JADE; n = 14; N = 62
+    m = M(); MN = [(255, 214, 122), (246, 148, 84), (208, 92, 76)]; C = JADE; n = 14; N = 66
     P = [coil(t)[0] for t in np.linspace(.0, 1, N)]; R = [coil(t)[1] for t in np.linspace(.0, 1, N)]
     neck = curve([P[-1], (24, 7, 8), (12, 17, -7), (0, 25, -2), (0, 26, 12), (0, 25.4, 20)], 15)[1:]; P += list(neck); R += list(np.linspace(13.2, 9.6, 14)); K = len(P)
     def col(i, j):
-        if j in (0, 1, 13): return LEAF[1] if (i * 7 + j * 3) % 5 < 2 and i < N else C[2]
-        if j in (6, 7, 8): return CREAM
-        if j in (2, 12): return C[1] if i % 3 else (74, 162, 146)
-        return C[1] if j in (3, 11) and rnd(i // 2, j) > .16 else (124, 208, 178) if j in (4, 10) else (112, 198, 170)
+        d = min(j, n - j)                                       # 0 = sống lưng, n/2 = bụng
+        if d >= n // 2 - 1: return CREAM if (i + d) % 3 else (250, 232, 190)            # yếm bụng chia ô
+        if d <= 1: return LEAF[1] if (i * 7 + j * 3) % 5 < 2 and i < N else C[2]
+        if d == 2: return C[1] if i % 3 else (74, 162, 146)
+        return (124, 208, 178) if (i + d) % 2 == 0 else C[1] if rnd(i // 2, j) > .12 else (112, 198, 170)         # vảy xếp so le
     m.tube(P, R, col, n, (0, 1, 0))
     def weight(v, t):
         h = max(0, min(1, (v[1] - 1) / 12)); a = max(0, 1 - abs(t - .42) / .2); b = max(0, 1 - abs(t - .68) / .2); w = {'ThoA': a * h, 'ThoB': b * h}; w['Goc'] = 1 - sum(w.values()); return {q: x for q, x in w.items() if x > 1e-3}
@@ -445,7 +446,7 @@ def mother():
     for i in range(K):
         for j in range(n): m.W[i * n + j] = weight(m.V[i * n + j], i / (N - 1)) if i < N else ({'Dau': 1.0} if i > K - 6 else {'Goc': 1.0})
     for i in range(3, K - 7, 1):                          # vây lưng
-        t = unit(P[i + 1] - P[i - 1]); sd = unit(np.cross(t, (0, 1, 0))); u = np.cross(sd, t); b = P[i] + u * R[i] * .9; o = len(m.V); s = R[i] * (.62 if i % 2 else .44); m.blade(b, b + u * s * 1.05 - t * s * .9, s * .6, s * .22, [MN[2], MN[1], MN[0]], side=t, bend=u * s * .2, n=3); tag(o, min(1, i / (N - 1)))
+        t = unit(P[i + 1] - P[i - 1]); sd = unit(np.cross(t, (0, 1, 0))); u = np.cross(sd, t); b = P[i] + u * R[i] * .9; o = len(m.V); s = R[i] * (.62 if i % 2 else .44); m.blade(b, b + u * s * 1.05 - t * s * .9, s * .6, s * .22, [MN[2], MN[1], MN[0]], side=t, bend=u * s * .2, n=4); tag(o, min(1, i / (N - 1)))
     for i, (t, off, r) in enumerate([(.3, 4, 5), (.36, -5, 6), (.45, 3, 7), (.52, -4, 6), (.6, 5, 7), (.66, -3, 6), (.74, 4, 6), (.8, -5, 6)]):
         p, b = coil(t); q = unit(coil(t + .01)[0] - p); sd = np.cross(q, (0, 1, 0)); c = p + V3(0, math.sqrt(max(1, b * b - off * off)), 0) + sd * off; o = len(m.V); m.blob(c, (r, 1.7, r * .9), LEAF, i, .16, 7, 3)
         if i % 2 == 0: m.tube(curve([c, c + V3(.6, 4, 0), c + V3(-.4, 8, .4)], 4), [.9, .7, .6, .4], WOOD[1], 5); m.blob(c + V3(0, 10, 0), (4.6, 3.6, 4.4), LEAF, i + 9, .13, 7, 4); m.blob(c + V3(3, 8, 1), (2.8, 2.2, 2.8), LEAF, i + 19, .13, 6, 3)
@@ -496,7 +497,7 @@ JOBS = {
 for _k in 'ABC': JOBS['WorldLantern' + _k] = (lambda k=_k: lantern(k), {})
 for _k in ('Fire', 'Ice', 'Storm', 'Wind'): JOBS['WorldEmblem' + _k] = (lambda k=_k: emblem(k), {})
 if __name__ == '__main__':
-    import bpy; bpy.ops.wm.read_factory_settings(use_empty=True); want = sys.argv[1:]
+    import bpy; bpy.ops.wm.read_factory_settings(use_empty=True); want = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else sys.argv[1:]
     for name, (fn, o) in JOBS.items():
         if not want or name in want or name[5:] in want: export(fn(), name, **o)
     print('tổng tam giác', sum(COUNT.values()), 'mesh', len(COUNT))
