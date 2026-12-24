@@ -41,7 +41,7 @@ end
 local function setDecorTag(on: boolean)
 	if on then
 		for instance, parent in hidden do
-			if parent:IsDescendantOf(game) then
+			if parent == Workspace or parent:IsDescendantOf(Workspace) then
 				instance.Parent = parent
 			end
 		end

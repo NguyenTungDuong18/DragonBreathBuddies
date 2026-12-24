@@ -9,7 +9,6 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 
-local Config = require(ReplicatedStorage.DBB.Config)
 local Auto = require(script.Parent.Quality.Auto)
 local Spec = require(script.Parent.Quality.Spec)
 
@@ -185,7 +184,12 @@ local function defaults(): { [string]: any }
 	for key, def in Spec.DEFS do
 		list[key] = if def.kind == "keys" then {} else def.default
 	end
-	local locale = if RunService:IsStudio() and Config.Client.StudioLocale then Config.Client.StudioLocale else LocalizationService.RobloxLocaleId
+	local locale = LocalizationService.RobloxLocaleId
+	if RunService:IsStudio() then
+		-- Studio cho thử ngôn ngữ khác qua Config (lấy muộn để module nạp nhanh)
+		local studio = (require :: any)(ReplicatedStorage.DBB.Config).Client.StudioLocale
+		locale = studio or locale
+	end
 	list.language = if string.sub(string.lower(locale), 1, 2) == "vi" then "vi" else "en"
 	list.reducedEffects = GuiService.ReducedMotionEnabled
 	return list

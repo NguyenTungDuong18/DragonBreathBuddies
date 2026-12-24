@@ -9,7 +9,10 @@ return function(options)
 	local game = roblox.Instance.new("DataModel")
 	local Workspace = game:GetService("Workspace")
 	local scene = { game = game, Workspace = Workspace, voxels = {}, waits = 0, clock = 0 }
-	local method = roblox.implementMethod
+	-- lune chỉ cho đăng ký một lần mỗi tiến trình: dựng cảnh lần hai (bài kiểm tra cần nhiều máy) thì dùng lại bản đã đăng ký
+	local function method(...)
+		pcall(roblox.implementMethod, ...)
+	end
 	method("Terrain", "SetMaterialColor", function() end)
 	method("Terrain", "FillBlock", function() end)
 	method("Terrain", "WriteVoxels", function(_, region, _, materials, occupancy)
@@ -34,7 +37,7 @@ return function(options)
 	end
 	for class, names in { BasePart = { LocalTransparencyModifier = 0 }, Bone = { Transform = roblox.CFrame.new() } } do
 		for name, default in names do
-			roblox.implementProperty(class, name, function(o)
+			pcall(roblox.implementProperty, class, name, function(o)
 				local v = slot(o)[name]
 				return if v == nil then default else v
 			end, function(o, v)

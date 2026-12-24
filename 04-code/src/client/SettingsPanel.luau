@@ -210,7 +210,7 @@ local function refresh()
 	end
 end
 
-local function select(name: string)
+function SettingsPanel.select(name: string)
 	current = name
 	if not pages[name] then
 		local list: { Controls.Item } = {}
@@ -252,12 +252,12 @@ function SettingsPanel.init(gui: ScreenGui)
 		button.TextWrapped = true
 		button.Activated:Connect(function()
 			AudioBridge.ui("Click")
-			select(name)
+			SettingsPanel.select(name)
 		end)
 		tabButtons[name] = button
 	end
 	window.onOpen = function()
-		select(current)
+		SettingsPanel.select(current)
 	end
 	window.onClose = function()
 		capturing = nil
