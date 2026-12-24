@@ -75,7 +75,8 @@ function Telegraph.show(act: Act, opts: { strong: boolean, reduced: boolean }): 
 	local ring = shape == "Ring"
 	local thick = if ring then max(0.5, act.radius) else 0
 	local total = max(0.05, act.hitAt - act.at)
-	local t = clamp(Workspace:GetServerTimeNow() - act.at, 0, total)
+	-- act.at còn ở tương lai (vòng gai báo trước): đứng yên chờ, vùng và khe đã hiện
+	local t = min(Workspace:GetServerTimeNow() - act.at, total)
 
 	local board = table.remove(boards)
 	if not board then
@@ -243,7 +244,7 @@ function Telegraph.show(act: Act, opts: { strong: boolean, reduced: boolean }): 
 		own.strips[i].beam.Enabled = false
 	end
 	for _, update in updates do
-		update(t / total)
+		update(max(0, t) / total)
 	end
 
 	local stopped = false
@@ -252,7 +253,7 @@ function Telegraph.show(act: Act, opts: { strong: boolean, reduced: boolean }): 
 		t += dt
 		if t < total and not stopped then
 			for _, update in updates do
-				update(t / total)
+				update(max(0, t) / total)
 			end
 			return true
 		end

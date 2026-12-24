@@ -185,7 +185,7 @@ function HitFx.hit(element: string, position: Vector3, normal: Vector3, kind: st
 	end
 	local out = if normal.Magnitude > 0.01 then normal.Unit else up
 	table.insert(shots, { t = 0, element = el, pos = position, out = out, seed = random:NextNumber(0, tau), n = rays, len = k.len * big, size = k.size * THIN[el], id = id })
-	table.sort(shots, function(a, b)
+	table.sort(shots, function(a: Shot, b: Shot)
 		return a.id < b.id
 	end)
 	runShots()
