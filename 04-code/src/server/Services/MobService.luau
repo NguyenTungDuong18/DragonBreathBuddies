@@ -555,24 +555,23 @@ function MobService.SpawnRow(self: MobService, index: number): boolean
 	return entry ~= nil
 end
 
-local function sendMoves(self: MobService, moved: { MobCodec.Entry })
+-- viewers: mọi người có nhân vật (kể cả đang ngất) và chỗ đứng của họ ở nhịp này
+local function sendMoves(viewers: { [Player]: Vector3 }, moved: { MobCodec.Entry })
 	if #moved == 0 then
 		return
 	end
 	local remote = Remotes.unreliable("MobMove")
-	for userId, session in self.players.sessions do
-		local position = self.players:GetPosition(userId)
-		if position then
-			local list: { MobCodec.Entry } = {}
-			for _, b in moved do
-				local dx, dz = b.x - position.X, b.z - position.Z
-				if dx * dx + dz * dz <= C.MobMoveRange * C.MobMoveRange then
-					table.insert(list, b)
-				end
+	for player, position in viewers do
+		local px, pz = position.X, position.Z
+		local list: { MobCodec.Entry } = {}
+		for _, b in moved do
+			local dx, dz = b.x - px, b.z - pz
+			if dx * dx + dz * dz <= C.MobMoveRange * C.MobMoveRange then
+				table.insert(list, b)
 			end
-			if #list > 0 then
-				remote:FireClient(session.player, MobCodec.encode(list))
-			end
+		end
+		if #list > 0 then
+			remote:FireClient(player, MobCodec.encode(list))
 		end
 	end
 end
@@ -597,8 +596,12 @@ function MobService.Step(self: MobService, now: number)
 	self.lastStep = now
 	local targets = self.targets
 	table.clear(targets)
-	for userId in self.players.sessions do
+	local viewers: { [Player]: Vector3 } = {}
+	for userId, session in self.players.sessions do
 		local p = self.players:GetPosition(userId)
+		if p then
+			viewers[session.player] = p
+		end
 		if p and not self.combat:IsDown(userId, now) then
 			table.insert(targets, { userId = userId, x = p.X, y = p.Y, z = p.Z, radius = 2 })
 		end
@@ -661,7 +664,7 @@ function MobService.Step(self: MobService, now: number)
 			publish(entry, now)
 		end
 	end
-	sendMoves(self, moved)
+	sendMoves(viewers, moved)
 
 	for i = #self.respawns, 1, -1 do
 		local respawn = self.respawns[i]

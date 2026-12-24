@@ -15,6 +15,8 @@ export type Dragon = {
 	stats: { hp: number, atk: number, skill: number, mana: number },
 	autoStats: boolean,
 	overflowXp: number,
+	kills: number,
+	elites: number,
 	sealId: string?,
 }
 
