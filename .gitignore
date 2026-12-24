@@ -1,0 +1,7 @@
+tools/*.exe
+build*.rbxlx
+sourcemap.json
+__pycache__/
+*.blend1
+nguon-day-du.zip
+renders/

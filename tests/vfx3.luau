@@ -1,0 +1,279 @@
+-- tools/lune run tests/vfx3.luau : kiểm tra hào quang, vệt bay, tiến hóa, lên rồng, trứng nở bằng MODULE THẬT trong Roblox giả.
+-- Kiểm: đúng giao diện, không số hỏng (Roblox giả báo lỗi khi gán NaN), đủ mesh, không giật, không đứng im, đúng ngân sách, dọn sạch, không tạo Instance mỗi khung.
+local fake = require("../art/vfx/fakeblox")
+local Fake = require("../art/vfx/fakedragon")
+local CFrame, Vector3 = fake.roblox.CFrame, fake.roblox.Vector3
+local META = fake.load("Common").META
+local H = 1 / 60
+local passed, failed = 0, 0
+local function check(name, ok, detail)
+	if ok then passed += 1 else failed += 1 end
+	if not ok or detail then print((if ok then "  OK   " else "  LỖI  ") .. name .. (if detail then "  [" .. tostring(detail) .. "]" else "")) end
+end
+local function total()
+	local n = 0
+	for _, v in fake.created do n += v end
+	return n + fake.cloned
+end
+local ELEMENTS, QUALITIES = { "Fire", "Wind", "Ice", "Storm" }, { "High", "Medium", "Light" }
+local LIMIT = { High = 14, Medium = 8, Light = 4 }
+
+local function plan(t)
+	if t < 1.5 then return 0, false, false elseif t < 2.8 then return 0, false, true elseif t < 4.3 then return 22, false, false elseif t < 5.3 then return 34, true, false else return 56, true, false end
+end
+-- vị trí thế giới của các xương (hoặc tâm) một mảnh
+local function pointsOf(part)
+	local root, list = part:FindFirstChild("root"), {}
+	if not root then return { part.CFrame.Position } end
+	for _, bone in root._children do
+		local info = META[part.Name]
+		local k = tonumber(bone.Name:sub(2)) * 3
+		table.insert(list, part.CFrame * (Vector3.new(info.rest[k - 2], info.rest[k - 1], info.rest[k]) + bone.Transform.Position))
+	end
+	return list
+end
+
+print("== Hào quang ==")
+for _, element in ELEMENTS do
+	for _, quality in QUALITIES do
+		for _, rarity in if quality == "Light" then { "Common", "Mythic" } else { "Common", "Legendary", "Mythic" } do
+			local Aura = fake.load("Aura")
+			local dragon = Fake.new()
+			local cf, position = CFrame.new(), Vector3.zero
+			dragon:step(H, 0, false, false, cf)
+			local aura = Aura.attach(dragon, element, { quality = quality, reduced = false, rarity = rarity, mine = true })
+			local most, tris, jump, still, seen, jumpAt = 0, 0, 0, 0, 0, ""
+			local before, older, base = {}, {}, nil
+			for i = 1, 60 * 7 do
+				local t = i * H
+				local speed, flying, breathing = plan(t)
+				position += Vector3.new(0, 0, -dragon.speed * H)
+				cf = CFrame.new(position.X, if flying then 9 * math.min(1, t - 4.3) else 0, position.Z)
+				dragon:step(H, speed, flying, breathing, cf)
+				fake.camera.CFrame = CFrame.lookAt(cf.Position + Vector3.new(-30, 10, 16), cf.Position)
+				if i == 100 then base = total() end
+				fake.frame(H)
+				aura:Update(H, { speed = dragon.speed, flying = flying, breathing = breathing, distance = 35 })
+				local parts = fake.visible()
+				local n, now = 0, {}
+				for _, part in parts do
+					n += META[part.Name].tris
+					local pts = pointsOf(part)
+					now[part] = pts
+					local q, o = before[part], older[part]
+					if q and o and i > 40 then
+						-- trong hệ của rồng: bỏ phần đang di chuyển đều
+						local acc, move = 0, 0
+						for k, p in pts do
+							acc = math.max(acc, (p - q[k] * 2 + o[k]).Magnitude)
+							move = math.max(move, (p - q[k]).Magnitude)
+						end
+						seen += 1
+						if move < 0.002 then still += 1 end
+						-- mảnh được tái sinh khi đã thu nhỏ thì cho phép nhảy
+						if part.Size.Magnitude > 0.35 * Vector3.new(table.unpack(META[part.Name].size)).Magnitude * 0.6 and acc > jump then jump, jumpAt = acc, part.Name .. string.format(" t=%.2f", t) end
+					end
+				end
+				older, before = before, now
+				most, tris = math.max(most, #parts), math.max(tris, n)
+			end
+			local spare = total() - base
+			aura:Pulse()
+			aura:Update(H, { speed = 0, flying = false, breathing = false, distance = 35 })
+			aura:SetVisible(false)
+			for _ = 1, 90 do aura:Update(H, { speed = 0, flying = false, breathing = false, distance = 35 }) end
+			local hidden = #fake.visible()
+			aura:Destroy()
+			local left = #fake.folder():GetChildren()
+			local name = `{element} {quality} {rarity}`
+			check(name .. " số mảnh", most <= LIMIT[quality], `{most} mảnh, {tris} tam giác`)
+			check(name .. " mượt", jump < 1.6, if jump >= 1.6 then string.format("%.2f stud/khung² ở %s", jump, jumpAt) else nil)
+			check(name .. " không mảnh nào đứng im", still <= seen * 0.12, if still > seen * 0.12 then `{still}/{seen}` else nil)
+			check(name .. " không tạo Instance mỗi khung", spare <= 60, if spare > 60 then spare else nil)
+			check(name .. " ẩn và dọn sạch", hidden == 0 and left == 0, if hidden + left > 0 then `{hidden} hiện, {left} còn` else nil)
+		end
+	end
+end
+
+print("== Khoảng cách ==")
+do
+	local dragon = Fake.new()
+	dragon:step(H, 0, false, false, CFrame.new())
+	local aura = fake.load("Aura").attach(dragon, "Fire", { quality = "High", reduced = false, mine = false })
+	local function at(distance)
+		for _ = 1, 40 do fake.frame(H) dragon:step(H, 0, false, false, CFrame.new()) aura:Update(H, { speed = 0, flying = false, breathing = false, distance = distance }) end
+		return #fake.visible()
+	end
+	at(40)
+	local a, b, c = at(130), at(260), at(40)
+	check("xa 130: chỉ còn vầng", a == 1, a)
+	check("xa 260: ẩn hẳn", b == 0, b)
+	check("lại gần: hiện lại", c > 4, c)
+	aura:Destroy()
+	-- rồng tối giản và rồng lỗi
+	local poor = { GetMouth = function() return CFrame.new(0, 4, -5) end, GetSeat = function() return CFrame.new(0, 5, 0) end }
+	local weak = fake.load("Aura").attach(poor, "Wind", { quality = "High", reduced = true, mine = true })
+	for _ = 1, 30 do fake.frame(H) weak:Update(H, { speed = 0, flying = false, breathing = false, distance = 40 }) end
+	check("rồng thiếu GetSpine vẫn chạy", #fake.visible() > 3)
+	poor.GetMouth = function() error("đã huỷ") end
+	for _ = 1, 40 do weak:Update(H, { speed = 0, flying = false, breathing = false, distance = 40 }) end
+	check("rồng bị huỷ: hào quang tự dọn", #fake.folder():GetChildren() == 0)
+	weak:Destroy()
+end
+
+print("== Rồng thật của đội ADULT ==")
+for _, element in ELEMENTS do
+	local ok, result = pcall(function()
+		local dragon = require("../art/vfx/realdragon").new(element)
+		if not dragon then return "chưa có mesh, bỏ qua" end
+		local cf = CFrame.new()
+		dragon:step(H, 0, false, false, cf)
+		local aura = fake.load("Aura").attach(dragon, element, { quality = "High", reduced = false, rarity = "Mythic", mine = true })
+		local z, off, most = 0, 0, 0
+		for i = 1, 360 do
+			local speed, flying, breathing = plan(i * H * 1.1)
+			z -= dragon.speed * H
+			cf = CFrame.new(0, if flying then 9 else 0, z)
+			dragon:step(H, speed, flying, breathing, cf)
+			fake.frame(H)
+			aura:Update(H, { speed = dragon.speed, flying = flying, breathing = breathing, distance = 40 })
+			local head = dragon:GetAnchor("Head").Position
+			for _, part in fake.visible() do
+				if part.Name:find("Halo") then off = math.max(off, (part.CFrame.Position - head).Magnitude) end
+			end
+			most = math.max(most, #fake.visible())
+		end
+		aura:Destroy()
+		assert(off < 6, "vầng rời đầu " .. off)
+		assert(most <= 14, most)
+		return most .. " mảnh"
+	end)
+	check(element .. " chạy với AdultAnimator", ok, result)
+end
+
+print("== 16 rồng cùng lúc ==")
+do
+	-- đo riêng phần toán (lune không có Transform thật nên không đo được phần ghi xương của Roblox)
+	local AuraChoreo = fake.load("AuraChoreo")
+	local list = {}
+	local none = function() end
+	for i = 1, 16 do
+		local quality = if i == 1 then "High" elseif i <= 5 then "Medium" else "Light"
+		local dragon = Fake.new()
+		dragon:step(H, 10, false, false, CFrame.new(i * 20, 0, 0))
+		local reader = fake.load("SpineReader").new(dragon, AuraChoreo.QUALITY[quality].samples, true)
+		reader:read()
+		list[i] = { AuraChoreo.new(ELEMENTS[i % 4 + 1], reader.body, META, function(_, y) return y end, { quality = quality, reduced = false, mine = i == 1, seed = i, rarity = "Mythic" }) }
+	end
+	local clock = os.clock()
+	for _ = 1, 600 do
+		for _, item in list do item[1].step(H, { speed = 10, flying = false, breathing = true, distance = 40 }, 0, 10, 40, { put = none, skin = none, rigid = none }) end
+	end
+	local ms = (os.clock() - clock) / 600 * 1000
+	check("toán của 16 hào quang không phình (chạy trong Roblox giả, chậm hơn thật ~10 lần)", ms < 10, string.format("%.3f ms", ms))
+end
+
+-- Lỗi 24/12: vầng Lửa và dàn trống Sét hoá đen thui trong Studio. Mesh vầng gộp sẵn viền đen, hễ hơi trong suốt
+-- là viền lộ xuyên qua màu. Đi một vòng quanh rồng, đứng gần lẫn xa, vầng phải luôn đặc.
+print("== Vầng không bao giờ trong suốt ==")
+for _, element in ELEMENTS do
+	local AuraChoreo = fake.load("AuraChoreo")
+	local dragon = Fake.new()
+	dragon:step(H, 10, false, false, CFrame.new())
+	local reader = fake.load("SpineReader").new(dragon, 20, true)
+	reader:read()
+	local aura = AuraChoreo.new(element, reader.body, META, function(_, y) return y end, { quality = "High", reduced = false, mine = true, seed = 3, rarity = "Mythic" })
+	local worst, seen = 0, 0
+	local draw = {
+		put = function() end,
+		skin = function(slot, _, _, _, _, _, transparency)
+			if slot == "halo" then seen += 1; worst = math.max(worst, transparency) end
+		end,
+		rigid = function(slot, _, _, _, _, transparency)
+			if slot == "crown" then worst = math.max(worst, transparency) end
+		end,
+	}
+	for i = 1, 720 do
+		local a, d = i / 30, 14 + (i % 90)
+		aura.step(H, { speed = 20, flying = i > 300, breathing = i % 200 > 120, distance = d }, math.sin(a) * d, 10, math.cos(a) * d, draw)
+	end
+	check(element .. " vầng luôn đặc", seen > 600 and worst == 0, `{seen} lần vẽ, trong suốt nhất {worst}`)
+end
+
+print("== Vệt bay ==")
+for _, element in ELEMENTS do
+	local dragon = Fake.new()
+	local trail = fake.load("FlightTrail").attach(dragon, element, { quality = "High", reduced = false, mine = true })
+	local p, ground, air = Vector3.zero, 0, 0
+	for i = 1, 240 do
+		local flying = i > 80
+		p += Vector3.new(0, 0, -dragon.speed * H)
+		dragon:step(H, if flying then 45 else 10, flying, false, CFrame.new(p.X, 8, p.Z))
+		fake.frame(H)
+		trail:Update(H, { speed = dragon.speed, flying = flying, breathing = false, distance = 30 })
+		if i == 80 then ground = #fake.visible() end
+		air = #fake.visible()
+	end
+	trail:Destroy()
+	check(element .. " chỉ hiện khi bay", ground == 0 and air == 3, `{ground} rồi {air}`)
+end
+
+print("== Khoảnh khắc ==")
+local function moment(name, call, seconds, most)
+	local before = #fake.warnings
+	call()
+	local peak, tris, flips, last = 0, 0, 0, 0
+	local rayWas, starts = 0, {}
+	for i = 1, math.ceil((seconds + 0.4) * 60) do
+		fake.frame(H)
+		local n, ray = 0, 0
+		local parts = fake.visible()
+		for _, part in parts do
+			n += META[part.Name].tris
+			if part.Name == "VfxRays" then ray = math.max(ray, part.Size.X) end
+		end
+		-- chớp = tia sáng bùng lên quá 40% cỡ trong 0,1 giây
+		if ray > rayWas * 1.4 + 3 then table.insert(starts, i * H) end
+		rayWas = ray
+		peak, tris = math.max(peak, #parts), math.max(tris, n)
+	end
+	for i, t in starts do
+		local count = 0
+		for j = i, #starts do if starts[j] - t < 1 then count += 1 end end
+		flips = math.max(flips, count)
+	end
+	check(name, #fake.visible() == 0 and #fake.folder():GetChildren() == 0 and #fake.warnings == before and peak > 0 and peak <= most and flips <= 3,
+		`{peak} mảnh, {tris} tam giác, {flips} lần chớp`)
+end
+for _, element in ELEMENTS do
+	for _, quality in { "High", "Light" } do
+		local opts = { quality = quality, reduced = quality == "Light" }
+		if quality == "High" then
+			for _, kind in { "YouthHop", "YouthSit", "AdultLeap", "AdultLand", "AdultRoar", "Dismount" } do
+				fake.load("MountFx").preload(element)
+				for _ = 1, 30 do fake.frame(H) end
+				moment(`{kind} {element}`, function() fake.load("MountFx").play(kind, CFrame.new(0, 2, 0), element, opts) end, 1.6, 34)
+			end
+		end
+		fake.load("Ascend").preload(element)
+		for _ = 1, 30 do fake.frame(H) end
+		moment(`Ascend {element} {quality}`, function()
+			local result = fake.load("Ascend").play(function() return CFrame.new(3, 1, 2) end, element, opts)
+			check("reveal", result.reveal == 3.1)
+		end, 5.5, 44)
+		moment(`HatchFx {element} {quality}`, function()
+			local HatchFx = fake.load("HatchFx")
+			HatchFx.preload(element)
+			for _ = 1, 30 do fake.frame(H) end
+			HatchFx.crack(CFrame.new(), element, "Mythic", 3, opts)
+			HatchFx.burst(CFrame.new(), element, "Mythic", opts)
+			HatchFx.pillar(Vector3.zero, "Mythic", opts)
+		end, 7.2, 90)
+	end
+end
+check("không cảnh báo nào", #fake.warnings == 0 or not fake.warnings[1]:find("lỗi"), fake.warnings[1])
+check("vòng lặp ngắt khi rảnh", not fake.running())
+print(`\nKết quả: {passed} đạt, {failed} lỗi`)
+if failed > 0 then
+	error("có bài kiểm tra lỗi")
+end

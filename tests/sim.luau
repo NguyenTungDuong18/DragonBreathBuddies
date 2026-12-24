@@ -1,0 +1,1664 @@
+-- Chạy thử toàn bộ server + client trong một "Roblox giả" (lune), không cần Roblox Studio.
+-- Chạy: tools/lune run tests/sim.luau          (thiếu mọi module: rồng tạm, hiệu ứng tạm)
+--       tools/lune run tests/sim.luau fakes    (module giả đúng giao diện CONTRACT)
+--       tools/lune run tests/sim.luau real     (DragonAnimator và YouthAnimator thật, mesh giả)
+--       tools/lune run tests/sim.luau soak     (thêm hiệu ứng thật, chơi lặp nhiều vòng để tìm rò rỉ)
+-- Chỉ kiểm tra luồng logic và tên thuộc tính; hình ảnh và vật lý vẫn phải xem trong Studio.
+local fs = require("@lune/fs")
+local luau = require("@lune/luau")
+local roblox = require("@lune/roblox")
+local KarstShape = require("../src/server/World/KarstShape")
+local Instance, Vector3, CFrame, Vector2 = roblox.Instance, roblox.Vector3, roblox.CFrame, roblox.Vector2
+
+local mode = require("@lune/process").args[1]
+local useFakes = mode == "fakes"
+local soak = mode == "soak" -- chơi dài, tìm thứ cứ tăng mãi (lag theo thời gian)
+local useReal = mode == "real" or soak -- animator thật, chỉ giả phần dựng mesh
+
+-- ===== Đồng hồ ảo =====
+local clock = 1000
+local queue = {}
+local errors, warnings = {}, {}
+local function resume(thread, ...)
+	local ok, err = coroutine.resume(thread, ...)
+	if not ok then
+		table.insert(errors, tostring(err) .. "\n" .. debug.traceback(thread))
+	end
+end
+local task = {}
+function task.spawn(f, ...)
+	local thread = if type(f) == "thread" then f else coroutine.create(f)
+	resume(thread, ...)
+	return thread
+end
+function task.delay(seconds, f, ...)
+	table.insert(queue, { at = clock + seconds, thread = coroutine.create(f), args = { ... } })
+end
+function task.defer(f, ...)
+	task.delay(0, f, ...)
+end
+function task.wait(seconds)
+	table.insert(queue, { at = clock + (seconds or 0), thread = coroutine.running(), args = {} })
+	coroutine.yield()
+	return seconds or 0
+end
+
+-- ===== Signal và kho dữ liệu phụ cho Instance =====
+local signals = {} -- mọi signal còn sống, để bài "soak" đếm kết nối
+local function newSignal(owner)
+	local listeners = {}
+	table.insert(signals, { owner = owner, listeners = listeners })
+	local signal = {}
+	function signal:Connect(f)
+		local item = { f = f }
+		table.insert(listeners, item)
+		return { Disconnect = function()
+			local i = table.find(listeners, item)
+			if i then
+				table.remove(listeners, i)
+			end
+		end }
+	end
+	function signal:Fire(...)
+		for _, item in table.clone(listeners) do
+			task.spawn(item.f, ...)
+		end
+	end
+	return signal
+end
+local nextId = 0
+local extra = {}
+local function dataOf(instance)
+	local id = instance:GetAttribute("__id")
+	if not id then
+		nextId += 1
+		id = nextId
+		instance:SetAttribute("__id", id)
+		extra[id] = {}
+	end
+	return extra[id]
+end
+local function signalProperty(class, name)
+	roblox.implementProperty(class, name, function(instance)
+		local data = dataOf(instance)
+		data[name] = data[name] or newSignal(instance)
+		return data[name]
+	end)
+end
+-- lune biết thuộc tính nhưng nhiều cái không có giá trị mặc định, nên phải tự gán khi tạo Instance
+local defaults = {}
+local parts = {}
+local function applyDefaults(instance)
+	for _, item in defaults do
+		if instance:IsA(item.class) then
+			pcall(function()
+				instance[item.name] = item.value
+			end)
+		end
+	end
+	if instance:IsA("BasePart") then
+		table.insert(parts, instance)
+	end
+	return instance
+end
+local function syncPositions()
+	for i = #parts, 1, -1 do
+		local ok = pcall(function()
+			parts[i].Position = parts[i].CFrame.Position
+		end)
+		if not ok then
+			table.remove(parts, i) -- đã bị Destroy
+		end
+	end
+end
+local function valueProperty(class, name, default)
+	if default ~= nil then
+		table.insert(defaults, { class = class, name = name, value = default })
+	end
+	roblox.implementProperty(class, name, function(instance)
+		local value = dataOf(instance)[name]
+		if value == nil then
+			return if type(default) == "function" then default(instance) else default
+		end
+		return value
+	end, function(instance, value)
+		dataOf(instance)[name] = value
+	end)
+end
+
+local game = Instance.new("DataModel")
+local Players = game:GetService("Players")
+local Workspace = game:GetService("Workspace")
+local UserInputService = game:GetService("UserInputService")
+local RunService = game:GetService("RunService")
+local localPlayer = nil
+local playerList = {}
+local isStudio = true
+local watchers = {}
+local effects = { breath = {}, tornado = {} }
+
+for class, names in {
+	RemoteEvent = { "OnServerEvent", "OnClientEvent" },
+	Players = { "PlayerAdded", "PlayerRemoving" },
+	RunService = { "Heartbeat", "RenderStepped" },
+	UserInputService = { "InputBegan", "InputEnded", "WindowFocusReleased", "JumpRequest" },
+	Player = { "CharacterAdded" },
+	GuiButton = { "Activated" },
+	GuiObject = { "InputBegan", "InputEnded" },
+	ValueBase = { "Changed" },
+	Instance = { "ChildAdded" },
+	ProximityPrompt = { "Triggered" },
+} do
+	for _, name in names do
+		signalProperty(class, name)
+	end
+end
+valueProperty("Player", "Character", nil)
+valueProperty("Player", "UserId", 0)
+valueProperty("Player", "DisplayName", "Bạn")
+valueProperty("Humanoid", "Health", 100)
+valueProperty("Humanoid", "MoveDirection", Vector3.zero)
+valueProperty("Humanoid", "Jump", false)
+valueProperty("Humanoid", "AutoRotate", true)
+valueProperty("Humanoid", "FloorMaterial", roblox.Enum.Material.Plastic)
+valueProperty("Player", "CameraMinZoomDistance", 0.5)
+valueProperty("Player", "CameraMaxZoomDistance", 128)
+valueProperty("Bone", "Transform", CFrame.new())
+valueProperty("Motor6D", "C0", CFrame.new())
+valueProperty("BasePart", "AssemblyLinearVelocity", Vector3.zero)
+valueProperty("BasePart", "AssemblyAngularVelocity", Vector3.zero)
+valueProperty("BasePart", "CFrame", CFrame.new())
+valueProperty("BasePart", "LocalTransparencyModifier", 0)
+valueProperty("Attachment", "WorldCFrame", CFrame.new())
+valueProperty("Attachment", "WorldPosition", Vector3.zero)
+valueProperty("GuiBase2d", "AbsoluteSize", Vector2.new(1280, 720))
+valueProperty("UserInputService", "PreferredInput", roblox.Enum.PreferredInput.KeyboardAndMouse)
+valueProperty("UserInputService", "TouchEnabled", false)
+valueProperty("UserInputService", "GamepadEnabled", false)
+valueProperty("GuiService", "ReducedMotionEnabled", false)
+valueProperty("GuiService", "SelectedObject", nil)
+valueProperty("LocalizationService", "RobloxLocaleId", "en-us")
+valueProperty("Players", "RespawnTime", 5)
+valueProperty("Workspace", "CurrentCamera", nil)
+roblox.implementProperty("Players", "LocalPlayer", function()
+	return localPlayer
+end)
+
+for _, name in { "Players", "Workspace", "UserInputService", "GuiService", "LocalizationService" } do
+	applyDefaults(game:GetService(name))
+end
+local rawInstance = Instance
+Instance = { new = function(class)
+	return applyDefaults(rawInstance.new(class))
+end }
+
+local method = roblox.implementMethod
+method("Players", "GetPlayers", function()
+	return table.clone(playerList)
+end)
+method("Players", "GetPlayerByUserId", function(_, userId)
+	for _, player in playerList do
+		if player.UserId == userId then
+			return player
+		end
+	end
+	return nil
+end)
+method("StarterGui", "SetCoreGuiEnabled", function() end)
+method("RunService", "IsStudio", function()
+	return isStudio
+end)
+local renderSteps: { [string]: (number) -> () } = {}
+local renderPriority = {}
+method("RunService", "BindToRenderStep", function(_, name, priority, fn)
+	renderSteps[name] = fn
+	renderPriority[name] = priority
+end)
+method("RunService", "UnbindFromRenderStep", function(_, name)
+	renderSteps[name] = nil
+end)
+method("RunService", "IsServer", function()
+	return true
+end)
+method("Workspace", "BulkMoveTo", function(_, list, frames)
+	for i, part in list do
+		part.CFrame = frames[i]
+	end
+end)
+method("Workspace", "GetServerTimeNow", function()
+	return clock
+end)
+-- Mặt đất giả: sân tròn cộng với đúng công thức đảo đá mà WorldBuilder ghi vào Terrain
+local terrainReady = false
+local function rockAt(x, y, z)
+	if not terrainReady then
+		return -100, nil
+	end
+	local best, found = -100, nil
+	for _, islet in KarstShape.ISLETS do
+		if math.abs(x - islet.x) < islet.reach and math.abs(z - islet.z) < islet.reach and y < islet.top then
+			local depth = KarstShape.depth(islet, x, y, z)
+			if depth > best then
+				best, found = depth, islet
+			end
+		end
+	end
+	return best, found
+end
+local function groundAt(x, y, z, depth)
+	local yard = if x * x + z * z < 3600 and y > 0.2 then 0.2 else -math.huge
+	local bottom = math.max(yard, y - depth)
+	local height = y
+	while height > math.max(bottom, -5) do
+		if rockAt(x, height, z) > 0 then
+			return height
+		end
+		height -= 1.5
+	end
+	return if yard >= y - depth then yard else nil
+end
+method("Workspace", "Raycast", function(_, origin, direction)
+	local y = groundAt(origin.X, origin.Y, origin.Z, -direction.Y)
+	return if y then { Position = Vector3.new(origin.X, y, origin.Z), Normal = Vector3.yAxis, Instance = Workspace.Terrain } else nil
+end)
+method("Workspace", "Spherecast", function(_, origin, radius, direction)
+	local length = direction.Magnitude
+	for d = 0, length, 1.5 do
+		local p = origin + direction.Unit * d
+		local depth, islet = rockAt(p.X, p.Y, p.Z)
+		if islet and depth > -radius then
+			if d == 0 then
+				return nil
+			end
+			local function at(dx, dy, dz)
+				return KarstShape.depth(islet, p.X + dx, p.Y + dy, p.Z + dz)
+			end
+			local g = Vector3.new(at(-1, 0, 0) - at(1, 0, 0), at(0, -1, 0) - at(0, 1, 0), at(0, 0, -1) - at(0, 0, 1))
+			return { Distance = d, Position = p, Normal = if g.Magnitude > 1e-4 then g.Unit else -direction.Unit }
+		end
+	end
+	return nil
+end)
+local keysDown = {}
+method("UserInputService", "IsKeyDown", function(_, code)
+	return keysDown[code.Name] == true
+end)
+method("UserInputService", "IsGamepadButtonDown", function()
+	return false
+end)
+method("UserInputService", "GetFocusedTextBox", function()
+	return nil
+end)
+method("Humanoid", "ChangeState", function(humanoid, state)
+	dataOf(humanoid).state = state
+end)
+method("Humanoid", "GetState", function(humanoid)
+	return dataOf(humanoid).state or roblox.Enum.HumanoidStateType.Running
+end)
+method("Terrain", "SetMaterialColor", function() end)
+local voxelsWritten = 0
+method("Terrain", "WriteVoxels", function(_, region, _resolution, materials, occupancy)
+	local size = region.Size
+	assert(size.X / 4 == #materials and size.Y / 4 == #materials[1] and size.Z / 4 == #occupancy[1][1], "vùng và dữ liệu lệch cỡ")
+	voxelsWritten += 1
+	terrainReady = voxelsWritten == #KarstShape.ISLETS
+end)
+method("Terrain", "FillBlock", function() end)
+method("Instance", "WaitForChild", function(instance, name, timeout)
+	local started = clock
+	while true do
+		local child = instance:FindFirstChild(name)
+		if child or (timeout and clock - started > timeout) then
+			return child
+		end
+		task.wait()
+	end
+end)
+local function watch(instance, read)
+	local signal = newSignal(instance)
+	table.insert(watchers, { instance = instance, read = read, last = read(), signal = signal })
+	return signal
+end
+method("Instance", "GetAttributeChangedSignal", function(instance, name)
+	return watch(instance, function()
+		return instance:GetAttribute(name)
+	end)
+end)
+method("Instance", "GetPropertyChangedSignal", function(instance)
+	return newSignal(instance)
+end)
+method("PVInstance", "GetPivot", function(model)
+	return model.HumanoidRootPart.CFrame
+end)
+local pivots = 0 -- số lần server dịch chuyển nhân vật
+method("PVInstance", "PivotTo", function(model, cf)
+	if model:IsA("BasePart") then
+		model.CFrame = cf
+		return
+	end
+	if not model:FindFirstChild("HumanoidRootPart") then
+		return -- trứng, đồ trang trí: không phải nhân vật
+	end
+	pivots += 1
+	model.HumanoidRootPart.CFrame = cf
+end)
+local tagged = {}
+-- Service này trùng tên hàm có sẵn của lune nên dùng bảng Lua thay thế
+local collectionService = {
+	AddTag = function(_, instance, tag)
+		table.insert(tagged, { instance = instance, tag = tag })
+	end,
+	GetTagged = function(_, tag)
+		local list = {}
+		for _, item in tagged do
+			if item.tag == tag then
+				table.insert(list, item.instance)
+			end
+		end
+		return list
+	end,
+	GetInstanceAddedSignal = newSignal,
+	GetInstanceRemovedSignal = newSignal,
+}
+method("ParticleEmitter", "Emit", function() end)
+for _, name in { "Play", "Stop", "Pause" } do method("Sound", name, function() end) end
+method("ParticleEmitter", "Clear", function() end)
+method("TweenService", "Create", function(_, instance, _info, goal)
+	for name in goal do
+		local _ = instance[name] -- báo lỗi nếu thuộc tính không tồn tại
+	end
+	return { Play = function() end }
+end)
+method("Debris", "AddItem", function(_, instance, seconds)
+	task.delay(seconds, function()
+		instance:Destroy()
+	end)
+end)
+method("RemoteEvent", "FireServer", function(remote, ...)
+	remote.OnServerEvent:Fire(localPlayer, ...)
+end)
+method("RemoteEvent", "FireAllClients", function(remote, ...)
+	remote.OnClientEvent:Fire(...)
+end)
+method("RemoteEvent", "FireClient", function(remote, player, ...)
+	if player.UserId == localPlayer.UserId then
+		remote.OnClientEvent:Fire(...)
+	end
+end)
+
+-- ===== Nạp mã nguồn thành cây ModuleScript =====
+local sources = {}
+local function mount(path, parent, name)
+	local folder = Instance.new("Folder")
+	folder.Name = name
+	for _, entry in fs.readDir(path) do
+		local full = path .. "/" .. entry
+		if fs.isDir(full) then
+			-- Module của đội khác: chỉ nạp ở chế độ real, còn lại thử cảnh vắng mặt
+			if (entry ~= "Vfx" or soak) and (useReal or path:find("server") or not table.find({ "Species", "Audio" }, entry)) then
+				mount(full, folder, entry)
+			end
+		elseif (soak or not entry:find("^Vfx")) and (useReal or not path:find("MeshData")) and (useReal or (entry ~= "DragonAnimator.luau" and entry ~= "YouthAnimator.luau" and entry ~= "AdultAnimator.luau")) then
+			local base, class = entry:gsub("%.luau$", ""), "ModuleScript"
+			if base:find("%.server$") or base:find("%.client$") then
+				base, class = base:gsub("%.%a+$", ""), if base:find("server") then "Script" else "LocalScript"
+			end
+			local item = Instance.new(class)
+			item.Name = base
+			item:SetAttribute("Path", full)
+			item.Parent = folder
+			sources[full] = fs.readFile(full)
+		end
+	end
+	folder.Parent = parent
+	return folder
+end
+local loaded = {}
+local env
+local meshLoader = { create = function(data)
+	local part = Instance.new("MeshPart")
+	local made = {}
+	for i, info in data.bones or {} do
+		local bone = Instance.new("Bone")
+		bone.Name = info.name
+		bone.Parent = if info.parent and info.parent > 0 then made[info.parent] else part
+		made[i] = bone
+	end
+	return part
+end }
+local function runScript(item)
+	local path = item:GetAttribute("Path")
+	local scriptEnv = table.clone(env)
+	scriptEnv.script = item
+	local chunk = luau.load(sources[path], { debugName = path, environment = scriptEnv })
+	return chunk()
+end
+-- Kho DataStore giả, mỗi lần gọi mất 0.2 giây
+local stored = {}
+local closeServer = nil
+local dataStoreService = { GetDataStore = function()
+	return { UpdateAsync = function(_, storeKey, transform)
+		task.wait(0.2)
+		local result = transform(stored[storeKey])
+		if result ~= nil then
+			stored[storeKey] = result
+		end
+	end }
+end }
+local worldReady = false
+local eggRoll = 0 -- 0 = Thường; đặt số khác để ép độ hiếm
+env = {
+	game = {
+		GameId = 1, -- "đã đăng" để DataStoreBackend chạy với kho giả bên dưới
+		PlaceId = 1,
+		JobId = "job1",
+		GetService = function(_, name)
+			return if name == "CollectionService" then collectionService elseif name == "DataStoreService" then dataStoreService else game:GetService(name)
+		end,
+		BindToClose = function(_, f)
+			closeServer = f
+		end,
+	},
+	workspace = Workspace,
+	Instance = Instance,
+	task = task,
+	os = { time = function()
+		return math.floor(clock)
+	end, clock = function()
+		return clock
+	end },
+	warn = function(...)
+		table.insert(warnings, table.concat({ ... }, " "))
+	end,
+	RaycastParams = { new = function()
+		return {}
+	end },
+	TweenInfo = { new = function()
+		return {}
+	end },
+	Random = { new = function()
+		return {
+			NextNumber = function(_, a, b)
+				if not a and worldReady then
+					return eggRoll
+				end
+				return (a or 0) + math.random() * ((b or 1) - (a or 0))
+			end,
+			NextInteger = function(_, a, b)
+				return math.random(a, b)
+			end,
+		}
+	end },
+	require = function(item)
+		if useReal and item.Name == "MeshLoader" then
+			return meshLoader
+		end
+		if item:GetAttribute("Fake") then
+			return effects.modules[item.Name]
+		end
+		local path = item:GetAttribute("Path")
+		if not loaded[path] then
+			loaded[path] = { runScript(item) }
+		end
+		return loaded[path][1]
+	end,
+}
+for name, value in roblox do
+	env[name] = env[name] or value
+end
+
+local function frame(dt)
+	clock += dt
+	syncPositions()
+	local due = {}
+	for i = #queue, 1, -1 do
+		if queue[i].at <= clock then
+			table.insert(due, table.remove(queue, i))
+		end
+	end
+	table.sort(due, function(a, b)
+		return a.at < b.at
+	end)
+	for _, item in due do
+		if coroutine.status(item.thread) == "suspended" then
+			resume(item.thread, table.unpack(item.args))
+		end
+	end
+	RunService.Heartbeat:Fire(dt)
+	for _, watcher in watchers do
+		local value = watcher.read()
+		if value ~= watcher.last then
+			watcher.last = value
+			watcher.signal:Fire()
+		end
+	end
+	RunService.RenderStepped:Fire(dt)
+	local names = {}
+	for name in renderSteps do
+		table.insert(names, name)
+	end
+	table.sort(names, function(a, b)
+		return renderPriority[a] < renderPriority[b]
+	end)
+	for _, name in names do
+		local fn = renderSteps[name]
+		if fn then
+			local ok, err = pcall(fn, dt)
+			if not ok then
+				table.insert(errors, name .. ": " .. tostring(err))
+			end
+		end
+	end
+	-- Vật lý tối giản: LinearVelocity đẩy nhân vật, đá chặn lại; rời rồng giữa trời thì rơi
+	for _, player in playerList do
+		local character = player.Character
+		local root = character and character:FindFirstChild("HumanoidRootPart")
+		if root then
+			local mover = root:FindFirstChildOfClass("LinearVelocity")
+			local turner = root:FindFirstChildOfClass("AlignOrientation")
+			local position = root.CFrame.Position
+			if mover then
+				local velocity = mover.VectorVelocity
+				local goal = position + velocity * dt
+				if rockAt(goal.X, goal.Y, goal.Z) > -1 then
+					goal, velocity = position, Vector3.zero
+				end
+				root.CFrame = CFrame.new(goal) * turner.CFrame.Rotation
+				root.AssemblyLinearVelocity = velocity
+			elseif dataOf(root).falls then
+				local velocity = root.AssemblyLinearVelocity - Vector3.new(0, 196 * dt, 0)
+				local ground = groundAt(position.X, position.Y, position.Z, 4)
+				local humanoid = character:FindFirstChildOfClass("Humanoid")
+				if ground then
+					velocity = Vector3.zero
+					position = Vector3.new(position.X, ground + 3, position.Z)
+					humanoid.FloorMaterial = roblox.Enum.Material.Plastic
+				else
+					if position.Y < -4 then
+						velocity = Vector3.zero -- nổi trên mặt nước
+					end
+					humanoid.FloorMaterial = roblox.Enum.Material.Air
+				end
+				root.AssemblyLinearVelocity = velocity
+				root.CFrame = root.CFrame.Rotation + (position + velocity * dt)
+			end
+		end
+	end
+end
+local function advance(seconds, eachFrame, rate)
+	rate = rate or 30
+	for _ = 1, math.ceil(seconds * rate) do
+		frame(1 / rate)
+		if eachFrame then
+			eachFrame()
+		end
+	end
+end
+
+local function addPlayer(userId, name, at)
+	local player = Instance.new("Player")
+	player.Name = name
+	player.UserId = userId
+	player.DisplayName = name
+	local gui = Instance.new("Folder")
+	gui.Name = "PlayerGui"
+	gui.Parent = player
+	local character = Instance.new("Model")
+	character.Name = name
+	local root = Instance.new("Part")
+	root.Name = "HumanoidRootPart"
+	root.CFrame = CFrame.new(at)
+	root.Position = at
+	root.Parent = character
+	local torso = Instance.new("Part")
+	torso.Name = "LowerTorso"
+	torso.Parent = character
+	local joint = Instance.new("Motor6D")
+	joint.Name = "Root"
+	joint.Parent = torso
+	Instance.new("Humanoid").Parent = character
+	character.Parent = Workspace
+	player.Character = character
+	player.Parent = Players
+	table.insert(playerList, player)
+	return player, root
+end
+local function key(code, begin)
+	keysDown[code] = begin
+	local input = { KeyCode = roblox.Enum.KeyCode[code], UserInputType = roblox.Enum.UserInputType.Keyboard }
+	local signal = if begin then UserInputService.InputBegan else UserInputService.InputEnded
+	signal:Fire(input, false)
+end
+local function remote(name)
+	return game:GetService("ReplicatedStorage").DBBRemotes[name]
+end
+local passed, failed = 0, 0
+local function check(name, condition, detail)
+	if condition then
+		passed += 1
+		print("  OK   " .. name)
+	else
+		failed += 1
+		print("  LỖI  " .. name .. " -> " .. tostring(detail))
+	end
+end
+
+-- ===== Kịch bản =====
+mount("src/shared", game:GetService("ReplicatedStorage"), "DBB")
+local server = mount("src/server", game:GetService("ServerScriptService"), "DBB")
+local client = Instance.new("Folder")
+client.Parent = game:GetService("StarterPlayer")
+client = mount("src/client", client, "DBB")
+if not useReal then
+	for _, look in { "Baby", "Youth" } do
+		for _, element in { "Fire", "Ice", "Storm", "Wind" } do
+			local item = Instance.new("ModuleScript")
+			item.Name = "Dragon" .. look .. element
+			item.Parent = game:GetService("ReplicatedStorage").DBB.MeshData
+		end
+	end
+end
+local camera = Instance.new("Camera")
+camera.CFrame = CFrame.new(0, 10, 40)
+Workspace.CurrentCamera = camera
+
+-- Module giả đúng giao diện trong CONTRACT để kiểm tra cách gọi; phần đầu kịch bản dùng bản tạm
+if useFakes then
+	local calls = effects
+	calls.egg = {}
+	calls.modules = {
+		DragonAnimator = { new = function(element, _parent, quality)
+			assert(element and quality)
+			task.wait(2) -- dựng chậm: rồng tạm phải hiện trước
+			local dragon = { cf = CFrame.new() }
+			function dragon:SetTarget(cf)
+				self.cf = cf
+			end
+			function dragon:SetState(state)
+				assert(table.find({ "Idle", "Run", "Breath", "Happy", "Sleep" }, state))
+				calls.state = state
+			end
+			function dragon:GetMouth()
+				return self.cf * CFrame.new(0, 3, -2)
+			end
+			function dragon:Update(dt)
+				if calls.breakDragon then
+					calls.breakDragon = false
+					error("thử lỗi rồng")
+				end
+				assert(dt > 0)
+			end
+			function dragon:Destroy()
+				calls.destroyed = (calls.destroyed or 0) + 1
+			end
+			calls.dragons = (calls.dragons or 0) + 1
+			return dragon
+		end },
+		YouthAnimator = { new = function(element, _parent, quality)
+			assert(element and quality)
+			task.wait(0.5)
+			local dragon = { cf = CFrame.new(), lean = 0, state = "Idle", rootRest = Vector3.new(0, 2.3, 0) }
+			function dragon:SetTarget(cf)
+				-- giống bản thật: khi bay thì đích là tâm thân
+				local air = self.state == "Fly" or self.state == "FlyFast" or self.state == "Hover"
+				self.cf = if air then cf * CFrame.new(-self.rootRest) else cf
+			end
+			function dragon:SetState(state)
+				assert(table.find({ "Idle", "Run", "Breath", "Happy", "Sleep", "Fly", "FlyFast", "Hover" }, state), state)
+				self.state = state
+				calls.youthState = state
+				calls.youthStates = calls.youthStates or {}
+				calls.youthStates[state] = true
+			end
+			function dragon:SetFlight(velocity, turn)
+				assert(math.abs(turn) <= 1 and velocity.Magnitude < 90)
+				self.lean = turn
+				calls.maxTurn = math.max(calls.maxTurn or 0, math.abs(turn))
+			end
+			function dragon:SetBreathing(on)
+				calls.youthBreathed = calls.youthBreathed or on
+			end
+			function dragon:SetRidden(on)
+				self.ridden = on
+				calls.ridden = on
+			end
+			function dragon:GetSeat()
+				return self.cf * CFrame.Angles(0, 0, -self.lean * 0.3) * CFrame.new(0, 4.2, -1)
+			end
+			function dragon:GetMouth()
+				return self.cf * CFrame.new(0, 4, -6)
+			end
+			function dragon:Update(dt)
+				if calls.breakDragon then
+					calls.breakDragon = false
+					error("thử lỗi rồng")
+				end
+				assert(dt > 0)
+			end
+			function dragon:Destroy()
+				calls.youthDestroyed = (calls.youthDestroyed or 0) + 1
+			end
+			calls.youths = (calls.youths or 0) + 1
+			calls.lastYouth = dragon
+			return dragon
+		end },
+		Breath = { start = function(element, getMouth, getTarget, quality, reduced)
+			local entry = { element = element, on = true, mouth = getMouth(), target = getTarget() }
+			assert(quality and reduced ~= nil)
+			table.insert(calls.breath, entry)
+			return { Stop = function()
+				entry.on = false
+			end }
+		end },
+		EggView = { new = function(element, rarity, parent, quality)
+			assert(element and parent and quality and rarity == nil, "không được lộ độ hiếm")
+			local egg = {}
+			for _, name in { "SetPose", "SetCrack", "Wobble", "Glow", "Open", "Update", "Destroy" } do
+				egg[name] = function()
+					calls.egg[name] = (calls.egg[name] or 0) + 1
+				end
+			end
+			return egg
+		end },
+		HatchFx = {
+			crack = function(cf, element, rarity, step, opts)
+				assert(cf and element and rarity and opts.quality and step >= 1 and step <= 3)
+				calls.cracks = (calls.cracks or 0) + 1
+			end,
+			burst = function(cf, element, rarity, opts)
+				assert(cf and element and rarity and opts.quality)
+				calls.bursts = (calls.bursts or 0) + 1
+			end,
+			pillar = function(position, rarity, opts)
+				assert(position and opts and (rarity == "Legendary" or rarity == "Mythic"))
+				calls.pillars = (calls.pillars or 0) + 1
+			end,
+		},
+		AudioController = {
+			init = function() end,
+			step = function(dt)
+				assert(dt > 0)
+			end,
+			ui = function(name)
+				assert(table.find({ "Click", "Open", "Close", "Error", "Buy" }, name))
+			end,
+			setMusic = function(on)
+				calls.music = on
+			end,
+			setSound = function() end,
+		},
+		FireTornado = { play = function(position, opts)
+			assert(#opts.from == 2)
+			table.insert(calls.tornado, { position = position, opts = opts })
+		end },
+	}
+	local homes = {}
+	for _, name in { "Vfx", "Species", "Audio" } do
+		homes[name] = Instance.new("Folder")
+		homes[name].Name = name
+		homes[name].Parent = client
+	end
+	local place = { DragonAnimator = client, YouthAnimator = client, EggView = homes.Species, AudioController = homes.Audio }
+	for name in calls.modules do
+		local fake = Instance.new("ModuleScript")
+		fake.Name = name
+		fake:SetAttribute("Fake", true)
+		fake.Parent = place[name] or homes.Vfx
+	end
+end
+
+local me, myRoot = addPlayer(-1, "Player1", Vector3.new(-21, 3, 10)) -- id âm như khi thử nhiều người trong Studio
+localPlayer = me
+Players.LocalPlayer = me
+task.spawn(runScript, server.Main)
+assert(#errors == 0, errors[1])
+syncPositions()
+local fusions, ended = {}, 0
+remote("FusionFired").OnClientEvent:Connect(function(p)
+	table.insert(fusions, p)
+end)
+remote("BreathEnded").OnClientEvent:Connect(function()
+	ended += 1
+end)
+task.spawn(runScript, client.Main)
+assert(#errors == 0, errors[1])
+advance(0.5)
+local gui = me.PlayerGui:FindFirstChild("DBBGui")
+check("giao diện hiện và bảng chọn rồng mở", gui and gui.ChonRong.Visible, "không có gui")
+check("nhân vật có sẵn được đưa về chỗ xuất phát", (myRoot.Position - Vector3.new(0, 4, 20)).Magnitude < 1, myRoot.Position)
+key("E", true)
+advance(1)
+check("chưa chọn rồng thì không thổi được", #effects.breath == 0 and ended == 0, "đã thổi")
+key("E", false)
+
+local hatched = {}
+remote("Hatched").OnClientEvent:Connect(function(p)
+	table.insert(hatched, p)
+end)
+worldReady = true
+local function tap(button)
+	button.Activated:Fire()
+end
+
+if soak then
+	-- Chơi lặp cùng một chuỗi việc. Sau vài vòng làm nóng, mọi con số phải đứng yên: cái gì tăng đều là rò rỉ.
+	local function census()
+		local count = { ["việc hẹn giờ"] = #queue }
+		-- Destroy trong Roblox tự ngắt kết nối, nên chỉ đếm signal của Instance còn nằm trong game
+		for _, signal in signals do
+			local ok, live = pcall(function()
+				return signal.owner and signal.owner:IsDescendantOf(game)
+			end)
+			if ok and live then
+				local name = "kết nối của " .. signal.owner.ClassName .. ":" .. signal.owner.Name
+				count[name] = (count[name] or 0) + #signal.listeners
+			end
+		end
+		for _, root in { Workspace, me, game:GetService("SoundService"), game:GetService("Lighting") } do
+			for _, item in root:GetDescendants() do
+				local name = item.ClassName .. ":" .. item.Name
+				count[name] = (count[name] or 0) + 1
+			end
+		end
+		return count
+	end
+	local function press(name, seconds)
+		key(name, true)
+		advance(seconds or 0.1)
+		key(name, false)
+		advance(0.2)
+	end
+	local character = me.Character
+	local humanoid = character:FindFirstChildOfClass("Humanoid")
+	tap(gui.ChonRong:FindFirstChild("The_Fire", true) or gui.ChonRong:FindFirstChildWhichIsA("TextButton", true))
+	advance(12)
+	local go = gui:FindFirstChild("DiThoi", true)
+	if go then
+		tap(go)
+	end
+	advance(2)
+	check("bắt đầu chơi được", me:GetAttribute("Element") ~= nil, "chưa có rồng")
+	press("G")
+	advance(8)
+	press("G")
+	advance(10)
+	check("đã lên Trưởng thành", me:GetAttribute("Stage") == "Adult", me:GetAttribute("Stage"))
+	-- Lỗi 24/12: màn leo lên bị các thanh gợi ý che và rồng nằm sát mép dưới màn hình
+	press("F")
+	advance(0.9)
+	do
+		local cf, root = camera.CFrame, character:FindFirstChild("HumanoidRootPart").CFrame.Position
+		local angle = math.deg(math.acos(math.clamp(cf.LookVector:Dot((root - cf.Position).Unit), -1, 1)))
+		check("màn leo lên: người ở gần giữa khung hình", angle < 22, `lệch {angle} độ`)
+		local shown = {}
+		for _, item in gui:GetDescendants() do
+			if item:IsA("TextLabel") and item.Text:find("Space: bay") and item.Parent.Visible then
+				table.insert(shown, item.Text)
+			end
+		end
+		check("màn leo lên: ẩn thanh nhắc phím", me:GetAttribute("Mounted") == true and #shown == 0, shown[1] or "chưa cưỡi")
+	end
+	advance(4)
+	press("F")
+	advance(3)
+	local function round(i)
+		press("F")
+		advance(4)
+		press("Space", 1.5)
+		humanoid.MoveDirection = Vector3.new(0, 0, -1)
+		advance(2)
+		humanoid.MoveDirection = Vector3.zero
+		press("E", 1.5)
+		press("C", 2.5)
+		press("F")
+		advance(3)
+		humanoid.MoveDirection = Vector3.new(1, 0, 0)
+		advance(1)
+		humanoid.MoveDirection = Vector3.zero
+		press("T")
+		advance(6)
+		press("E", 2)
+		press(if i % 2 == 0 then "J" else "K")
+		advance(9)
+		local later = gui:FindFirstChild("DeSau", true)
+		if later then
+			tap(later)
+		end
+		tap(gui.ThanhMenu.NutSoTay)
+		advance(1.5)
+		tap(gui.ThanhMenu.NutSoTay)
+		tap(gui.ThanhMenu.NutRong)
+		advance(1.5)
+		tap(gui.ThanhMenu.NutRong)
+		press("C")
+		advance(3)
+	end
+	local function timed()
+		local from = os.clock()
+		advance(5)
+		return (os.clock() - from) / 150 * 1000
+	end
+	for i = 1, 4 do
+		round(i)
+	end
+	collectgarbage("count")
+	local before, cost0, memory0 = census(), timed(), collectgarbage("count")
+	for i = 5, 10 do
+		round(i)
+	end
+	local after, cost1, memory1 = census(), timed(), collectgarbage("count")
+	local leaks = {}
+	for name, n in after do
+		local grown = n - (before[name] or 0)
+		if grown >= 5 then -- 6 vòng mà tăng từ 5 trở lên thì coi như mỗi vòng để sót một cái
+			table.insert(leaks, string.format("%s %d -> %d", name, before[name] or 0, n))
+		end
+	end
+	table.sort(leaks)
+	for _, line in leaks do
+		print("       tăng mãi: " .. line)
+	end
+	print(string.format("       mỗi khung %.2f -> %.2f ms (lune), bộ nhớ %.0f -> %.0f KB", cost0, cost1, memory0, memory1))
+	check("chơi lâu không có Instance, kết nối hay hẹn giờ nào cứ tăng mãi", #leaks == 0, table.concat(leaks, "; "))
+	-- Lỗi 24/12: ngọn lửa và hào quang đổi Size mỗi khung hình, mỗi cỡ là một bản mesh mới nên game lag dần.
+	-- Đứng yên cạnh rồng 6 giây và nhìn cỡ của mọi mesh trong từng khung hình.
+	local meshes = {}
+	for _, item in Workspace:GetDescendants() do
+		if item.ClassName == "MeshPart" then
+			table.insert(meshes, { part = item, last = item.Size, kinds = {}, count = 0 })
+		end
+	end
+	local changes, worst, worstName = 0, 0, ""
+	advance(6, function()
+		for _, mesh in meshes do
+			local size = mesh.part.Size
+			if size ~= mesh.last then
+				mesh.last = size
+				changes += 1
+				if not mesh.kinds[tostring(size)] then
+					mesh.kinds[tostring(size)] = true
+					mesh.count += 1
+					if mesh.count > worst then
+						worst, worstName = mesh.count, mesh.part.Name
+					end
+				end
+			end
+		end
+	end)
+	print(string.format("       đứng yên 6 giây, %d mesh: %d lần đổi cỡ, nhiều nhất %d cỡ (%s)", #meshes, changes, worst, worstName))
+	check("mỗi mesh chỉ dùng vài cỡ cố định", #meshes > 50 and worst <= 20, `{#meshes} mesh, {worst} cỡ ở {worstName}`)
+	check("chơi lâu script mỗi khung không chậm dần", cost1 < cost0 * 1.35, cost1 / cost0)
+	check("không có lỗi chạy nào", #errors == 0, errors[1])
+	local seen = {}
+	for _, text in warnings do
+		text = text:split("\n")[1]
+		if not seen[text] then
+			seen[text] = true
+			print("  warn: " .. text)
+		end
+	end
+	print(string.format("Kết quả chơi dài: %d đạt, %d lỗi", passed, failed))
+	if failed > 0 then
+		error("Có test lỗi", 0)
+	end
+	return
+end
+-- Ấp một quả hệ này rồi chọn làm rồng chính (thay cho việc đổi hệ ở mốc 2)
+local function take(player, element)
+	advance(1.6)
+	player.leaderstats["Vảy Vàng"].Value += 60
+	local count = #hatched
+	remote("HatchEgg").OnServerEvent:Fire(player, element)
+	advance(0.1)
+	local new = hatched[count + 1]
+	assert(new and new.element == element, "không ấp được trứng " .. element)
+	remote("SelectDragon").OnServerEvent:Fire(player, new.dragonId)
+	return new
+end
+remote("HatchEgg"):FireServer("Earth")
+advance(0.1)
+check("server từ chối nguyên tố chưa mở", #hatched == 0, "nhận Earth")
+tap(gui.ChonRong:FindFirstChild("Fire", true))
+advance(1)
+check("chạm trứng Lửa: miễn phí, màn chọn đóng, trứng đang rung", #hatched == 1 and hatched[1].isFirst and hatched[1].isNew and not gui.ChonRong.Visible, #hatched)
+check("rồng chưa đi theo trước khi trứng nở xong", me:GetAttribute("Element") == nil, "lộ sớm")
+check("lần đầu không có nút bỏ qua", not gui.NutBoQua.Visible, "có nút")
+-- Lỗi 24/12: cảnh nở quay từ sau lưng nên nhân vật che mất quả trứng
+advance(1)
+do
+	local egg, eye, man = hatched[1].position, camera.CFrame.Position, myRoot.CFrame.Position
+	local toEye, toMan = eye - egg, man - egg
+	toEye, toMan = Vector3.new(toEye.X, 0, toEye.Z), Vector3.new(toMan.X, 0, toMan.Z)
+	local angle = math.deg(math.acos(math.clamp(toEye.Unit:Dot(toMan.Unit), -1, 1)))
+	check("cảnh nở: camera đứng khác phía với nhân vật, không bị che", angle > 60 and toEye.Magnitude < 20, `{angle} độ, cách {toEye.Magnitude}`)
+end
+advance(5)
+check("hiện thẻ tên rồng mới", gui:FindFirstChild("TheNoTrung") ~= nil, "không có thẻ")
+check("rồng con của cảnh nở có mặt", #Workspace.DBBHatch:GetChildren() >= 1 or useFakes or useReal, "không thấy")
+tap(gui.TheNoTrung.DiThoi)
+advance(2.5)
+check("xong cảnh thì dọn sạch", gui:FindFirstChild("TheNoTrung") == nil and #Workspace.DBBHatch:GetChildren() == 0, #Workspace.DBBHatch:GetChildren())
+check("chọn Lửa, bảng chọn đóng", me:GetAttribute("Element") == "Fire" and not gui.ChonRong.Visible, "chưa đóng")
+myRoot.CFrame = CFrame.new(-21, 3, 10)
+local stats = me.leaderstats
+local function crystal(i)
+	return Workspace.DBBYard["crystal" .. i]
+end
+advance(1.5)
+check("Bé Khói hệ Gió tới giúp (Studio: 3 giây)", me:GetAttribute("HelperElement") == "Wind", me:GetAttribute("HelperElement"))
+check("có hai con rồng trong cảnh", mode or #Workspace.DBBDragons:GetChildren() == 2, #Workspace.DBBDragons:GetChildren())
+
+key("E", true)
+advance(0.6)
+check("thổi cùng Bé Khói ra Lốc Lửa cỡ 60%", #fusions == 1 and fusions[1].recipe == "FireTornado" and fusions[1].scale == 0.6, #fusions)
+check("khóa rồng: lửa trước, gió sau", fusions[1] and fusions[1].keys[1] == "p-1" and fusions[1].keys[2] == "k-1", "sai khóa")
+check("nhận 1 Tim Rồng", stats["Tim Rồng"].Value == 1, stats["Tim Rồng"].Value)
+check("chân lốc nằm trên mặt đất", fusions[1] and math.abs(fusions[1].position.Y) < 1, "lơ lửng")
+advance(2.5)
+check("viên ngọc trúng đòn đã vỡ, được 5 Vảy Vàng", stats["Vảy Vàng"].Value == 5, stats["Vảy Vàng"].Value)
+local broken = 0
+for i = 1, 6 do
+	if not crystal(i):GetAttribute("Alive") then
+		broken += 1
+	end
+end
+check("đúng một viên vỡ, viên bên cạnh chỉ nứt", broken == 1, broken)
+key("E", false)
+advance(2)
+check("Bé Khói bay đi sau khi giúp", me:GetAttribute("HelperElement") == nil, "còn ở lại")
+advance(4)
+check("ngọc mọc lại", crystal(1):GetAttribute("Alive") and crystal(2):GetAttribute("Alive") and crystal(3):GetAttribute("Alive"), "chưa mọc")
+
+-- Bạn thật tới, hợp hơi đủ sức
+local friend, friendRoot = addPlayer(-2, "Player2", Vector3.new(-12, 3, 8))
+Players.PlayerAdded:Fire(friend)
+advance(0.5)
+remote("ChooseElement").OnServerEvent:Fire(friend, "Wind")
+advance(0.2)
+remote("SelectDragon").OnServerEvent:Fire(friend, "d1")
+advance(8)
+check("có bạn thật thì Bé Khói không tới", me:GetAttribute("HelperElement") == nil and friend:GetAttribute("HelperElement") == nil, "vẫn tới")
+check("người thứ hai cũng có rồng", mode or #Workspace.DBBDragons:GetChildren() == 2, #Workspace.DBBDragons:GetChildren())
+local goldBefore = stats["Vảy Vàng"].Value
+key("E", true)
+advance(0.2)
+key("E", false) -- chạm nhanh rồi thả, hơi thở vẫn còn hiệu lực trong 1 giây
+remote("BreathStart").OnServerEvent:Fire(friend, "crystal1")
+advance(3.5)
+check("hai bạn thật hợp hơi: cỡ đầy đủ", #fusions == 2 and fusions[2].scale == 1, #fusions)
+check("cả hai đều nhận đủ: 3 viên x 5 vàng", stats["Vảy Vàng"].Value - goldBefore == 15 and friend.leaderstats["Vảy Vàng"].Value == 15, `{stats["Vảy Vàng"].Value - goldBefore} / {friend.leaderstats["Vảy Vàng"].Value}`)
+
+-- Phá hoại: dữ liệu rác và gửi dồn dập
+local before = #errors
+for _, junk in { 5, {}, "không có", string.rep("x", 1000), true } do
+	remote("BreathStart").OnServerEvent:Fire(me, junk)
+	remote("ChooseElement").OnServerEvent:Fire(me, junk)
+	remote("DebugAction").OnServerEvent:Fire(me, junk)
+end
+remote("BreathStart").OnServerEvent:Fire(me)
+advance(4)
+check("dữ liệu rác không gây lỗi", #errors == before, errors[#errors])
+friendRoot.CFrame = CFrame.new(0, 3, 35)
+advance(0.1)
+local hp = crystal(4):GetAttribute("Health")
+remote("BreathStart").OnServerEvent:Fire(friend, "crystal4")
+advance(2.5)
+check("thổi từ quá xa không gây sát thương", crystal(4):GetAttribute("Health") == hp, crystal(4):GetAttribute("Health"))
+
+-- Rời server và mất nhân vật giữa lúc thổi
+friendRoot.CFrame = CFrame.new(21, 3, 10)
+advance(1)
+remote("BreathStart").OnServerEvent:Fire(friend, "crystal4")
+advance(0.3)
+Players.PlayerRemoving:Fire(friend)
+table.remove(playerList, 2)
+friend.Parent = nil
+advance(1)
+check("người chơi rời giữa lúc thổi không gây lỗi", #errors == before, errors[#errors])
+key("E", true)
+advance(0.3)
+me.Character = nil
+advance(1)
+check("mất nhân vật giữa lúc thổi không gây lỗi", #errors == before, errors[#errors])
+key("E", false)
+local character = myRoot.Parent
+me.Character = character
+advance(1)
+
+-- Phím thử T và Y
+local count = #fusions
+key("T", true)
+advance(0.2)
+check("phím T gọi Lốc Lửa", #fusions == count + 1, #fusions - count)
+key("Y", true)
+advance(0.2)
+check("phím Y gọi Bé Khói", me:GetAttribute("HelperElement") == "Wind", "không tới")
+key("E", true)
+advance(0.3)
+check("nhấn E trong 1 giây sau phím Y thì hợp hơi", #fusions == count + 2, #fusions - count)
+key("E", false)
+
+-- Đứng yên 60 giây thì ngừng thưởng, đi lại thì thưởng tiếp
+key("E", true)
+advance(75)
+check("giữ nút đứng yên 60 giây thì rồng ngủ", me:GetAttribute("Idle") == true, "chưa ngủ")
+local gold, hearts = stats["Vảy Vàng"].Value, stats["Tim Rồng"].Value
+advance(15)
+check("đang ngủ thì không có thưởng", stats["Vảy Vàng"].Value == gold and stats["Tim Rồng"].Value == hearts, "vẫn thưởng")
+myRoot.CFrame = CFrame.new(-21, 3, 14)
+advance(8)
+check("đi lại thì có thưởng tiếp", stats["Vảy Vàng"].Value > gold and me:GetAttribute("Idle") == false, "không thưởng")
+key("E", false)
+advance(1)
+
+-- Đổi chất lượng, giảm hiệu ứng, đổi rồng
+me:SetAttribute("VfxQuality", "Light")
+me:SetAttribute("ReducedEffects", true)
+take(me, "Wind")
+advance(11)
+check("đổi sang Gió, Bé Khói thành Lửa", me:GetAttribute("Element") == "Wind" and me:GetAttribute("HelperElement") == "Fire", me:GetAttribute("HelperElement"))
+
+-- ===== Mốc 2: lớn lên, cưỡi và bay =====
+local humanoid = character:FindFirstChildOfClass("Humanoid")
+local function ride(want)
+	if (me:GetAttribute("Mounted") == true) ~= want then
+		advance(0.4)
+		key("F", true)
+		key("F", false)
+		advance(0.1)
+	end
+end
+local function flat(v)
+	return Vector3.new(v.X, 0, v.Z)
+end
+-- Bay về hướng này: camera nhìn theo hướng đó, giữ W
+local function steer(direction)
+	camera.CFrame = CFrame.lookAt(myRoot.CFrame.Position - direction.Unit * 15, myRoot.CFrame.Position)
+	humanoid.MoveDirection = if flat(direction).Magnitude > 0.01 then flat(direction).Unit else Vector3.zero
+end
+local function hands()
+	humanoid.MoveDirection = Vector3.zero
+end
+me:SetAttribute("VfxQuality", "High")
+me:SetAttribute("ReducedEffects", false)
+check("Terrain đảo đá đã ghi xong", terrainReady, voxelsWritten)
+local partCount = 0
+for _, name in { "DBBYard", "DBBWorld" } do
+	for _, item in Workspace[name]:GetDescendants() do
+		if item:IsA("BasePart") then
+			partCount += 1
+		end
+	end
+end
+check("cả thế giới dưới 2.500 khối", partCount < 2500, partCount)
+print("       số khối: " .. partCount)
+check("XP và cấp đã tăng nhờ phá ngọc", me:GetAttribute("Level") > 1 and me:GetAttribute("Level") < 10, me:GetAttribute("Level"))
+ride(true)
+check("rồng bé thì chưa cưỡi được", me:GetAttribute("Mounted") ~= true, "đã cưỡi")
+take(me, "Fire") -- hệ đã có model thiếu niên thật
+advance(4)
+key("G", true)
+advance(1.5)
+if not useFakes then
+	check("cảnh tiến hóa: rồng bé đang phát sáng", Workspace.DBBDragons:FindFirstChild("TienHoa", true) ~= nil, "không thấy")
+end
+advance(4.5)
+check("tiến hóa xong thì hết phát sáng", Workspace.DBBDragons:FindFirstChild("TienHoa", true) == nil, "còn sáng")
+check("phím G: cấp 10, rồng thiếu niên", me:GetAttribute("Level") == 10 and me:GetAttribute("Stage") == "Youth", me:GetAttribute("Stage"))
+
+if useReal then
+	check("đang dùng model thiếu niên thật", Workspace.DBBDragons:FindFirstChild("DragonYouthFire") ~= nil, "là rồng tạm")
+end
+ride(true)
+advance(2, nil, 60)
+check("lên rồng: server ghi nhận, ngồi đúng độ cao", me:GetAttribute("Mounted") and math.abs(myRoot.CFrame.Y - 4.5) < 0.7, myRoot.CFrame.Y)
+steer(Vector3.new(1, 0, 0))
+advance(1.2, nil, 60)
+local speed = flat(myRoot.AssemblyLinearVelocity).Magnitude
+check("chạy trên sân gần 28 stud/giây", speed > 25 and speed < 30, speed)
+hands()
+advance(1)
+key("Space", true)
+advance(0.6, nil, 60)
+key("Space", false)
+check("nhấn nhảy là cất cánh", myRoot.CFrame.Y > 9, myRoot.CFrame.Y)
+local pivotsBefore = pivots
+local joint = character.LowerTorso.Root
+check("cất cánh êm: người không bị hất khỏi yên", joint.C0.Position.Magnitude < 1.5, joint.C0.Position)
+
+-- Độ mượt: bay một vòng cua gắt, đo thay đổi vận tốc và khoảng cách người với yên
+local lastOffset, jitter = nil, 0
+local lastVelocity, worst, worstSeat, topSpeed = nil, 0, 0, 0
+local turnAngle = 0
+advance(6, function()
+	turnAngle += 0.02
+	steer(Vector3.new(math.cos(turnAngle), 0.25, math.sin(turnAngle)))
+	local velocity = myRoot.AssemblyLinearVelocity
+	if lastVelocity then
+		worst = math.max(worst, (velocity - lastVelocity).Magnitude)
+	end
+	lastVelocity = velocity
+	topSpeed = math.max(topSpeed, velocity.Magnitude)
+	worstSeat = math.max(worstSeat, joint.C0.Position.Magnitude)
+	if lastOffset then
+		jitter = math.max(jitter, (joint.C0.Position - lastOffset).Magnitude)
+	end
+	lastOffset = joint.C0.Position
+end, 60)
+check("bay đạt gần 45 stud/giây, không vượt", topSpeed > 40 and topSpeed < 50, topSpeed)
+check("vận tốc đổi mượt, không giật khung nào", worst < 3, worst)
+print(string.format("       đổi vận tốc mỗi khung %.2f, lệch yên %.2f, rung yên mỗi khung %.3f stud", worst, worstSeat, jitter))
+check("yên không rung", jitter < 0.12, jitter)
+check("người luôn dính yên", worstSeat < 1.6, worstSeat)
+hands()
+advance(2, nil, 60)
+check("thả tay thì lơ lửng", myRoot.AssemblyLinearVelocity.Magnitude < 2, myRoot.AssemblyLinearVelocity.Magnitude)
+local hoverY = myRoot.CFrame.Y
+advance(3, nil, 60)
+check("lơ lửng không trôi", math.abs(myRoot.CFrame.Y - hoverY) < 1.5, myRoot.CFrame.Y - hoverY)
+
+-- Trần bay
+key("Space", true)
+local top = 0
+advance(14, function()
+	steer(Vector3.new(0.05, 1, 0))
+	humanoid.MoveDirection = Vector3.new(1, 0, 0)
+	top = math.max(top, myRoot.CFrame.Y)
+end)
+key("Space", false)
+check("trần 250", top > 235 and top < 252, top)
+hands()
+
+-- Tường mây: bay thẳng vào vùng khóa
+local gate = loaded["src/shared/Config.luau"][1].Zones[1].maxZ
+local furthest = 0
+advance(16, function()
+	steer(Vector3.new(0, 0, -1))
+	furthest = math.min(furthest, myRoot.CFrame.Z)
+end)
+check("tường mây chặn lại ở mép vùng khóa", furthest > gate and furthest < gate + 22, furthest)
+check("hiện nút mở khóa khi ở sát tường mây", gui.NutMoKhoa.Visible, "không hiện")
+remote("UnlockZone"):FireServer("DongNgoc")
+advance(0.3)
+check("thiếu tiền thì không mở được", me:GetAttribute("Zone_DongNgoc") == nil, "đã mở")
+stats["Vảy Vàng"].Value = 1000
+remote("UnlockZone"):FireServer("DongNgoc")
+advance(0.3)
+check("mở vùng trừ 800 Vảy Vàng", me:GetAttribute("Zone_DongNgoc") == true and stats["Vảy Vàng"].Value == 200, stats["Vảy Vàng"].Value)
+advance(3, function()
+	steer(Vector3.new(0.2, 0, -1))
+end)
+check("mở rồi thì bay vào được", myRoot.CFrame.Z < gate - 15, myRoot.CFrame.Z)
+check("bay hợp lệ thì server không nắn lần nào", pivots == pivotsBefore, pivots - pivotsBefore)
+
+-- Lái tự động qua hết đường đua, trong đó có hai vòm đá
+local rings = loaded["src/server/World/WorldBuilder.luau"][1].RINGS
+local start = rings[1] + Vector3.new(-6, 0, 40)
+local function flyTo(goal, near, limit)
+	local waited = 0
+	while (goal - myRoot.CFrame.Position).Magnitude > near and waited < limit do
+		steer(goal - myRoot.CFrame.Position)
+		advance(1 / 30)
+		waited += 1 / 30
+	end
+	return waited < limit
+end
+-- Đi vòng trên cao qua mọi núi rồi mới hạ xuống
+local function travel(goal)
+	hands()
+	key("Space", true)
+	for _ = 1, 400 do
+		if myRoot.CFrame.Y > 185 then
+			break
+		end
+		advance(1 / 30)
+	end
+	key("Space", false)
+	flyTo(Vector3.new(goal.X, 190, goal.Z), 12, 40)
+	return flyTo(goal, 6, 20)
+end
+travel(start)
+local goldBeforeRings = stats["Vảy Vàng"].Value
+local lapStart, missed = clock, nil
+for i, ring in rings do
+	if not flyTo(ring, 7, 14) then
+		missed = missed or i
+	end
+end
+advance(0.3)
+check("bay lọt qua mọi vòng kể cả hai vòm đá", missed == nil, "kẹt ở vòng " .. tostring(missed))
+print(string.format("       một lượt đua: %.1f giây", clock - lapStart))
+check("đủ vòng thì có thưởng", stats["Vảy Vàng"].Value == goldBeforeRings + 40, stats["Vảy Vàng"].Value - goldBeforeRings)
+check("lượt đua hợp lệ không bị nắn", pivots == pivotsBefore, pivots - pivotsBefore)
+
+if missed then
+	-- Đường đua hỏng thì về tổ rồi thử tiếp phần sau, để một lỗi không kéo theo lỗi khác
+	hands()
+	remote("GoToNest"):FireServer()
+	advance(1)
+	ride(true)
+	advance(1)
+	key("Space", true)
+	advance(1)
+	key("Space", false)
+end
+-- Bay hết tốc lực vào vách đá
+local crashed = false
+local rock = KarstShape.ISLETS[1]
+local core = Vector3.new(rock.x, 30, rock.z)
+travel(core - flat(core).Unit * (rock.reach + 25))
+advance(6, function()
+	steer(core - myRoot.CFrame.Position)
+	local p = myRoot.CFrame.Position
+	crashed = crashed or rockAt(p.X, p.Y, p.Z) > 0
+end)
+check("vách đá cản êm, không chui vào đá", not crashed, "chui vào đá")
+
+-- Thổi và hợp hơi khi đang bay
+travel(Vector3.new(-21, 22, 6))
+hands()
+key("Y", true)
+advance(1.4)
+count = #fusions
+key("E", true)
+advance(1)
+check("đang bay vẫn thổi và hợp hơi được", #fusions == count + 1, #fusions - count)
+key("E", false)
+advance(4)
+
+-- Hạ cánh
+key("C", true)
+advance(5)
+key("C", false)
+advance(1)
+check("giữ C hạ xuống sân rồi đáp", math.abs(myRoot.CFrame.Y - 4.6) < 1.2, myRoot.CFrame.Y)
+
+-- Rời rồng giữa trời: rơi nhẹ, rớt xuống biển thì được đưa vào bờ
+key("Space", true)
+advance(2)
+key("Space", false)
+-- Tìm một chỗ trống trên biển, xa mọi vách đá
+local open = nil
+for degrees = 0, 350, 10 do
+	local a = math.rad(degrees)
+	local p = Vector3.new(math.sin(a) * 170, 45, math.cos(a) * 170)
+	local clear = true
+	for _, islet in KarstShape.ISLETS do
+		clear = clear and (flat(p) - Vector3.new(islet.x, 0, islet.z)).Magnitude > islet.reach + 20
+	end
+	open = open or (clear and p)
+end
+travel(open)
+hands()
+dataOf(myRoot).falls = true
+ride(false)
+local fastest = 0
+advance(1.5, function()
+	fastest = math.min(fastest, myRoot.AssemblyLinearVelocity.Y)
+end)
+check("rời rồng giữa trời thì rơi nhẹ", me:GetAttribute("Mounted") == false and fastest < -10 and fastest > -30, fastest)
+check("rời rồng thì khớp người trở lại như cũ", joint.C0.Position.Magnitude < 1e-4, joint.C0.Position)
+advance(6)
+check("rơi xuống biển được đưa về chỗ khô", myRoot.CFrame.Y > 1, myRoot.CFrame.Y)
+
+-- Ngã khi đang cưỡi
+advance(1)
+ride(true)
+advance(1)
+check("cưỡi lại được", me:GetAttribute("Mounted") == true, "không lên được")
+humanoid.Health = 0
+advance(0.5)
+check("ngã khi đang cưỡi thì tự rời rồng", me:GetAttribute("Mounted") == false and myRoot:FindFirstChildOfClass("LinearVelocity") == nil, "còn cưỡi")
+me.Character = nil
+advance(1)
+humanoid.Health = 100
+me.Character = character
+me.CharacterAdded:Fire(character)
+myRoot.CFrame = CFrame.new(-21, 3, 14)
+advance(1)
+
+-- Bạn cùng cưỡi, gian lận vị trí, rời server khi đang cưỡi
+local other, otherRoot = addPlayer(77, "Player3", Vector3.new(10, 3, 10))
+Players.PlayerAdded:Fire(other)
+advance(0.5)
+remote("ChooseElement").OnServerEvent:Fire(other, "Storm")
+advance(0.2)
+remote("SelectDragon").OnServerEvent:Fire(other, "d1")
+remote("Mount").OnServerEvent:Fire(other, true)
+advance(0.3)
+check("người khác còn rồng bé: server không cho cưỡi", other:GetAttribute("Mounted") ~= true, "đã cưỡi")
+remote("DebugAction").OnServerEvent:Fire(other, "Grow")
+advance(4)
+otherRoot.CFrame = CFrame.new(200, 3, 200)
+advance(0.3)
+check("dịch chuyển gian lận bị nắn về chỗ cũ", (otherRoot.CFrame.Position - Vector3.new(10, 3, 10)).Magnitude < 5, otherRoot.CFrame.Position)
+remote("Mount").OnServerEvent:Fire(other, true)
+otherRoot.CFrame = CFrame.new(10, 30, 10)
+advance(2)
+check("thấy bạn cưỡi rồng", other:GetAttribute("Mounted") == true, "không")
+Players.PlayerRemoving:Fire(other)
+table.remove(playerList, 2)
+other.Parent = nil
+advance(1)
+check("bạn rời server khi đang cưỡi không gây lỗi", #errors == 0, errors[1])
+
+-- Hợp hơi hệ khác: Băng với Bé Khói
+take(me, "Ice")
+advance(0.5)
+key("Y", true)
+advance(1.5)
+local helperElement = me:GetAttribute("HelperElement")
+check("Bé Khói chọn hệ khác với người chơi", helperElement ~= nil and helperElement ~= "Ice", helperElement)
+count = #fusions
+key("E", true)
+advance(5)
+key("E", false)
+check("hợp hơi Băng ra công thức khác Lốc Lửa", #fusions > count and fusions[count + 1].recipe ~= "FireTornado" and #fusions[count + 1].elements == 2, #fusions - count)
+advance(4)
+check("hiệu ứng tạm tự dọn sạch", Workspace:FindFirstChild("HopHoiTam") == nil, "còn sót")
+if useFakes then
+	check("dùng YouthAnimator, đủ các trạng thái bay", effects.youths >= 1 and effects.youthStates.FlyFast and effects.youthStates.Hover and effects.youthStates.Run, effects.youths)
+	check("nghiêng khi rẽ, thổi khi đang cưỡi", effects.maxTurn > 0.5 and effects.youthBreathed, effects.maxTurn)
+	take(me, "Fire")
+	advance(1)
+end
+
+local function dragonFaults()
+	local n = 0
+	for _, text in warnings do
+		n += if text:find("bị lỗi", 1, true) then 1 else 0
+	end
+	return n
+end
+if useFakes then
+	check("module Breath và FireTornado được gọi", #effects.breath > 3 and #effects.tornado >= 4, `{#effects.breath}, {#effects.tornado}`)
+	local running = 0
+	for _, entry in effects.breath do
+		if entry.on then
+			running += 1
+		end
+	end
+	check("mọi hơi thở đã tắt", running == 0, running)
+	effects.breakDragon = true
+	advance(1)
+	check("rồng lỗi thì chuyển sang rồng tạm, chỉ báo một lần", #errors == before and dragonFaults() == 1, dragonFaults())
+	check("rồng cũ được hủy", effects.destroyed >= 3, effects.destroyed)
+else
+	check("thiếu module thì cảnh báo rồi vẫn chạy", #warnings >= (if useReal then 2 else 4), #warnings)
+end
+check("không có lỗi chạy nào", #errors == 0, errors[1])
+-- ===== Mốc 3 và 4: bộ sưu tập, Sổ Tay, tổ, lưu hồ sơ =====
+ride(false)
+key("E", false)
+myRoot.CFrame = CFrame.new(0, 3, 14)
+advance(3)
+local view = nil
+remote("ProfileSync").OnClientEvent:Connect(function(v)
+	view = v
+end)
+local gold = stats["Vảy Vàng"]
+gold.Value = 59
+local count = #hatched
+remote("HatchEgg"):FireServer("Fire")
+advance(0.2)
+check("thiếu 1 vàng thì không ấp được", #hatched == count and gold.Value == 59, gold.Value)
+local owned = 0
+gold.Value = 100
+remote("HatchEgg"):FireServer("Ice")
+remote("HatchEgg"):FireServer("Ice") -- bấm hai lần liền
+advance(0.2)
+owned = #view.dragons
+check("ấp trừ đúng 60, bấm đúp chỉ tính một lần", #hatched == count + 1 and gold.Value == 40, gold.Value)
+check("quả sau có nút bỏ qua", gui.NutBoQua.Visible, "không có")
+tap(gui.NutBoQua)
+advance(0.2)
+check("bỏ qua thì hiện thẻ ngay", gui:FindFirstChild("TheNoTrung") ~= nil, "chưa hiện")
+tap(gui.TheNoTrung.DeSau)
+advance(0.5)
+gold.Value = 5000
+remote("HatchEgg"):FireServer("Fire", 9)
+remote("HatchEgg"):FireServer("Fire", 0 / 0)
+remote("HatchEgg"):FireServer(5)
+advance(1.6)
+check("vùng trứng sai không gây lỗi, không mất tiền", gold.Value == 5000, gold.Value)
+remote("HatchEgg"):FireServer("Fire", 2)
+advance(1.7)
+check("trứng vùng 2 giá 500 (đã mở Động Ngọc)", gold.Value == 4500 and view.dragons[#view.dragons].zone == 2, gold.Value)
+eggRoll = 0.999
+remote("HatchEgg"):FireServer("Storm")
+advance(1.7)
+local mythic = view.dragons[#view.dragons]
+check("ra Thần thoại thì tự khóa, bảo hiểm về 0", mythic.species == "StormMythic" and mythic.locked and view.pity == 0, mythic.species)
+eggRoll = 0
+local mainLevel = me:GetAttribute("Level")
+remote("SelectDragon"):FireServer(mythic.id)
+advance(0.3)
+check("đổi rồng chính: attribute mới, bắt đầu nửa cấp", me:GetAttribute("Species") == "StormMythic" and me:GetAttribute("Rarity") == "Mythic" and me:GetAttribute("Level") == math.max(1, mainLevel // 2), me:GetAttribute("Level"))
+remote("NameDragon"):FireServer(mythic.id, "Chửi bậy")
+remote("NameDragon"):FireServer(mythic.id, "Sam")
+advance(1.2)
+check("chỉ nhận tên trong danh sách", me:GetAttribute("DragonName") == "Sam", me:GetAttribute("DragonName"))
+remote("ReleaseDragon"):FireServer(mythic.id)
+advance(0.2)
+local before2 = #view.dragons
+local twin = nil
+for _, dragon in view.dragons do
+	if dragon.species == "FireCommon" then
+		twin = dragon.id
+	end
+end
+local xpBefore = me:GetAttribute("Level") * 1e6 + me:GetAttribute("Xp")
+remote("LockDragon"):FireServer(twin, true)
+remote("ReleaseDragon"):FireServer(twin)
+advance(1.2)
+check("rồng chính và rồng khóa không thả được", #view.dragons == before2, #view.dragons)
+remote("LockDragon"):FireServer(twin, false)
+remote("ReleaseDragon"):FireServer(twin)
+advance(0.3)
+check("thả rồng trùng: bớt một con, rồng chính thêm XP", #view.dragons == before2 - 1 and me:GetAttribute("Level") * 1e6 + me:GetAttribute("Xp") > xpBefore, #view.dragons)
+advance(6)
+if gui:FindFirstChild("TheNoTrung") then
+	tap(gui.TheNoTrung.DeSau)
+end
+
+-- Mở từng bảng bằng nút thật
+local function cards(window)
+	local n = 0
+	for _, item in window:GetDescendants() do
+		if item.ClassName == "ScrollingFrame" then
+			for _, child in item:GetChildren() do
+				n += if child.ClassName == "TextButton" then 1 else 0
+			end
+		end
+	end
+	return n
+end
+tap(gui.ThanhMenu.NutSoTay)
+advance(1)
+check("Sổ Tay có đủ 20 loài", gui.BangSoTay.Visible and cards(gui.BangSoTay) == 20, cards(gui.BangSoTay))
+tap(gui.ThanhMenu.NutRong)
+advance(1)
+check("mở bảng Rồng thì Sổ Tay đóng; đủ số rồng", gui.BangRong.Visible and not gui.BangSoTay.Visible and cards(gui.BangRong) == #view.dragons, cards(gui.BangRong))
+tap(gui.BangRong:FindFirstChild("DatTen", true))
+advance(0.1)
+tap(gui.BangRong:FindFirstChild("ChonTen", true):FindFirstChild("Bong", true))
+advance(0.3)
+check("đặt tên qua giao diện", me:GetAttribute("DragonName") == "Bong", me:GetAttribute("DragonName"))
+tap(gui.ThanhMenu.NutTrung)
+advance(0.2)
+gold.Value = 60
+count = #hatched
+tap(gui.BangTrung:FindFirstChild("TrungIce", true))
+tap(gui.BangTrung:FindFirstChild("Ap", true))
+advance(0.2)
+check("ấp qua bảng Trứng, bảng tự đóng", #hatched == count + 1 and hatched[#hatched].element == "Ice" and not gui.BangTrung.Visible, #hatched - count)
+advance(7)
+tap(gui.TheNoTrung.DeSau)
+tap(gui.ThanhMenu.NutCaiDat)
+tap(gui.BangCaiDat:FindFirstChild("Nhac", true))
+advance(0.2)
+tap(gui.BangCaiDat:FindFirstChild("Dong", true))
+check("bảng Cài đặt đóng được", not gui.BangCaiDat.Visible, "còn mở")
+local corrected = pivots
+dataOf(myRoot).falls = false -- mặt đất giả không có sàn của tổ
+tap(gui.ThanhMenu.NutVeTo)
+advance(3)
+check("về tổ: có số tổ, chỉ dịch chuyển một lần", me:GetAttribute("Nest") == 1 and pivots == corrected + 1, pivots - corrected)
+myRoot.CFrame = CFrame.new(0, 3, 14)
+advance(3)
+
+-- Bệ trứng và kết quả dựng thế giới dạng mới
+local WorldResult = loaded["src/server/WorldResult.luau"][1]
+local parsed = WorldResult.read({ Vector3.zero }, { crystals = { { position = Vector3.one, zone = 2 } }, nests = { CFrame.new() }, eggStand = CFrame.new(1, 2, 3) })
+check("đọc được kết quả thế giới dạng mới", #parsed.crystals == 2 and parsed.crystals[2].zone == 2 and #parsed.nests == 1, #parsed.crystals)
+if not Workspace:FindFirstChild("DBBStandEgg") then
+	WorldResult.markStands(parsed.stands, Workspace)
+	Workspace.ChildAdded:Fire(Workspace.DBBStandEgg)
+end
+Workspace.DBBStandEgg.MoBang.Triggered:Fire()
+advance(0.1)
+check("lại gần bệ trứng mở được bảng Trứng", gui.BangTrung.Visible, "không mở")
+tap(gui.BangTrung:FindFirstChild("Dong", true))
+
+-- Hồ sơ thật sự được ghi, rời đi vào lại vẫn còn
+local again = addPlayer(900, "Player9", Vector3.new(5, 3, 14))
+Players.PlayerAdded:Fire(again)
+advance(1)
+remote("ChooseElement").OnServerEvent:Fire(again, "Wind")
+advance(1.7)
+remote("SelectDragon").OnServerEvent:Fire(again, "d1")
+again.leaderstats["Vảy Vàng"].Value = 321
+advance(0.5)
+local nest = again:GetAttribute("Nest")
+Players.PlayerRemoving:Fire(again)
+table.remove(playerList, table.find(playerList, again))
+again.Parent = nil
+advance(1)
+check("rời đi: hồ sơ đã ghi và mở khóa", stored.p_900 and stored.p_900.data.gold == 321 and stored.p_900.lock == nil, stored.p_900 and stored.p_900.data.gold)
+again = addPlayer(900, "Player9", Vector3.new(5, 3, 14))
+Players.PlayerAdded:Fire(again)
+advance(1.5)
+check("vào lại: còn nguyên tiền và rồng, rồng đi theo ngay", again.leaderstats["Vảy Vàng"].Value == 321 and again:GetAttribute("Element") == "Wind" and again:GetAttribute("Nest") == nest, again:GetAttribute("Element"))
+gold.Value = 777
+task.spawn(closeServer)
+advance(2)
+check("server tắt: mọi hồ sơ được lưu", stored["p_-1"].data.gold == 777 and stored["p_-1"].lock == nil and stored["p_-1"].data.settings.music == false, stored["p_-1"].data.gold)
+if useFakes then
+	check("trứng, hiệu ứng nở và âm thanh thật được gọi đủ", effects.egg.Open >= 4 and effects.egg.Destroy >= effects.bursts and effects.cracks >= 12 and effects.bursts >= 4 and effects.pillars == 1 and effects.music == false, `{effects.cracks} {effects.bursts} {effects.pillars} {effects.egg.Destroy}/{effects.egg.SetPose}`)
+end
+check("không có lỗi chạy nào ở mốc 3 và 4", #errors == 0, errors[1])
+
+print(`\nKết quả mô phỏng: {passed} đạt, {failed} lỗi`)
+for i = 1, math.min(3, #errors) do
+	print(errors[i])
+end
+local seen = {}
+for _, text in warnings do
+	if not seen[text] then
+		seen[text] = true
+		print("  warn: " .. text)
+	end
+end
+if failed > 0 then
+	error("Có test lỗi")
+end

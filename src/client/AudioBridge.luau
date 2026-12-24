@@ -1,0 +1,56 @@
+--!strict
+-- AudioBridge: gọi AudioController của đội Âm thanh mà không sợ thiếu hay lỗi. Âm thanh hỏng thì game chỉ im lặng.
+local OptionalModules = require(script.Parent.OptionalModules)
+
+local AudioBridge = {}
+
+local controller: any = nil
+local wanted = { music = true, sound = true }
+
+local function call(name: string, ...: any)
+	if controller and type(controller[name]) == "function" then
+		local ok, err = pcall(controller[name], ...)
+		if not ok then
+			warn(`[DBB] Âm thanh lỗi ở {name}: {err}`)
+			if name == "step" then
+				controller.step = nil -- lỗi mỗi khung hình thì tắt luôn, không spam Output
+			end
+		end
+	end
+end
+
+-- Có yield
+function AudioBridge.load(root: Instance)
+	local module = OptionalModules.load(root:FindFirstChild("Audio"), "AudioController", "init")
+	if module then
+		controller = table.clone(module)
+		call("init")
+		call("setMusic", wanted.music)
+		call("setSound", wanted.sound)
+	end
+end
+
+function AudioBridge.step(dt: number)
+	call("step", dt)
+end
+
+function AudioBridge.ui(name: "Click" | "Open" | "Close" | "Error" | "Buy")
+	call("ui", name)
+end
+
+-- Tiếng nhảy, đáp, gầm của màn leo lên, gọi đúng khung hình
+function AudioBridge.cue(kind: string, at: CFrame)
+	call("cue", kind, at)
+end
+
+function AudioBridge.setMusic(on: boolean)
+	wanted.music = on
+	call("setMusic", on)
+end
+
+function AudioBridge.setSound(on: boolean)
+	wanted.sound = on
+	call("setSound", on)
+end
+
+return AudioBridge

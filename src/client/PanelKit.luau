@@ -1,0 +1,184 @@
+--!strict
+-- PanelKit: khung cửa sổ dùng chung cho mọi bảng. Mỗi lúc chỉ mở một bảng, tự co vừa màn hình điện thoại.
+local GuiService = game:GetService("GuiService")
+local UserInputService = game:GetService("UserInputService")
+
+local AudioBridge = require(script.Parent.AudioBridge)
+local Palette = require(script.Parent.Palette)
+local Strings = require(script.Parent.Strings)
+local UiKit = require(script.Parent.UiKit)
+
+local PanelKit = {}
+
+export type Window = {
+	overlay: Frame,
+	body: Frame, -- vùng trống bên dưới tiêu đề
+	title: TextLabel,
+	onOpen: () -> (),
+	onClose: () -> (),
+}
+
+local HEADER = 58
+local current: Window? = nil
+
+function PanelKit.isOpen(window: Window): boolean
+	return current == window
+end
+
+function PanelKit.anyOpen(): boolean
+	return current ~= nil
+end
+
+function PanelKit.close(silent: boolean?)
+	local window = current
+	if window then
+		current = nil
+		window.overlay.Visible = false
+		GuiService.SelectedObject = nil
+		window.onClose()
+		if not silent then
+			AudioBridge.ui("Close")
+		end
+	end
+end
+
+function PanelKit.open(window: Window)
+	if current == window then
+		return
+	end
+	PanelKit.close(true)
+	current = window
+	window.overlay.Visible = true
+	window.onOpen()
+	AudioBridge.ui("Open")
+	if UserInputService.PreferredInput == Enum.PreferredInput.Gamepad then
+		GuiService:Select(window.body)
+	end
+end
+
+function PanelKit.toggle(window: Window)
+	if current == window then
+		PanelKit.close()
+	else
+		PanelKit.open(window)
+	end
+end
+
+-- Co khung cho vừa màn hình, chừa lề 8 px
+function PanelKit.fit(gui: ScreenGui, frame: Frame, width: number, height: number)
+	local scale = Instance.new("UIScale")
+	scale.Parent = frame
+	local function update()
+		local size = gui.AbsoluteSize
+		if size.X > 0 and size.Y > 0 then
+			scale.Scale = math.clamp(math.min((size.X - 16) / width, (size.Y - 16) / height), 0.45, 1.25)
+		end
+	end
+	gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(update)
+	update()
+end
+
+function PanelKit.window(gui: ScreenGui, name: string, titleKey: string, width: number, height: number): Window
+	local overlay = Instance.new("Frame")
+	overlay.Name = name
+	overlay.Size = UDim2.new(1, 0, 1, 200)
+	overlay.Position = UDim2.fromOffset(0, -100)
+	overlay.BackgroundColor3 = Palette.Brown
+	overlay.BackgroundTransparency = 0.5
+	overlay.BorderSizePixel = 0
+	overlay.Active = true -- chặn chuột và cảm ứng lọt xuống game
+	overlay.Visible = false
+	overlay.ZIndex = 12
+	overlay.Parent = gui
+
+	local panel = UiKit.frame(overlay, UDim2.fromOffset(width, height), UDim2.fromScale(0.5, 0.5), Palette.Cream, 24)
+	panel.Name = "Khung"
+	panel.AnchorPoint = Vector2.new(0.5, 0.5)
+	UiKit.stroke(panel, Palette.Brown, 4)
+	PanelKit.fit(gui, panel, width, height)
+
+	local title = UiKit.label(panel, Strings.get(titleKey), 28, Palette.Brown, UDim2.new(1, -90, 0, HEADER), UDim2.fromOffset(20, 0))
+	title.TextXAlignment = Enum.TextXAlignment.Left
+	local closeButton = UiKit.button(panel, "X", 22, UDim2.fromOffset(48, 48), UDim2.new(1, -56, 0, 7), Palette.Elements.Fire.light, Palette.Brown)
+	closeButton.Name = "Dong"
+	closeButton.Activated:Connect(function()
+		PanelKit.close()
+	end)
+
+	local body = Instance.new("Frame")
+	body.Name = "Than"
+	body.BackgroundTransparency = 1
+	body.Position = UDim2.fromOffset(16, HEADER)
+	body.Size = UDim2.new(1, -32, 1, -HEADER - 14)
+	body.Parent = panel
+	return { overlay = overlay, body = body, title = title, onOpen = function() end, onClose = function() end }
+end
+
+-- Vùng cuộn xếp thẻ theo lưới
+function PanelKit.grid(parent: Instance, size: UDim2, position: UDim2, cell: Vector2, gap: number): ScrollingFrame
+	local scroll = Instance.new("ScrollingFrame")
+	scroll.Size = size
+	scroll.Position = position
+	scroll.BackgroundTransparency = 1
+	scroll.BorderSizePixel = 0
+	scroll.ScrollBarThickness = 8
+	scroll.ScrollBarImageColor3 = Palette.Brown
+	scroll.AutomaticCanvasSize = Enum.AutomaticSize.Y
+	scroll.CanvasSize = UDim2.new()
+	scroll.ScrollingDirection = Enum.ScrollingDirection.Y
+	scroll.Parent = parent
+	local padding = Instance.new("UIPadding") -- chừa chỗ cho viền thẻ
+	padding.PaddingTop = UDim.new(0, 5)
+	padding.PaddingLeft = UDim.new(0, 5)
+	padding.PaddingBottom = UDim.new(0, 5)
+	padding.Parent = scroll
+	local layout = Instance.new("UIGridLayout")
+	layout.CellSize = UDim2.fromOffset(cell.X, cell.Y)
+	layout.CellPadding = UDim2.fromOffset(gap, gap)
+	layout.SortOrder = Enum.SortOrder.LayoutOrder
+	layout.Parent = scroll
+	return scroll
+end
+
+-- Hỏi lại trước khi làm việc không lấy lại được
+function PanelKit.confirm(window: Window, text: string, onYes: () -> ())
+	local cover = Instance.new("TextButton")
+	cover.Name = "HoiLai"
+	cover.Text = ""
+	cover.AutoButtonColor = false
+	cover.Size = UDim2.fromScale(1, 1)
+	cover.BackgroundColor3 = Palette.Brown
+	cover.BackgroundTransparency = 0.4
+	cover.BorderSizePixel = 0
+	cover.ZIndex = 20
+	cover.Parent = window.body.Parent
+	UiKit.corner(cover, 24)
+	local box = UiKit.frame(cover, UDim2.fromOffset(400, 200), UDim2.fromScale(0.5, 0.5), Palette.Cream, 20)
+	box.AnchorPoint = Vector2.new(0.5, 0.5)
+	UiKit.stroke(box, Palette.Brown, 4)
+	UiKit.label(box, text, 20, Palette.Brown, UDim2.new(1, -32, 0, 110), UDim2.fromOffset(16, 12))
+	-- "Không" nằm bên trái và nổi màu hơn, để bấm vội thì không mất gì
+	local no = UiKit.button(box, Strings.get("No"), 20, UDim2.fromOffset(170, 52), UDim2.fromOffset(18, 132), Palette.Elements.Wind.light, Palette.Brown)
+	no.Name = "Khong"
+	local yes = UiKit.button(box, Strings.get("Yes"), 20, UDim2.fromOffset(170, 52), UDim2.fromOffset(212, 132), Palette.Sand, Palette.Brown)
+	yes.Name = "DongY"
+	no.Activated:Connect(function()
+		AudioBridge.ui("Close")
+		cover:Destroy()
+	end)
+	yes.Activated:Connect(function()
+		AudioBridge.ui("Click")
+		cover:Destroy()
+		onYes()
+	end)
+end
+
+function PanelKit.init()
+	UserInputService.InputBegan:Connect(function(input)
+		if current and input.KeyCode == Enum.KeyCode.ButtonB then
+			PanelKit.close()
+		end
+	end)
+end
+
+return PanelKit
