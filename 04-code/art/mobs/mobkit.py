@@ -135,10 +135,12 @@ class Mesh:
         pts = np.stack([np.cos(ph) * R, np.sin(ph) * R, np.zeros(u)], 1) @ Rm.T + np.asarray(c, float)
         s.tube(pts, r, bone, p, u=v, closed=True, colorfn=colorfn, ink_ok=ink_ok)
 
-    def leaf(s, base, tip, width, thick, bone, p, bend=(0, 0, 0), u=8, n=4, colorfn=None, up=(0, 0, 1), ink_ok=True):
-        """lá/lông/ván: ống dẹt từ base tới tip, rộng nhất ở khoảng 40%, cong về phía bend"""
+    def leaf(s, base, tip, width, thick, bone, p, bend=(0, 0, 0), u=8, n=4, colorfn=None, up=(0, 0, 1), ink_ok=True, plank=False):
+        """lá/lông/ván: ống dẹt từ base tới tip, cong về phía bend. up = hướng của bề RỘNG (bề dày vuông góc với nó)"""
         base, tip = np.asarray(base, float), np.asarray(tip, float); t = np.linspace(0, 1, n)[:, None]
         pts = base + (tip - base) * t + np.asarray(bend, float) * (t ** 2)
+        if plank:  # ván gỗ: bản đều, đầu cắt tròn
+            rad = width * np.array([.85, 1, 1, .92, .6, .3][:n] if n <= 6 else [.85] + [1] * (n - 4) + [.92, .6, .3]); s.tube(pts, rad, bone, p, u=u, flat=(1, thick / width), colorfn=colorfn, up=up, caps=(True, True), ink_ok=ink_ok); return
         rad = width * np.sin(np.pi * np.clip(np.linspace(0.12, 1, n) ** .8, 0, 1)) ** .7; rad[-1] = 0; rad[0] = max(rad[0], width * .25)
         s.tube(pts, rad, bone, p, u=u, flat=(1, thick / width), colorfn=colorfn, up=up, caps=(True, False), ink_ok=ink_ok)
 

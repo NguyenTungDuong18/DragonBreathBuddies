@@ -78,7 +78,7 @@ def main(a):
     out = arg('--out', os.path.join(B.K.ROOT, '..', '05-hinh-duyet', 'moc7', f'quai-{kind}.jpg')); samples = int(arg('--samples', 14)); poses = json.load(open(arg('--poses'))) if '--poses' in a else None
     tmp = tempfile.mkdtemp(); files = []
     W, H = (640, 640)
-    s, arm, meta = setup(kind, (W, H), samples); h = meta['height']; ctr = (0, 0, h * .5); dist = h * 3.1
+    s, arm, meta = setup(kind, (W, H), samples); h = meta['height']; ctr = (0, 0, h * .5); dist = max(h * 2.55, meta['radius'] * 6.4)
     eye = emissive('Eye', (.78, .55, 1.0)); eyes = []
     def place_eyes(frame):
         for o in eyes: bpy.data.objects.remove(o)
