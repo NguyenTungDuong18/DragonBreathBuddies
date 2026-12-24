@@ -50,6 +50,31 @@ local FX: { [string]: Fx } = {
 	},
 }
 local GOLD = hex("FFD95A")
+local RING = "rbxasset://textures/particles/explosion01_shockwave_main.dds"
+local RAINBOW = ColorSequence.new({
+	ColorSequenceKeypoint.new(0, hex("FF7A6B")), ColorSequenceKeypoint.new(0.17, hex("FFC247")), ColorSequenceKeypoint.new(0.34, hex("8EE07A")),
+	ColorSequenceKeypoint.new(0.5, hex("5CC8F5")), ColorSequenceKeypoint.new(0.67, hex("6C8CFF")), ColorSequenceKeypoint.new(0.84, hex("B48CFF")),
+	ColorSequenceKeypoint.new(1, hex("FF8CD2")),
+})
+-- độ trong nền của Beam từng loại (1 - độ đục tối đa)
+local BASE = { glow = 0.42, gold = 0.34, rainbow = 0.38 } :: { [string]: number }
+
+-- Beam: dải sáng mềm (texture mây khói của Roblox) nối các điểm bám sống lưng; vòng sáng mờ sau đầu. Dựng một lần lúc attach.
+type Cord = { rail: AuraChoreo.Rail, atts: { Attachment }, beams: { Beam }, last: number, on: boolean }
+local function newBeam(parent: Instance, a0: Attachment, a1: Attachment, texture: string, color: ColorSequence, emission: number): Beam
+	local beam = Instance.new("Beam")
+	beam.Attachment0, beam.Attachment1 = a0, a1
+	beam.Texture = texture
+	beam.FaceCamera = true
+	beam.LightEmission = emission
+	beam.LightInfluence = 0
+	beam.Segments = 1
+	beam.Color = color
+	beam.Transparency = NumberSequence.new(1)
+	beam.Enabled = false
+	beam.Parent = parent
+	return beam
+end
 
 type Rig = { part: Part, spark: ParticleEmitter, haze: ParticleEmitter, light: PointLight? }
 local rigs: { Rig } = {}
@@ -100,10 +125,32 @@ function Aura.attach(dragon: any, element: string, opts: Options): Handle
 	})
 	Common.need(AuraChoreo.meshes(kind, opts.rarity, quality))
 	local stage = Common.newStage()
+	local fx = FX[kind]
+	local holder = Common.anchorPart("HaoQuangTia", Vector3.new(1, 1, 1))
+	holder.Parent = Common.getFolder()
+	local emission = if opts.reduced then 0.35 else 0.9
+	local cords: { Cord } = {}
+	for _, rail in choreo.rails do
+		local atts: { Attachment } = {}
+		for i = 1, rail.n do
+			local a = Instance.new("Attachment")
+			a.Parent = holder
+			atts[i] = a
+		end
+		local color = if rail.kind == "gold" then ColorSequence.new(GOLD) elseif rail.kind == "rainbow" then RAINBOW else ColorSequence.new(fx.light)
+		local beams: { Beam } = {}
+		for i = 1, rail.n - 1 do
+			beams[i] = newBeam(holder, atts[i], atts[i + 1], Common.TEXTURE.smoke, color, emission)
+		end
+		table.insert(cords, { rail = rail, atts = atts, beams = beams, last = 2, on = false })
+	end
+	local ringA, ringB = Instance.new("Attachment"), Instance.new("Attachment")
+	ringA.Parent, ringB.Parent = holder, holder
+	local ring = newBeam(holder, ringA, ringB, RING, ColorSequence.new(fx.light), emission)
+	local ringLast = 2
 	local rig: Rig? = nil
 	local sparkRate, hazeRate, lightGoal = 0, 0, 0
 	local alive, broken = true, 0
-	local fx = FX[kind]
 	if level.particles > 0 then
 		local made = table.remove(rigs) or newRig()
 		local colors = table.clone(fx.spark.colors)
@@ -143,6 +190,7 @@ function Aura.attach(dragon: any, element: string, opts: Options): Handle
 
 	local function drop()
 		stage.destroy()
+		holder:Destroy()
 		local made = rig
 		if made then
 			made.spark.Enabled = false
@@ -184,6 +232,49 @@ function Aura.attach(dragon: any, element: string, opts: Options): Handle
 			alive = false
 			drop()
 			return
+		end
+		-- Beam: ray khí dọc thân + vòng sáng sau đầu
+		for _, cord in cords do
+			local rail = cord.rail
+			local visible = rail.tr < 0.985
+			if visible ~= cord.on then
+				cord.on = visible
+				for _, beam in cord.beams do
+					beam.Enabled = visible
+				end
+			end
+			if visible then
+				for i = 1, rail.n do
+					cord.atts[i].WorldPosition = Vector3.new(rail.x[i], rail.y[i], rail.z[i])
+				end
+				local base = BASE[rail.kind]
+				local tr = base + (1 - base) * rail.tr
+				for i, beam in cord.beams do
+					beam.Width0, beam.Width1 = rail.w[i], rail.w[i + 1]
+					if math.abs(tr - cord.last) > 0.015 then
+						beam.Transparency = NumberSequence.new(tr)
+					end
+				end
+				if math.abs(tr - cord.last) > 0.015 then
+					cord.last = tr
+				end
+			end
+		end
+		local halo = choreo.halo
+		local ringOn = halo.tr < 0.985
+		if ring.Enabled ~= ringOn then
+			ring.Enabled = ringOn
+		end
+		if ringOn then
+			local half = halo.size * 0.5
+			ringA.WorldPosition = Vector3.new(halo.x + halo.ux * half, halo.y + halo.uy * half, halo.z + halo.uz * half)
+			ringB.WorldPosition = Vector3.new(halo.x - halo.ux * half, halo.y - halo.uy * half, halo.z - halo.uz * half)
+			ring.Width0, ring.Width1 = halo.size, halo.size
+			local tr = 0.30 + 0.70 * halo.tr
+			if math.abs(tr - ringLast) > 0.015 then
+				ringLast = tr
+				ring.Transparency = NumberSequence.new(tr)
+			end
 		end
 		local made = rig
 		if made then

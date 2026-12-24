@@ -68,7 +68,7 @@ def dust_verts(D, t, cam):
         r = np.random.default_rng(abs(hash(e['id'])) % 9999); ph = (r.random(n) + t / e['life']) % 1; cyc = np.floor(r.random(n) * 1 + t / e['life']); pos, R = CF(e['cf']); b = (r.random((n, 3)) - .5) * e['size']
         v = r.normal(size=(n, 3)); v /= np.linalg.norm(v, axis=1, keepdims=True); a = ph * e['life']; X = pos + b @ R.T + v * (e['speed'] * .7 * a)[:, None]; X[:, 1] += .5 * e['rise'] * a * a; s = e['big'] * .42 * np.sin(np.pi * ph) ** .5
         d = cam - X; d /= np.linalg.norm(d, axis=1, keepdims=True); rt = np.cross([0, 1, 0], d); rt /= np.linalg.norm(rt, axis=1, keepdims=True); up = np.cross(d, rt); q = np.stack([X + rt * s[:, None] * .6, X + up * s[:, None], X - rt * s[:, None] * .6, X - up * s[:, None]], 1).reshape(-1, 3)
-        k = np.arange(n)[:, None] * 4; T = np.concatenate([k + [0, 1, 2], k + [0, 2, 3]]); out.append((q, T, np.tile(np.clip(np.array(e['color']) * 1.05, 0, 1), (len(q), 1)), .95))
+        k = np.arange(n)[:, None] * 4; T = np.concatenate([k + [0, 1, 2], k + [0, 2, 3]]); out.append((q, T, np.tile(np.clip(np.array(e['color']) * 1.05, 0, 1), (len(q), 1)), .95 if e['big'] < 1 else .14))   # hạt lớn = khói mờ (Transparency ~0,86), không phải hình đặc
     return out
 def tri_dragon(el, fr):
     if fr.get('skin'): return real(el, fr)

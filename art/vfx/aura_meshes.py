@@ -4,7 +4,7 @@ bề rộng theo Z. Mesh "trắng" (VfxPillar, VfxRays, VfxChip, VfxShade, VfxHo
 import math, numpy as np
 TAU = 2 * math.pi
 # mesh hào quang kiểu cũ (vầng đặc có viền mực...) không còn dùng: aura_build.py xóa file và dòng VfxMeta
-RETIRED = ('VfxAuSigilStorm', 'VfxHaloFire', 'VfxHaloWind', 'VfxHaloIce', 'VfxDrums', 'VfxRibbonMyth', 'VfxMistRoll', 'VfxLeaves', 'VfxBlades', 'VfxPawFire', 'VfxFrostFlower')
+RETIRED = ('VfxAuRainbow', 'VfxAuSigilStorm', 'VfxHaloFire', 'VfxHaloWind', 'VfxHaloIce', 'VfxDrums', 'VfxRibbonMyth', 'VfxMistRoll', 'VfxLeaves', 'VfxBlades', 'VfxPawFire', 'VfxFrostFlower')
 def build(V):
     M, finish, tongue, chain, lerpw, rnd, both_, hexc = V.M, V.finish, V.tongue, V.chain, V.lerpw, V.rnd, V.both, V.hexc
     F = (V.F_CORE, V.F_LIGHT, V.F_MID, V.F_DARK, V.F_INK); W = (V.W_CORE, V.W_LIGHT, V.W_MID, V.W_DARK, V.W_INK)
@@ -223,17 +223,18 @@ def build(V):
         ring(m, 4.40, .07, light, 1, 36)
         for i in range(40): a = TAU * i / 40; h = TAU / 80 * .75; face(m, [pol(4.50, a - h), pol(4.98, a), pol(4.50, a + h)], mid, 1)
         if kind == 'Fire':
-            for i in range(14):
-                a = TAU * i / 14 + .05; Lg = (1.5 if i % 2 == 0 else .9) * (.8 + .4 * rnd(i, 3)); lean = .10
-                face(m, [pol(4.96, a - .10), pol(5.0 + Lg * .5, a - .085 + lean * .3), pol(5.0 + Lg, a + lean), pol(5.0 + Lg * .45, a + .085 + lean * .15), pol(4.96, a + .10)], mid if i % 2 else light, 1)
+            for i in range(14):                                                       # lưỡi lửa mảnh cong, chân dính vành, ngọn thon về 0
+                a = TAU * i / 14 + .05; Lg = (1.55 if i % 2 == 0 else .95) * (.8 + .4 * rnd(i, 3)); n = 12; dr = 1 if i % 3 else -1
+                pts = [pol(4.95 + Lg * t, a + dr * (.30 * t * t + .10 * math.sin(TAU * .8 * t))) for t in np.linspace(0, 1, n)]
+                stroke(m, pts, [.16 * (1 - t) ** .9 + .012 for t in np.linspace(0, 1, n)], light if i % 2 else mid, 1)
         elif kind == 'Wind':
             for i in range(8):
                 a = TAU * i / 8; pts = [np.array(pol(4.95 + 1.0 * t, a + .26 * t * t * 2)) + .55 * (1 - .8 * t) * np.array([math.cos(a + 1.6 * TAU * t), math.sin(a + 1.6 * TAU * t)]) * t for t in np.linspace(0, 1, 12)]
                 stroke(m, pts, [.13 * (1 - .7 * t) for t in np.linspace(0, 1, 12)], light, 1)
         elif kind == 'Ice':
-            for i in range(12):
-                a = TAU * i / 12 + math.pi / 12 * 0 ; Lg = 1.45 if i % 2 == 0 else .85; w = .26 if i % 2 == 0 else .17
-                face(m, [pol(4.95, a - w * .35), pol(5.0 + Lg * .55, a - w * .6 / 1.0 * .35), pol(5.0 + Lg, a), pol(5.0 + Lg * .55, a + w * .6 / 1.0 * .35), pol(4.95, a + w * .35)], light if i % 2 == 0 else mid, 1)
+            for i in range(12):                                                       # gai băng mảnh, ngọn thon, chân dính vành
+                a = TAU * i / 12; Lg = 1.9 if i % 2 == 0 else 1.1; n = 5
+                stroke(m, [pol(4.95 + Lg * t, a) for t in np.linspace(0, 1, n)], [.20 * (1 - t) ** .8 + .012 for t in np.linspace(0, 1, n)], light if i % 2 == 0 else mid, 1)
         else:
             for i in range(8):
                 a = TAU * i / 8; r = 4.95; pts = [pol(r, a)]
@@ -280,9 +281,6 @@ def build(V):
         ribbon('VfxAuMist' + suf, mist(max(2, int(9 * k))), [I[1], I[0], I[1]], lambda s: [.25 * ev(s, .1, .22), .7 * ev(s, .1, .22), .55 * ev(s, .1, .22), 0], c_(54), nb, Ln)
         ribbon('VfxAuZig' + suf, zig(max(6, int(26 * k)), 1.15, .22), [S[1], S[0], S[1]], lambda s: [0, .9 * ev(s, .08, .25), .9 * ev(s, .08, .25), 0], c_(36), nb, Ln)
     ribbon('VfxAuArc', zig(8, 1.4, .30), [S[1], S[0], S[1]], lambda s: [0, 1.0 * ev(s, .1, .25), 1.0 * ev(s, .1, .25), 0], 24, 10, 10.0)
-    RB = tuple(map(hexc, ('#FF7A6B', '#FFC247', '#8EE07A', '#5CC8F5', '#6C8CFF', '#B48CFF', '#FF8CD2')))
-    def e_rb(s): w = .85 * env(s, .14, .4); c = .1 * math.sin(8 * s); return [c - w / 2 + w * j / 7 for j in range(8)]
-    ribbon('VfxAuRainbow', e_rb, list(RB), lambda s: [(.55 * env(s, .12, .40) ** .5) * (.35 if j in (0, 7) else 1) for j in range(8)], 20, 14, 34.0)
     def e_tongue(s): w = .52 * math.sin(math.pi * min(1, s * .99) ** .45) ** .8 * (1 - .35 * s); c = .9 * s ** 2.2; return [c - w, c - w * .35, c + w * .35, c + w]
     ribbon('VfxAuTongue', e_tongue, [F[2], F[1], F[2]], lambda s: [0, .9 * (1 - s) ** .35, .9 * (1 - s) ** .35, 0], 14, 5, 4.2)
 
@@ -303,7 +301,7 @@ def build(V):
                 nrm = np.cross(tri_[1] - tri_[0], tri_[2] - tri_[0]); cen = sum(tri_) / 3 - c; m.poly(tri_ if np.dot(nrm, cen) > 0 else tri_[::-1], [(*col, .9)] * 3)
     fin(m, sb, lambda p, t: [(int(t), 1)])
     m = M('VfxAuBird'); m.tag = 'b'; GC, GL, GM = G[0], G[1], G[2]
-    def flat(pts, col, a=.95): P3 = [np.array(p, float) * 1.5 for p in pts]; m.poly(P3, [(*col, a)] * len(P3)); m.poly(P3[::-1], [(*col, a)] * len(P3))
+    def flat(pts, col, a=.95): P3 = [np.array(p, float) * 1.9 for p in pts]; m.poly(P3, [(*col, a)] * len(P3)); m.poly(P3[::-1], [(*col, a)] * len(P3))
     flat([(0, -1.05, 0), (.13, -.45, 0), (.16, .10, 0), (0, .60, 0), (-.16, .10, 0), (-.13, -.45, 0)], GC)
     flat([(-.10, .5, 0), (.10, .5, 0), (.34, 1.55, 0), (0, 1.25, 0), (-.34, 1.55, 0)], GM)
     for sd, tg in ((1, 'R'), (-1, 'L')):
@@ -311,12 +309,12 @@ def build(V):
         m.tag = 'o' + tg; flat([(1.0 * sd, -.05, .04), (.95 * sd, .62, .04), (1.85 * sd, 1.0, .10), (2.15 * sd, .15, .10)], GC if tg == 'R' else GL, .8)
     m.tag = 'b'
     def wf_bird(p, t): 
-        if t == 'iR': return [(1, 1 - sm(abs(p[0]), .18, 1.5)), (2, sm(abs(p[0]), .18, 1.5))]
-        if t == 'iL': return [(3, 1 - sm(abs(p[0]), .18, 1.5)), (4, sm(abs(p[0]), .18, 1.5))]
+        if t == 'iR': return [(1, 1 - sm(abs(p[0]), .23, 1.9)), (2, sm(abs(p[0]), .23, 1.9))]
+        if t == 'iL': return [(3, 1 - sm(abs(p[0]), .23, 1.9)), (4, sm(abs(p[0]), .23, 1.9))]
         if t == 'oR': return [(2, 1)]
         if t == 'oL': return [(4, 1)]
         return [(0, 1)]
-    fin(m, [(0, 0, 0), (.18, 0, 0), (1.5, .15, .06), (-.18, 0, 0), (-1.5, .15, .06)], wf_bird)
+    fin(m, [(0, 0, 0), (.23, 0, 0), (1.9, .19, .076), (-.23, 0, 0), (-1.9, .19, .076)], wf_bird)
     # bảy trống Thần Sét nhỏ, mỗi trống một xương; mặt trống nhìn về -Y, thành trống lùi ra sau
     m = M('VfxAuDrums'); dc = []
     ang = [math.pi / 2 + (i - 3) * .52 for i in range(7)]

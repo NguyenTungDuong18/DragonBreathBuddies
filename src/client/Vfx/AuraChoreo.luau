@@ -130,8 +130,8 @@ export type Level = {
 	particles: number, max: number,
 }
 AuraChoreo.QUALITY = {
-	High = { samples = 20, nape = 2, flanks = 2, extras = 3, arcs = 3, birds = 3, rainbow = true, particles = 84, max = 16 },
-	Medium = { samples = 14, nape = 1, flanks = 1, extras = 1, arcs = 2, birds = 2, rainbow = true, particles = 40, max = 9 },
+	High = { samples = 20, nape = 2, flanks = 2, extras = 3, arcs = 3, birds = 4, rainbow = true, particles = 84, max = 16 },
+	Medium = { samples = 14, nape = 1, flanks = 1, extras = 1, arcs = 2, birds = 3, rainbow = true, particles = 40, max = 9 },
 	Light = { samples = 10, nape = 0, flanks = 0, extras = 0, arcs = 0, birds = 0, rainbow = false, particles = 0, max = 4 },
 } :: { [string]: Level }
 
@@ -159,9 +159,6 @@ function AuraChoreo.meshes(element: string, rarity: string?, quality: string?): 
 	end
 	if (rarity == "Legendary" or rarity == "Mythic") and q.birds > 0 then
 		table.insert(list, "VfxAuBird")
-	end
-	if rarity == "Mythic" and q.rainbow then
-		table.insert(list, "VfxAuRainbow")
 	end
 	return list
 end
@@ -193,6 +190,7 @@ AuraChoreo.bindOf = bindOf
 local PX, PY, PZ = table.create(24, 0), table.create(24, 0), table.create(24, 0)
 local NX, NY, NZ = table.create(24, 0), table.create(24, 0), table.create(24, 0) -- pháp tuyến mặt dải
 local CAMX, CAMY, CAMZ = 0, 0, 0 -- camera của khung đang tính (để dải gần mắt thì tan đi)
+local TG, TB = 1, 1 -- ám màu ánh kim cho Huyền thoại / Thần thoại (nhân vào xanh lá, xanh dương)
 
 -- dải dài: xương i nhìn dọc dải, mặt dải quay theo N
 local function strandBones(n: number)
@@ -243,9 +241,37 @@ local function sheet(
 	end
 	strandBones(n)
 	local m = n // 2
-	skin(name, mesh, PX[m], PY[m], PZ[m], 1, 1 - vis, dim, dim, dim, n)
+	skin(name, mesh, PX[m], PY[m], PZ[m], 1, 1 - vis, dim, dim * TG, dim * TB, n)
 end
 AuraChoreo.sheet = sheet
+
+----------------------------------------------------------------- ray khí (Beam do Aura.luau dựng)
+-- Mỗi ray là một dãy điểm bám sống lưng/sườn kèm bề rộng thon hai đầu; Aura.luau nối bằng Beam (texture mây khói của Roblox).
+-- tr = độ trong chung (1 = tắt). Bảng số cấp một lần, ghi đè mỗi khung, không tạo bảng mới.
+export type Rail = { kind: string, n: number, x: { number }, y: { number }, z: { number }, w: { number }, tr: number }
+local function newRail(kind: string, n: number): Rail
+	return { kind = kind, n = n, x = table.create(n, 0), y = table.create(n, 0), z = table.create(n, 0), w = table.create(n, 0), tr = 1 }
+end
+-- ang: góc quanh mặt cắt (0 sống lưng, + sườn phải); u0..u1: đoạn thân; wmax: bề rộng lớn nhất (stud)
+local function fillRail(r: Rail, body: Body, ang: number, u0: number, u1: number, gap: number, wmax: number, id: number, phase: number, swift: number, vis: number)
+	local ca, sa = cos(ang), sin(ang)
+	local near = 1e9
+	for i = 1, r.n do
+		local s = (i - 1) / (r.n - 1)
+		local x, y, z, rx, ry, rz, ux, uy, uz, _, _, _, rad = at(body, u0 + (u1 - u0) * s)
+		local nx, ny, nz = rx * sa + ux * ca, ry * sa + uy * ca, rz * sa + uz * ca
+		local tx, ty, tz = rx * ca - ux * sa, ry * ca - uy * sa, rz * ca - uz * sa
+		local out = rad + gap + 0.35 * sin(3.1 * phase - 6 * s + id)
+		local side = 0.5 * s * sin(4.2 * phase - 7.5 * s + id) * (1 - 0.35 * swift)
+		local px, py, pz = x + nx * out + tx * side, y + ny * out + ty * side, z + nz * out + tz * side
+		r.x[i], r.y[i], r.z[i] = px, py, pz
+		r.w[i] = wmax * sin(pi * s) ^ 0.7 * (0.85 + 0.15 * sin(2.3 * phase + i + id))
+		local dx, dy, dz = px - CAMX, py - CAMY, pz - CAMZ
+		near = min(near, dx * dx + dy * dy + dz * dz)
+	end
+	vis *= smooth(sqrt(near), 7, 22)
+	r.tr = if vis < 0.03 then 1 else 1 - vis
+end
 
 -- khung vầng: gốc C, trục a (phải), b (lên), n (hướng ra sau mặt, = -hướng nhìn)
 local cx, cy, cz = 0, 0, 0
@@ -272,7 +298,11 @@ local function rolled(src: number, dst: number, px: number, py: number, pz: numb
 end
 
 ----------------------------------------------------------------- hào quang
-export type Aura = { step: (dt: number, info: Info, camX: number, camY: number, camZ: number, draw: Draw) -> number, pulse: () -> (), show: (on: boolean) -> (), power: () -> number }
+export type Halo = { x: number, y: number, z: number, ux: number, uy: number, uz: number, size: number, tr: number }
+export type Aura = {
+	step: (dt: number, info: Info, camX: number, camY: number, camZ: number, draw: Draw) -> number, pulse: () -> (), show: (on: boolean) -> (), power: () -> number,
+	rails: { Rail }, halo: Halo,
+}
 
 function AuraChoreo.new(element: string, body: Body, meta: Meta, ground: (number, number, number) -> number, o: Opts): Aura
 	local q = AuraChoreo.QUALITY[o.quality] or AuraChoreo.QUALITY.Medium
@@ -298,6 +328,31 @@ function AuraChoreo.new(element: string, body: Body, meta: Meta, ground: (number
 	local skin: Choreo.Skin = nil :: any
 	local bindSigil = bindOf(meta, sigilMesh)
 	local nSigil = #bindSigil // 3
+	-- ray khí cho Beam (Aura.luau dựng): sống lưng, hai sườn, gáy; Huyền thoại thêm ray vàng, Thần thoại thêm ray bảy sắc
+	local rails: { Rail } = {}
+	local railTop = newRail("glow", if o.quality == "Light" then 4 else 6)
+	table.insert(rails, railTop)
+	local railFlank: { Rail } = {}
+	for _ = 1, q.flanks do
+		local r = newRail("glow", 5)
+		table.insert(railFlank, r)
+		table.insert(rails, r)
+	end
+	local railNape: { Rail } = {}
+	for _ = 1, q.nape do
+		local r = newRail("glow", 3)
+		table.insert(railNape, r)
+		table.insert(rails, r)
+	end
+	local railGold = if legendary and o.quality ~= "Light" then newRail("gold", 5) else nil
+	local railRainbow = if mythic and q.rainbow then newRail("rainbow", 6) else nil
+	if railGold then
+		table.insert(rails, railGold)
+	end
+	if railRainbow then
+		table.insert(rails, railRainbow)
+	end
+	local ringInfo: Halo = { x = 0, y = 0, z = 0, ux = 0, uy = 1, uz = 0, size = 10, tr = 1 }
 
 	local function burst(): number -- cú bung khi gầm / lên cấp
 		local age = t - pulseAt
@@ -351,7 +406,7 @@ function AuraChoreo.new(element: string, body: Body, meta: Meta, ground: (number
 	-- vầng mặt trống Đông Sơn khắc ánh sáng: 17 xương = tâm + 2 vòng x 8 hướng
 	local function sigil(see: number)
 		local b = burst()
-		local k = 0.58 * (1 + 0.10 * power + 0.42 * b)
+		local k = 0.56 * (1 + 0.10 * power + 0.42 * b)
 		halo(1, 0, 0, 0, roll)
 		for i = 2, nSigil do
 			local outer = i > 9
@@ -362,14 +417,17 @@ function AuraChoreo.new(element: string, body: Body, meta: Meta, ground: (number
 			halo(i, (x * ct - y * st) * kr, (x * st + y * ct) * kr, (if outer then 0.12 * sin(1.5 * t + i) * k else 0), turn)
 		end
 		local vis = clamp01(glow) * see * shown
-		skin("sigil", sigilMesh, cx, cy, cz, 1, 1 - 0.95 * vis, dim, dim, dim, nSigil)
+		ringInfo.x, ringInfo.y, ringInfo.z, ringInfo.ux, ringInfo.uy, ringInfo.uz = cx, cy, cz, bx, by, bz
+		ringInfo.size, ringInfo.tr = 17.5 * k, 1 - 0.7 * vis
+		skin("sigil", sigilMesh, cx, cy, cz, 1, 1 - 0.8 * vis, dim, dim * TG, dim * TB, nSigil)
 	end
 
 	-- bảy trống Thần Sét nhỏ thành cung sau đầu, mỗi trống gõ lần lượt
 	local DX, DY, DZ = table.create(7, 0), table.create(7, 0), table.create(7, 0)
 	local function drums(see: number)
 		local b = burst()
-		local arc = min(6.4, 4.0 * (1 + 0.10 * power + 0.55 * b)) / 5.4 -- bán kính cung / bán kính nghỉ của mesh
+		local arcR = min(6.4, 4.0 * (1 + 0.10 * power + 0.55 * b))
+		local arc = arcR / 5.4 -- bán kính cung / bán kính nghỉ của mesh
 		for i = 0, 6 do
 			local x, y = bindSigil[i * 3 + 1], bindSigil[i * 3 + 2]
 			local age = ((beat - i / 7) % 1) * 1.05
@@ -382,7 +440,9 @@ function AuraChoreo.new(element: string, body: Body, meta: Meta, ground: (number
 			DX[i + 1], DY[i + 1], DZ[i + 1] = B[i * 12 + 1] - nx * 0.4, B[i * 12 + 2] - ny * 0.4, B[i * 12 + 3] - nz * 0.4
 		end
 		local vis = clamp01(0.35 + 0.65 * glow) * see * shown
-		skin("sigil", "VfxAuDrums", cx, cy, cz, 1, 1 - 0.95 * vis, dim, dim, dim, 7)
+		ringInfo.x, ringInfo.y, ringInfo.z, ringInfo.ux, ringInfo.uy, ringInfo.uz = cx, cy, cz, bx, by, bz
+		ringInfo.size, ringInfo.tr = arcR * 3.5, 1 - 0.65 * vis
+		skin("sigil", "VfxAuDrums", cx, cy, cz, 1, 1 - 0.9 * vis, dim, dim * TG, dim * TB, 7)
 	end
 
 	-- tia điện nhảy giữa hai trống kề nhau, chạy theo nhịp gõ
@@ -550,14 +610,16 @@ function AuraChoreo.new(element: string, body: Body, meta: Meta, ground: (number
 	end
 
 	-- vòng chuyển động chung của một hệ
-	local function body_(vis: number, seat: number, extra: number)
+	local function body_(vis: number, seat: number, extra: number, soft: number)
 		-- dải khí chạy sau yên: sống lưng + hai sườn, kéo dài quá đuôi khi bay nhanh
 		local tail0 = min(0.72, seat + 0.09)
 		local tail1 = 1 + extra / body.length
 		sheet(skin, body, "top", veilMesh, 14, 0, tail0, tail1, 0.8, 0.55 + 0.45 * power, seed, phase, swift, vis, dim)
+		fillRail(railTop, body, 0, tail0 - 0.03, tail1, 0.9, 2.6 + 0.8 * power, seed, phase, swift, soft)
 		for f = 1, q.flanks do
 			local sd = if f == 1 then 1 else -1
 			sheet(skin, body, slot("flank", f), veilMesh, 14, sd * 1.12, tail0 + 0.03 * f, tail1 * 0.97, 0.5, 0.45 + 0.4 * power, seed + 2.6 * f, phase, swift, vis * 0.8, dim)
+			fillRail(railFlank[f], body, sd * 1.12, tail0 + 0.03 * f, tail1 * 0.97, 0.8, 2.0 + 0.6 * power, seed + 2.6 * f, phase, swift, soft * 0.85)
 		end
 		-- gáy: dải ngắn ôm hai bên cổ, chừa hẳn sống lưng và vùng yên
 		local nape1 = seat - 0.075
@@ -565,7 +627,14 @@ function AuraChoreo.new(element: string, body: Body, meta: Meta, ground: (number
 			for f = 1, q.nape do
 				local sd = if f == 1 then 1 else -1
 				sheet(skin, body, slot("nape", f), veilShort, 8, sd * 1.05, 0.06, nape1, 0.55, 0.28, seed + 5.1 * f, phase, swift, vis * 0.85, dim)
+				fillRail(railNape[f], body, sd * 1.05, 0.06, nape1, 0.9, 1.6, seed + 5.1 * f, phase, swift, soft * 0.8)
 			end
+		end
+		if railGold then
+			fillRail(railGold, body, 0.35, tail0, tail1, 1.5, 1.7, seed + 9, phase * 1.1, swift, soft * 0.85)
+		end
+		if railRainbow then
+			fillRail(railRainbow, body, -0.5, tail0 + 0.02, tail1, 2.0, 1.3, seed + 4, phase * 0.9, swift, soft * 0.8)
 		end
 	end
 
@@ -575,6 +644,7 @@ function AuraChoreo.new(element: string, body: Body, meta: Meta, ground: (number
 		t += dt
 		skin = draw.skin
 		CAMX, CAMY, CAMZ = camX, camY, camZ
+		TG, TB = if legendary then 0.9 else 1, if legendary then 0.62 else 1
 		local fast = if info.flying then smooth(info.speed, 24, 48) else 0
 		local want = 0.28 + 0.20 * smooth(info.speed, 2, 16) + (if info.flying then 0.12 else 0) + 0.20 * fast
 		if info.breathing then
@@ -597,6 +667,10 @@ function AuraChoreo.new(element: string, body: Body, meta: Meta, ground: (number
 		local gone = 1 - smooth(info.distance, 235, 250)
 		if shown < 0.02 or gone < 0.02 then
 			placed = false
+			ringInfo.tr = 1
+			for _, r in rails do
+				r.tr = 1
+			end
 			return 0
 		end
 		local keep = shown
@@ -611,7 +685,7 @@ function AuraChoreo.new(element: string, body: Body, meta: Meta, ground: (number
 		if far > 0.03 then
 			local vis = shown * far * (0.62 + 0.30 * power + 0.30 * burst())
 			vis = clamp01(vis)
-			body_(vis, body.seat, 4 + 12 * swift + 3 * power)
+			body_(vis, body.seat, 4 + 12 * swift + 3 * power, clamp01(shown * far * (0.80 + 0.20 * power + 0.35 * burst())))
 			if storm then
 				if q.arcs > 0 then
 					stormArcs(shown * far)
@@ -629,8 +703,9 @@ function AuraChoreo.new(element: string, body: Body, meta: Meta, ground: (number
 			if legendary and q.birds > 0 then
 				birds(shown * far * 0.95)
 			end
-			if mythic and q.rainbow then
-				sheet(skin, body, "rainbow", "VfxAuRainbow", 14, 0.4, min(0.72, body.seat + 0.12), 1 + (7 + 22 * swift) / body.length, 1.5, 0.9, seed + 5, phase, swift, vis * 0.7, dim)
+		else
+			for _, r in rails do
+				r.tr = 1
 			end
 		end
 		shown = keep
@@ -645,6 +720,7 @@ function AuraChoreo.new(element: string, body: Body, meta: Meta, ground: (number
 	function self.power(): number
 		return power
 	end
+	self.rails, self.halo = rails, ringInfo
 	return self
 end
 
@@ -669,6 +745,7 @@ function AuraChoreo.newTrail(element: string, body: Body, o: Opts): Trail
 		if size < 0.04 then
 			return 0
 		end
+		TG, TB = 1, 1
 		CAMX, CAMY, CAMZ = 1e6, 0, 0 -- vệt bay không tan theo khoảng cách camera: người cưỡi phải thấy rõ
 		local small = min(1, body.length / 26) -- rồng Thiếu niên ngắn hơn thì vệt cũng gọn hơn
 		local reach = (10 + 30 * amount) * (0.55 + 0.45 * small) * (1 + 0.3 * exp(-3 * (t - kick)))
