@@ -655,6 +655,13 @@ test("trọn một trận Mộc Tinh trên server thật: gọi bằng admin, b�
 	local steps = 0
 	while not boss.dead and steps < 60 * 8 do
 		steps += 1
+		if steps == 40 then
+			s.services.combat:DamagePlayer(3, 1e9, nil, "Mob", s.clock)
+			near(crew[3].player:GetAttribute("DownUntil") - s.clock, 15, 0.01)
+		elseif steps == 56 then
+			eq(crew[3].player:GetAttribute("DownUntil"), nil)
+			eq(s.layout.areaAt(crew[3].player.Character:GetPivot().X, crew[3].player.Character:GetPivot().Z), "SanMocTinh")
+		end
 		s.run(1)
 		local phase = boss.inst:GetAttribute("Phase")
 		rages[phase] = true
@@ -665,7 +672,7 @@ test("trọn một trận Mộc Tinh trên server thật: gọi bằng admin, b�
 				continue
 			end
 			if not s.services.combat:IsDown(userId, s.clock) then
-				s.services.combat:Heal(userId, 12, s.clock) -- thay cho né tránh
+				s.services.combat:Heal(userId, 60, s.clock) -- thay cho né tránh
 				s.services.players:MarkActive(userId, s.clock)
 				local target = boss
 				for _, entry in mobs:List() do
