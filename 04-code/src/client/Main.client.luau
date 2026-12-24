@@ -29,7 +29,6 @@ local Hud = require(Root.Hud)
 local MobView = require(Root.Combat.MobView)
 local Feedback = require(Root.Combat.Feedback)
 local MenuBar = require(Root.MenuBar)
-local OptionalModules = require(Root.OptionalModules)
 local PanelKit = require(Root.PanelKit)
 local Perf = require(Root.Perf)
 local ProfileStore = require(Root.ProfileStore)
@@ -73,9 +72,10 @@ RideCamera.init()
 DragonController.setRideInfo(RideController.info)
 ProfileStore.init()
 -- Màn hình chiến đấu và bảng của GIAODIEN: thiếu hoặc lỗi thì bỏ qua, game vẫn chạy
-local uiParts: { any } = {}
+local uiParts: { [string]: any } = {}
+local uiFolder = Root:FindFirstChild("Ui")
 for _, name in { "CombatHud", "BossBar", "Notices", "QuestTracker", "DownScreen", "StatPanel", "EvolvePanel", "SealPanel", "MapPanel", "AdminPanel", "Guide" } do
-	local item = Root.Ui and Root.Ui:FindFirstChild(name)
+	local item = uiFolder and uiFolder:FindFirstChild(name)
 	if item and item:IsA("ModuleScript") then
 		local ok, module = pcall(require, item)
 		if ok and type(module) == "table" and type(module.init) == "function" then
@@ -232,6 +232,7 @@ local function step(dt: number)
 		element = element,
 		active = active,
 		hasTarget = Aim.target() ~= nil,
+		urgent = false,
 		idle = player:GetAttribute("Idle") == true,
 		riding = riding,
 		mounting = mounting,

@@ -8,7 +8,6 @@ local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
 local UserInputService = game:GetService("UserInputService")
 
-local Net = require(script.Parent.Net)
 local Settings = require(script.Parent.Parent.Settings)
 
 local CombatInput = {}

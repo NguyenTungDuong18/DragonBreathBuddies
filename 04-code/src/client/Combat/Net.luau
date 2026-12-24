@@ -118,7 +118,7 @@ end
 -- Chế độ Máy yếu: bỏ mọi thứ không cần cho việc đánh
 function Net.potato(): boolean
 	local level = (Settings :: any).level
-	return type(level) == "function" and level() == "Potato"
+	return type(level) == "function" and (level :: any)() == "Potato"
 end
 
 return Net

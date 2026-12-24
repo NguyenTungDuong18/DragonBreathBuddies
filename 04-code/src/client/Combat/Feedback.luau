@@ -7,7 +7,6 @@ local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 
 local AudioBridge = require(script.Parent.Parent.AudioBridge)
-local Bursts = require(script.Parent.Parent.Bursts)
 local DragonController = require(script.Parent.Parent.DragonController)
 local OptionalModules = require(script.Parent.Parent.OptionalModules)
 local Palette = require(script.Parent.Parent.Palette)
@@ -228,7 +227,7 @@ local pulseHistory: { number } = {}
 local BAND = 0.14 -- bề rộng viền so với màn hình
 
 local function makeEdges()
-	local sides = {
+	local sides: { [string]: { any } } = {
 		top = { UDim2.fromScale(1, BAND), UDim2.fromScale(0, 0), 90 },
 		bottom = { UDim2.fromScale(1, BAND), UDim2.fromScale(0, 1 - BAND), 270 },
 		left = { UDim2.fromScale(BAND * 0.6, 1), UDim2.fromScale(0, 0), 0 },
@@ -255,7 +254,7 @@ end
 function Feedback.hurtEdge(fromWorld: Vector3?)
 	local camera = Workspace.CurrentCamera
 	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
-	local weights = { top = 0.35, bottom = 0.35, left = 0.35, right = 0.35 }
+	local weights: { [string]: number } = { top = 0.35, bottom = 0.35, left = 0.35, right = 0.35 }
 	if fromWorld and camera and root and root:IsA("BasePart") then
 		local v = camera.CFrame:VectorToObjectSpace(fromWorld - root.Position)
 		if v.Magnitude > 1e-3 then
@@ -303,11 +302,6 @@ local function cue(name: string, at: Vector3, gap: number)
 		lastCue[name] = now
 		AudioBridge.cue(name, CFrame.new(at))
 	end
-end
-
-local function elementOf(id: string): string?
-	local info = MobView.get(id)
-	return if info then info.element else nil
 end
 
 local function myElement(): string

@@ -2,7 +2,6 @@
 -- Combat: cửa chính của combat phía client. Nối nhập liệu, ngắm, đoán trước, cảm giác trúng đòn và mọi sự kiện mạng.
 -- GIAODIEN gọi: Combat.press/release(action), Combat.cooldown(slot), Combat.isHolding(), Combat.target(), Combat.view().
 local Players = game:GetService("Players")
-local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local AudioBridge = require(script.Parent.Parent.AudioBridge)
 local Bursts = require(script.Parent.Parent.Bursts)
@@ -35,11 +34,6 @@ local fusionAt = -10
 local lastDenyCue = -10
 local boundSaved: { speed: number, jump: number }? = nil
 local noticeBound = -10
-
-local function myElement(): string?
-	local element = player:GetAttribute("Element")
-	return if type(element) == "string" then element else nil
-end
 
 local function playerOfKey(key: string): Player?
 	return Players:GetPlayerByUserId(tonumber(string.sub(key, 2)) or -1)
