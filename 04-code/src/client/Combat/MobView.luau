@@ -426,7 +426,7 @@ local function refresh(entry: Entry, serverNow: number)
 	info.hp = hp
 	info.hpMax = (c:GetAttribute("HpMax") :: number?) or info.hpMax
 	local mob = entry.mob
-	if info.boss and mob then
+	if info.boss and mob and mob.SetHpRatio then
 		mob.SetHpRatio(mob, info.hp / math.max(info.hpMax, 1))
 		mob.SetShield(mob, c:GetAttribute("Immune") == true)
 	end
