@@ -98,7 +98,7 @@ for _, path in clientFiles do
 		for key in text:gmatch('window%(gui, "%w+", "([%w_]+)"') do
 			used[key] = path
 		end
-		for key in text:gmatch('{ "(Tab%w+)"') do
+		for key in text:gmatch('"(Tab%u%w+)"') do
 			used[key] = path
 		end
 	end
@@ -147,12 +147,12 @@ do
 end
 
 -- ===== 2. Bố cục năm cỡ màn hình =====
-local SIZES = { { 667, 375 }, { 844, 390 }, { 1024, 768 }, { 1366, 768 }, { 1920, 1080 } }
+local SIZES = { { 667, 317 }, { 749, 332 }, { 1024, 710 }, { 1366, 710 }, { 1920, 1022 } } -- 5 cỡ của đặc tả, trừ dải thanh Roblox 58 và tai thỏ (đo thật trong Device Simulator)
 local BUTTONS = { "fire", "Skill1", "Skill2", "Fusion", "Dash", "ride", "down", "questNav", "menuEgg", "menuDragons", "menuMap", "menuBook", "menuNest", "menuSettings" }
 for _, size in SIZES do
 	for _, input in { "Touch", "Keyboard", "Gamepad" } do
 		local label = `{size[1]}x{size[2]} {input}`
-		local items = Layout.compute({ w = size[1], h = size[2], input = input, touchScale = 1 })
+		local items = Layout.compute({ w = size[1], h = size[2], input = input, touchScale = 1, band = 58, bandLeft = 215 })
 		local clash = {}
 		for i, a in Layout.CHECKED do
 			for j = i + 1, #Layout.CHECKED do
@@ -175,7 +175,7 @@ for _, size in SIZES do
 		check("nút >= 48 điểm: " .. label, #small == 0, table.concat(small, ","))
 		local off = {}
 		for name, item in items do
-			if item.x < -0.5 or item.y < -0.5 or item.x + item.w > size[1] + 0.5 or item.y + item.h > size[2] + 0.5 then
+			if item.x < -0.5 or item.y < -58 or item.x + item.w > size[1] + 0.5 or item.y + item.h > size[2] + 0.5 then
 				table.insert(off, name)
 			end
 		end
@@ -184,9 +184,9 @@ for _, size in SIZES do
 end
 -- Cỡ nút nhỏ nhất vẫn >= 48 và cụm nút dời được
 do
-	local tiny = Layout.compute({ w = 667, h = 375, input = "Touch", touchScale = 0.7 })
+	local tiny = Layout.compute({ w = 667, h = 317, input = "Touch", touchScale = 0.7, band = 58 })
 	check("touchScale 0.7 vẫn không có nút dưới 48", tiny.Skill1.w >= 48 and tiny.Dash.w >= 48 and tiny.fire.w >= 48, tiny.Skill1.w)
-	local big = Layout.compute({ w = 844, h = 390, input = "Touch", touchScale = 1.5 })
+	local big = Layout.compute({ w = 749, h = 332, input = "Touch", touchScale = 1.5, band = 58 })
 	local clash = {}
 	for i, a in Layout.CHECKED do
 		for j = i + 1, #Layout.CHECKED do
@@ -195,7 +195,7 @@ do
 			end
 		end
 	end
-	check("touchScale 1.5 ở 844x390 không đè nhau", #clash == 0, table.concat(clash, ","))
+	check("touchScale 1.5 ở 844x390 (còn 749x332) không đè nhau", #clash == 0, table.concat(clash, ","))
 	local moved = Layout.compute({ w = 844, h = 390, input = "Touch", offset = { x = -60, y = -20 } })
 	local base = Layout.compute({ w = 844, h = 390, input = "Touch" })
 	check("touchLayout dời cụm nút", moved.fire.x < base.fire.x and moved.fire.y < base.fire.y, `{moved.fire.x} {base.fire.x}`)
@@ -356,6 +356,7 @@ valueProperty("GuiBase2d", "AbsolutePosition", Vector2.new(0, 0))
 valueProperty("UserInputService", "PreferredInput", roblox.Enum.PreferredInput.Touch)
 valueProperty("GuiService", "ReducedMotionEnabled", false)
 valueProperty("GuiService", "SelectedObject", nil)
+valueProperty("GuiService", "TopbarInset", roblox.Rect.new(215, 0, 844, 58))
 valueProperty("LocalizationService", "RobloxLocaleId", "en-us")
 local function applyDefaults(instance)
 	for _, item in defaults do
@@ -411,6 +412,9 @@ roblox.implementMethod("TweenService", "Create", function(_, instance, _, goal)
 			end)
 		end
 	end, Cancel = function() end }
+end)
+roblox.implementMethod("GuiService", "GetGuiInset", function()
+	return Vector2.new(0, 58), Vector2.zero
 end)
 roblox.implementMethod("GuiService", "Select", function() end)
 

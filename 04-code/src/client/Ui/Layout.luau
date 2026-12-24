@@ -11,7 +11,8 @@ export type Options = {
 	input: string, -- "Touch" | "Gamepad" | "Keyboard"
 	touchScale: number?, -- 0.7..1.5
 	offset: { x: number, y: number }?, -- touchLayout: dời cụm nút (pixel)
-	safe: { l: number, t: number, r: number, b: number }?, -- tai thỏ
+	band: number?, -- dải thanh Roblox nằm TRÊN y = 0 (ScreenGui chừa sẵn); nửa phải của dải còn trống
+	bandLeft: number?, -- nút Roblox chiếm từ trái tới đây
 }
 
 Layout.MIN_BUTTON = 48
@@ -50,14 +51,13 @@ local ANGLES: { [string]: number } = { Skill1 = 180, Skill2 = 136, Fusion = 92, 
 function Layout.compute(o: Options): { [string]: Item }
 	local w, h = o.w, o.h
 	local touch = o.input == "Touch"
-	local safe = o.safe or { l = 0, t = 0, r = 0, b = 0 }
 	local base = math.clamp(math.min(w, h) / 500, 1, 1.4)
 	local scale = base * (if touch then math.clamp(o.touchScale or 1, 0.7, 1.5) else 1)
 	local function px(n: number): number
 		return math.max(Layout.MIN_BUTTON, math.round(n * scale))
 	end
 	local out: { [string]: Item } = {}
-	local L, T, R, B = safe.l + 8, safe.t + 8, safe.r + 8, safe.b + 8
+	local L, T, R, B = 8, 4, 8, 8
 
 	-- Trên trái: rồng chính, rồng phụ, nhiệm vụ
 	out.me = rect(L, T, 212, 60)
@@ -68,16 +68,22 @@ function Layout.compute(o: Options): { [string]: Item }
 	-- Trên phải: sáu nút menu một hàng, dưới là ví tiền
 	local mb = math.max(Layout.MIN_BUTTON, math.round(48 * base))
 	local menuW = 6 * mb + 5 * 6
-	out.menu = rect(w - R - menuW, T, menuW, mb, true)
+	-- Sáu nút nằm ngang hàng với thanh Roblox để trả chỗ cho cảnh chơi; dải hẹp quá thì xuống dưới
+	local band = o.band or 0
+	local inBand = band >= 52 and w - R - menuW > (o.bandLeft or 0) + 8
+	local my = if inBand then math.round(-band + math.max(5, (band - mb) / 2)) else T
+	local below = math.max(T, my + mb + 6)
+	out.menu = rect(w - R - menuW, my, menuW, mb, true)
+	out.admin = rect(out.menu.x - mb - 6, my, mb, mb, true)
 	for i, name in { "Egg", "Dragons", "Map", "Book", "Nest", "Settings" } do
-		out["menu" .. name] = rect(w - R - menuW + (i - 1) * (mb + 6), T, mb, mb, true)
+		out["menu" .. name] = rect(w - R - menuW + (i - 1) * (mb + 6), my, mb, mb, true)
 	end
-	out.wallet = rect(w - R - 204, T + mb + 6, 204, 34)
+	out.wallet = rect(w - R - 204, below, 204, 34)
 
 	-- Thanh boss: hàng trên nếu chỗ giữa đủ rộng, không thì ngay dưới hai khối góc
-	local gapLeft, gapRight = L + 236 + 12, out.menu.x - 12
-	local bossW = math.clamp(w - 2 * (gapLeft + 24), 300, 440)
-	if gapRight - gapLeft >= 300 then
+	local gapLeft, gapRight = L + 236 + 12, (if my + mb <= 0 then out.wallet.x else math.min(out.menu.x, out.wallet.x)) - 12
+	local bossW = math.clamp(w - 2 * (gapLeft + 24), 250, 440)
+	if gapRight - gapLeft >= 250 then
 		bossW = math.min(bossW, gapRight - gapLeft)
 		local x = math.clamp(w / 2 - bossW / 2, gapLeft, gapRight - bossW)
 		out.boss = rect(x, T, bossW, 52)
@@ -90,7 +96,7 @@ function Layout.compute(o: Options): { [string]: Item }
 	out.banner = rect(math.clamp(w / 2 - bannerW / 2, gapLeft, w - R - bannerW), math.max(out.boss.y + out.boss.h, out.wallet.y + out.wallet.h) + 8, bannerW, 56)
 
 	-- Dưới: thanh kinh nghiệm chạy hết chiều ngang
-	out.xp = rect(0, h - safe.b - 6, w, 6)
+	out.xp = rect(0, h - 6, w, 6)
 
 	-- Dưới phải: nút phun hơi lớn, bốn chiêu xếp vòng cung phía trên bên trái
 	local fire = math.round(px(88) * (if touch then 1 else 1.05))

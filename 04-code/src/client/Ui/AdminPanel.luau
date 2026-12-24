@@ -10,6 +10,7 @@ local Strings = require(script.Parent.Parent.Strings)
 local UiKit = require(script.Parent.Parent.UiKit)
 local Data = require(script.Parent.Data)
 local Net = require(script.Parent.Net)
+local Screen = require(script.Parent.Screen)
 
 local AdminPanel = {}
 
@@ -117,10 +118,14 @@ local function sync()
 	local admin = player:GetAttribute("IsAdmin") == true
 	if admin and not opener then
 		build()
-		local pill = UiKit.button(gui, "", 16, UDim2.fromOffset(48, 48), UDim2.new(0, 8, 0.5, -24), Palette.Elements.Storm.light, Palette.Brown)
+		local pill = UiKit.button(gui, "", 16, UDim2.fromOffset(48, 48), UDim2.new(), Palette.Elements.Storm.light, Palette.Brown)
 		pill.Name = "NutAdmin"
 		UiKit.icon(pill, "Gear", 28, UDim2.fromScale(0.5, 0.5), Vector2.new(0.5, 0.5))
 		pill.Activated:Connect(AdminPanel.toggle)
+		Screen.onChanged(function()
+			local item = Screen.item("admin")
+			pill.Position, pill.Size = UDim2.fromOffset(item.x, item.y), UDim2.fromOffset(item.w, item.h)
+		end)
 		opener = pill
 	elseif not admin and opener then
 		-- Mất quyền: bỏ nút, đóng và hủy bảng

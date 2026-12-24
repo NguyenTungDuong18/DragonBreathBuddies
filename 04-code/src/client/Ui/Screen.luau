@@ -1,5 +1,6 @@
 --!strict
 -- Screen: bố cục HUD hiện hành (ScreenGui mặc định đã tránh thanh Roblox và tai thỏ nên không cần lề riêng) (tính bằng Layout) cho mọi bảng dùng chung. Tính lại khi đổi cỡ màn hình, kiểu nhập, cỡ nút.
+local GuiService = game:GetService("GuiService")
 local UserInputService = game:GetService("UserInputService")
 
 local Layout = require(script.Parent.Layout)
@@ -37,6 +38,8 @@ local function recompute()
 		h = size.Y,
 		input = input,
 		touchScale = Prefs.get("touchScale") :: number,
+		band = GuiService:GetGuiInset().Y,
+		bandLeft = GuiService.TopbarInset.Min.X,
 		offset = if type(offset) == "table" then { x = offset.x or 0, y = offset.y or 0 } else nil,
 	})
 	for _, listener in listeners do
@@ -51,6 +54,7 @@ function Screen.init(root: ScreenGui)
 	gui = root
 	root:GetPropertyChangedSignal("AbsoluteSize"):Connect(recompute)
 	UserInputService:GetPropertyChangedSignal("PreferredInput"):Connect(recompute)
+	GuiService:GetPropertyChangedSignal("TopbarInset"):Connect(recompute)
 	Prefs.onChanged("touchScale", recompute)
 	Prefs.onChanged("touchLayout", recompute)
 	recompute()
@@ -84,13 +88,6 @@ function Screen.onChanged(listener: () -> ())
 	if next(items) then
 		listener()
 	end
-end
-
--- Đặt một GuiObject đúng chỗ của mục `name`
-function Screen.place(object: GuiObject, name: string)
-	local item = Screen.item(name)
-	object.Position = UDim2.fromOffset(item.x, item.y)
-	object.Size = UDim2.fromOffset(item.w, item.h)
 end
 
 return Screen

@@ -8,7 +8,6 @@ local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 local Workspace = game:GetService("Workspace")
 
-local DragonNames = require(ReplicatedStorage.DBB.DragonNames)
 local Species = require(ReplicatedStorage.DBB.Species)
 local DragonCard = require(script.Parent.Parent.DragonCard)
 local Palette = require(script.Parent.Parent.Palette)
@@ -62,7 +61,6 @@ local meBox: Frame
 local portrait: Frame
 local portraitStroke: UIStroke
 local levelLabel: TextLabel
-local nameLabel: TextLabel
 local hpMeter: UiKit.Meter
 local hpText: TextLabel
 local manaMeter: UiKit.Meter
@@ -212,18 +210,12 @@ local function buildMe()
 	levelLabel.BackgroundTransparency = 0
 	levelLabel.ZIndex = 4
 	UiKit.corner(levelLabel, 10)
-	nameLabel = UiKit.label(meBox, "", 16, Palette.Brown, UDim2.fromOffset(142, 18), UDim2.fromOffset(66, 0))
-	nameLabel.TextXAlignment = Enum.TextXAlignment.Left
-	nameLabel.TextTruncate = Enum.TextTruncate.AtEnd
-	nameLabel.TextWrapped = false
-	nameLabel.TextStrokeColor3 = Palette.Cream
-	nameLabel.TextStrokeTransparency = 0.4
-	hpMeter = UiKit.meter(meBox, UDim2.fromOffset(142, 22), UDim2.fromOffset(66, 20), Palette.Heart)
+	hpMeter = UiKit.meter(meBox, UDim2.fromOffset(146, 26), UDim2.fromOffset(64, 6), Palette.Heart)
 	hpText = UiKit.label(hpMeter.root, "", 16, Palette.Cream, UDim2.fromScale(1, 1), UDim2.new())
 	hpText.ZIndex = 5
 	hpText.TextStrokeColor3 = Palette.Brown
 	hpText.TextStrokeTransparency = 0.25
-	manaMeter = UiKit.meter(meBox, UDim2.fromOffset(142, 12), UDim2.fromOffset(66, 46), Palette.Elements.Ice.mid)
+	manaMeter = UiKit.meter(meBox, UDim2.fromOffset(146, 14), UDim2.fromOffset(64, 36), Palette.Elements.Ice.mid)
 	-- Rồng phụ nhỏ bên dưới
 	partnerBox = Instance.new("Frame")
 	partnerBox.Name = "RongPhu"
@@ -357,8 +349,6 @@ local function refreshPortrait(element: string)
 	end
 	local info = Species.get((player:GetAttribute("Species") :: string?) or "")
 	DragonCard.face(portrait, element, if info then info.rarity else "Common", true, 54, UDim2.fromScale(0.5, 0.5))
-	local named = DragonNames.get(player:GetAttribute("DragonName") :: string?)
-	nameLabel.Text = if named then Strings.pick(named) elseif info then Strings.pick(info.name) else ""
 end
 
 local function refreshPartner()
