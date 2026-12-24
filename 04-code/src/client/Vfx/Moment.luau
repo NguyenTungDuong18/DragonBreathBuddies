@@ -17,7 +17,7 @@ export type Spec = {
 	light: ((t: number) -> number)?, -- 0..1, phải lên xuống mượt
 }
 
-local COUNT: { [string]: number } = { High = 1, Medium = 0.55, Light = 0.25 }
+local COUNT: { [string]: number } = { High = 1, Medium = 0.55, Light = 0.25, Potato = 0.1 }
 type Rig = { part: Part, sparks: ParticleEmitter, light: PointLight }
 local rigs: { Rig } = {}
 local random = Random.new()

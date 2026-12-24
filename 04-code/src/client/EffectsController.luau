@@ -37,10 +37,15 @@ function EffectsController.load(root: Instance)
 	mods.skills = OptionalModules.load(vfx, "Skills", "play")
 	mods.fusion = OptionalModules.load(vfx, "FusionScene", "play")
 	mods.telegraph = OptionalModules.load(vfx, "Telegraph", "show")
-	local element = localElement()
-	if mods.skills and type(mods.skills.preload) == "function" and element then
-		pcall(mods.skills.preload, element, Settings.quality())
+	-- Người mới chọn hệ sau khi vào: dựng trước mesh chiêu ngay lúc biết hệ, để lần bấm đầu không khựng
+	local function preload()
+		local element = localElement()
+		if mods.skills and type(mods.skills.preload) == "function" and element then
+			pcall(mods.skills.preload, element, Settings.quality())
+		end
 	end
+	Players.LocalPlayer:GetAttributeChangedSignal("Element"):Connect(preload)
+	preload()
 	local common = vfx and vfx:FindFirstChild("Common")
 	if common and (mods.breath or mods.skills) then
 		local ok, err = pcall(function()
@@ -262,7 +267,7 @@ end
 
 -- Vệt đỏ báo đòn của quái, đúng từ act.at tới act.hitAt
 function EffectsController.telegraph(act: Net.MobAct)
-	if not mods.telegraph or not isNear(act.origin) then
+	if not mods.telegraph or act.range <= 0 and act.radius <= 0 or not isNear(act.origin) then
 		return
 	end
 	local ok, err = pcall(mods.telegraph.show, act, { strong = Net.setting("strongTelegraph", false) == true, reduced = Net.reduced() })
