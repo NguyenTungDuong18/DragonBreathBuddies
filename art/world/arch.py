@@ -177,7 +177,7 @@ def roof(m, w, d, h, rl, y0=0.0, curl=1.0, lift=None, tile=TILE, rows=None, colw
             k2 = (k + 1) % N; lw_ = lip * (1.6 if r == 0 else 1.0)
             lo, lo2 = P[r][k] + NR[r][k] * lw_, P[r][k2] + NR[r][k2] * lw_
             base = tile[k % 2] if (k + (r % 2) * (0 if LOD else 0)) % 2 == 0 else tile[1]
-            col = sh(tile[k % 2], .9 + .14 * t + .05 * (rnd(seed, r, k) - .5)) if moss == 0 else mix(sh(tile[k % 2], .9 + .14 * t), MOSS, moss * rnd(seed, r, k))
+            col = sh(tile[k % 2], .9 + .14 * t + .05 * (rnd(seed, r, k) - .5)); col = mix(col, MOSS, .55) if moss and rnd(seed, r, k, 7) < moss else col
             face(m, [lo, lo2, P[r + 1][k2], P[r + 1][k]], col, NR[r][k])
             if r > 0 and LOD == 0: face(m, [P[r][k], P[r][k2], lo2, lo], tile[2], (P[r][k] - P[r + 1][k]))
     E0 = [P[0][k] + NR[0][k] * lip * 1.6 for k in range(N)]; fh = max(.22, h * .075); E1 = [e - V3(0, fh, 0) for e in E0]
@@ -207,6 +207,9 @@ def roof(m, w, d, h, rl, y0=0.0, curl=1.0, lift=None, tile=TILE, rows=None, colw
     elif ridge and not LOD: finial(m, (0, ytop, 0), max(2.5, h * .55), th * 1.6)
     if orn and ridge and rl > 1.5 and LOD == 0: moon_dragons(m, rl, ytop + th * 1.4, dragon_r)
     return ytop, y0 - fh
+def roof_at(m, x, y, z, *a, **kw):
+    """Mái dựng tại (x, y, z): dựng ở gốc rồi ghép vào"""
+    k = M(); r = roof(k, *a, **kw); m.join(k, t=(x, y, z)); return r
 def moon_dragons(m, rl, y, r, cols=None):
     """Lưỡng long chầu nguyệt: hai rồng mình uốn ba khúc quay đầu vào mặt trăng giữa nóc"""
     cols = cols or [(255, 226, 140), GILT, GILTD]; span = max(rl * .8, r * 9)
@@ -315,7 +318,7 @@ def saddle_roof(m, w, d, h, y0, sag=2.0, tile=THATCH, rows=5, colw=1.6, over=1.6
             for r in range(rows):
                 ta, tb = r / rows, (r + 1) / rows
                 P = lambda x, t: V3(x, eave(x) + (ridge(x) - eave(x)) * (t ** 1.25), sd * (hd + over * .5) * (1 - t) + 0 * t)
-                col = sh(tile[(i + r) % 2], .92 + .12 * tb) if rnd(seed, i, r) > .08 else tile[2]
+                col = sh(tile[r % 2], .92 + .12 * tb + .06 * (rnd(seed, i, r) - .5)) if rnd(seed, i, r) > .06 else tile[2]
                 face(m, [P(xa, ta), P(xb, ta), P(xb, tb), P(xa, tb)], col, V3(0, 1, sd * .8))
     for sd in (-1, 1):
         a = [V3(x, eave(x) - .35, sd * (hd + over * .5)) for x in np.linspace(-hw, hw, 9)]

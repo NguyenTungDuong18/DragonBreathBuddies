@@ -19,6 +19,7 @@ BASE = {'star': [(192, 144, 80), (184, 136, 76), (176, 128, 72)], 'lac': [(184, 
 TOPS = [(5.4, .3), (19.6, .135), (20.4, .08), (34.2, .025), (35, -.03), (43.2, -.085), (44, -.14), (53.2, -.195), (54, -.25), (60, -.305), (61.4, -.36)]
 CF = {'star': .17, 'lac': .05, 'deer': -.05, 'boat': -.17, 'geo': -.05}
 LIGHT = unit((-.4, .8, .45))
+RELIEF = 1.7   # nhân chiều cao gờ nổi để nhìn ngang tầm người vẫn thấy khối
 
 def top_at(r0, r1=None):
     """Mặt trên (toạ độ thế giới) của đĩa Part cao nhất trong khoảng bán kính r0..r1"""
@@ -40,7 +41,7 @@ def metal(seed, patina=.16, worn=.35):
 class Ctx:
     """map(x, r) -> (X, Z); y là cao độ nền cục bộ của họa tiết; seed tạo biến thiên màu"""
     def __init__(s, m, map, y, seed=1): s.m, s.map, s.y, s.seed = m, map, y, seed; s.k = 0
-    def p(s, x, r, dy=0.0): X, Z = s.map(x, r); return V3(X, s.y + dy, Z)
+    def p(s, x, r, dy=0.0): X, Z = s.map(x, r); return V3(X, s.y + dy * RELIEF, Z)
     def tone(s, patina=.16, worn=.35): s.k += 1; return metal(s.seed * 131 + s.k, patina, worn)
 def arc_map(rc, a0):
     return lambda x, r: (math.sin(a0 + x / rc) * (rc + r), -math.cos(a0 + x / rc) * (rc + r))

@@ -27,11 +27,11 @@ def communal_house(lod=0):
     y = plinth(m, (0, 0, -1.5), 54, 27, [(1.4, 0), (1.5, 1.2)], STONE)                          # bệ hai bậc: mặt bệ y = 2.9
     xs = (-24, -12, 0, 12, 24)
     for x in xs:
-        for z in (-12.5, 10.5): column(m, x, z, y, 10.4, .95, 8)
-    for z in (-1.5,): [column(m, x, z, y, 10.4, .95, 8) for x in (-24, 24)]
+        for z in (-12.5, 10.5): column(m, x, z, y, 11.6, .95, 8)
+    for z in (-1.5,): [column(m, x, z, y, 11.6, .95, 8) for x in (-24, 24)]
     for z in (-6.5, 3.5):                                                                      # cột con giữa nhà
-        for x in (-12, 12): column(m, x, z, y, 10.4, .8, 6)
-    y1 = y + 10.4
+        for x in (-12, 12): column(m, x, z, y, 11.6, .8, 6)
+    y1 = y + 11.6
     for z in (-12.5, 10.5):                                                                    # xà ngang đỡ mái
         block(m, (0, y1 - .6, z), (50, 1.2, 1.3), lambda f, j: WOOD[1] if f != 't' else WOOD[0], .1, 1)
     wall(m, -20, -9.5, 20, -9.5, y, y1 - .6, [LIME[2], LIME[0], WOOD[2]])                       # tường hậu
@@ -44,7 +44,7 @@ def communal_house(lod=0):
         bracket(m, (x, y1 - .3, 10.9), (x, y1 + 1.8, 14.6), .7, .55, WOOD, GILT); bracket(m, (x, y1 - .3, -12.9), (x, y1 + 1.8, -16.6), .7, .55, WOOD, GILT)
     for z in (-12.5, -1.5, 10.5):
         for sx in (-1, 1): bracket(m, (sx * 24.3, y1 - .3, z), (sx * 28.3, y1 + 1.8, z), .7, .55, WOOD, GILT)
-    ytop, _ = roof(m, 62, 36, 13.5, 14.5, y0=y1 + .4, curl=1.0, orn=True, dragon_r=.85, colw=2.8, seed=3)
+    ytop, _ = roof(m, 56, 31, 12.5, 14.0, y0=y1 + .4, curl=1.0, orn=True, dragon_r=.85, colw=2.8, seed=3)
     dragon_steps(m, 0, 11, 18.4, y, 7.4, .85)                                                  # bậc rồng chính giữa mặt tiền
     steps(m, (0, 0, 11.6), 7.4, 7.4, y, 8)
     for sx in (-1, 1):                                                                         # đôi nghê đá và lư hương trước hiên
@@ -56,7 +56,6 @@ def temple(lod=0):
     arch.set_lod(lod); m = M()
     cz = -4.0
     y = plinth(m, (0, 0, cz), 50, 42, [(1.6, 0), (1.6, 1.4), (1.6, 1.4)], STONE)              # ba bậc đài, mặt đài y = 4.8
-    steps(m, (0, 0, cz + 21 - 4.2 + 8.2), 13, 8.2, y, 10, toward=(0, 0, 1)) if False else None
     steps(m, (0, 0, 25), 13, 8.2, y, 12, toward=(0, 0, -1))                                   # bậc lên giữa mặt tiền
     dragon_steps(m, 0, 17, 25, y, 13.4, .95)
     # Nhà chính ba tầng mái
@@ -74,10 +73,12 @@ def temple(lod=0):
     for x in (-5.4, 5.4):
         for z in (c0[1] - 4.2, c0[1] + 4.2): column(m, x, z, y2, 5.4, .65, 6)
     block(m, (0, y2, c0[1]), (11.6, 5.2, 9.2), lambda f, j: LIME[1] if f != 't' else LIME[0], 0, 1)
-    door(m, (0, y2, c0[1] + 4.65), (1, 0, 0), (0, 0, 1), 4.4, 4.4, 2, RED); round_window(m, (0, y2 + 2.6, c0[1] + 4.7), 1.1, (0, 0, 1)) if False else None
+    door(m, (0, y2, c0[1] + 4.65), (1, 0, 0), (0, 0, 1), 4.4, 4.4, 2, RED)
+    for sd in (-1, 1): round_window(m, (sd * 5.85, y2 + 2.6, c0[1]), 1.2, (sd, 0, 0)); round_window(m, (0, y2 + 2.6, c0[1] - 4.65), 1.2, (0, 0, -1))
     yb, _ = roof(m, 22, 18, 6.6, 4.2, y0=y2 + 5.4, curl=1.0, tile=TILE_OLD, moss=.15, colw=2.4, seed=6)
     y3 = yb + .5
     block(m, (0, y3, c0[1]), (7.4, 3.8, 6.2), lambda f, j: LIME[1] if f != 't' else LIME[0], 0, 1)
+    for sd in (-1, 1): round_window(m, (0, y3 + 2.0, c0[1] + sd * 3.15), 1.0, (0, 0, sd)); round_window(m, (sd * 3.75, y3 + 2.0, c0[1]), 1.0, (sd, 0, 0))
     yc, _ = roof(m, 14.5, 12.5, 5.4, 0, y0=y3 + 3.8, curl=1.0, tile=TILE_OLD, moss=.1, colw=2.2, seed=7)       # đỉnh tháp nhọn
     finial(m, (0, yc, c0[1]), 8.8, 1.1)
     # hai nhà phụ hai bên
@@ -86,7 +87,7 @@ def temple(lod=0):
         for dx in (-3, 3):
             for dz in (-3, 3): column(m, px + dx, cz + dz, y, 5.2, .55, 6)
         block(m, (px, y, cz), (7.4, 4.8, 7.4), lambda f, j: LIME[1] if f != 't' else LIME[0], 0, 1)
-        roof(m, 13.4, 13.4, 5.2, 1.6, y0=y + 5.0, curl=.9, tile=TILE_OLD, moss=.15, colw=2.6, seed=8 + sx)
+        roof_at(m, px, y + 5.0, cz, 13.4, 13.4, 5.2, 1.6, curl=.9, tile=TILE_OLD, moss=.12, colw=2.6, seed=8 + sx)
     for sx in (-1, 1):                                                                         # lan can quanh đài
         railing(m, [V3(sx * 23.3, y, cz + 18.6), V3(sx * 23.3, y, cz - 19.6), V3(sx * 10, y, cz - 19.6)], 2.0, 5, 3.4, post=STONE)
         railing(m, [V3(sx * 23.3, y, cz + 18.6), V3(sx * 8.2, y, cz + 18.6)], 2.0, 5, 3.4, post=STONE)
@@ -118,7 +119,6 @@ def stone_bridge(lod=0):
         for e in (-1, 1):                                                                       # mặt đứng đầu cầu
             face(m, [V3(e * L / 2, 0, -hw), V3(e * L / 2, 0, hw), V3(e * L / 2, top(e * L / 2) - .2, hw), V3(e * L / 2, top(e * L / 2) - .2, -hw)], STONE[1], V3(e, 0, 0))
         P = [V3(x, top(x) + .1, z * .88) for x in np.linspace(-L / 2 + 2, L / 2 - 2, 7)]
-        block(m, (0, 0, 0), (0, 0, 0), STONE[0]) if False else None
         wallP = [V3(x, top(x) - .2, z * .94) for x in np.linspace(-L / 2 + 1.5, L / 2 - 1.5, 21 if lod == 0 else 8)]
         for i in range(len(wallP) - 1):                                                         # lan can đá thấp chạy theo vòm cầu
             a, b = wallP[i], wallP[i + 1]
@@ -126,8 +126,8 @@ def stone_bridge(lod=0):
             face(m, [a + V3(0, 1.7, -.8), b + V3(0, 1.7, -.8), b + V3(0, 1.7, .8), a + V3(0, 1.7, .8)], STONE[0], (0, 1, 0))
         for h_, s_ in ((-1, 1), (1, -1)):                                                         # rồng đá lan can: đuôi ở đầu cầu, đầu hướng đỉnh cầu
             ang = np.linspace(h_ * (L / 2 - 2.4), h_ * 3.5, 14)
-            Pd = [V3(x, top(x) + 2.7 + .55 * math.sin((j / 13) * 6.4 * h_ * (-1)), z * .94) for j, x in enumerate(ang)]
-            dragon(m, Pd, 1.0, cols=STONE, crest=[JADE[0], JADE[1], JADE[2]])
+            Pd = [V3(x, top(x) + 3.0 + .6 * math.sin((j / 13) * 6.4 * h_ * (-1)), z * .94) for j, x in enumerate(ang)]
+            dragon(m, Pd, 1.3, cols=STONE, crest=[JADE[0], JADE[1], JADE[2]], detail=1)
         for e in (-1, 1):                                                                       # trụ đầu cầu có búp sen
             block(m, (e * (L / 2 - .9), top(e * (L / 2 - .9)) - .2, z * .94), (1.8, 4.2, 1.8), stone_cols(STONE), .2, 1)
             m.lathe([(.5, top(e * (L / 2 - .9)) + 4.0), (1.2, top(e * (L / 2 - .9)) + 4.5), (.9, top(e * (L / 2 - .9)) + 5.4), (.05, top(e * (L / 2 - .9)) + 6.4)], 6, lambda i, j: PINK[1] if i < 2 else GILT, c=(e * (L / 2 - .9), 0, z * .94))
@@ -136,17 +136,15 @@ def stone_bridge(lod=0):
 def stilt_house(lod=0):
     arch.set_lod(lod); m = M(); fy = 6.8
     for x in (-9.5, -3.2, 3.2, 9.5):
-        for z in (-5.6, 0, 5.6):
-            lathe_open(m, [(1.1, 0), (1.15, .5), (.62, .6), (.56, fy)], 6 if lod == 0 else 4, lambda i, j: STONE[1] if i == 0 else WOOD[1 + j % 2], (x, 0, z))
+        for z in (-5.6, 5.6):
+            lathe_open(m, [(1.1, 0), (1.15, .5), (.62, .6), (.56, fy)], 5 if lod == 0 else 4, lambda i, j: STONE[1] if i == 0 else WOOD[1 + j % 2], (x, 0, z))
     for z in (-5.6, 0, 5.6): m.tube([V3(-10.4, fy - 1.0, z), V3(10.4, fy - 1.0, z)], .34, WOOD[2], 4)
     block(m, (0, fy, 0), (24, .8, 16.4), lambda f, j: WOOD[0] if f == 't' else WOOD[2] if f == 'b' else WOOD[1], 0, 1)           # sàn
     block(m, (0, fy, 7.6), (14, .8, 3.6), lambda f, j: WOOD[0] if f == 't' else WOOD[1], 0, 1)                                 # hiên trước
-    steps(m, (0, 0, 17.0), 3.4, 9.2, fy + .8, 11, WOOD, toward=(0, 0, -1)) if False else None
     for i in range(10):                                                                                                       # cầu thang gỗ
         y = fy * (i + 1) / 10 + .0; z = 14.4 - i * .72; block(m, (0, y - .3, z), (3.6, .5, .85), lambda f, j: WOOD[0] if f == 't' else WOOD[2], 0, 1)
     for s in (-1, 1): m.tube([V3(s * 1.9, 0.4, 14.9), V3(s * 1.9, fy + 3.2, 7.4)], .17, WOOD[2], 4)
     wy = fy + .8
-    for z, w in ((-7.2, 15.6), (7.2, 15.6)): pass
     for sd in (-1, 1):
         for i in range(8 if lod == 0 else 2):                                                                                   # vách ván đứng, ván xen màu
             x0 = -9.6 + i * 2.4
@@ -183,8 +181,6 @@ def market_stall(lod=0):
 # ---------------- thủy đình ----------------
 def water_pavilion(lod=0):
     arch.set_lod(lod); m = M()
-    for a in range(16):                                                                                                     # cọc đá quanh móng
-        ang = a / 16 * 6.2832; lathe_open(m, [(.9, 0), (.9, 3.2)], 6, STONE[1 + a % 2], (math.sin(ang) * 11.2 * (1.18 if a % 4 else 1), 0, math.cos(ang) * 11.2 * (1.18 if a % 4 else 1))) if False else None
     block(m, (0, 0, 0), (26, 1.2, 26), lambda f, j: STONE[2] if f != 't' else STONE[1], .3, 1, taper=(25, 25))
     y = 1.2 + plinth(m, (0, 1.2, 0), 24, 24, [(1.4, 0)], STONE, .2) - 1.2 + 0
     y = 2.6
@@ -216,7 +212,7 @@ def gate_ruin(lod=0):
     m.tube([V3(10.5, 12.6, 0), V3(10.5, 15.4, .5)], [1.1, .6], S[1], 4)                                                      # ngọn trụ gãy lởm chởm
     block(m, (-5.0, 17.2, 0), (13.4, 2.4, 3.2), lambda f, j: S[1] if f != 't' else S[0], .3, 1)                              # xà ngang còn nửa
     for i in range(3): m.box((-12 + i * 1.3, 20.8 + .6, 1.0), (.9, .6, 1.4), (150, 140, 120), rotZ(.2 * i))
-    r = M(); roof(r, 18, 9.6, 5.0, 3.4, y0=0, curl=.6, tile=TILE_OLD, rows=3, colw=3.0, moss=.5, seed=2, horns=False, ridge=False, soffit=False); r.V = [v for v in r.V]; m.join(r, rotZ(0), (-7.4, 19.5, 0))
+    r = M(); roof(r, 13, 8, 4.0, 2.4, y0=0, curl=.6, tile=TILE_OLD, rows=3, colw=3.0, moss=.5, seed=2, horns=False, ridge=False, soffit=False); r.V = [v for v in r.V]; m.join(r, rotZ(0), (-8.6, 19.5, 0))
     for i, (x, z, a) in enumerate(((2.8, 6.2, .5), (-.8, 5.4, 1.2), (5.4, 4.6, -.3))): m.box((x, 1.9, z), (3.8, 1.8, 2.6), S[1 + i % 2], rotY(a))
     m.box((6.4, 2.6, -3.4), (5.0, 1.6, 2.4), S[0], rotZ(.14) @ rotY(.4)); m.box((-2.2, 2.2, -4.2), (3.0, 3.0, 3.0), S[1], rotY(.8))
     for sx in (-1, 1):
@@ -233,19 +229,20 @@ def cliff_stairs(lod=0):
         if i % 5 == 4 and lod == 0:                                                                                           # chiếu nghỉ, đèn đá
             block(m, (0, y1, z - 3.0), (W + 1, .8, 3.2), lambda f, j: STONE[0] if f == 't' else STONE[2], .15, 1)
             for sx in (-1, 1): block(m, (sx * (W / 2 + .6), y1, z - 3.0), (1.4, 3.0, 1.4), stone_cols(STONE), .2, 1); m.lathe([(.2, y1 + 3.0), (.9, y1 + 3.6), (.9, y1 + 4.4), (.1, y1 + 5.2)], 6, lambda a, j: (255, 214, 120) if a else GILTD, c=(sx * (W / 2 + .6), 0, z - 3.0))
+    ROCK = [(158, 156, 142), (124, 124, 114), (88, 90, 88)]
     for sx in (-1, 1):                                                                                                         # vách đá hai bên, rêu phủ
-        for i in range(8):
-            t = i / 7; m.blob((sx * (W / 2 + 3.2 + rnd(i, 4) * 2.4), t * 17 + 1, 17 - t * 36), (4.4 + rnd(i, 5) * 2, 4.6 + rnd(i, 6) * 2, 4.8), STONE, i + sx, .18, 7, 3)
+        for i in range(7):
+            t = i / 6; m.blob((sx * (W / 2 + 2.6 + rnd(i, 4) * 1.6), 3.4 + t * 12, 15 - t * 30), (3.4 + rnd(i, 5) * 1.4, 3.2 + rnd(i, 6) * 1.2, 4.2), ROCK, i + sx, .3, 6, 3)
         P = [V3(sx * (W / 2 - .3), 20.0 * i / n + 1.4, 19 - i * 2.0) for i in range(n)]
-        railing(m, P[:-1], 1.4, 6, 1.4, rail=WOOD, post=STONE, nbal=False, rr=.16) if lod == 0 else None
-    return finish(m, 6.0, .6, 8, .3)
+        railing(m, P[:-1], 1.4, 6, 3.0, rail=WOOD, post=STONE, nbal=False, rr=.16) if lod == 0 else None
+    return finish(m, 9.0, .8, 8, .5)
 
-def far_of(fn): return lambda: fn(1)
+def sized(fn, **kw): return lambda: norm(fn(), **kw)
 JOBS = {
-    'WorldCommunalHouse': (communal_house, {}),
-    'WorldTemple': (temple, {}),
-    'WorldStoneBridge': (stone_bridge, {}),
-    'WorldStiltHouse': (stilt_house, {}), 'WorldMarketStall': (market_stall, {}),
-    'WorldWaterPavilion': (water_pavilion, {}),
-    'WorldGateRuin': (gate_ruin, {}), 'WorldCliffStairs': (cliff_stairs, {}),
+    'WorldCommunalHouse': (sized(communal_house, w=60, h=34, d=34), {}),
+    'WorldTemple': (sized(temple, w=50, h=46, d=50), {}),
+    'WorldStoneBridge': (sized(stone_bridge, w=60, d=14), {}),
+    'WorldStiltHouse': (sized(stilt_house, w=24, h=20, d=18), {}), 'WorldMarketStall': (sized(market_stall, w=10, h=10, d=8), {}),
+    'WorldWaterPavilion': (sized(water_pavilion, w=26, h=26, d=26), {}),
+    'WorldGateRuin': (sized(gate_ruin, w=30, h=24), {}), 'WorldCliffStairs': (sized(cliff_stairs, h=20, d=40), {}),
 }

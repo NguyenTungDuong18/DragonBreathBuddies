@@ -436,7 +436,7 @@ def mother():
         if d >= n // 2 - 1: return CREAM if (i + d) % 3 else (250, 232, 190)            # yếm bụng chia ô
         if d <= 1: return LEAF[1] if (i * 7 + j * 3) % 5 < 2 and i < N else C[2]
         if d == 2: return C[1] if i % 3 else (74, 162, 146)
-        return (124, 208, 178) if (i + d) % 2 == 0 else C[1] if rnd(i // 2, j) > .12 else (112, 198, 170)         # vảy xếp so le
+        return (124, 208, 178) if (i + d) % 2 == 0 else (112, 198, 170) if rnd(i // 2, j) > .1 else C[1]         # vảy xếp so le
     m.tube(P, R, col, n, (0, 1, 0))
     def weight(v, t):
         h = max(0, min(1, (v[1] - 1) / 12)); a = max(0, 1 - abs(t - .42) / .2); b = max(0, 1 - abs(t - .68) / .2); w = {'ThoA': a * h, 'ThoB': b * h}; w['Goc'] = 1 - sum(w.values()); return {q: x for q, x in w.items() if x > 1e-3}
