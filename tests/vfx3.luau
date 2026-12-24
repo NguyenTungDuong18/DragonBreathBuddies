@@ -304,18 +304,29 @@ for _, element in ELEMENTS do
 end
 
 print("== Khoảnh khắc ==")
-local function moment(name, call, seconds, most)
+local function moment(name, call, seconds, most, sizes)
 	local before = #fake.warnings
 	call()
 	local peak, tris, flips, last = 0, 0, 0, 0
 	local rayWas, starts = 0, {}
+	local lastSize, changes, kinds, frames = {}, {}, {}, 0 -- đếm lần đổi Size của từng mảnh (cấm đổi từng khung hình)
 	for i = 1, math.ceil((seconds + 0.4) * 60) do
 		fake.frame(H)
 		local n, ray = 0, 0
 		local parts = fake.visible()
 		for _, part in parts do
 			n += META[part.Name].tris
-			if part.Name == "VfxRays" then ray = math.max(ray, part.Size.X) end
+			if part.Name == "VfxRays" or part.Name:sub(1, 7) == "VfxBeam" then ray = math.max(ray, part.Size.X) end
+		end
+		frames += 1
+		for _, part in fake.folder():GetChildren() do
+			local size = part.Size
+			if lastSize[part] ~= nil and lastSize[part] ~= size then
+				changes[part] = (changes[part] or 0) + 1
+			end
+			lastSize[part] = size
+			kinds[part.Name] = kinds[part.Name] or {}
+			kinds[part.Name][tostring(size)] = true
 		end
 		-- chớp = tia sáng bùng lên quá 40% cỡ trong 0,1 giây
 		if ray > rayWas * 1.4 + 3 then table.insert(starts, i * H) end
@@ -329,6 +340,19 @@ local function moment(name, call, seconds, most)
 	end
 	check(name, #fake.visible() == 0 and #fake.folder():GetChildren() == 0 and #fake.warnings == before and peak > 0 and peak <= most and flips <= 3,
 		`{peak} mảnh, {tris} tam giác, {flips} lần chớp`)
+	if sizes then
+		-- Lỗi 24/12: đổi Size mỗi khung hình làm game lag dần (mỗi cỡ là một bản mesh). Mỗi mảnh chỉ được đổi cỡ vài lần, ít cỡ khác nhau.
+		local worstChanges, worstName, worstKinds, kindsName = 0, "", 0, ""
+		for part, n in changes do
+			if n > worstChanges then worstChanges, worstName = n, part.Name end
+		end
+		for mesh, set in kinds do
+			local count = 0
+			for _ in set do count += 1 end
+			if count > worstKinds then worstKinds, kindsName = count, mesh end
+		end
+		check(name .. " không đổi Size từng khung", worstChanges <= sizes[1] and worstKinds <= sizes[2], `nhiều nhất {worstChanges} lần đổi ({worstName}), {worstKinds} cỡ ({kindsName}) trong {frames} khung`)
+	end
 end
 for _, element in ELEMENTS do
 	for _, quality in { "High", "Light" } do
@@ -353,7 +377,7 @@ for _, element in ELEMENTS do
 			HatchFx.crack(CFrame.new(), element, "Mythic", 3, opts)
 			HatchFx.burst(CFrame.new(), element, "Mythic", opts)
 			HatchFx.pillar(Vector3.zero, "Mythic", opts)
-		end, 7.2, 90)
+		end, 7.2, 90, { 24, 44 })
 	end
 end
 check("không cảnh báo nào", #fake.warnings == 0 or not fake.warnings[1]:find("lỗi"), fake.warnings[1])

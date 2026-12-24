@@ -29,6 +29,27 @@ Moment.COLORS = {
 	Storm = { hex("FFFBD6"), hex("FFE45C"), hex("C8F04A"), hex("8E6BE8") },
 } :: { [string]: { Color3 } }
 
+-- Mỗi cỡ mới của MeshPart bắt Roblox dựng thêm một bản mesh (đo thật: ~8 ms/khung nếu đổi mỗi khung). Mọi khoảnh khắc
+-- (lên rồng, trứng nở, tiến hóa) vẽ qua bản bọc này: hệ số phóng chỉ có các bậc thưa 20%, còn lại để độ trong và xoay lo.
+local COARSE = math.log(1.2)
+local function coarse(x: number): number
+	return if x <= 0.03 then 0.03 else math.exp(math.floor(math.log(x) / COARSE + 0.5) * COARSE)
+end
+local function sparse(stage: Common.Stage): Common.Stage
+	local put, rigid, skin = stage.put, stage.rigid, stage.skin
+	local wrapped = table.clone(stage :: any)
+	wrapped.put = function(slot, mesh, mode, x, y, z, a, b, c, sx, sy, sz, transparency, r, g, b2)
+		return put(slot, mesh, mode, x, y, z, a, b, c, coarse(sx), coarse(sy), coarse(sz), transparency, r, g, b2)
+	end
+	wrapped.rigid = function(slot, mesh, sx, sy, sz, transparency, r, g, b)
+		return rigid(slot, mesh, coarse(sx), coarse(sy), coarse(sz), transparency, r, g, b)
+	end
+	wrapped.skin = function(slot, mesh, x, y, z, size, transparency, r, g, b, count)
+		return skin(slot, mesh, x, y, z, coarse(size), transparency, r, g, b, count)
+	end
+	return wrapped :: any
+end
+
 local function newRig(): Rig
 	local part = Common.anchorPart("KhoanhKhacHat", Vector3.new(2, 1, 2))
 	local sparks = Instance.new("ParticleEmitter")
@@ -57,7 +78,8 @@ function Moment.play(spec: Spec, opts: Options)
 		quality = quality, reduced = reduced, element = if Moment.COLORS[spec.element] then spec.element else "Fire",
 		seed = random:NextNumber(0, 40), yaw = spec.yaw, scale = 1,
 	}
-	local stage = Common.newStage()
+	local raw = Common.newStage()
+	local stage = sparse(raw)
 	local rig = table.remove(rigs) or newRig()
 	rig.sparks.Color = Common.steps(spec.colors)
 	rig.sparks.Size = Common.sequence({ { 0, 0.9 * scale, 0.4 * scale }, { 1, 0 } })
@@ -101,7 +123,7 @@ function Moment.play(spec: Spec, opts: Options)
 		stage.finish()
 		return true
 	end, function()
-		stage.destroy()
+		raw.destroy()
 		rig.light.Enabled = false
 		rig.sparks:Clear()
 		rig.part.Parent = nil
