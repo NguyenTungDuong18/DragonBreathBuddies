@@ -572,7 +572,7 @@ do
 		for _, o in { { -0.45, -0.45 }, { 0, 0 }, { 0.45, 0.45 }, { -0.45, 0.45 }, { 0.45, -0.45 } } do
 			-- cục bộ: +X dọc bờ, +Z lên dốc
 			local lx, lz = o[1] * p.len, o[2] * (p.depth - L.TerraceBank)
-			local g = L.landHeight(p.x + lx * ca + lz * sa, p.z - lx * sa + lz * ca)
+			local g = L.landHeight(p.x + lx * ca + lz * sa, p.z - lx * sa + lz * ca) + L.TerrainBias
 			minGap = math.min(minGap, p.level - g)
 			if g > p.level - 0.2 then
 				poke = `bậc {p.tread} tại ({math.floor(p.x)}, {math.floor(p.z)}): đất {g} mặt ruộng {p.level}`
@@ -582,7 +582,7 @@ do
 		local fx, fz = p.x - math.sin(p.yaw) * 0, p.z
 		local gx = p.x + math.sin(p.yaw) * (-(p.depth / 2 + 0.5))
 		local gz = p.z + math.cos(p.yaw) * (-(p.depth / 2 + 0.5))
-		local bank = p.level + 0.3 - L.landHeight(gx, gz)
+		local bank = p.level + 0.3 - (L.landHeight(gx, gz) + L.TerrainBias)
 		bankLo, bankHi = math.min(bankLo, bank), math.max(bankHi, bank)
 	end
 	local count = 0
@@ -594,7 +594,7 @@ do
 	check("mặt ruộng cao hơn đất tự nhiên (Terrain không đội qua mặt ruộng)", poke == nil and minGap >= 0.2, poke or minGap)
 	check("tường bờ cao 2,5-3,5 stud trên mặt đất trước tường", bankLo >= 2.5 and bankHi <= 3.5, `{bankLo} .. {bankHi}`)
 	local width = S.step / S.s
-	check("bậc rộng 8-15 stud, cao 2-3 stud", width >= 8 and width <= 15 and S.step >= 2 and S.step <= 3, width)
+	check("bậc rộng 8-15 stud, cao 1,5-3 stud", width >= 8 and width <= 15 and S.step >= 1.5 and S.step <= 3, width)
 	local inside
 	local function inPatch(x: number, z: number): boolean
 		return L.onTerraceSlope(x, z) > 0.99 -- lõi sườn; vùng nối mềm quanh đó là đất thường

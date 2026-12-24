@@ -266,9 +266,12 @@ WorldLayout.Streams = {
 	{ { -4, 1196 }, { 72, 1255 }, { 150, 1215 }, { 215, 1165 } },
 } :: { { { number } } }
 
+-- Mặt Terrain dựng thật cao hơn landHeight khoảng nửa ô (2 stud): đo bằng raycast trong Studio ở nhiều nơi (đồng bằng, đồi, mũi đất)
+WorldLayout.TerrainBias = 2
+
 -- Sườn ruộng bậc thang: một mặt dốc đều (có uốn theo nhiễu) cắm vào đồi Terrace, quay mặt về phía Đông (Hoa Lư).
 -- Hệ tọa độ cục bộ: u = z - z0 chạy dọc đường đồng mức, v = x - x0 chạy xuống dốc. Cao độ = hc - s * (v + bend(u)).
-local Slope = { x = -500, z = 880, halfU = 90, halfV = 70, margin = 34, s = 0.16, step = 2.1, treads = 8, hc = 0, on = false }
+local Slope = { x = -500, z = 880, halfU = 90, halfV = 70, margin = 34, s = 0.14, step = 1.8, treads = 8, hc = 0, on = false }
 local function slopeBend(u: number): number
 	return 9 * noise(u * 0.018 + 3.1, 7.7, 2.2) + 3.5 * noise(u * 0.05, 1.3, 5.5)
 end
@@ -432,7 +435,7 @@ do
 	for k = 1, Slope.treads do
 		local front0 = (Slope.treads * 0.5 - (k - 1)) * w -- mép dưới của bậc k khi chưa uốn
 		local back0 = front0 - w
-		local level = Slope.hc - Slope.s * back0 + 0.6
+		local level = Slope.hc - Slope.s * back0 + WorldLayout.TerrainBias + 0.9
 		for i = 1, SEG do
 			local u0, u1 = -Slope.halfU + (i - 1) * len, -Slope.halfU + i * len
 			local ua, ub = u0 - 1.2, u1 + 1.2 -- chồng mép để không hở ở chỗ gãy
