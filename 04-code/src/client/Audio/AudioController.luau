@@ -14,6 +14,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UserInputService = game:GetService("UserInputService")
 local Workspace = game:GetService("Workspace")
 
+local AudioPackFast = require(script.Parent.AudioPackFast)
 local Music = require(script.Parent.Music)
 local SoundBook = require(script.Parent.SoundBook)
 local SoundPool = require(script.Parent.SoundPool)
@@ -91,7 +92,10 @@ local function setting(key: string, default: any): any
 end
 
 local function later(seconds: number, name: string, position: Vector3?, volume: number?, legacyEgg: number?, speed: number?, mob: string?)
-	table.insert(queue, { at = clock + seconds, name = name, position = position, volume = volume or 1, legacyEgg = legacyEgg, speed = speed, mob = mob })
+	-- Gói dài mất khoảng 0,08 giây mới ra tiếng: tiếng hẹn giờ trước thì gọi sớm chừng đó cho khớp hình
+	local source = SoundPool.sourceOf(name .. "1") or SoundPool.sourceOf(name)
+	local lead = if source and source.slow then 0.08 else 0
+	table.insert(queue, { at = clock + math.max(0, seconds - lead), name = name, position = position, volume = volume or 1, legacyEgg = legacyEgg, speed = speed, mob = mob })
 end
 
 local function active()
@@ -387,8 +391,10 @@ local function onMobAct(payload: any)
 			later(startIn, "BossThorns", at, 1, nil, nil, id)
 		elseif string.find(act, "root") then
 			later(math.max(startIn, hitIn - 0.9), "BossRoots", at, 1, nil, nil, id) -- trong tiếng: ì ầm 0,9 giây rồi trồi
-		elseif string.find(act, "roar") or string.find(act, "rage") then
+		elseif act == "rage" then
 			later(startIn, "BossRoar", at, 0.8)
+		elseif act == "dazed" then
+			return -- choáng: stepCombat nghe State "Stagger"
 		else
 			later(math.max(0, hitIn - 0.18), "BossSlam", at, 1, nil, nil, id) -- trong tiếng: vút 0,18 giây rồi nện
 		end
@@ -1150,7 +1156,11 @@ function AudioController.init()
 		UserInputService.InputBegan:Connect(active)
 	end)
 	setGroups()
-	task.spawn(SoundPool.preload, { "UiClick1", "UiOpen1", "Gold1", "AdultRoar1", "BreathLoopFire", "HitFireLight1", "HitFireHeavy1", "PlayerHurt1", "FireBallCast1", "FireBallBlast1", "MobPurify1", "MusicPlazaNen", "MusicPlazaGiaiDieu", "MusicPlazaTrong", "MusicBayNen", "MusicBayGiaiDieu", "MusicBayTrong" })
+	local names = { "UiClick1", "BreathLoopFire", "MobPurify1", "MusicPlazaNen", "MusicPlazaGiaiDieu", "MusicPlazaTrong", "MusicBayNen", "MusicBayGiaiDieu", "MusicBayTrong" }
+	for name in AudioPackFast do
+		table.insert(names, name)
+	end
+	task.spawn(SoundPool.preload, names)
 end
 
 function AudioController.step(dt: number)

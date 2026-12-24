@@ -227,7 +227,7 @@ local function build(ids, packs)
 		end
 		return loaded[item]
 	end
-	for _, name in { "AudioIds", "AudioPack", "AudioPackFight", "Fallback", "SoundBook", "SoundPool", "Music", "AudioController" } do
+	for _, name in { "AudioIds", "AudioPack", "AudioPackFast", "AudioPackFight", "Fallback", "SoundBook", "SoundPool", "Music", "AudioController" } do
 		local item = module(name, audio, nil)
 		-- "script.Parent.X" cần tra con theo tên
 		rawset(audio, name, item)
@@ -685,6 +685,16 @@ for _, text in w.warns do
 end
 check("Studio in cảnh báo mỗi tiếng thiếu mã đúng một lần", logged >= 1 and logged <= 3, logged)
 
+local stray = {}
+for name, region in require("../src/client/Audio/AudioPackFast") do
+	if not w.fight[name] or region[2] >= 10 or region[2] <= region[1] then
+		table.insert(stray, name)
+	end
+end
+check("gói nhanh: tiếng nào cũng có bản dự phòng ở gói chiến đấu, file dưới 10 giây", #stray == 0, table.concat(stray, ", "))
+w = build({ FightPack = "801", Fast1Pack = "901", Fast2Pack = "902", Fast3Pack = "903", Fast4Pack = "904", Fast5Pack = "905" }, nil)
+check("có mã gói nhanh thì tiếng trúng lấy từ gói nhanh, tiếng hẹn giờ vẫn ở gói chiến đấu", string.find(w.pool.sourceOf("HitFireLight1").id, "90%d") ~= nil and w.pool.sourceOf("BossSlam1").id == "rbxassetid://801", w.pool.sourceOf("HitFireLight1").id)
+
 print("== Chiến đấu: đã dán mã gói ==")
 local FIGHT_IDS = { FightPack = "801" }
 local function fight()
@@ -829,9 +839,13 @@ w.advance(1)
 check("quái gồng ngay, ra đòn đúng giờ hitAt (0,9 giây sau)", windup == 1 and early2 == 0 and w.count("CuMocStrike") == 1, `{windup} {early2} {w.count("CuMocStrike")}`)
 w = fight()
 w.remotes.MobAct:Fire({ id = "boss", act = "Ring", at = w.clock, hitAt = w.clock + 1.5, shape = "Ring", origin = Vector3.new(0, 1, -60) })
-w.remotes.MobAct:Fire({ id = "boss", act = "RootBind", at = w.clock, hitAt = w.clock + 1.5, shape = "Circle", origin = Vector3.new(0, 1, -60) })
-w.remotes.MobAct:Fire({ id = "boss", act = "Swing", at = w.clock, hitAt = w.clock + 0.9, shape = "Cone", origin = Vector3.new(0, 1, -60) })
+w.remotes.MobAct:Fire({ id = "boss", act = "Roots", at = w.clock, hitAt = w.clock + 1.5, shape = "Circle", origin = Vector3.new(0, 1, -60) })
+w.remotes.MobAct:Fire({ id = "boss", act = "Sweep", at = w.clock, hitAt = w.clock + 0.9, shape = "Cone", origin = Vector3.new(0, 1, -60) })
 w.advance(1.2)
+w.remotes.MobAct:Fire({ id = "boss", act = "Dazed", at = w.clock, hitAt = w.clock + 0.3, shape = "Circle", origin = Vector3.new(0, 1, -60), range = 0 })
+w.remotes.MobAct:Fire({ id = "boss", act = "Rage", at = w.clock, hitAt = w.clock + 0.3, shape = "Circle", origin = Vector3.new(0, 1, -60), range = 0 })
+w.advance(1)
+check("Mộc Tinh: Rage là tiếng rống, Dazed không kêu quật cành", w.count("BossRoar") == 1 and w.count("BossSlam") == 1, `{w.count("BossRoar")} {w.count("BossSlam")}`)
 check("Mộc Tinh: vòng gai, rễ, quật cành mỗi đòn một tiếng", w.count("BossThorns") == 1 and w.count("BossRoots") == 1 and w.count("BossSlam") == 1, `{w.count("BossThorns")} {w.count("BossRoots")} {w.count("BossSlam")}`)
 w = fight()
 w.remotes.MobDown:Fire({ id = "m1", kind = "MangTinh", position = Vector3.new(8, 1, 8), by = { 7 } })

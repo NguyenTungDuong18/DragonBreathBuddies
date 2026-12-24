@@ -7,13 +7,14 @@ local Workspace = game:GetService("Workspace")
 
 local AudioIds = require(script.Parent.AudioIds)
 local AudioPack = require(script.Parent.AudioPack)
+local AudioPackFast = require(script.Parent.AudioPackFast)
 local AudioPackFight = require(script.Parent.AudioPackFight)
 local Fallback = require(script.Parent.Fallback)
 local SoundBook = require(script.Parent.SoundBook)
 
 local SoundPool = {}
 
-export type Source = { id: string, speed: number, volume: number, from: number, to: number, real: boolean }
+export type Source = { id: string, speed: number, volume: number, from: number, to: number, real: boolean, slow: boolean? } -- slow: nằm trong gói dài, khoảng 0,08 giây sau Play() mới ra tiếng
 export type Voice = {
 	sound: Sound,
 	anchor: Attachment?, -- nil: tiếng phẳng, không có vị trí
@@ -69,7 +70,7 @@ local function logFallback(name: string, state: string)
 	end
 end
 
--- Nguồn của một tiếng; name có thể là "EggCrack2". Thứ tự: mã riêng, gói cũ, gói chiến đấu, tiếng tạm (chỉ tiếng cũ), không có thì im
+-- Nguồn của một tiếng; name có thể là "EggCrack2". Thứ tự: mã riêng, gói cũ, gói nhanh, gói chiến đấu, tiếng tạm (chỉ tiếng cũ), không có thì im
 function SoundPool.sourceOf(name: string): Source?
 	local known = sources[name]
 	if known ~= nil then
@@ -77,12 +78,18 @@ function SoundPool.sourceOf(name: string): Source?
 	end
 	local found: Source? = nil
 	local own = normalise(AudioIds[name])
-	local region = AudioPack[name] or AudioPackFight[name]
-	local pack = if region then normalise(AudioIds[tostring(region[3]) .. "Pack"]) else nil -- region[3] = "Sfx", "Loop" hoặc "Fight"
+	local region, pack: string? = nil :: { any }?, nil
+	for _, book in { AudioPack, AudioPackFast, AudioPackFight } do -- region[3] = "Sfx", "Loop", "Fast1".. hoặc "Fight"
+		region = book[name]
+		pack = if region then normalise(AudioIds[tostring(region[3]) .. "Pack"]) else nil
+		if pack then
+			break
+		end
+	end
 	if own then
 		found = { id = own, speed = 1, volume = 1, from = 0, to = 0, real = true }
 	elseif pack and region then
-		found = { id = pack, speed = 1, volume = 1, from = region[1] :: number, to = region[2] :: number, real = true }
+		found = { id = pack, speed = 1, volume = 1, from = region[1] :: number, to = region[2] :: number, real = true, slow = string.find(tostring(region[3]), "^Fast") == nil }
 	else
 		local ref = Fallback.refs[name] or Fallback.refs[(string.gsub(name, "%d$", ""))]
 		if ref then
@@ -418,16 +425,25 @@ end
 
 -- Nạp trước những tiếng cần kêu đúng lúc
 function SoundPool.preload(names: { string })
-	local list: { any } = {}
+	-- Đưa Sound chứ không đưa chuỗi mã: chuỗi mã bị Roblox nạp như ảnh và báo lỗi "Asset type does not match"
+	local list: { Sound } = {}
+	local seen: { [string]: boolean } = {}
 	for _, name in names do
 		local source = SoundPool.sourceOf(name)
-		if source and not table.find(list, source.id) then
-			table.insert(list, source.id)
+		if source and not seen[source.id] then
+			seen[source.id] = true
+			local sound = Instance.new("Sound")
+			sound.SoundId = source.id
+			sound.Parent = home
+			table.insert(list, sound)
 		end
 	end
 	pcall(function()
 		ContentProvider:PreloadAsync(list)
 	end)
+	for _, sound in list do
+		sound:Destroy()
+	end
 end
 
 return SoundPool

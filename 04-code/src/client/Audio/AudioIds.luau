@@ -19,6 +19,11 @@ local AudioIds: { [string]: string } = {
 	MusicNight = "98331845010315", -- nhac-dem-em.ogg
 	-- Mốc 6+7 (file ở 07-am-thanh/nang-cap, đã tải 25/12/2026)
 	FightPack = "71454096902715", -- goi-chien-dau.ogg (đi cặp với AudioPackFight.luau)
+	Fast1Pack = "", -- goi-nhanh-1.ogg (đi cặp với AudioPackFast.luau; trống thì dùng FightPack, trễ hơn khoảng 0,1 giây)
+	Fast2Pack = "", -- goi-nhanh-2.ogg
+	Fast3Pack = "", -- goi-nhanh-3.ogg
+	Fast4Pack = "", -- goi-nhanh-4.ogg
+	Fast5Pack = "", -- goi-nhanh-5.ogg
 	MusicBambooNen = "98589708282516", -- nhac-rung-tre-nen.ogg
 	MusicBambooGiaiDieu = "118240530514708", -- nhac-rung-tre-giai-dieu.ogg
 	MusicBambooTrong = "75359874373986", -- nhac-rung-tre-trong.ogg
