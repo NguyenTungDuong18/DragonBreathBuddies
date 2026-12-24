@@ -38,7 +38,7 @@ HEAD = [(0, .10, .10, .42, .56, .37, 0, E_, 0, 0, 0, 0), (.27, .02, -.12, .19, .
         (0, -.72, -.345, .21, .72, .085, .10, B_, -.02, 0, .045, .30), (0, -1.36, -.33, .135, .14, .115, .07, E_, 0, 0, 0, 0), (.28, -.02, -.33, .10, .32, .15, .14, E_, 0, 0, 0, 0)]
 DENTS = [(.165, -1.605, .105, .036, .06, .030), (.41, -.40, .165, .10, .24, .10)]
 # vòng 2: nét thêm cho đầu (hệ riêng của đầu): gò má, gờ mày cong vuốt ra sau, cánh mũi phồng, hõm trước mắt. Mắt và mí vẫn tính trên đầu cũ (b0) nên xương mí không lệch
-HX = [(.40, -.36, -.13, .12, .22, .085, .10, 0), (.30, -.56, .365, .115, .26, .062, .08, 0), (.45, -.14, .415, .105, .30, .060, .08, 0), (.205, -1.40, .035, .085, .15, .085, .07, 0), (.30, -.86, .13, .10, .13, .075, .07, 1)]
+HX = [(.40, -.36, -.13, .12, .22, .085, .10, 0), (.21, -.90, .275, .085, .16, .060, .10, 0), (.34, -.52, .368, .115, .26, .064, .10, 0), (.47, -.14, .425, .105, .26, .062, .10, 0), (.56, .16, .46, .085, .20, .055, .09, 0), (.205, -1.40, .035, .085, .15, .085, .07, 0), (.30, -.86, .13, .10, .13, .075, .07, 1)]
 RD = (-.80, -1.02, -.10, .36, .305, .18)      # bo tròn tiết diện mõm: yA, yB, tâm z, bán kính z, bán kính x, độ thon
 LEGS = [[(.60, -1.72, 2.72, .56), (1.06, -1.08, 1.66, .375), (.98, -1.86, .74, .215), (.98, -1.92, .28, .21)], [(.58, 2.62, 2.74, .64), (1.10, 1.98, 1.70, .43), (1.02, 3.16, .92, .215), (1.02, 2.98, .30, .21)]]
 FEET = [(.98, -2.10, .20, .34, .44, .21), (1.02, 2.78, .20, .34, .44, .21)]
@@ -188,15 +188,17 @@ class Base:
         lit = soft(N@LIGHT, 4)-.24*soft(1-ao, 6); lit = soft(lit, 2); an = np.arctan2(x-1.0, -(y-np.where(y < .4, -1.8, 2.9))); sock = (np.where(y < .4, s.SOCKZ[0], s.SOCKZ[1])+.13*np.sin(5*an)-z)*4
         S_ = Skin(b, V, F, dict(x=x, g=g, cream=cream, u=u, lit=lit, sock=sock, y=y, z=z)); S_.V[np.abs(S_.V[:, 0]) < 1e-9, 0] = 0; S_.cut('x'); S_.drop(S_.ff('x') > 0); S_.V[S_.V[:, 0] < 1e-7, 0] = 0
         near = lambda: ((S_.ff('y')-HC[1])/HS < s.YC+.10) & ((S_.ff('z')-HC[2])/HS > -.7) & (np.abs(S_.ff('g')) < 60)
-        S_.cut('g', 0, near(), .25); S_.cut('g', 1, near(), .02); S_.cut('g', -1, near(), .02); S_.cut('cream', 0, None, .16); S_.cut('lit', .60, S_.ff('cream') < 0, .2); S_.cut('lit', -.14, S_.ff('cream') < 0, .2); S_.cut('sock', 0, S_.ff('z') < 2., .16)
+        S_.cut('g', 0, near(), .25); S_.cut('g', 1, near(), .02); S_.cut('g', -1, near(), .02); S_.cut('cream', 0, None, .16); S_.cut('lit', .60, S_.ff('cream') < 0, .2); S_.cut('lit', -.14, S_.ff('cream') < 0, .2)
         S_.reproject(); n0 = len(S_.F); v = (S_.V-HC)/HS; mz = (v[:, 1] < .0) & (v[:, 2] < .3) & (v[:, 2] > -.6); hd = (v[:, 1] < .7) & (v[:, 2] > -.75); cr = S_.f('cream') > .02
         S_.simplify(eps=s.SKE*np.where((np.abs(S_.f('g')) < 1e-6) & mz, .008, np.where(S_.V[:, 2] < .6, .055, np.where(mz, .017, np.where(hd, .034, np.where(cr, .07, np.where((np.abs(S_.V[:, 0]) > .6) & (S_.V[:, 2] < 2.2), .08, .088)))))), lmax=1.2)
         H = copy.copy(S_); H.V, H.F, H.A, H.T, H.lock = S_.V.copy(), S_.F.copy(), S_.A.copy(), S_.T & 3, S_.lock.copy(); H.simplify(eps=.075, lmax=1.3); S_.hull = H; print('skin', n0, '->', len(S_.F), 'vỏ', len(H.F)); return S_
     def build_skin(s, S_, main):
         b, k = s.b, s.k; F, V = S_.F, S_.V; cr, L, g = (S_.ff(n) for n in ('cream', 'lit', 'g')); yf, zf = (S_.ff('y')-HC[1])/HS, S_.ff('z')
         t = np.where(L > .60, 0, np.where(L > -.14, 1, 2)); C = np.array(k['body'])[t]; C = np.where((cr > 0)[:, None], np.where((zf < HC[2]-.62*HS)[:, None], k['belly'][2], np.array(k['belly'])[np.minimum(t+1, 2)]), C)
-        m = (S_.ff('sock') > 0) & (zf < 2.); C[m] = np.array(k['sock'])[t[m]]; lip = (np.abs(g) < 1) & (yf < s.YC+.04); C[lip] = k['ink']*.8
-        N = b.grad(V); ao = b.ao(V, N); dk = mix(np.ones(3), k['body'][2]*.9, .8); C3 = np.repeat(C[:, None], 3, 1); a = (1-sstep(.35, .95, ao))[F][..., None]*.5; C3 = C3*(1-a)+C3*dk*a
+        lip = (np.abs(g) < 1) & (yf < s.YC+.04); C[lip] = k['ink']*.8
+        N = b.grad(V); ao = b.ao(V, N); dk = mix(np.ones(3), k['body'][2]*.9, .8); C3 = np.repeat(C[:, None], 3, 1)
+        sk = (sstep(-.9, 2.1, S_.f('sock'))*(V[:, 2] < 2.2))[F][..., None]; C3 = C3*(1-sk)+np.array(k['sock'])[t][:, None, :]*sk      # đùi -> cổ chân chuyển sắc mềm, không còn ranh giới đi tất
+        a = ((1-sstep(.35, .95, ao))*(.5+.38*(V[:, 2] < 2.8)))[F][..., None]; C3 = C3*(1-a)+C3*dk*a      # chân: khe giữa các khối cơ tối hơn để thấy đường cơ
         vv = b.ventral(V)[0]; a = (sstep(.05, .85, vv)[F]*.42)[..., None]*(cr <= 0)[:, None, None]; C3 = C3*(1-a)+C3*dk*a      # chuyển sắc từ lưng xuống bụng: sườn dưới tối dần
         # tách môi: đỉnh trên đường miệng được nhân đôi, môi dưới theo xương Jaw
         yl = (V[:, 1]-HC[1])/HS; gz = np.abs(S_.f('g')) < 1e-7; front = gz & (yl < s.YC+.05) & (V[:, 2] > hp(0, 0, -.7)[2]); cand = np.where(front)[0]; ang = np.arctan2(V[cand, 0], -(yl[cand]-s.YC-.05)*HS); cand = cand[np.argsort(ang)]; idx, cn = cand[:-1], cand[-1]
@@ -255,16 +257,15 @@ class Base:
             z = s.zlip(np.array([.2]), np.array([y]))[0]; p = s.b.march(np.array([[1.6, hp(0, y, 0)[1], hp(0, 0, z+(-.09 if low else .10))[2]]]), [-1, 0, 0])[0]; t = np.linspace(0, 1, 3); sg = 1 if low else -1
             ln = ln+.08; P = p+np.outer(t, [-.03, lean, sg*ln])+np.outer(np.sin(t*np.pi), [.022, -.02, 0])+np.array([sink-.045, 0, -sg*.02]); r = rd*(1-t**1.4*.97); V, F, C = loft(P, [1, 0, 0], r*1.15, r*.8, lambda i, a: iv if math.sin(a) > -.2 else iv2, 4, 1.); s.pair(V, F, C, 'Jaw' if low else 'Head', 'fang')
         for q in ((-1.42, .30, .068, 0, .05), (-1.12, .135, .042, 0), (-.90, .115, .036, 0), (-1.27, .205, .052, 1, .02), (-1.00, .10, .034, 1)): tooth(*q)
-        def teeth(lip, low, n, skip):
-            """hàng răng nhỏ đều nhau dọc cung môi (lấy thẳng đường môi trên da), chóp ba mặt, tránh chỗ nanh lớn"""
-            P = V0[lip[:-1]]; Ls = np.r_[0, np.cumsum(np.linalg.norm(np.diff(P, axis=0), axis=1))]; sg = 1 if low else -1; fy = [HC[1]+HS*y for y in skip]
-            for t in np.linspace(.10, .92, n)*Ls[-1]:
-                p = np.array([np.interp(t, Ls, P[:, i]) for i in range(3)]); T = unit(np.array([np.interp(t+.04, Ls, P[:, i])-np.interp(max(t-.04, 0), Ls, P[:, i]) for i in range(3)]))
-                if min(abs(p[1]-y) for y in fy) < .16: continue
-                inw = unit(np.array([-p[0]*2, 0, 0])+np.array([0, .6, 0])*(abs(p[0]) < .12)); lat = unit(np.cross(T, [0, 0, 1.])); c = p+inw*.025+np.array([0, 0, sg*.01]); a_ = 2*np.pi*np.arange(3)/3
-                V = np.r_[c+np.outer(np.cos(a_)*.021, T)+np.outer(np.sin(a_)*.021, lat), (c+np.array([0, 0, sg*.078])+inw*.012)[None]]; F = np.array([(0, 1, 3), (1, 2, 3), (2, 0, 3)]); C = np.array([[iv, iv2, iv2], [iv2, iv2, iv2], [iv, iv, iv2]])
+        def teeth(lip, low, ys):
+            """5 răng đều, to vừa nhìn rõ, dọc cung môi phía sau nanh (vị trí theo y của đầu), chóp ba mặt"""
+            P = V0[lip[:-1]]; sg = 1 if low else -1
+            for yl in ys:
+                i = int(np.argmin(abs(P[:, 1]-(HC[1]+HS*yl)))); p = P[i]; T = unit(P[min(i+2, len(P)-1)]-P[max(i-2, 0)])
+                inw = unit(np.array([-p[0]*2, 0, 0])+np.array([0, .6, 0])*(abs(p[0]) < .12)); lat = unit(np.cross(T, [0, 0, 1.])); c = p+inw*.03+np.array([0, 0, sg*.015]); a_ = 2*np.pi*np.arange(3)/3
+                V = np.r_[c+np.outer(np.cos(a_)*.042, T)+np.outer(np.sin(a_)*.042, lat), (c+np.array([0, 0, sg*.21])+inw*.025)[None]]; F = np.array([(0, 1, 3), (1, 2, 3), (2, 0, 3)]); C = np.array([[iv, iv2, iv2], [iv2, iv2, iv2], [iv, iv, iv2]])
                 V, F, C = s.fix(V, F, C, -inw); s.pair(V, F, C, 'Jaw' if low else 'Head', 'fang', False)
-        teeth(s.lipU, False, 9, (-1.42, -1.12, -.90)); teeth(s.lipL, True, 8, (-1.27, -1.00))
+        teeth(s.lipU, False, (-.80, -.64, -.50, -.37, -.25)); teeth(s.lipL, True, (-.78, -.62, -.48, -.35, -.24))
     # ------------------------------------------------------------ năm vuốt mỗi chân
     def claws(s):
         k = s.k['claw']
@@ -273,6 +274,9 @@ class Base:
             for t, d, z in it:
                 d = unit(d); p = np.array([t[0], t[1], .15])+d*np.linalg.norm([t[3]*d[0], t[4]*d[1]])*.55; u = np.linspace(0, 1, 3); P = p+np.outer(u*.52*z, d)+np.outer(.10*np.sin(u*2.6)-.115*u**2, up); r = .095*z*np.array([1, .78, .03])
                 V, F, C = loft(P, [0, 0, 1], r*.85, r*1.1, IJ(4), 4, 1.); C = cel(V, F, C, lambda i: k, 'strip'); s.pair(V, F, C, s.weights, 'claw')
+            for t in foot:                                     # đệm ngón: mũ vảy tròn trên mỗi đốt ngón
+                c = np.array([t[0], t[1]-t[4]*.15, t[2]+t[5]*.74]); R_ = t[3]*.80; a_ = 2*np.pi*np.arange(6)/6; V = np.r_[c+np.outer(np.cos(a_)*R_, X)+np.outer(np.sin(a_)*R_*1.35, bk), (c+np.array([0, -.02, .07]))[None]]
+                F = np.array([(j, (j+1) % 6, 6) for j in range(6)]); C = np.array([[k[2], k[2], k[1]] for j in range(6)]); V, F, C = s.fix(V, F, C, up); s.pair(V, F, C, s.weights, 'claw')
     # ------------------------------------------------------------ khối dùng chung
     def blade(s, ctrl, nr, w, th, cols, cuts, W, tag, n=7, prof=None, pr=True, seg=4, mode='strip', raw=False):
         """lưỡi: khối dẹt nhọn đầu theo đường cong. nr = hướng mặt dẹt"""
@@ -347,9 +351,7 @@ class Base:
     # ------------------------------------------------------------ mặt: gờ mày, sống mũi, gai hàm, tai, râu, ria
     def face(s):
         k, b = s.k, s.b; H = 'Head'; P_, R_ = k['plate'], k['rim']
-        # gờ mày: tấm giáp dày đè lên mắt, vuốt nhọn vượt ra sau đầu
-        s.blade([hp(.115, -.80, .235), hp(.215, -.62, .325), hp(.36, -.40, .375), hp(.50, -.12, .43), hp(.62, .28, .62)], unit([.42, -.40, .82]), .105, .075, [P_, P_, R_], (.40, .70), H, 'brow', 8, ([0, .15, .45, .75, 1], [.50, .95, 1, .62, 0]))
-        s.blade([hp(.40, -.26, .30), hp(.53, -.02, .32), hp(.66, .34, .42)], unit([.75, -.2, .55]), .10, .06, [k['body'][:], R_], (.55,), H, 'brow', 5)
+        # gờ mày: MỘT gờ cong liền nặn ngay trong SDF của đầu (HX), vuốt từ gốc mũi ra sau; không còn thanh dẹt riêng nên viền sạch
         # vảy sống mũi xếp lớp, nhọn dần lên trán
         for y, z, w, L in ((-1.36, .17, .105, .36), (-1.08, .215, .115, .40), (-.78, .262, .125, .46), (-.46, .33, .135, .56)): s.blade([hp(0, y-.05, z-.05), hp(0, y+.08, z+.035), hp(0, y+L*.75, z+.085+.10*L)], up, w*HS, .055, [P_, R_], (.5,), H, 'bridge', 4, ([0, .35, 1], [.8, 1, 0]), pr=False)
         # cánh mũi

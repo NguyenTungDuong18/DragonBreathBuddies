@@ -9,7 +9,8 @@ class Kit(Base):
         e1 = unit(e1); e2 = np.asarray(e2, float); e2 = unit(e2-(e2@e1)*e1); nr = np.cross(e1, e2) if nr is None else np.asarray(nr, float); cols = cols or s.k['mane']
         ph = np.linspace(-np.pi/2, -np.pi/2+turns*2*np.pi, 60); f = np.linspace(0, 1, 60); r = R*(1-.80*f**.85); sp = np.c_[L+r*np.cos(ph), R+r*np.sin(ph)]; q0 = np.linspace(0, 1, 10); st = np.c_[L*.97*q0, -sag*np.sin(np.pi*q0)+R*.12*np.sin(2*np.pi*q0)]
         q = np.r_[st, sp]; l = np.r_[0, np.cumsum(np.linalg.norm(np.diff(q, axis=0), axis=1))]; g = np.linspace(0, 1, n)**.86*l[-1]; q = np.stack([np.interp(g, l, q[:, i]) for i in (0, 1)], 1); t = np.linspace(0, 1, n); P = p0+np.outer(q[:, 0], e1)+np.outer(q[:, 1], e2)
-        wd = w*np.interp(t, [0, .25, .55, .85, 1], [.70, 1.10, 1., .80, .62]); T = th*np.interp(t, [0, .3, .8, 1], [.8, 1, 1.05, .8]); V, F, C = loft(P, nr, wd, T, IJ(4), 4, 1.); bd = band(cols, cuts, n); i = np.round(C[:, 0, 0]).astype(int); j = np.round(C[:, 0, 1]).astype(int); C = np.array([bd(a)[(0, 1, 1, 0)[b % 4]] for a, b in zip(i, j)]); (s.pair if pair else s.put)(V, F, C, W, tag)
+        wd = w*(s.SCW if s.SCW is not None else np.interp(t, [0, .25, .55, .85, 1], [.70, 1.10, 1., .80, .62])); wd = wd if np.ndim(wd) else np.full(n, wd); T = th*np.interp(t, [0, .3, .8, 1], [.8, 1, 1.05, .8]); V, F, C = s.grad_loft(P, nr, wd, T, cols, cuts, 3 if n > 16 else 4); (s.pair if pair else s.put)(V, F, C, W, tag)
+    SCW = None      # biên dạng bề rộng dải cuộn (None = mặc định); Gió đặt riêng để cuộn mảnh, thấy rõ xoắn
     BOLT = [(-.14, 0, .16, 0), (-.21, .36, .04, .29), (-.03, .41, .21, .32), (-.18, .71, .02, .62), (-.03, .75, .15, .65), (-.10, 1, -.10, 1)]
     def bolt(s, ctrl, nr, w, th, cols, cuts, W, shape=None, flip=1, tag='mane', pair=True):
         """tia chớp phồng: mỗi vòng là cặp điểm trái/phải lệch nhau nên hai mép gấp khúc sắc"""
@@ -100,16 +101,18 @@ class Wind(Kit):
     FAT = .92; STAR = 12; FSTEP = .74; HEADM2 = Kit.HEADM2[:3]
     def tress(s, p, e, f, L, w, W, tag, pr, lay):
         m = s.k['mane']; g = unit(np.cross(np.cross(f, e), f)) if abs(f@e) < .98 else up
-        if lay or tag == 'nape': s.blade([p, p+f*L*.3+g*L*.10, p+f*L*.68+g*L*.05, p+f*L*1.15+g*L*.16], e if pr else X, w*1.05, w*.36, [m[1], m[2], m[3]], (.34, .72), W, tag, 5, ([0, .2, .5, 1], [.7, 1, .7, 0]), pr); return
-        R = L*.150; s.scroll(p, f, g+up*.25, L*.98, R*1.12, w*.86, w*.36, W, nr=None if pr else X, turns=1.62, n=11, tag=tag, pair=pr, cols=[m[0], m[1], m[2], m[3]], cuts=(.12, .38, .66), sag=L*.07)
+        if lay or tag == 'nape': s.blade([p, p+f*L*.3+g*L*.10, p+f*L*.68+g*L*.05, p+f*L*1.15+g*L*.16], e if pr else X, w*1.05, w*.36, [m[1], m[2]], (.5,), W, tag, 5, ([0, .2, .5, 1], [.7, 1, .7, 0]), pr); return
+        R = L*.150; s.SCW = np.interp(np.linspace(0, 1, 19), [0, .16, .40, .62, 1], [.62, .9, .40, .26, .24]); s.scroll(p, f, g+up*.25, L*.98, R*1.25, w*.78, w*.30, W, nr=None if pr else X, turns=1.9, n=19, tag=tag, pair=pr, cols=[m[0], m[1], m[2]], cuts=(.30, .70), sag=L*.07); s.SCW = None      # lọn thon, đuôi xoắn ốc dẹt gần hai vòng, xanh ngọc sang bạc hà
     def head_bits(s):
         k, m = s.k, s.k['mane']
         s.antler([(0, 0, 0), (.10, .42, .26), (.24, 1.06, .40), (.40, 1.78, .52), (.52, 2.42, .86), (.50, 2.86, 1.40)], [(.16, [(.05, -.02, .24), (.10, .12, .56)], .085), (.36, [(.10, .14, .20), (.18, .42, .52)], .08), (.56, [(.12, .22, .16), (.22, .58, .40)], .072), (.76, [(-.02, .22, .24), (-.02, .50, .46)], .06)], .135)
         s.whisker([(.16, -.10, .04), (.44, .10, .02), (.78, .56, -.14), (1.02, 1.18, -.30), (1.30, 1.86, -.16), (1.58, 2.50, .14), (1.70, 3.10, .10), (1.86, 3.60, -.08)], 13, .068)
         c0 = s.b.march([hp(0, -1.2, .75)], unit([0, .9, -.45]))[0]; Wc = s.flow('Head', 'ManeC1', 'ManeC1', c0, 1.8, (.2, 1.2), (2, 3))
-        s.scroll(c0+[0, .20, -.10], unit(bk*.55+up), bk+up*.2, .70, .30, .15, .12, Wc, nr=X, tag='crest', n=12, pair=False, cols=m, cuts=(.1, .3, .6)); s.scroll(c0+[.12, .24, -.12], unit(bk*.8+up*.8+X*.45), bk+up*.3, .52, .24, .12, .10, Wc, tag='crest', n=10, cols=m, cuts=(.1, .3, .6))
+        s.NOL = True      # chi tiết nhỏ không viền để giữ ngân sách viền
+        s.scroll(c0+[0, .20, -.10], unit(bk*.55+up), bk+up*.2, .70, .30, .15, .12, Wc, nr=X, tag='crest', n=12, pair=False, cols=m[:3], cuts=(.3, .7)); s.scroll(c0+[.12, .24, -.12], unit(bk*.8+up*.8+X*.45), bk+up*.3, .52, .24, .12, .10, Wc, tag='crest', n=10, cols=m[:3], cuts=(.3, .7))
         s.disc(c0+unit([0, -.62, .78])*.05, [0, -.62, .78], .16, 'Head', False, 10, 6, .05, cols=(k['rim'], k['plate'][2], k['glow']))
         for x, y, L in ((0, -1.34, .72), (.13, -1.08, .52), (.18, -.76, .38)): p = hp(x, y, -.40); s.scroll(p, unit([x*1.2, .35, -1]), [0, 1, .1], L, .17, .10, .085, s.flow('Jaw', 'Beard', 'Beard', p, L*1.6, (.1, .8), (2, 3)), nr=X if x == 0 else None, tag='beard', n=7, pair=x > 0, cols=m, cuts=(.12, .4, .7))
+        s.NOL = False
     def fins(s):
         m = s.k['fin']
         for u, z in s.fin_rows(): p, t, d, r = s.b.at(u); q = s.out(p, d)[0]-d*.08; s.blade([q-t*.12*z, q+(t*.22+d*.30)*z, q+(t*.66+d*.52)*z, q+(t*1.30+d*.62)*z], X, .23*z, .085*z**.6, [m[0], m[1], m[2]], (.34, .70), s.one(p+d*r*.8), 'fin', 4, ([0, .34, .7, 1], [.95, 1, .66, 0]), False)
@@ -120,7 +123,9 @@ class Wind(Kit):
         b, k = s.b, s.k; m = k['mane']
         for f in (.12, .36, .60, .82): u = s.U['Tail1']+(b.L-s.U['Tail1'])*f; p, t, d, r = b.at(u); s.ring(p, t, r, .06+.10*r, k['bamboo'], s.weights, 'bamboo', 7, h=.11)
         for c, t, r in ((np.array([.995, -1.62, 1.02]), unit([0, -.62, -.78]), .30), (np.array([1.04, 2.86, 1.12]), unit([0, .80, -.60]), .30)): s.ring(c, t, r, .075, k['bamboo'], s.weights, 'bamboo', 8, True, .06)
+        s.NOL = True
         for p, L in ((np.array([1.10, -.92, 1.72]), .60), (np.array([1.06, 3.34, 1.02]), .54)): s.scroll(p-[.06, .12, .05], unit([.14, .9, .55]), up, L, .22, .12, .10, s.one(p), nr=X, turns=1.05, n=7, tag='tuft', cols=m[1:], cuts=(.3, .65))
+        s.NOL = False
 
 class Ice(Kit):
     """giáp pha lê, gạc lưỡi gươm, râu thạch nhũ"""
