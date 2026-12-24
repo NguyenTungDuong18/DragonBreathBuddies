@@ -2,6 +2,8 @@
 
 Dương muốn: model chính chỉ điều phối, chia việc cho các đội `worker` chạy song song, ghép lại rồi kiểm thử tới khi đạt.
 
+**Luật model (Dương đặt 25/12/2026):** mọi đội chạy Opus 5.6, effort medium. Không dùng model khác trừ khi Dương nói.
+
 ## Chuẩn bị
 
 1. Mỗi đội một bản sao riêng: `git worktree add -b <đội> <thư mục tạm>/<đội>`, rồi chép `04-code/tools/*.exe` vào bản sao.
