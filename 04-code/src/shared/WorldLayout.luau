@@ -112,7 +112,7 @@ WorldLayout.Mother = { x = 255, z = -290, radius = 66, top = 62, yaw = -0.7 }
 -- client (đặt cây) và bài kiểm tra.
 -- ===================================================================================================
 export type Comp = { kind: string, x: number, z: number, x2: number, z2: number, r: number, h: number, seed: number, wob: number, w: number, tp: number, step: number, q: number, p: number }
-export type Pad = { x: number, z: number, hx: number, hz: number, blend: number, y: number }
+export type Pad = { x: number, z: number, hx: number, hz: number, blend: number, y: number, round: boolean? }
 
 local comps: { Comp } = {}
 local function comp(kind: string, x: number, z: number, r: number, h: number, seed: number, o: { x2: number?, z2: number?, wob: number?, w: number?, tp: number?, step: number?, q: number?, p: number? }?): Comp
@@ -158,8 +158,8 @@ comp("Spire", 760, -700, 215, 354, 19.1, { tp = 0.22, wob = 0.03, q = 1.25, p = 
 
 -- Sàn phẳng cho công trình: hộp (hx, hz) cộng dải chuyển mượt `blend`
 local pads: { Pad } = {}
-local function pad(x: number, z: number, hx: number, hz: number, blend: number, y: number)
-	table.insert(pads, { x = x, z = z, hx = hx, hz = hz, blend = blend, y = y })
+local function pad(x: number, z: number, hx: number, hz: number, blend: number, y: number, round: boolean?)
+	table.insert(pads, { x = x, z = z, hx = hx, hz = hz, blend = blend, y = y, round = round })
 end
 WorldLayout.Pads = pads
 -- ===================================================================================================
@@ -190,7 +190,8 @@ BAM.clearings = {
 	{ area = "RungSau", x = 765, z = 1105, r = 24 },
 	{ area = "RungSau", x = 705, z = 1020, r = 24 },
 }
-BAM.arena = { x = 650, z = 1145, radius = 66 } -- y = deepY
+BAM.arenaY = BAM.deepY - 3 -- sàn sân thấp hơn cao nguyên 3 stud
+BAM.arena = { x = 650, z = 1145, radius = 66 }
 -- Suối cạn: chuỗi điểm (x, z); lòng suối sâu 1,4 stud dưới mặt nước, lội qua được
 BAM.brooks = { { { 835, 745 }, { 818, 830 }, { 842, 915 }, { 870, 945 }, { 925, 955 }, { 1000, 975 }, { 1050, 990 } } }
 -- Cầu tre bắc qua suối: tâm, hướng (rad, 0 = dọc trục Z), dài, rộng
@@ -200,9 +201,9 @@ BAM.bridges = {
 for _, c in BAM.clearings do
 	local y = if c.area == "RungSau" then BAM.deepY else BAM.baseY
 	c.y = y
-	pad(c.x, c.z, c.r, c.r, 16, y)
+	pad(c.x, c.z, c.r, c.r, 16, y, true)
 end
-pad(BAM.arena.x, BAM.arena.z, BAM.arena.radius, BAM.arena.radius, 26, BAM.deepY)
+pad(BAM.arena.x, BAM.arena.z, BAM.arena.radius, BAM.arena.radius, 14, BAM.arenaY, true) -- lòng chảo: mép là ba bậc đá (mesh BamRing) cao 3,6 so với sàn
 
 local PLAIN_Y = SEA + 9
 pad(0, 640, 200, 165, 45, PLAIN_Y) -- nền thành cổ
@@ -380,6 +381,9 @@ function WorldLayout.landHeight(x: number, z: number): (number, Comp?)
 	for _, p in pads do
 		local dx, dz = math.max(math.abs(x - p.x) - p.hx, 0), math.max(math.abs(z - p.z) - p.hz, 0)
 		local d = sqrt(dx * dx + dz * dz)
+		if p.round then
+			d = math.max(sqrt((x - p.x) ^ 2 + (z - p.z) ^ 2) - p.hx, 0)
+		end
 		if d < p.blend then
 			g += (p.y - g) * (1 - smoothstep(d / p.blend))
 		end
