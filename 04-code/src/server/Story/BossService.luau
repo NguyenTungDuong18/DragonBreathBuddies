@@ -296,11 +296,12 @@ local function stepRings(self: BossService, f: Fight, standing: { Fighter }, now
 	local a, r, random = self.ctx.arena, M.rage.ring, self.ctx.random
 	if now >= f.nextRing then
 		f.nextRing = now + r.interval
-		local gaps, start = {}, random() * 360
+		local gaps: { any }, start = {}, random() * 360
 		for k = 1, r.gaps do
 			table.insert(gaps, { angle = (start + (k - 1) * 360 / r.gaps) % 360, width = r.gapWidth })
 		end
-		table.insert(f.rings, { at = now, gaps = gaps, hit = {} })
+		local new: Ring = { at = now, gaps = gaps, hit = {} }
+		table.insert(f.rings, new)
 		act(self, f, "Ring", now, now + a.radius / r.speed, a.x, a.z, { shape = "Ring", yaw = 0, range = a.radius, radius = r.width, points = gaps })
 	end
 	for i = #f.rings, 1, -1 do
@@ -524,7 +525,7 @@ local function pay(self: BossService, userId: number, down: any)
 		return
 	end
 	local profile = session.profile
-	local items = { { id = "NhuaThieng", count = r.sap } }
+	local items: { { id: string, count: number } } = { { id = "NhuaThieng", count = r.sap } }
 	if ctx.random() < r.forgetDewChance then
 		table.insert(items, { id = "SuongQuen", count = 1 })
 	end
@@ -559,9 +560,9 @@ function BossService.MobDown(self: BossService, down: any)
 		clearBind(self, f, down.id, now, true)
 	elseif down.id == f.id then
 		self:Clear(now)
-		local names = {}
+		local names: { string } = {}
 		for _, userId in down.winners do
-			table.insert(names, self.ctx.name(userId))
+			table.insert(names, self.ctx.name(userId) :: string)
 			pay(self, userId, down)
 		end
 		self.bless:Apply(B.rewards.blessAreas, now)

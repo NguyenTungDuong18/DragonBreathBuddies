@@ -4,7 +4,8 @@ local Quests = (require :: any)(if script then (script.Parent :: any).Quests els
 
 local Evolution = {}
 
-export type Row = { kind: "Level" | "Kill" | "Elite" | "Item", id: string, have: number, need: number, area: string? }
+-- kind: Level, Kill, Elite, Item
+export type Row = { kind: string, id: string, have: number, need: number, area: string? }
 
 Evolution.LEVEL = 20 -- trùng Config.Growth.EvolveAt[1], có bài kiểm tra canh
 
