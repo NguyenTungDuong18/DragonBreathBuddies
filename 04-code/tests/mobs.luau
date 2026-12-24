@@ -31,12 +31,9 @@ for _, k in KINDS do
 	data[k] = luau.load(luau.compile(fs.readFile(R .. "shared/MeshData/Mob" .. k .. ".luau")), { debugName = k })()
 end
 
--- ---- MeshLoader giả: MeshPart có cây Bone như thật; đếm số lần dựng
-local built = { n = 0, looks = {} :: { any } }
+-- ---- MeshLoader giả: MeshPart có cây Bone như thật
 local loader = {
-	create = function(d: any, part: string, look: any)
-		built.n += 1
-		table.insert(built.looks, look)
+	create = function(d: any, _part: string)
 		local mp = Instance.new("MeshPart")
 		mp.Size = V3.new(2, 2, 2)
 		local made: { any } = {}
@@ -198,6 +195,15 @@ do
 	local other = best("TreGay", "ArmL3", function(p) return -p.Z end)
 	check("TreGay: tay quất vươn trước ít nhất 5 stud", math.max(whip, other) > 5, math.max(whip, other))
 	local tail = best("TreTramDot", "Tail10", function(p) return math.sqrt(p.X * p.X + p.Z * p.Z) end)
+	-- bàn chân (tính từ xương đầu gối) không được chìm xuống đất lúc gồng
+	local sink = 0
+	local g = T.newState("TreGay", data.TreGay.bones, data.TreGay.meta)
+	g:Act("Attack", 0.9)
+	for _ = 1, 110 do
+		T.advance(g, H)
+		for _, leg in { "LegL2", "LegR2" } do sink = math.min(sink, (T.world(g, g.I[leg]) * V3.new(0, -1.75, 0.6)).Y) end
+	end
+	check("TreGay: chân không chìm xuống đất khi ra đòn", sink > -0.1, sink)
 	check("TreTramDot: chóp đuôi quét ra ngoài 8 stud", tail > 8, tail)
 end
 
@@ -323,12 +329,18 @@ end
 
 print("== Biến thể màu ==")
 for _, k in KINDS do
-	built.looks = {}
-	for v = 1, mod.VARIANTS do newMob(k, holder(), "Light", v):Destroy() end -- bản nhẹ không viền: mỗi con đúng một look
-	local function gap(a: any, b: any): number return math.abs(a.R - b.R) + math.abs(a.G - b.G) + math.abs(a.B - b.B) end
-	local green, purple = roblox.Color3.fromRGB(150, 190, 80), roblox.Color3.fromRGB(142, 107, 232)
-	local l1 = built.looks[1]
-	check(k .. " có 2 biến thể, giữ nguyên tím ác mộng và đổi màu tre", mod.VARIANTS == 2 and l1 ~= nil and gap(l1.recolor(purple), purple) < 0.01 and gap(l1.recolor(green), green) > 0.05, #built.looks)
+	local colors = {}
+	for v = 0, mod.VARIANTS do
+		local m = newMob(k, holder(), "Light", v)
+		colors[v] = m.parts[1].part.Color
+		m:SetState("Frozen")
+		m:Update(H)
+		m:SetState("Idle")
+		m:Update(H)
+		check(`{k} biến thể {v}: tan băng thì về đúng màu cũ`, m.parts[1].part.Color == colors[v])
+		m:Destroy()
+	end
+	check(k .. " có 2 biến thể khác màu gốc và khác nhau", mod.VARIANTS == 2 and colors[0] ~= colors[1] and colors[1] ~= colors[2] and colors[0] ~= colors[2])
 end
 
 print("== Dọn dẹp, vật thể, Size, Flash ==")
@@ -401,7 +413,7 @@ do
 	end
 	local ms = (os.clock() - t0) / frames * 1000
 	-- CFrame của lune chậm hơn Roblox nhiều lần và máy có lúc nghẽn: đo giá một phép nhân ngay lúc này rồi quy ra.
-	-- Mốc quy đổi: 1,5 ms với phép nhân 0,15 us. Số thật đo trong Studio ghi ở báo cáo Mốc 7.
+	-- Mốc quy đổi: 1,5 ms với phép nhân 0,15 us. Đo thật trong Studio (25/12): trung bình 0,65-1,0 ms, xấu nhất 2,3 ms.
 	local a = CF.Angles(0.1, 0.2, 0.3)
 	local t1 = os.clock()
 	for _ = 1, 100000 do local _ = a * a end
