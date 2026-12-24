@@ -36,15 +36,19 @@ class Kit(Base):
     def nw(s, p, L, W, lower): return s.flow(W, 'ManeM1' if lower else 'ManeN1', 'ManeM2' if lower else 'ManeN2', p, L*1.1)
     # ba lớp bờm: quanh sau đầu, gáy trên, gáy dưới. Lớp con vẽ hình lọn theo hệ của mình
     HEADM = [(20, .34, 2.3, .34, .55), (48, .32, 2.35, .36, .28), (78, .28, 2.2, .35, -.02), (108, .22, 1.9, .31, -.32), (136, .10, 1.5, .25, -.60)]
+    HEADM3 = [(41, .22, 1.15, .20, .46), (71, .18, 1.12, .20, .12), (101, .12, 1.0, .19, -.18), (129, .04, .86, .17, -.46)]
     HEADM2 = [(34, .10, 1.45, .26, .62), (64, .08, 1.45, .26, .30), (94, .04, 1.30, .24, -.05), (122, -.02, 1.05, .21, -.38)]
     NECKM = [(-3.18, 6.7, 0, 2.1, .34, 0), (-3.18, 6.55, .85, 2.0, .33, 0), (-3.10, 5.95, 0, 2.0, .34, 0), (-3.10, 5.8, .85, 1.9, .33, 0), (-3.2, 5.15, 0, 1.8, .33, 1), (-3.2, 5.0, .85, 1.75, .32, 1), (-3.12, 4.38, 0, 1.4, .30, 1), (-3.12, 4.25, .85, 1.35, .28, 1)]
     def mane(s):
         for al, y, L, w, rise in s.HEADM: p, e = s.root(al, y); s.tress(p, e, unit(bk+e*.16+up*rise), L, w, s.hw(p, L), 'mane', al > 0, 0)
+        s.NOL = True      # lớp trong không viền: mềm, bớt nặng nét
         for al, y, L, w, rise in s.HEADM2: p, e = s.root(al, y); s.tress(p, e, unit(bk+e*.22+up*rise), L, w, s.hw(p, L), 'mane', al > 0, 1)
+        for al, y, L, w, rise in s.HEADM3: p, e = s.root(al, y); s.tress(p, e, unit(bk+e*.30+up*rise), L, w, s.hw(p, L), 'mane', al > 0, 2)
+        s.NOL = False
         for y, z, a, L, w, lo in s.NECKM: p, o, t, W = s.nape(y, z, a); s.tress(p, o, unit(t*.72+o*.42+bk*.30), L, w, s.nw(p, L, W, lo), 'nape', a > 0, 0)
 
 class Fire(Kit):
-    STAR = 9; FAT = 1.04
+    STAR = 12; FAT = 1.04
     def tress(s, p, e, f, L, w, W, tag, pr, lay, cols=None, cuts=None, wav=1., n=7, th=.42):
         """lọn bờm dày bản rộng, uốn chữ S như lưỡi lửa, chóp hất"""
         m = s.k['mane']; cols = cols or ([m[0], m[1], m[2], m[3]] if lay == 0 else [m[1], m[2], m[3]]); cuts = cuts or ((.16, .46, .78) if lay == 0 else (.30, .68)); nr = e if pr else X; g = unit(np.cross(np.cross(f, e), f)) if abs(f@e) < .98 else up; sv = unit(g*.6+up*.4)
@@ -74,6 +78,9 @@ class Fire(Kit):
         for (p, L, w) in ((np.array([1.10, -.92, 1.72]), 1.15, .19), (np.array([1.06, 3.34, 1.02]), 1.05, .17)):      # lửa ở khuỷu và gót
             W = s.one(p)
             for e2, l2 in ((0, 1.), (1, .66)): y1 = np.array([.14, 1, 0]); s.blade([p-[.08, .10, .06+.2*e2], p+(y1*.30+up*(.05-.15*e2))*l2*L, p+(y1*.52+up*(.34-.2*e2))*l2*L, p+(y1*.62+up*(.66-.3*e2))*l2*L, p+(y1*1.0+up*(.98-.3*e2))*l2*L], X, w*(1-.2*e2), w*.55, m[1:], (.34, .68), W, 'tuft', 5)
+        s.NOL = True      # vòng đồng cổ chân
+        for c, t, r in ((np.array([.995, -1.62, 1.02]), unit([0, -.62, -.78]), .30), (np.array([1.04, 2.86, 1.12]), unit([0, .80, -.60]), .30)): s.ring(c, t, r, .10, s.k['rim'], s.weights, 'band', 8, True, .06)
+        s.NOL = False
 
 def tip_w(s, p, u, L=.9): return lambda V: (lambda a: eye_bn(f'Tail{TAILS}')*(1-a)+eye_bn('TailTip')*a)(sstep(-.05, L, (V-p)@u)[:, None])
 def tail_frame(b):
@@ -82,7 +89,7 @@ CR = ([0, .16, .62, 1], [.66, 1, .86, 0])                # mặt cắt dọc c�
 
 class Wind(Kit):
     """dài, thon, bờm mây cuộn bay xuôi như dải lụa, vây như nan diều"""
-    FAT = .92; STAR = 8; FSTEP = .74; HEADM2 = Kit.HEADM2[:3]
+    FAT = .92; STAR = 12; FSTEP = .74; HEADM2 = Kit.HEADM2[:3]
     def tress(s, p, e, f, L, w, W, tag, pr, lay):
         m = s.k['mane']; g = unit(np.cross(np.cross(f, e), f)) if abs(f@e) < .98 else up
         if lay or tag == 'nape': s.blade([p, p+f*L*.3+g*L*.10, p+f*L*.68+g*L*.05, p+f*L*1.15+g*L*.16], e if pr else X, w*1.05, w*.36, [m[1], m[2], m[3]], (.34, .72), W, tag, 5, ([0, .2, .5, 1], [.7, 1, .7, 0]), pr); return
@@ -109,7 +116,7 @@ class Wind(Kit):
 
 class Ice(Kit):
     """giáp pha lê, gạc lưỡi gươm, râu thạch nhũ"""
-    STAR = 6; FAT = 1.0; FSTEP = .50
+    STAR = 12; FAT = 1.0; FSTEP = .50
     def cry(s, p, d, nr, L, w, th, cols, cuts, W, tag, pr=True, seg=6): d = unit(d); q = np.linspace(0, 1, 4)[:, None]*np.array([1.])*1.; t = np.array(CR[0])[:, None]; s.blade(p+t*L*d, nr, w, th, cols, cuts, W, tag, 4, ([0, 1/3, 2/3, 1], CR[1]), pr, seg, 'face', True)
     def tress(s, p, e, f, L, w, W, tag, pr, lay):
         m = s.k['mane']; g = unit(np.cross(np.cross(f, e), f)) if abs(f@e) < .98 else up; d = unit(f+g*(.20 if lay == 0 else .42)); s.cry(p, d, unit(e-(e@d)*d) if pr else X, L*(.98 if tag == 'mane' else .92), w*(1.02 if tag == 'mane' else 1.25), w*.46, m if lay == 0 else [m[1], m[2], m[3]], (.2, .5, .8) if lay == 0 else (.3, .66), W, tag, pr)
@@ -131,10 +138,13 @@ class Ice(Kit):
     def marks(s):
         m = s.k['mane']
         for p, L in ((np.array([1.10, -.94, 1.66]), 1.15), (np.array([1.06, 3.30, 1.0]), 1.05)): W = s.one(p); s.cry(p-[.06, .10, 0], [.12, .80, .72], X, L, .17, .11, m[1:], (.3, .66), W, 'tuft', True, 4); s.cry(p-[.06, .06, .22], [.2, 1, .10], X, L*.68, .14, .10, m[1:], (.3, .66), W, 'tuft', True, 4)
+        s.NOL = True      # vòng đồng cổ chân
+        for c, t, r in ((np.array([.995, -1.62, 1.02]), unit([0, -.62, -.78]), .30), (np.array([1.04, 2.86, 1.12]), unit([0, .80, -.60]), .30)): s.ring(c, t, r, .10, s.k['rim'], s.weights, 'band', 8, True, .06)
+        s.NOL = False
 
 class Storm(Kit):
     """góc cạnh, bờm sét răng cưa, mặt trống dọc sườn"""
-    FAT = 1.02; STAR = 10; FSTEP = .60
+    FAT = 1.02; STAR = 14; FSTEP = .60
     SM = [(-.10, 0, .14, 0), (-.14, .46, .06, .36), (0, .50, .20, .40), (.02, 1, .02, 1)]
     def tress(s, p, e, f, L, w, W, tag, pr, lay):
         m = s.k['mane']; g = unit(np.cross(np.cross(f, e), f)) if abs(f@e) < .98 else up; nr = unit(e*.9+np.cross(f, e)*.35) if pr else X; big = tag == 'mane'
@@ -157,7 +167,7 @@ class Storm(Kit):
         s.bolt([p, p+u*1.2+f*.16, p+u*2.35+f*.28, p+u*3.5+f*.66], X, 3.3, .34, [m[1], m[2], m[3]], [.34, .72], W, tag='tailtip', pair=False); s.bolt([p, p+u*.5+f*.52, p+u*.95+f*1.5], X, 2.1, .22, [m[1], m[3]], [.45], W, s.SM, -1, 'tailtip', False); s.bolt([p, p+u*.42-f*.42, p+u*1.05-f*1.1], X, 1.8, .20, [m[1], m[3]], [.45], W, s.SM, 1, 'tailtip', False); s.bolt([p+X*.05, p+u*.55+X*.50, p+u*1.4+X*1.0], -f, 1.9, .2, [m[1], m[3]], [.45], W, s.SM, 1, 'tailtip')
     def marks(s):
         b, k = s.b, s.k; m = k['mane']; ua, ub = s.u_of(.35, 3.26), s.u_of(1.55, 3.36)      # mặt trống dọc sườn và đuôi
-        for u, R in [(x, .27) for x in np.linspace(ua, ub, 3)]+[(s.U['Tail1']+(b.L-s.U['Tail1'])*f, .27-.16*f) for f in (.10, .26, .42, .58)]: p, t, d, r = b.at(u); o = unit(X+d*.12); q = s.out(p, o)[0]; s.disc(q+o*.10, o, R, s.one(q-o*.05), star=5, m=7, h=.05, cols=(k['rim'], k['plate'][2], k['glow2']))
+        for u, R in [(x, .27) for x in np.linspace(ua, ub, 2)]+[(s.U['Tail1']+(b.L-s.U['Tail1'])*f, .27-.16*f) for f in (.12, .32, .52)]: p, t, d, r = b.at(u); o = unit(X+d*.12); q = s.out(p, o)[0]; s.disc(q+o*.10, o, R, s.one(q-o*.05), star=5, m=7, h=.05, cols=(k['rim'], k['plate'][2], k['glow2']))
         for c, t, r in ((np.array([.995, -1.62, 1.02]), unit([0, -.62, -.78]), .30), (np.array([1.04, 2.86, 1.12]), unit([0, .80, -.60]), .30)): s.ring(c, t, r, .11, k['rim'], s.weights, 'band', 8, True, .06)
         for p, z in ((np.array([1.10, -.92, 1.66]), 1.), (np.array([1.06, 3.32, 1.0]), .95)): q = p-[.06, .14, 0]; s.bolt([q, q+np.array([.10, .56, .40])*z, q+np.array([.2, 1.0, 1.15])*z], X, 1.35, .13, m[1:], [.4, .75], s.one(p), tag='tuft')
 

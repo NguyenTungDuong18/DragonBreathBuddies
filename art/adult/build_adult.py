@@ -7,7 +7,7 @@ HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.dirname(os.pat
 import numpy as np
 from adult_core import *
 S = 1.55
-OUTLINE = .046
+OUTLINE = .034
 TAILS = 8
 BONES = [('Root', None), ('Spine2', 'Root'), ('Spine1', 'Spine2'), ('Neck1', 'Spine1'), ('Neck2', 'Neck1'), ('Neck3', 'Neck2'), ('Head', 'Neck3'), ('Jaw', 'Head'), ('Beard', 'Jaw'),
          ('Spine3', 'Spine2'), ('Spine4', 'Spine3'), ('Spine5', 'Spine4'), ('Tail1', 'Spine5')]+[(f'Tail{i}', f'Tail{i-1}') for i in range(2, TAILS+1)]+[('TailTip', f'Tail{TAILS}'),
@@ -92,7 +92,8 @@ def band(cols, cuts, n): return lambda i: cols[int(np.searchsorted(cuts, (i+.5)/
 def eye_bn(b): return np.eye(len(BN))[I(b)]
 
 class Base:
-    SOCKZ = (1.30, 1.36); FAT = 1.; YC = -.20; PZ = 6.95
+    NOL = False      # True: mảnh thêm vào không có nét viền (lớp bờm trong, chi tiết nhỏ)
+    SOCKZ = (1.30, 1.36); FAT = 1.; YC = -.20; PZ = 6.95; SKE = .42      # SKE: hệ số dung sai rút gọn da, nhỏ = da mịn hơn
     def __init__(s, el):
         s.el = el; s.k = k = SPEC[el]; f = s.FAT; hd = []
         for q in HEAD: hd.append((*hp(*q[:3]), *(HS*np.array(q[3:6])), q[6]*HS, *q[7:10], q[10]*HS, q[11]))
@@ -135,14 +136,14 @@ class Base:
         """thêm mảnh bên trái (+x) và bản đối xứng bên phải"""
         if cull: F, C = s.cull(V, F, C, tag)
         if not len(F): return
-        w = W(V) if callable(W) else eye_bn(W) if isinstance(W, str) else W; s.g.add(V, F, C, w, tag=tag); V2, F2, C2 = mirror(V, F, C); s.g.add(V2, F2, C2, s.flip(w), tag=tag)
+        w = W(V) if callable(W) else eye_bn(W) if isinstance(W, str) else W; ol = 0. if s.NOL else None; s.g.add(V, F, C, w, tag=tag, ol=ol); V2, F2, C2 = mirror(V, F, C); s.g.add(V2, F2, C2, s.flip(w), tag=tag, ol=ol)
     def cull(s, V, F, C, tag):
         """bỏ các mặt nằm hẳn dưới da, không bao giờ thấy"""
         if tag in ('lid', 'mouth', 'fang'): return F, C
         k = ~(s.b.d(V) < -.035)[F].all(1); return F[k], C[k]
     def put(s, V, F, C, W, tag, cull=True):
         if cull: F, C = s.cull(V, F, C, tag)
-        if len(F): s.g.add(V, F, C, W(V) if callable(W) else W, tag=tag)
+        if len(F): s.g.add(V, F, C, W(V) if callable(W) else W, tag=tag, ol=0. if s.NOL else None)
     def emit(s, pr, V, F, C, W, tag): (s.pair if pr else s.put)(V, F, C, W, tag)
     def flow(s, base, b1, b2, root, L, a=(.02, .38), c=(.38, .85)):
         """gốc -> xương 1 -> xương 2 theo khoảng cách tới gốc: tóc, râu"""
@@ -184,13 +185,14 @@ class Base:
         near = lambda: ((S_.ff('y')-HC[1])/HS < s.YC+.10) & ((S_.ff('z')-HC[2])/HS > -.7) & (np.abs(S_.ff('g')) < 60)
         S_.cut('g', 0, near(), .25); S_.cut('g', 1, near(), .02); S_.cut('g', -1, near(), .02); S_.cut('cream', 0, None, .16); S_.cut('lit', .60, S_.ff('cream') < 0, .2); S_.cut('lit', -.14, S_.ff('cream') < 0, .2); S_.cut('sock', 0, S_.ff('z') < 2., .16)
         S_.reproject(); n0 = len(S_.F); v = (S_.V-HC)/HS; mz = (v[:, 1] < .0) & (v[:, 2] < .3) & (v[:, 2] > -.6); hd = (v[:, 1] < .7) & (v[:, 2] > -.75); cr = S_.f('cream') > .02
-        S_.simplify(eps=np.where((np.abs(S_.f('g')) < 1e-6) & mz, .008, np.where(S_.V[:, 2] < .6, .055, np.where(mz, .017, np.where(hd, .034, np.where(cr, .07, np.where((np.abs(S_.V[:, 0]) > .6) & (S_.V[:, 2] < 2.2), .08, .088)))))), lmax=1.2)
+        S_.simplify(eps=s.SKE*np.where((np.abs(S_.f('g')) < 1e-6) & mz, .008, np.where(S_.V[:, 2] < .6, .055, np.where(mz, .017, np.where(hd, .034, np.where(cr, .07, np.where((np.abs(S_.V[:, 0]) > .6) & (S_.V[:, 2] < 2.2), .08, .088)))))), lmax=1.2)
         H = copy.copy(S_); H.V, H.F, H.A, H.T, H.lock = S_.V.copy(), S_.F.copy(), S_.A.copy(), S_.T & 3, S_.lock.copy(); H.simplify(eps=.075, lmax=1.3); S_.hull = H; print('skin', n0, '->', len(S_.F), 'vỏ', len(H.F)); return S_
     def build_skin(s, S_, main):
         b, k = s.b, s.k; F, V = S_.F, S_.V; cr, L, g = (S_.ff(n) for n in ('cream', 'lit', 'g')); yf, zf = (S_.ff('y')-HC[1])/HS, S_.ff('z')
         t = np.where(L > .60, 0, np.where(L > -.14, 1, 2)); C = np.array(k['body'])[t]; C = np.where((cr > 0)[:, None], np.where((zf < HC[2]-.62*HS)[:, None], k['belly'][2], np.array(k['belly'])[np.minimum(t+1, 2)]), C)
         m = (S_.ff('sock') > 0) & (zf < 2.); C[m] = np.array(k['sock'])[t[m]]; lip = (np.abs(g) < 1) & (yf < s.YC+.04); C[lip] = k['ink']*.8
         N = b.grad(V); ao = b.ao(V, N); dk = mix(np.ones(3), k['body'][2]*.9, .8); C3 = np.repeat(C[:, None], 3, 1); a = (1-sstep(.35, .95, ao))[F][..., None]*.5; C3 = C3*(1-a)+C3*dk*a
+        vv = b.ventral(V)[0]; a = (sstep(.05, .85, vv)[F]*.42)[..., None]*(cr <= 0)[:, None, None]; C3 = C3*(1-a)+C3*dk*a      # chuyển sắc từ lưng xuống bụng: sườn dưới tối dần
         # tách môi: đỉnh trên đường miệng được nhân đôi, môi dưới theo xương Jaw
         yl = (V[:, 1]-HC[1])/HS; gz = np.abs(S_.f('g')) < 1e-7; front = gz & (yl < s.YC+.05) & (V[:, 2] > hp(0, 0, -.7)[2]); cand = np.where(front)[0]; ang = np.arctan2(V[cand, 0], -(yl[cand]-s.YC-.05)*HS); cand = cand[np.argsort(ang)]; idx, cn = cand[:-1], cand[-1]
         dup = {a: len(V)+i for i, a in enumerate(idx)}; F2 = F.copy()
@@ -248,6 +250,13 @@ class Base:
             z = s.zlip(np.array([.2]), np.array([y]))[0]; p = s.b.march(np.array([[1.6, hp(0, y, 0)[1], hp(0, 0, z+(-.09 if low else .10))[2]]]), [-1, 0, 0])[0]; t = np.linspace(0, 1, 3); sg = 1 if low else -1
             ln = ln+.08; P = p+np.outer(t, [-.03, lean, sg*ln])+np.outer(np.sin(t*np.pi), [.022, -.02, 0])+np.array([sink-.045, 0, -sg*.02]); r = rd*(1-t**1.4*.97); V, F, C = loft(P, [1, 0, 0], r*1.15, r*.8, lambda i, a: iv if math.sin(a) > -.2 else iv2, 4, 1.); s.pair(V, F, C, 'Jaw' if low else 'Head', 'fang')
         for q in ((-1.42, .30, .068, 0, .05), (-1.12, .135, .042, 0), (-.90, .115, .036, 0), (-1.27, .205, .052, 1, .02), (-1.00, .10, .034, 1)): tooth(*q)
+        def tiny(y, ln, rd, low):
+            """răng nhỏ xếp hàng dọc môi: chóp ba mặt"""
+            z = s.zlip(np.array([.2]), np.array([y]))[0]; p = s.b.march(np.array([[1.6, hp(0, y, 0)[1], hp(0, 0, z+(-.07 if low else .08))[2]]]), [-1, 0, 0])[0]+np.array([-.02, 0, 0]); sg = 1 if low else -1; a_ = 2*np.pi*np.arange(3)/3+.5
+            V = np.r_[p+np.outer(np.cos(a_)*rd, [1, 0, 0])+np.outer(np.sin(a_)*rd, [0, 1, 0]), (p+np.array([-.015, .02, sg*ln]))[None]]; F = np.array([(0, 1, 3), (1, 2, 3), (2, 0, 3)]); C = np.array([[iv, iv2, iv2], [iv2, iv2, iv2], [iv, iv, iv2]]) if low else np.array([[iv, iv, iv2], [iv2, iv2, iv2], [iv, iv2, iv2]])
+            V, F, C = s.fix(V, F, C, np.array([1, 0, 0])); s.pair(V, F, C, 'Jaw' if low else 'Head', 'fang', False)
+        for y, ln in ((-1.33, .075), (-1.20, .06), (-1.04, .07), (-.82, .065), (-.66, .06), (-.52, .055), (-.40, .05)): tiny(y, ln, .020, False)
+        for y, ln in ((-1.14, .06), (-.90, .06), (-.76, .065), (-.62, .055), (-.50, .05)): tiny(y, ln, .019, True)
     # ------------------------------------------------------------ năm vuốt mỗi chân
     def claws(s):
         k = s.k['claw']
@@ -259,7 +268,21 @@ class Base:
     # ------------------------------------------------------------ khối dùng chung
     def blade(s, ctrl, nr, w, th, cols, cuts, W, tag, n=7, prof=None, pr=True, seg=4, mode='strip', raw=False):
         """lưỡi: khối dẹt nhọn đầu theo đường cong. nr = hướng mặt dẹt"""
-        P = np.asarray(ctrl, float) if raw else curve(ctrl, n); n = len(P); q = np.linspace(0, 1, n); pw = np.interp(q, *(prof or ([0, .2, .5, .8, 1], [.75, 1, .85, .45, 0]))); V, F, C = lock(P, nr, w*pw, th*np.interp(q, [0, .3, .7, 1], [.9, 1, .7, 0]), band(cols, cuts, n), seg, 1., mode); s.emit(pr, V, F, C, W, tag)
+        P = np.asarray(ctrl, float) if raw else curve(ctrl, n); n = len(P); q = np.linspace(0, 1, n); pw = np.interp(q, *(prof or ([0, .2, .5, .8, 1], [.75, 1, .85, .45, 0]))); wd, tk = w*pw, th*np.interp(q, [0, .3, .7, 1], [.9, 1, .7, 0])
+        if mode == 'strip' and s.GRAD and tag in s.GRADTAGS and len(cols) > 1: V, F, C = s.grad_loft(P, nr, wd, tk, cols, cuts, seg)
+        else: V, F, C = lock(P, nr, wd, tk, band(cols, cuts, n), seg, 1., mode)
+        s.emit(pr, V, F, C, W, tag)
+    GRAD = True; GRADTAGS = ('mane', 'nape', 'crest', 'fin', 'beard', 'tuft', 'tailtip', 'frill', 'ear')
+    def grad_loft(s, P, nr, wd, tk, cols, cuts, seg):
+        """lưỡi chuyển sắc gốc -> ngọn theo các tông của từng đoạn màu; tông sáng/tối lấy theo hướng mặt, chuyển mềm nửa nấc"""
+        n = len(P); T = unit(np.gradient(P, axis=0)); nr = np.broadcast_to(np.asarray(nr, float), P.shape); U = unit(nr-(nr*T).sum(1)[:, None]*T); Sd = np.cross(T, U)
+        ed = np.r_[0, np.asarray(cuts, float), 1][:len(cols)+1]; cen = (ed[:-1]+ed[1:])/2; cen[0] = 0; cen[-1] = 1; cl = np.array([[np.asarray(t_, float) for t_ in c_] for c_ in cols])    # (đoạn, tông, rgb)
+        def at(y, tau):
+            tq = np.clip(tau, 0, 2); i0 = min(int(tq), 1); c = cl[:, i0]*(1-(tq-i0))+cl[:, i0+1]*(tq-i0); return np.array([np.interp(y, cen, c[:, j]) for j in range(3)])
+        def col(i, a):
+            nv = unit(math.cos(a)/max(wd[i], .03)*Sd[i]+math.sin(a)/max(tk[i], .02)*U[i]); lit = nv@LIGHT; tau = np.clip(2*(.40-lit)/.65, 0, 2); tq = np.round(tau); tau = tq+(tau-tq)*.35
+            return np.stack([at(i/(n-1), tau), at((i+1)/(n-1), tau)])
+        return loft(P, nr, wd, tk, col, seg, 1.)
     def plate(s, p, n, T, shape, sz, W, cols=None, rim=None, h=.07, inner=.74, pr=True, tag='plate', dome=.05, lift0=.45):
         """tấm giáp: viền kim loại nổi, lòng tối; mép sau vênh lên để tấm trên đè tấm dưới. shape = [(dọc, ngang)]"""
         k = s.k; cols = cols or k['plate']; rim = rim or k['rim']; n = unit(n); T = unit(np.asarray(T, float)-(np.asarray(T, float)@n)*n); Sd = np.cross(n, T); a = np.array(shape, float)[:, 0]; c = np.array(shape, float)[:, 1]; lf = h*(lift0+(1-lift0)*(a-a.min())/(a.max()-a.min())); cen = np.array([a.mean(), 0])
@@ -270,17 +293,42 @@ class Base:
         for i in range(len(F)): C[i] = k['ink']*.85 if ring[i] == 0 else rim[tn[i]] if ring[i] == 1 else cols[2]*.7 if ring[i] == 2 else cols[tn2[i]]
         q_ = ring < 2; s.emit(pr, V, F[q_], C[q_], W, tag); s.emit(pr, V, F[~q_], C[~q_], W, 'inlay')
     def disc(s, p, n, R, W, pr=True, m=10, star=8, h=.06, rot=0., cols=None, lite=False):
-        """đĩa đồng khắc kiểu trống Đông Sơn: gờ ngoài, vành răng cưa, vòng tối, ngôi sao nhiều cánh"""
-        k = s.k; b_, dk, gl = cols or (BRONZE, BRONZE[2]*.55, k['glow2']); n = unit(n); U = unit(np.cross([0, 0, 1.] if abs(n[2]) < .9 else [0, 1., 0], n)); Vv = np.cross(n, U); a = 2*np.pi*np.arange(m)/m+rot; ci = lambda r, e: p+np.outer(np.cos(a)*r*R, U)+np.outer(np.sin(a)*r*R, Vv)+n*e
-        V = np.concatenate([ci(1.03, -.10), ci(1, h), ci(.80, h+.010), ci(.57, h-.004)]); F, C = [], []
-        for i in range(3):
-            for j in range(m):
-                q = (j+1) % m; f1, f2 = (i*m+j, i*m+q, (i+1)*m+q), (i*m+j, (i+1)*m+q, (i+1)*m+j); F += [f1, f2]; tn = b_[0 if Vv[2]*math.sin(a[j]+np.pi/m) > .2 else 1]; C += {0: [k['ink']*.85]*2, 1: [tn, tn], 2: [b_[0], dk]}[i]
-        o = len(V); V = np.r_[V, (p+n*(h-.006))[None]]
-        for j in range(m): F.append((3*m+j, 3*m+(j+1) % m, o)); C.append(dk)
-        o = len(V); sa = 2*np.pi*np.arange(2*star)/(2*star)+np.pi/2; r = np.where(np.arange(2*star) % 2 == 0, .56, .22)*R; V = np.r_[V, p+np.outer(np.cos(sa)*r, U)+np.outer(np.sin(sa)*r, Vv)+n*(h+.012), (p+n*(h+.045))[None]]
-        for j in range(2*star): F.append((o+j, o+(j+1) % (2*star), o+2*star)); C.append(gl if j % 2 else mix(gl, b_[1], .45))
-        F = np.array(F); C = np.repeat(np.array(C)[:, None], 3, 1); V, F, C = s.fix(V, F, C, n); q_ = np.max(F, 1) < 2*m; s.emit(pr, V, F[q_], C[q_], W, 'disc'); s.emit(pr, V, F[~q_], C[~q_], W, 'inlay')
+        """mặt trống đồng Đông Sơn nổi khối: viền đồng vát cạnh, vành răng cưa, vành chim Lạc (hoặc chấm), ngôi sao 12-14 cánh có núm"""
+        k = s.k; b_, dk, gl = cols or (BRONZE, BRONZE[2]*.55, k['glow2']); n = unit(n); lite = lite or R <= .27; tiny = R < .22
+        if not lite: star = max(star, 12)
+        M = 8 if tiny else 12 if lite else 16 if R < .40 else 20; U = unit(np.cross([0, 0, 1.] if abs(n[2]) < .9 else [0, 1., 0], n)); Vv = np.cross(n, U); h = max(h, .045)
+        A = 2*np.pi*np.arange(M)/M+rot; AM = A+np.pi/M; ci = lambda r, e, a=A: p+np.outer(np.cos(a)*r*R, U)+np.outer(np.sin(a)*r*R, Vv)+n*(e*R/.30)
+        deep = dk*1.15; lit_ = lambda a: b_[0] if Vv[2]*math.sin(a)+U[2]*math.cos(a)*.4 > .15 else b_[1]
+        rings = [ci(1.07, -.10), ci(1.0, h*.50), ci(.93, h)]+([ci(.80, h), ci(.74, h-.03)] if not lite else [] if tiny else [ci(.78, h-.01)])      # vát cạnh, mặt đồng, rãnh
+        nr = len(rings); V = np.concatenate(rings); F, C = [], []
+        for i in range(nr-1):
+            for j in range(M):
+                q = (j+1) % M; a, b, c, d = i*M+j, i*M+q, (i+1)*M+q, (i+1)*M+j; F += [(a, b, c), (a, c, d)]; mid = a_ = A[j]+np.pi/M
+                col = k['ink']*.9 if i == 0 else lit_(mid) if i == 1 else b_[0] if (i == 2 and not lite) else deep if i == nr-2 else b_[1]
+                C += [col, col*.92 if i != 1 else b_[2]]
+        base = (nr-1)*M; rin = .50 if not lite else .46
+        T = ci(.58, h-.02, AM); V = np.r_[V, T]; o = len(V)-M                        # đỉnh răng cưa nằm giữa hai đỉnh vành
+        for j in range(M):
+            q = (j+1) % M; F += [(base+j, base+q, o+j), (base+q, o+q, o+j)]; C += [mix(b_[0], gl, .35), deep*.9]
+        if tiny: o2 = o
+        elif not lite:                                                    # vành chim Lạc: sáu con chim cách điệu bay quanh trên nền tối
+            I_ = ci(.42, h-.025, AM); V = np.r_[V, I_]; o2 = len(V)-M
+            for j in range(M):
+                q = (j+1) % M; F += [(o+j, o+q, o2+q), (o+j, o2+q, o2+j)]; C += [deep*.7, deep*.7]
+            nb = 6 if M < 20 else 7
+            for j in range(nb):
+                th = rot+2*np.pi*j/nb; at = lambda r, d_: p+(U*math.cos(th+d_)+Vv*math.sin(th+d_))*r*R+n*((h+.004)*R/.30); o3 = len(V)
+                V = np.r_[V, [at(.50, .34), at(.575, -.04), at(.50, -.34), at(.425, -.06)]]; F += [(o3, o3+3, o3+2), (o3, o3+2, o3+1)]; C += [gl, mix(gl, b_[1], .4)]
+        else:
+            I_ = ci(.42, h-.025, AM); V = np.r_[V, I_]; o2 = len(V)-M
+            for j in range(M):
+                q = (j+1) % M; F += [(o+j, o+q, o2+q), (o+j, o2+q, o2+j)]; C += [gl if j % 2 else deep*.7]*2
+        c0 = len(V); V = np.r_[V, (p+n*((h-.03)*R/.30))[None]]
+        for j in range(M): F.append((o2+j, o2+(j+1) % M, c0)); C.append(deep*.7)
+        ns = star; sa = 2*np.pi*np.arange(2*ns)/(2*ns)+np.pi/2+rot; rr = np.where(np.arange(2*ns) % 2 == 0, .40, .17); o4 = len(V)       # ngôi sao nhiều cánh, đỉnh nâng lên thành núm
+        V = np.r_[V, p+np.outer(np.cos(sa)*rr*R, U)+np.outer(np.sin(sa)*rr*R, Vv)+n*((h+.012)*R/.30), (p+n*((h+.065)*R/.30))[None]]
+        for j in range(2*ns): F.append((o4+j, o4+(j+1) % (2*ns), o4+2*ns)); C.append(gl if j % 2 else mix(gl, b_[1], .45))
+        F = np.array(F); C = np.repeat(np.array(C)[:, None], 3, 1); V, F, C = s.fix(V, F, C, n); q_ = np.max(F, 1) < o2; s.emit(pr, V, F[q_], C[q_], W, 'disc'); s.emit(pr, V, F[~q_], C[~q_], W, 'inlay')
     def ring(s, c, t, r, w, cols, W, tag='band', seg=10, pr=False, h=.05):
         """vòng nổi ôm quanh ống"""
         t = unit(t); A = unit(np.cross(t, [0, .3, 1.]) if abs(t[2]) < .9 else np.cross(t, [0, 1., 0])); B = np.cross(t, A); a = 2*np.pi*np.arange(seg)/seg; D = np.outer(np.cos(a), A)+np.outer(np.sin(a), B); H = s.b.march(c+D*(r+.35), -D); rr = np.minimum(((H-c)*D).sum(1), r*1.6); row = lambda o, e: c+t*o+D*(rr+e)[:, None]
@@ -312,9 +360,11 @@ class Base:
         P = np.array([G(c) for c in main]) if sharp else curve([G(c) for c in main], n); n = len(P); t = np.linspace(0, 1, n); r = r0*np.interp(t, [0, .10, .5, .85, 1], [1, .92, .68, .40, .03]); s.antler_seg(P, r, [k['horn'], tip], (.80,), seg, flat, nr)
         for f, ct, rr in tines:
             p0 = P[int(round(f*(n-1)))]; Q = np.array([p0]+[p0+HS*np.array(c) for c in ct]) if sharp else curve([p0]+[p0+HS*np.array(c) for c in ct], 4); r2 = rr*np.interp(np.linspace(0, 1, len(Q)), [0, .3, .7, 1], [1, .95, .6, .04]); s.antler_seg(Q, r2, [k['horn'], tip], (.62,), 4, flat, nr)
-        d = unit(P[1]-P[0]); s.ring(P[0]+d*.24, d, .15, .055, k['rim'], 'Head', 'band', 7, True) if False else None
+        tt = np.linspace(0, 1, len(P)); at = lambda f, a_: np.array([np.interp(f, tt, a_[:, i]) for i in range(3)])      # đốt sừng: vòng nổi dọc thân gạc chính
+        for f in (.20, .36, .52, .68, .82):
+            c = at(f, P); T = unit(at(min(f+.03, 1), P)-at(max(f-.03, 0), P)); rr = np.interp(f, tt, r)*np.array([1.08, 1.34, 1.08]); Q = np.array([c-T*.05, c, c+T*.05]); V, F, C = loft(Q, nr, rr, rr*flat, lambda i, a_: k['horn'][1] if math.sin(a_) > -.2 else k['horn'][2], seg, 1., cap=False); s.pair(V, F, C, 'Head', 'horn')
     def antler_seg(s, P, r, cols, cuts, seg, flat, nr): V, F, C = lock(P, nr, r, r*flat, band(cols, cuts, len(P)), seg, 1.); s.pair(V, F, C, 'Head', 'horn')
-    def whisker(s, ctrl, n=13, r0=.075, prof=None, sharp=False):
+    def whisker(s, ctrl, n=13, r0=.062, prof=None, sharp=False):
         """ria dài uốn sóng"""
         k = s.k; p0 = hp(.235, -1.30, .01); t = np.linspace(0, 1, n); Q = [p0+[-.10, .03, 0]]+[p0+HS*np.array(c) for c in ctrl]; P = np.array([np.interp(np.linspace(0, len(Q)-1, n), range(len(Q)), np.array(Q)[:, i]) for i in range(3)]).T if sharp else curve(Q, n); r = r0*np.interp(t, *(prof or ([0, .1, .6, .93, 1], [1, .92, .62, .30, .05])))
         V, F, C = loft(P, [0, 0, 1], r, r, IJ(4), 4, 1.); s.pair(V, F, cel(V, F, C, lambda i: k['whisk']), s.flow('Head', 'WhiskerL1', 'WhiskerL2', p0, np.linalg.norm(P[-1]-P[0]), (.02, .30), (.30, .75)), 'whisker')
@@ -324,13 +374,15 @@ class Base:
         for r0, r1, col in rings: V, F, C = patch([put(r1*f)], lambda i, j: col, center=put(0*th)[0]+n*.004) if r0 == 0 else patch([put(r0*f), put(r1*f)], lambda i, j: col); V, F, C = s.fix(V, F, C, n); s.emit(pr, V, F, C, W, tag)
     # ------------------------------------------------------------ vảy bụng: từng tấm nổi, tấm trước đè tấm sau
     def belly(s):
-        b, k = s.b, s.k; u = s.u_of(-3.17, 6.95); u1 = b.L*.90
+        """giáp bụng: từng tấm cong như mai, mép trước chìm, mặt nổi có gờ sáng, mép sau nâng lên đè tấm kế, khe tối giữa hai tấm"""
+        b, k = s.b, s.k; u = s.u_of(-3.17, 6.95); u1 = b.L*.90; bl, dk = k['belly'], k['line']
         while u < u1:
-            r = b.at(u)[3]; st = .20+.60*r; am = np.interp(u/b.L, [0, .25, .6, 1], [.90, .84, .84, .80]); an = np.linspace(-am, am, 5); rows = []
-            for uu, lf in ((u, .0), (u+st*.24, .035), (u+st*1.10, .08+.06*r)):
-                p, t, d, r_ = b.at(min(uu, b.L-.01)); D = np.outer(np.cos(an), -d)+np.outer(np.sin(an), X); q = s.out(p, D); sag = t*(.16*r_*np.cos(an/am*np.pi/2))[:, None]; rows.append(q+D*(lf*np.cos(an/am*np.pi/2)**.5+.035)[:, None]+sag)
-            p, t, d, r_ = b.at(min(u+st*1.10, b.L-.01)); D = unit(rows[2]-p); wall = rows[2]-D*(.10+.06*r_); V, F, C = patch([rows[0], rows[1], rows[2], wall], lambda i, j: k['line'], closed=False); V, F, C = s.fix(V, F, C, -b.at(u+st*.5)[2]); n = fn(V, F); mid_ = np.min(F, 1)//5 == 1
-            tn = np.where(n@LIGHT > -.35, 0, np.where(n@LIGHT > -.80, 1, 2)); tn = np.where(np.abs(V[F].mean(1)[:, 0]) > .80*np.abs(V[:, 0]).max(), np.minimum(tn+1, 2), tn); C = np.repeat(np.where(mid_[:, None], np.array(k['belly'])[tn], k['line'])[:, None], 3, 1); s.g.add(V, F, C, s.weights(np.r_[rows[0], rows[1], rows[2], rows[2]]), tag='belly'); u += st
+            r = b.at(u)[3]; st = .20+.60*r; am = np.interp(u/b.L, [0, .25, .6, 1], [.90, .84, .84, .80]); an = np.linspace(-am, am, 5); rows = []; ca = np.cos(an/am*np.pi/2)
+            for f, lf in ((0, .0), (.30, .045+.02*r), (.74, .09+.05*r), (1.10, .085+.07*r)):
+                p, t, d, r_ = b.at(min(u+st*f, b.L-.01)); D = np.outer(np.cos(an), -d)+np.outer(np.sin(an), X); q = s.out(p, D); sag = t*(.16*r_*ca*min(1, .4+f))[:, None]; rows.append(q+D*(lf*ca**.5+.035)[:, None]+sag)
+            p, t, d, r_ = b.at(min(u+st*1.10, b.L-.01)); D = unit(rows[3]-p); rows.append(rows[3]-D*(.10+.06*r_)); e = (np.abs(an)/am)**2
+            cl = [mix(bl[2], dk, .5)+0*e[0], None, None, None, mix(bl[2], dk, .7)]; cols = lambda i, j: mix(bl[2], dk, .5) if i == 0 else mix(bl[1], bl[2], .5+.4*e[j]) if i == 1 else mix(bl[0], bl[1], .15+.8*e[j]) if i == 2 else mix(bl[0], bl[1], .45*e[j]) if i == 3 else mix(bl[2], dk, .7)
+            V, F, C = patch(rows, cols, closed=False); V, F, C = s.fix(V, F, C, -b.at(u+st*.5)[2]); s.g.add(V, F, C, s.weights(V), tag='belly'); u += st
     # ------------------------------------------------------------ vây lưng
     SEAT = (-1.36, -.02)
     def fin_rows(s):
@@ -341,21 +393,26 @@ class Base:
     FSTEP = .56
     # ------------------------------------------------------------ vảy lưng xếp lớp chạy tới gần chóp đuôi
     def dscale(s, u, ang, L, w, h, cols, tag='scale'):
-        """vảy thoi có gờ giữa: 4 mặt trên + 2 vách sau"""
+        """viên ngói tròn mép sau: 6 đỉnh viền + gờ giữa, 2 vách sau; chuyển sắc trước tối, sau sáng"""
         b = s.b; p, t, d, r = b.at(u); o = d*math.cos(ang)+X*math.sin(ang); q = s.out(p, o)[0]
         if b.d(q[None])[0] < -.05: return
-        N = unit(b.grad(q[None])[0]*.5+o*.5); T = unit(t-(t@N)*N); Sd = np.cross(N, T); V = np.array([q-T*.55*L-N*.03, q+Sd*w+N*h*.35, q+T*.62*L+N*h, q-Sd*w+N*h*.35, q+T*.05*L+N*(h*.85+.02), q+Sd*w*.9-N*.05, q+T*.50*L-N*.05, q-Sd*w*.9-N*.05])
-        F = np.array([(0, 1, 4), (1, 2, 4), (2, 3, 4), (3, 0, 4), (1, 5, 6), (1, 6, 2), (2, 6, 7), (2, 7, 3)]); C = np.zeros((8, 3, 3)); V, F, C = s.fix(V, F, C, N); n = fn(V, F); tn = tone(n, .55, .0)
-        for i in range(8): C[i] = cols[2] if F[i].max() > 4 else (mix(cols[3], cols[2], .22*tn[i]) if 0 in F[i] else cols[0] if tn[i] == 0 else cols[1] if tn[i] == 1 else mix(cols[1], cols[2], .3))
+        N = unit(b.grad(q[None])[0]*.5+o*.5); T = unit(t-(t@N)*N); Sd = np.cross(N, T); w = w*1.30; L = L*.88; h = h*.80; g = lambda a, c, z: q+T*c*L+Sd*a*w+N*z
+        V = np.array([g(0, -.55, -.03), g(.95, -.06, h*.30), g(.70, .38, h*.62), g(0, .62, h), g(-.70, .38, h*.62), g(-.95, -.06, h*.30), g(0, .04, h*.92+.015), g(.70, .38, -.05), g(0, .62, -.05), g(-.70, .38, -.05)])
+        F = np.array([(0, 1, 6), (1, 2, 6), (2, 3, 6), (3, 4, 6), (4, 5, 6), (5, 0, 6), (2, 7, 8), (2, 8, 3), (3, 8, 9), (3, 9, 4)]); C = np.zeros((10, 3, 3)); V, F, C = s.fix(V, F, C, N); n = fn(V, F); tn = tone(n, .55, .0)
+        SH = np.array([.70, .20, -.10, -.35, -.10, .20, -.05, 1., 1., 1.])           # <0 sáng hơn (mép sau), >0 tối hơn (mép trước): mỗi viên ngói chuyển sắc, nổi khối
+        for i in range(10):
+            if F[i].max() > 6: C[i] = cols[2]; continue
+            cf = cols[0] if tn[i] == 0 else cols[1] if tn[i] == 1 else mix(cols[1], cols[2], .3)
+            C[i] = [mix(cf, cols[2], SH[v]) if SH[v] >= 0 else mix(cf, cols[0], -SH[v]*.9) for v in F[i]]
         s.pair(V, F, C, s.one(q), tag)
     def scales(s):
         b, k = s.b, s.k; c = k['scale']; u0 = s.u_of(-2.75, 3.75); u1 = b.L*.86; ua, ub = s.u_of(s.SEAT[0], 3.1), s.u_of(s.SEAT[1], 3.2)
-        for row, a in enumerate((.42, .88, 1.32)):
-            u = u0+row*.16; i = 0
-            while u < (u1 if row < 2 else s.U['Tail3']):
-                r = b.at(u)[3]; w = (.32, .30, .27)[row]*(r/.62)**.75; L = w*2.42
-                if not (ua-.05 < u < ub+.05) or row > 2: s.dscale(u, a, L, w*.92, .085*(r/.6)**.5+.02, [c[0], c[1], c[2], mix(k['body'][1], k['body'][2], .35)])
-                u += L*.94; i += 1
+        for row, a in enumerate((.34, .72, 1.08, 1.40, 1.66)):          # năm hàng ngói so le, nhỏ dần từ lưng xuống sườn
+            u = u0+row*.16; fw = (.34, .31, .27, .235, .20)[row]; end = (u1, u1, s.U['Tail5'], s.U['Tail3'], s.U['Tail2'])[row]
+            while u < end:
+                r = b.at(u)[3]; w = fw*(r/.62)**.75; L = w*2.42
+                if not (ua-.05 < u < ub+.05): s.dscale(u+(row % 2)*L*.45, a, L, w*.92, .085*(r/.6)**.5+.02, [*(mix(c[q], k['body'][q], (0, 0, .2, .45, .6)[row]) for q in range(3)), mix(k['body'][1], k['body'][2], .35)])
+                u += L*.94
         # đường vảy phát sáng chạy dọc sườn
         u = s.u_of(-3.2, 5.2)
         while u < b.L*.92:
@@ -368,9 +425,9 @@ class Base:
     def armor(s):
         b, k = s.b, s.k; out = lambda y, z, n=(1, 0, 0): b.march([np.array([0, y, z])+unit(n)*2.6], -unit(n))[0]; Q = s.SHIELD
         for y, z, n, T, sz, h in ((-1.50, 2.12, (1, -.25, -.05), (0, .35, -1), .62, .06), (-1.62, 2.62, (1, -.25, .15), (0, .28, -1), .80, .09), (-1.62, 3.14, (1, -.15, .50), (0, .18, -1), .90, .12)): p = out(y, z, n); s.plate(p, n, T, Q, sz, s.rigid(p-unit(n)*.3, np.zeros((29, 3)))[0], h=h)
-        p = out(-1.66, 3.02, (1, -.2, .40)); s.disc(p+unit([1, -.2, .40])*.24, (1, -.2, .40), .30, s.one(p-X*.3), star=s.STAR)
+        p = out(-1.66, 3.02, (1, -.2, .40)); g_ = unit(b.grad(p[None])[0]*.7+unit([1, -.2, .40])*.3); s.disc(p+g_*.20, g_, .42, s.one(p-X*.3), star=s.STAR)
         for y, z, n, T, sz, h in ((2.22, 2.08, (1, -.10, -.05), (0, -.40, -1), .68, .06), (2.40, 2.64, (1, 0, .15), (0, -.30, -1), .86, .09), (2.50, 3.16, (1, 0, .52), (0, -.14, -1), .96, .12)): p = out(y, z, n); s.plate(p, n, T, Q, sz, s.rigid(p-unit(n)*.3, np.zeros((29, 3)))[0], h=h)
-        p = out(2.46, 3.04, (1, 0, .42)); s.disc(p+unit([1, 0, .42])*.24, (1, 0, .42), .33, s.one(p-X*.3), star=s.STAR)
+        p = out(2.46, 3.04, (1, 0, .42)); g_ = unit(b.grad(p[None])[0]*.7+unit([1, 0, .42])*.3); s.disc(p+g_*.20, g_, .46, s.one(p-X*.3), star=s.STAR)
         G = [(-.60, -.42), (-.60, .42), (.35, .40), (.85, 0), (.35, -.40)]
         for a, c, n0 in ((LEGS[0][1], LEGS[0][2], (.55, -1, .1)), (LEGS[1][1], LEGS[1][2], (.55, -1, .1))):      # giáp cẳng: hai tấm chồng, mũi hất lên khuỷu
             a, c = np.array(a[:3]), np.array(c[:3]); ax = unit(c-a); n = unit(np.array(n0)-(np.array(n0)@ax)*ax)
@@ -378,7 +435,7 @@ class Base:
         N_ = [(-.55, -.34), (-.55, .34), (.25, .40), (.95, .05), (.25, -.40)]
         for i, (y, z) in enumerate(((-3.14, 4.55), (-2.78, 3.74))): u = s.u_of(y, z); p, t, d, r = b.at(u); o = unit(X*math.cos(.10)-d*math.sin(.10)*0+d*.18); q = s.out(p, o)[0]; s.plate(q, o, t, N_, .66+.12*i, s.one(q-o*.1), h=.09)
         for u, sz in ((s.u_of(4.0, 2.5), .52), (s.u_of(4.95, 1.96), .44)): p, t, d, r = b.at(u); o = unit(X+d*.25); q = s.out(p, o)[0]; s.plate(q, o, t, N_, sz, s.one(q-o*.1), h=.09)
-    STAR = 8
+    STAR = 12
     # ------------------------------------------------------------ yên cương: thổ cẩm + đồng + da
     def harness(s):
         b, k, c = s.b, s.k, s.k['cloth']; ua, ub = s.u_of(s.SEAT[0]+.10, 3.12), s.u_of(s.SEAT[1]-.02, 3.2); nu, na = 8, 15; am = 1.60; us = np.linspace(ua, ub, nu+1); an = np.linspace(-am, am, na+1); G = np.zeros((nu+1, na+1, 3)); lf = .10
@@ -395,9 +452,11 @@ class Base:
         F, C = np.array(F), np.repeat(np.array(C)[:, None], 3, 1); V, F, C = s.fix(V, F, C, up); Wc = s.weights(V-(V-np.array([0, 0, 3.1]))*[.1, 0, .1]); s.g.add(V, F, C, Wc, tag='cloth')
         for i in (0, nu): P = G[i]; nn = b.grad(P); V, F, C = loft(P, nn, np.full(len(P), .06), np.full(len(P), .06), lambda q, a: k['rim'][0] if math.sin(a) > .3 else k['rim'][1] if math.sin(a) > -.3 else k['rim'][2], 3, 1.); s.g.add(V, F, C, s.weights(V-(V-np.array([0, 0, 3.1]))*[.1, 0, .1]), tag='hem')
         for j in (0, na):                                  # tua rua đuôi én
-            T, K, Fv = [], [], []
-            for i in range(nu): a, d_ = G[i][j], G[i+1][j]; o = len(T); T += [a, d_, (a+d_)/2+np.array([.05*np.sign(a[0]), 0, -.26])]; f = (o, o+1, o+2); Fv += [f, f[::-1]]; K += [c['a'] if i % 2 else c['hem2']]*2
-            T = np.array(T); base = np.array([G[i+(q == 1)][j] for i in range(nu) for q in range(3)]); s.g.add(T, np.array(Fv), np.array(K), s.weights(base-[.1*np.sign(base[0][0]), 0, 0]), tag='tassel')
+            T, K, Fv, Bs = [], [], [], []
+            for i in range(nu):                          # tua hai tầng: tầng ngắn màu vàng, tầng dài xen kẽ đỏ thẫm và trắng
+                a, d_ = G[i][j], G[i+1][j]
+                for lv, (ln, col, wd) in enumerate(((.26, c['a'] if i % 2 else c['hem2'], .5), (.40, c['b'] if i % 2 else c['c'], .24))): o = len(T); T += [a*(1-.5*wd)+d_*.5*wd, d_*(1-.5*wd)+a*.5*wd, (a+d_)/2+np.array([.05*np.sign(a[0]), 0, -ln])]; Bs += [a, d_, (a+d_)/2]; f = (o, o+1, o+2); Fv += [f, f[::-1]]; K += [col]*2
+            T = np.array(T); base = np.array(Bs); s.g.add(T, np.array(Fv), np.array(K), s.weights(base-[.1*np.sign(base[0][0]), 0, 0]), tag='tassel')
         # đệm da + hai vành đồng
         top = lambda u, e: (lambda q: q[0]+q[2]*((s.out(q[0], q[2])[0]-q[0])@q[2]+e))(b.at(u)); W1 = s.one(b.at((ua+ub)/2)[0]); Wf, Wr = s.one(b.at(ua)[0]), s.one(b.at(ub)[0]); L_ = k['leather']; cu = np.linspace(ua+.16, ub-.14, 6); P = np.array([top(u, .17) for u in cu]); V, F, C = lock(P, up, np.array([.30, .40, .44, .46, .44, .34]), np.array([.13, .12, .11, .11, .13, .15]), lambda i: L_, 6, 1., 'face'); s.put(V, F, C, W1, 'saddle')
         for u, ht, lean, wd, W in ((ua+.10, .62, -.10, .46, Wf), (ub-.06, .74, .22, .52, Wr)):      # vành trước, vành sau cong như lưng ngai
@@ -407,7 +466,7 @@ class Base:
         pts = []
         for x in np.linspace(0, 1, 9):
             u = ua+.05+(s.u_of(-2.95, 3.95)-ua-.05)*x**.9; p, t, d, r = b.at(u); a = np.interp(x, [0, .3, .7, 1], [1.05, 1.45, 2.25, math.pi]); D = d*math.cos(a)+X*math.sin(a); q = b.march((p+D*2.2)[None], -D)[0]; pts.append(q+D*.05)
-        s.strap(pts, .15, .055, [c['hem2'], c['hem2']*.85, k['rim'][1]], pr=True); p, t, d, r = b.at(s.u_of(-2.95, 3.95)); q = s.out(p, -d)[0]; s.disc(q-d*.055, -d, .34, s.one(q), pr=False, m=12, star=10, h=.06)
+        s.strap(pts, .15, .055, [c['hem2'], c['hem2']*.85, k['rim'][1]], pr=True); p, t, d, r = b.at(s.u_of(-2.95, 3.95)); q = s.out(p, -d)[0]; s.disc(q-d*.085, -d, .48, s.one(q), pr=False, m=12, star=s.STAR, h=.06)
         for i, pt in enumerate(pts[2:7:2]): s.stud(pt, k['rim'], .075)
         u = (ua+ub)/2-.05; p, t, d, r = b.at(u); an = np.linspace(1.55, math.pi, 7); D = np.outer(np.cos(an), d)+np.outer(np.sin(an), X); s.strap(s.out(p, D)+D*.05, .13, .05, [L_[0], L_[1], L_[2]], pr=True)
     def stud(s, q, cols, r, h=.05):
