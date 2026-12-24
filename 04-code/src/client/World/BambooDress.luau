@@ -10,6 +10,7 @@ local Workspace = game:GetService("Workspace")
 
 local BambooLayout = require(ReplicatedStorage.DBB.BambooLayout)
 local MeshLoader = require(ReplicatedStorage.DBB.MeshLoader)
+local Remotes = require(ReplicatedStorage.DBB.Remotes)
 local BamGate = require(script.Parent.BamGate)
 
 local BambooDress = {}
@@ -25,7 +26,7 @@ type Spec = {
 }
 local WHITE = Color3.new(1, 1, 1)
 local SPECS: { [string]: Spec } = {
-	Clump = { mesh = "WorldBamboo", range = 250, tints = { BiaRung = Color3.fromRGB(255, 252, 214), SuoiDomDom = Color3.fromRGB(214, 250, 236), RungSau = Color3.fromRGB(150, 190, 176) } },
+	Wall = { mesh = "BamWall", range = 210, tints = { BiaRung = Color3.fromRGB(255, 252, 214), SuoiDomDom = Color3.fromRGB(204, 246, 232), RungSau = Color3.fromRGB(150, 190, 176) } },
 	Old = { mesh = "BamOld", range = 320 },
 	Shoot = { mesh = "BamShoot", range = 120, decor = true },
 	Broken = { mesh = "BamBroken", range = 170, decor = true },
@@ -42,13 +43,6 @@ local PETALS = { Color3.fromRGB(255, 150, 190), Color3.fromRGB(255, 232, 120), C
 local PURPLE = Color3.fromRGB(176, 110, 255)
 local LANTERNS = { Color3.fromRGB(255, 190, 70), Color3.fromRGB(255, 132, 100), Color3.fromRGB(255, 226, 150) }
 
-local AREA_TEXT = {
-	BiaRung = { "Bìa Rừng", "Forest Edge" },
-	SuoiDomDom = { "Suối Đom Đóm", "Firefly Brook" },
-	RungSau = { "Rừng Sâu", "Deep Forest" },
-	SanMocTinh = { "Sân Mộc Tinh", "Mộc Tinh Court" },
-}
-
 type Prop = { spec: Spec, kind: string, area: string, x: number, y: number, z: number, yaw: number, s: number, solidR: number, tint: Color3?, inst: Instance?, collider: Part?, bloom: number? }
 
 local folder: Folder? = nil
@@ -63,6 +57,7 @@ local built = false
 
 -- trạng thái cảnh
 local blessed, blessAmount = false, 0
+local beamOn, bossAlive = false, false
 local beam: { core: Part, halo: Part, light: ParticleEmitter }? = nil
 local stump: MeshPart? = nil
 local stumpBlock: Part? = nil
@@ -168,7 +163,7 @@ local function spawn(prop: Prop)
 		mesh.Color = glowColor(PURPLE)
 		mesh.Transparency = 0.18
 	end
-	if prop.kind == "Banyan" or prop.kind == "Fence" or prop.kind == "Clump" or prop.kind == "Old" then
+	if prop.kind == "Banyan" or prop.kind == "Fence" or prop.kind == "Wall" or prop.kind == "Old" then
 		mesh.CastShadow = true
 	end
 	if prop.kind == "Lamp" then
@@ -209,8 +204,35 @@ local function despawn(prop: Prop)
 	end
 end
 
+-- Tre chen giữa camera và nhân vật (hoặc sát camera) thì mờ đi, để đứng sát vách vẫn thấy mình và quái
+local tall: { Prop } = {} -- tre cao đang hiện cách mắt dưới 45 stud
+local function clearView(dt: number)
+	local camera = Workspace.CurrentCamera
+	if not camera or #tall == 0 then
+		return
+	end
+	local focus = camera.Focus.Position
+	local ex, ez = eyePos.X, eyePos.Z
+	local fx, fz = focus.X - ex, focus.Z - ez
+	local len2 = math.max(fx * fx + fz * fz, 1e-3)
+	for _, prop in tall do
+		local mesh = prop.inst :: MeshPart?
+		if mesh then
+			local u = math.clamp(((prop.x - ex) * fx + (prop.z - ez) * fz) / len2, 0, 1)
+			local dx, dz = prop.x - ex - fx * u, prop.z - ez - fz * u
+			local hides = dx * dx + dz * dz < 49 * prop.s * prop.s and eyePos.Y < prop.y + 26 * prop.s
+			local now, goal = mesh.LocalTransparencyModifier, if hides then 0.85 else 0
+			if now ~= goal then
+				local step = dt * 5
+				mesh.LocalTransparencyModifier = now + math.clamp(goal - now, -step, step)
+			end
+		end
+	end
+end
+
 -- Xét lại những vật nào cần hiện quanh người xem
 local function refresh()
+	table.clear(tall)
 	local view = options.view
 	local made = 0
 	local ex, ez = eyePos.X, eyePos.Z
@@ -231,6 +253,9 @@ local function refresh()
 			end
 		elseif not want and prop.inst then
 			despawn(prop)
+		end
+		if prop.inst and (prop.kind == "Wall" or prop.kind == "Old") and (prop.x - ex) ^ 2 + (prop.z - ez) ^ 2 < 45 * 45 then
+			table.insert(tall, prop)
 		end
 	end
 end
@@ -269,9 +294,7 @@ local function addSign(parent: Instance, sign: { area: string, x: number, z: num
 	label.TextColor3 = Color3.fromRGB(255, 246, 214)
 	label.TextStrokeTransparency = 0.2
 	label.TextStrokeColor3 = Color3.fromRGB(62, 38, 24)
-	local lv: string = if area then ` {if language() == "en" then "Lv" else "Cấp"} {area.levelMin}-{area.levelMax}` else ""
-	local name: string = AREA_TEXT[sign.area][if language() == "en" then 2 else 1]
-	label.Text = name .. (if lv ~= "" then "\n" .. lv:sub(2) else "")
+	label.Text = if language() == "en" then `{area.en}\nLv {area.levelMin}-{area.levelMax}` else `{area.vi}\nCấp {area.levelMin}-{area.levelMax}`
 	label.Parent = gui
 end
 
@@ -391,25 +414,18 @@ local function buildArena(parent: Instance)
 end
 
 local function buildGates(parent: Instance)
-	local labels: { [string]: { vi: string, en: string } } = {
-		BiaRung = { vi = "Bìa Rừng", en = "Forest Edge" },
-		SuoiDomDom = { vi = "Suối Đom Đóm", en = "Firefly Brook" },
-		RungSau = { vi = "Rừng Sâu", en = "Deep Forest" },
-		SanMocTinh = { vi = "Sân Mộc Tinh", en = "Mộc Tinh Court" },
-	}
-	local tints = { BiaRung = Color3.fromRGB(150, 255, 160), SuoiDomDom = Color3.fromRGB(120, 240, 255), RungSau = Color3.fromRGB(200, 150, 255) }
-	for id, g in BambooLayout.Gates do
-		if id ~= "SanMocTinh" then
-			-- cổng đứng sau chỗ tới 7 stud, nhìn vào khu
-			local back = CFrame.new(g.x, g.y - BambooLayout.SurfaceOffset, g.z) * CFrame.Angles(0, g.yaw, 0) * CFrame.new(0, 0, 7)
-			local at = CFrame.new(back.X, BambooLayout.groundAt(back.X, back.Z) - 0.2, back.Z) * CFrame.Angles(0, g.yaw + math.pi, 0)
-			BamGate.new(id, at, parent, { tint = tints[id], label = labels[id] })
-		end
-	end
+	local tints = { BiaRung = Color3.fromRGB(150, 255, 160), SuoiDomDom = Color3.fromRGB(120, 240, 255), RungSau = Color3.fromRGB(200, 150, 255), SanMocTinh = Color3.fromRGB(255, 226, 150) }
+	local stands = table.clone(BambooLayout.Doors)
 	-- cổng rút lui trong sân, đối diện lối vào
 	local arena, ent = BambooLayout.Arena, BambooLayout.ArenaEntrance
-	local ax, az = arena.x - ent.dx * 56, arena.z - ent.dz * 56
-	BamGate.new("SanMocTinh", CFrame.new(ax, arena.y - 0.2, az) * CFrame.Angles(0, math.atan2(ent.dx, ent.dz), 0), parent, { tint = Color3.fromRGB(255, 226, 150), label = labels.SanMocTinh })
+	table.insert(stands, { area = "SanMocTinh", x = arena.x - ent.dx * 56, z = arena.z - ent.dz * 56, yaw = math.atan2(-ent.dx, -ent.dz) })
+	for _, d in stands do
+		for _, a in BambooLayout.Areas do
+			if a.id == d.area then
+				BamGate.new(d.area, groundCF(d.x, d.z, d.yaw) * CFrame.new(0, -0.2, 0), parent, { tint = tints[d.area], label = { vi = a.vi, en = a.en } })
+			end
+		end
+	end
 end
 
 -- Đom đóm và sương: một cụm hạt đi theo người xem, đổi nhịp theo khu
@@ -469,14 +485,6 @@ local function updateAmbient(ground: number)
 	a.mist.Shape = Enum.ParticleEmitterShape.Box
 end
 
-local function inArea(x: number, z: number): string?
-	local id = BambooLayout.areaAt(x, z)
-	if id then
-		return id
-	end
-	return nil
-end
-
 -- ===== Giao diện module =====
 function BambooDress.setQuality(opts: { decor: boolean?, view: number?, outlines: boolean?, level: string? })
 	if opts.decor ~= nil then
@@ -507,11 +515,13 @@ end
 
 -- Cột sáng gọi boss: bật khi báo "Sắp xuất hiện", tắt khi boss bị hạ hoặc biến mất
 function BambooDress.setBossBeam(on: boolean)
+	beamOn = on
 	fadeBeam(on)
 end
 
 -- Boss đang đứng giữa sân: gốc cây ngủ biến mất (không chắn boss)
 function BambooDress.setBossAlive(on: boolean)
+	bossAlive = on
 	if stump then
 		TweenService:Create(stump, TweenInfo.new(0.6), { Transparency = if on then 1 else 0 }):Play()
 	end
@@ -524,6 +534,20 @@ end
 function BambooDress.setBlessed(on: boolean)
 	blessed = on
 	lastRefresh = -1
+end
+
+-- Nghe server: boss sắp ra thì bật cột sáng, boss đứng giữa sân thì ẩn gốc cây, hạ xong thì vùng sáng tới untilAt
+local blessedUntil = 0
+local function listen()
+	Remotes.get("BossEvent").OnClientEvent:Connect(function(event: any)
+		local over = event.kind == "Down" or event.kind == "Reset"
+		BambooDress.setBossBeam(not over)
+		BambooDress.setBossAlive(not over and event.kind ~= "Soon")
+	end)
+	Remotes.get("ZoneBless").OnClientEvent:Connect(function(bless: any)
+		blessedUntil = math.max(blessedUntil, bless.untilAt)
+		BambooDress.setBlessed(true)
+	end)
 end
 
 function BambooDress.build(level: string?)
@@ -588,6 +612,9 @@ function BambooDress.build(level: string?)
 	effect.Parent = Lighting
 	tint = effect
 	lastRefresh = -1
+	-- tin về boss có thể tới trước khi dựng xong
+	BambooDress.setBossBeam(beamOn)
+	BambooDress.setBossAlive(bossAlive)
 end
 
 function BambooDress.step(dt: number, eye: Vector3)
@@ -596,6 +623,11 @@ function BambooDress.step(dt: number, eye: Vector3)
 	end
 	clock += dt
 	eyePos = eye
+	clearView(dt)
+	if blessedUntil > 0 and Workspace:GetServerTimeNow() > blessedUntil then
+		blessedUntil = 0
+		BambooDress.setBlessed(false)
+	end
 	-- hoa nở: dâng dần theo 3 giây, vật Flower hạ xuống đất khi tắt
 	local target = if blessed then 1 else 0
 	if blessAmount ~= target then
@@ -618,7 +650,7 @@ function BambooDress.step(dt: number, eye: Vector3)
 	end
 	if clock - lastRefresh >= 0.25 or lastRefresh < 0 then
 		lastRefresh = clock
-		local area = inArea(eye.X, eye.Z)
+		local area = BambooLayout.areaAt(eye.X, eye.Z)
 		if area ~= currentArea then
 			currentArea = area
 			if tint then
@@ -633,5 +665,7 @@ function BambooDress.step(dt: number, eye: Vector3)
 		updateAmbient(BambooLayout.groundAt(eye.X, eye.Z))
 	end
 end
+
+listen()
 
 return BambooDress
