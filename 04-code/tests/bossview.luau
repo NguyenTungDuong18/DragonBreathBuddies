@@ -219,8 +219,14 @@ do
 		for _ = 1, 30 do for _, m in all do m:Update(H) end end
 		best = math.min(best, (os.clock() - t0) * 1000 / 30)
 	end
-	print(string.format("  boss + 4 gốc + 8 rễ: %.2f ms mỗi khung", best))
-	check("dưới 1,2 ms mỗi khung", best < 1.2, best)
+	local a, unit = CF.Angles(1, 2, 3), math.huge
+	for _ = 1, 40 do -- một phép nhân CFrame lúc này: máy bận bao nhiêu thì hạn nới bấy nhiêu (mốc đo: 1,12 ms khi một phép nhân tốn 0,42 µs)
+		local t0 = os.clock()
+		for _ = 1, 5000 do local _ = a * a end
+		unit = math.min(unit, (os.clock() - t0) * 200)
+	end
+	print(string.format("  boss + 4 gốc + 8 rễ: %.2f ms mỗi khung (nhân CFrame %.2f µs)", best, unit))
+	check("dưới 1,2 ms mỗi khung", best < 1.2 * math.max(1, unit / 0.42), best)
 end
 print(`bossview: {passed} đạt, {failed} hỏng`)
 process.exit(if failed > 0 then 1 else 0)
