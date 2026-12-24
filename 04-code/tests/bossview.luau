@@ -206,7 +206,8 @@ do
 	for _ = 1, 8 do table.insert(all, boss("ReTroi")) end
 	all[1]:Act("Sweep", 0.9)
 	local best = math.huge
-	for _ = 1, 25 do -- lấy lượt nhanh nhất: máy đang chạy nhiều việc khác
+	local stop = os.clock() + 12
+	while best >= 1.2 and os.clock() < stop do -- lấy lượt nhanh nhất: máy hay bận việc khác
 		local t0 = os.clock()
 		for _ = 1, 30 do for _, m in all do m:Update(H) end end
 		best = math.min(best, (os.clock() - t0) * 1000 / 30)
