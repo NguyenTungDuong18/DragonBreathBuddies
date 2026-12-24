@@ -738,11 +738,12 @@ end
 
 -- ---- Cầu đá lớn từ sân xuống đất liền: 5 nhịp dài 60 ----
 WorldLayout.Bridges = {
-	{ id = "CauNam", x = 0, z0 = 100, spans = 5, span = 60, y = 0, width = 14, rise = 5 },
+	-- Mesh cầu nằm dọc trục X (dài 60), mặt cầu cao 3,8 ở hai đầu nhịp và 9,2 ở giữa: đặt y = -3,8 để đầu nhịp ngang mặt sân
+	{ id = "CauNam", x = 0, z0 = 100, spans = 5, span = 60, y = -3.8, width = 14, rise = 5.4 },
 }
 for _, b in WorldLayout.Bridges do
 	for i = 1, b.spans do
-		table.insert(structs, { mesh = "WorldStoneBridge", x = b.x, y = b.y, z = b.z0 + (i - 0.5) * b.span, yaw = 0, sx = 1, region = "CauNam", on = "bridge" })
+		table.insert(structs, { mesh = "WorldStoneBridge", x = b.x, y = b.y, z = b.z0 + (i - 0.5) * b.span, yaw = math.pi / 2, sx = 1, region = "CauNam", on = "bridge" })
 	end
 end
 
