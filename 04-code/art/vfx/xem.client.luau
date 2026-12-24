@@ -60,10 +60,43 @@ function handlers.catalog(c)
 	end
 end
 function handlers.cam(c)
-	camera.FieldOfView = c.fov or 50
-	camera.CFrame = CFrame.lookAt(v3(c.pos), v3(c.look))
+	held = { fov = c.fov or 50, cf = CFrame.lookAt(v3(c.pos), v3(c.look), if c.up then v3(c.up) else Vector3.yAxis) }
 end
 function handlers.clear() clear() end
+local Common = require(Vfx.Common)
+local held
+RunService:BindToRenderStep("XemCam", Enum.RenderPriority.Camera.Value + 5, function()
+	if held then
+		camera.CameraType = Enum.CameraType.Scriptable
+		camera.CFrame = held.cf
+		camera.FieldOfView = held.fov
+	end
+end)
+Players.LocalPlayer.CharacterAdded:Connect(function(char) task.wait(0.5) char:PivotTo(CFrame.new(0, 600, 0)) end)
+local function hideCharacter()
+	local char = Players.LocalPlayer.Character
+	if char then char:PivotTo(CFrame.new(0, 600, 0)) end
+end
+hideCharacter()
+local live = {}
+function handlers.skill(c)
+	hideCharacter()
+	local Skills = require(Vfx.Skills)
+	local Kit = require(Vfx.Skill.Kit)
+	Kit.timeScale = c.slow or 1
+	local origin = v3(c.origin or { 0, 5, 0 })
+	local targets = {}
+	for i, p in c.targets or {} do
+		targets[i] = v3(p)
+		dummy(Vector3.new(p[1], 0, p[3]), 5)
+	end
+	Skills.preload(c.element, c.quality)
+	task.wait(c.wait or 3)
+	local ctx = { origin = origin, aim = v3(c.aim), element = c.element, quality = c.quality or "High", reduced = false, mine = true, seed = c.seed or 5,
+		getMouth = function() return CFrame.new(origin) end, getTargets = function() return targets end }
+	table.insert(live, Skills.play(c.id, ctx))
+end
+function handlers.stopAll() for _, h in live do h:Stop() end table.clear(live) end
 function handlers.dummy(c) for _, p in c.at do dummy(v3(p), c.h) end end
 function handlers.run(c) -- chạy hàm trong module Xem phụ (Xem/<tên>)
 	local mod = script:FindFirstChild(c.name)

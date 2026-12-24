@@ -14,7 +14,7 @@
   },
   "Lighting": { "$properties": { "Technology": "ShadowMap", "ClockTime": 17.5, "Brightness": 2 } },
   "Workspace": {
-   "Floor": { "$className": "Part", "$properties": { "Anchored": true, "Size": [400, 2, 400], "Position": [0, -1, 0], "Color": [0.42, 0.52, 0.45], "Material": "Grass" } }
+   "Floor": { "$className": "Part", "$properties": { "Anchored": true, "Size": [400, 2, 400], "Position": [0, -1, 0], "Color": [0.55, 0.6, 0.52], "Material": "SmoothPlastic" } }
   }
  }
 }
