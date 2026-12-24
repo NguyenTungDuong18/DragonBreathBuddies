@@ -418,7 +418,7 @@ function AuraChoreo.new(element: string, body: Body, meta: Meta, ground: (number
 		end
 		local vis = clamp01(glow) * see * shown
 		ringInfo.x, ringInfo.y, ringInfo.z, ringInfo.ux, ringInfo.uy, ringInfo.uz = cx, cy, cz, bx, by, bz
-		ringInfo.size, ringInfo.tr = 17.5 * k, 1 - 0.7 * vis
+		ringInfo.size, ringInfo.tr = 17.5 * k, 1 - 0.85 * vis
 		skin("sigil", sigilMesh, cx, cy, cz, 1, 1 - 0.8 * vis, dim, dim * TG, dim * TB, nSigil)
 	end
 
@@ -634,7 +634,7 @@ function AuraChoreo.new(element: string, body: Body, meta: Meta, ground: (number
 			fillRail(railGold, body, 0.35, tail0, tail1, 1.5, 1.7, seed + 9, phase * 1.1, swift, soft * 0.85)
 		end
 		if railRainbow then
-			fillRail(railRainbow, body, -0.5, tail0 + 0.02, tail1, 2.0, 1.3, seed + 4, phase * 0.9, swift, soft * 0.8)
+			fillRail(railRainbow, body, -0.5, tail0 + 0.02, tail1, 2.0, 2.2, seed + 4, phase * 0.9, swift, soft * 0.8)
 		end
 	end
 
@@ -661,7 +661,7 @@ function AuraChoreo.new(element: string, body: Body, meta: Meta, ground: (number
 		beat += dt * (0.22 + 0.20 * power)
 		crawl += dt / (1.9 - 0.5 * power)
 		-- độ rực: nhẹ khi đứng yên, rực khi phun hơi / gầm / vọt nhanh
-		local goal = 0.42 + 0.38 * clamp01((power - 0.28) / 0.72) + 0.12 * fast + 0.50 * burst()
+		local goal = 0.50 + 0.32 * clamp01((power - 0.28) / 0.72) + 0.12 * fast + 0.50 * burst()
 		glow += (goal - glow) * (1 - exp(-(if goal > glow then 7 else 2.5) * dt))
 		far = 1 - smooth(info.distance, 108, 122)
 		local gone = 1 - smooth(info.distance, 235, 250)

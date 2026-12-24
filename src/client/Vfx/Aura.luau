@@ -57,7 +57,7 @@ local RAINBOW = ColorSequence.new({
 	ColorSequenceKeypoint.new(1, hex("FF8CD2")),
 })
 -- độ trong nền của Beam từng loại (1 - độ đục tối đa)
-local BASE = { glow = 0.42, gold = 0.34, rainbow = 0.38 } :: { [string]: number }
+local BASE = { glow = 0.30, gold = 0.22, rainbow = 0.20 } :: { [string]: number }
 
 -- Beam: dải sáng mềm (texture mây khói của Roblox) nối các điểm bám sống lưng; vòng sáng mờ sau đầu. Dựng một lần lúc attach.
 type Cord = { rail: AuraChoreo.Rail, atts: { Attachment }, beams: { Beam }, last: number, on: boolean }
@@ -270,7 +270,7 @@ function Aura.attach(dragon: any, element: string, opts: Options): Handle
 			ringA.WorldPosition = Vector3.new(halo.x + halo.ux * half, halo.y + halo.uy * half, halo.z + halo.uz * half)
 			ringB.WorldPosition = Vector3.new(halo.x - halo.ux * half, halo.y - halo.uy * half, halo.z - halo.uz * half)
 			ring.Width0, ring.Width1 = halo.size, halo.size
-			local tr = 0.30 + 0.70 * halo.tr
+			local tr = 0.18 + 0.82 * halo.tr
 			if math.abs(tr - ringLast) > 0.015 then
 				ringLast = tr
 				ring.Transparency = NumberSequence.new(tr)
