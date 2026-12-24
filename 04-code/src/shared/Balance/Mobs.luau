@@ -79,8 +79,7 @@ return {
 			shape = "Ring",
 			radius = 16,
 			width = 3,
-			speed = 24,
-			gaps = { { angle = 0, width = 40 }, { angle = 180, width = 40 } },
+			gaps = { { angle = 60, width = 45 }, { angle = -60, width = 45 } }, -- khe lệch hai bên: phải bước ngang, đứng yên là trúng
 		},
 		xp = 85,
 		gold = 25,
@@ -110,7 +109,7 @@ return {
 	GocTreMa = {
 		level = { min = 20, max = 20 },
 		tier = "object",
-		hp = 900,
+		hp = 220, -- bằng Boss.rage.stumpHp
 		damage = 0,
 		speed = 0,
 		radius = 2.2,

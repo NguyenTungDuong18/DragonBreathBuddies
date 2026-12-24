@@ -48,7 +48,7 @@ export type Entry = {
 	slot: number?, -- chỉ số hàng sinh ra (rows), để sinh lại đúng chỗ
 	removeAt: number?,
 	burn: { [number]: { dps: number, untilAt: number } },
-	hist: { { t: number, x: number, y: number, z: number } },
+	hist: { { t: number, x: number, z: number } },
 	sent: { x: number, z: number },
 	shown: string, -- State đã ghi lên Instance
 }
@@ -75,16 +75,16 @@ type State = {
 export type MobService = typeof(setmetatable({} :: State, MobService))
 
 local C = Config.Combat
-local RULES: MobBrain.Rules = { MobSeparation = C.MobSeparation, MaxAttackersPerPlayer = C.MaxAttackersPerPlayer }
+local RULES: MobBrain.Rules = { MobSeparation = C.MobSeparation, HighAltitude = C.HighAltitude }
 local HISTORY = 4 -- giữ vài mẫu vị trí để bù trễ
 
 local function mobOf(self: MobService, brain: MobBrain.Mob): Entry
 	return self.mobs[brain.id]
 end
 
-local function hits(strike: MobBrain.Strike, now: number, p: MobBrain.Target): boolean
+local function hits(strike: MobBrain.Strike, mobY: number, now: number, p: MobBrain.Target): boolean
 	local a = strike.attack
-	if p.high and a.shape ~= "Circle" then
+	if a.shape ~= "Circle" and p.y - mobY > C.HighAltitude then
 		return false -- người bay cao thì chỉ đòn bắn tới được
 	elseif a.shape == "Cone" then
 		local dx, dz = CombatRules.dirOfYaw(strike.yaw)
@@ -95,15 +95,44 @@ local function hits(strike: MobBrain.Strike, now: number, p: MobBrain.Target): b
 	elseif a.shape == "Circle" then
 		return CombatRules.circleHit(strike.tx, strike.tz, a.radius or 4, p.x, p.z, p.radius)
 	end
-	local outer = math.min(a.radius or 0, (now - strike.started) * (a.speed or 20))
+	local outer = math.min(1, (now - strike.started) / a.windup) * (a.radius or 0)
 	return CombatRules.ringHit(strike.ox, strike.oz, strike.yaw, outer, a.width or 3, a.gaps, p.x, p.z, p.radius)
+end
+
+-- Hỏi bản đồ tốn 0,04 ms (độ cao) tới 0,2 ms (đi được không). Quái chỉ quanh quẩn trong trảng nên nhớ lại theo lưới 2 stud.
+local function remember<T>(ask: (number, number) -> T): (number, number) -> T
+	local known: { [number]: T } = {}
+	return function(cx, cz)
+		local key = (cx + 32768) * 65536 + cz + 32768
+		local value = known[key]
+		if value == nil then
+			value = ask(cx * 2, cz * 2)
+			known[key] = value
+		end
+		return value
+	end
+end
+
+-- Độ cao nội suy giữa bốn góc ô, nên quái đi trên dốc vẫn mượt
+local function smoothGround(groundAt: (number, number) -> number): (number, number) -> number
+	local corner = remember(groundAt)
+	return function(x, z)
+		local cx, cz = math.floor(x / 2), math.floor(z / 2)
+		local fx, fz = x / 2 - cx, z / 2 - cz
+		local low = corner(cx, cz) * (1 - fx) + corner(cx + 1, cz) * fx
+		local high = corner(cx, cz + 1) * (1 - fx) + corner(cx + 1, cz + 1) * fx
+		return low * (1 - fz) + high * fz
+	end
 end
 
 local function newEnv(self: MobService): MobBrain.Env
 	local layout = self.layout
+	local walkable = remember(layout.walkable)
 	return {
-		ground = layout.groundAt,
-		walkable = layout.walkable,
+		ground = smoothGround(layout.groundAt),
+		walkable = function(x, z)
+			return walkable(math.round(x / 2), math.round(z / 2))
+		end,
 		players = {},
 		neighbors = {},
 		requestSlot = function(userId)
@@ -143,7 +172,7 @@ local function newEnv(self: MobService): MobBrain.Env
 		resolve = function(mob, strike, now)
 			local entry = mobOf(self, mob)
 			for _, p in self.targets do
-				if not strike.hit[p.userId] and hits(strike, now, p) then
+				if not strike.hit[p.userId] and hits(strike, mob.y, now, p) then
 					strike.hit[p.userId] = true
 					local session = self.players:Get(p.userId)
 					local level = if session and session.main then session.main.level else mob.level
@@ -447,7 +476,7 @@ function MobService.Pull(self: MobService, id: string, cx: number, cz: number, d
 	if length > 1 then
 		local step = math.min(distance, length - 1)
 		local nx, nz = b.x + dx / length * step, b.z + dz / length * step
-		if self.layout.walkable(nx, nz) then
+		if self.env.walkable(nx, nz) then
 			b.x, b.z = nx, nz
 			b.y = self.layout.groundAt(nx, nz) + (b.def.fly or 0)
 		end
@@ -526,24 +555,23 @@ function MobService.SpawnRow(self: MobService, index: number): boolean
 	return entry ~= nil
 end
 
-local function sendMoves(self: MobService, moved: { Entry })
+-- viewers: mọi người có nhân vật (kể cả đang ngất) và chỗ đứng của họ ở nhịp này
+local function sendMoves(viewers: { [Player]: Vector3 }, moved: { MobCodec.Entry })
 	if #moved == 0 then
 		return
 	end
 	local remote = Remotes.unreliable("MobMove")
-	for userId, session in self.players.sessions do
-		local position = self.players:GetPosition(userId)
-		if position then
-			local list: { MobCodec.Entry } = {}
-			for _, entry in moved do
-				local b = entry.brain
-				if (b.x - position.X) ^ 2 + (b.z - position.Z) ^ 2 <= C.MobMoveRange ^ 2 then
-					table.insert(list, { n = entry.n, x = b.x, y = b.y, z = b.z, yaw = b.yaw })
-				end
+	for player, position in viewers do
+		local px, pz = position.X, position.Z
+		local list: { MobCodec.Entry } = {}
+		for _, b in moved do
+			local dx, dz = b.x - px, b.z - pz
+			if dx * dx + dz * dz <= C.MobMoveRange * C.MobMoveRange then
+				table.insert(list, b)
 			end
-			if #list > 0 then
-				remote:FireClient(session.player, MobCodec.encode(list))
-			end
+		end
+		if #list > 0 then
+			remote:FireClient(player, MobCodec.encode(list))
 		end
 	end
 end
@@ -568,25 +596,27 @@ function MobService.Step(self: MobService, now: number)
 	self.lastStep = now
 	local targets = self.targets
 	table.clear(targets)
-	for userId in self.players.sessions do
+	local viewers: { [Player]: Vector3 } = {}
+	for userId, session in self.players.sessions do
 		local p = self.players:GetPosition(userId)
+		if p then
+			viewers[session.player] = p
+		end
 		if p and not self.combat:IsDown(userId, now) then
-			local ground = self.layout.groundAt(p.X, p.Z)
-			table.insert(targets, { userId = userId, x = p.X, y = p.Y, z = p.Z, radius = 2, high = p.Y - ground > C.HighAltitude })
+			table.insert(targets, { userId = userId, x = p.X, y = p.Y, z = p.Z, radius = 2 })
 		end
 	end
 	local env = self.env
-	env.players = targets
-	local alive = {}
+	local alive: { MobBrain.Mob } = {}
 	for _, entry in self.mobs do
 		if not entry.dead then
-			table.insert(alive, { id = entry.id, x = entry.brain.x, z = entry.brain.z, r = entry.brain.def.radius })
+			table.insert(alive, entry.brain)
 		end
 	end
 	env.neighbors = alive
 
 	local range2 = C.MobActiveRange ^ 2
-	local moved: { Entry } = {}
+	local moved: { MobCodec.Entry } = {}
 	for _, entry in self:List() do -- bản chép: hạ quái giữa vòng có thể làm Story sinh thêm con mới
 		local id, b = entry.id, entry.brain
 		if entry.dead then
@@ -595,14 +625,15 @@ function MobService.Step(self: MobService, now: number)
 			end
 			continue
 		end
-		local active = false
+		local near: { MobBrain.Target } = {} -- não chỉ cần xét người ở gần
 		for _, p in targets do
-			if (p.x - b.x) ^ 2 + (p.z - b.z) ^ 2 <= range2 then
-				active = true
-				break
+			local dx, dz = p.x - b.x, p.z - b.z
+			if dx * dx + dz * dz <= range2 then
+				table.insert(near, p)
 			end
 		end
-		if active or entry.static then
+		env.players = near
+		if near[1] or entry.static then
 			if not entry.static then
 				local hp = b.hp
 				MobBrain.step(b, dt, now, env, RULES)
@@ -621,20 +652,19 @@ function MobService.Step(self: MobService, now: number)
 				end
 			end
 			local hist = entry.hist
-			table.insert(hist, { t = now, x = b.x, y = b.y, z = b.z })
-			if #hist > HISTORY then
-				table.remove(hist, 1)
-			end
+			local sample = if #hist >= HISTORY then table.remove(hist, 1) :: any else {} -- dùng lại mẫu cũ, khỏi cấp phát mỗi nhịp
+			sample.t, sample.x, sample.z = now, b.x, b.z
+			table.insert(hist, sample)
 			if (b.x - entry.sent.x) ^ 2 + (b.z - entry.sent.z) ^ 2 > 0.0025 then
 				entry.sent.x, entry.sent.z = b.x, b.z
-				table.insert(moved, entry)
+				table.insert(moved, { n = entry.n, x = b.x, y = b.y, z = b.z, yaw = b.yaw })
 			end
 		end
 		if entry.dirty or entry.shown ~= b.state then
 			publish(entry, now)
 		end
 	end
-	sendMoves(self, moved)
+	sendMoves(viewers, moved)
 
 	for i = #self.respawns, 1, -1 do
 		local respawn = self.respawns[i]

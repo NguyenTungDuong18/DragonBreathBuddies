@@ -57,13 +57,12 @@ export type Shape = "Circle" | "Cone" | "Line" | "Ring"
 -- Quái: số ở cấp 1; cấp L nhân LevelGrowth^(L-1). Xem Balance/Mobs.luau.
 export type Attack = {
 	range: number, -- bắt đầu gồng khi mục tiêu trong tầm này (stud)
-	windup: number, -- giây báo trước, vệt đỏ vẽ trong khoảng này
+	windup: number, -- giây báo trước, vệt đỏ vẽ trong khoảng này; Ring lan từ tâm ra hết bán kính trong đúng khoảng này
 	cooldown: number, -- nghỉ giữa hai đòn (giây)
 	shape: Shape,
 	radius: number?, -- Circle, Ring: bán kính ngoài
 	angle: number?, -- Cone: góc cả nón (độ)
 	width: number?, -- Line: bề rộng; Ring: bề dày vòng
-	speed: number?, -- Ring: tốc độ lan (stud/giây)
 	gaps: { { angle: number, width: number } }?, -- Ring: khe hở (độ so với hướng quái)
 	dive: boolean?, -- lao tới cuối vạch rồi mới trúng (Cú Mộc)
 }

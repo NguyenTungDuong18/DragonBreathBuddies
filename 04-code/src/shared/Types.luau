@@ -40,6 +40,8 @@ export type Dragon = {
 	stats: Stats, -- điểm đã cộng
 	autoStats: boolean,
 	overflowXp: number, -- XP dồn lại khi chưa tiến hóa
+	kills: number, -- quái và tinh anh đã hạ, đếm cho nhiệm vụ tiến hóa của riêng con này
+	elites: number,
 	sealId: string?, -- Ấn đang đeo
 }
 
@@ -93,7 +95,8 @@ export type SkillFired = {
 	at: number,
 	seed: number,
 }
-export type SkillDenied = { slot: number, reason: "Mana" | "Cooldown" | "Down" | "Locked" }
+export type SkillDenied = { slot: number, -- 1, 2 là chiêu, 3 là Hợp Hơi
+	 reason: "Mana" | "Cooldown" | "Down" | "Locked" }
 export type Hit = { id: string, amount: number, kind: "Breath" | "Skill" | "Burn" | "Fusion", strong: boolean }
 export type MobAct = {
 	id: string,
@@ -121,6 +124,7 @@ export type FusionStarted = {
 	aim: Vector3,
 	at: number,
 	duet: boolean,
+	partner: number?, -- userId người Song Hợp
 }
 export type BossEvent = { kind: "Soon" | "Appear" | "Phase" | "Low" | "Down" | "Reset", boss: string, area: string, at: number, names: { string }? }
 export type ZoneBless = { area: string, untilAt: number }

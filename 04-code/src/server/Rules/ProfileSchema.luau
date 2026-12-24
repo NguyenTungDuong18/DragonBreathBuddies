@@ -17,6 +17,8 @@ export type Dragon = {
 	stats: Stats,
 	autoStats: boolean,
 	overflowXp: number,
+	kills: number, -- đếm cho nhiệm vụ tiến hóa của riêng con này
+	elites: number,
 	sealId: string?,
 }
 export type Seal = { id: string, kind: string, tier: number }
@@ -158,9 +160,11 @@ local MIGRATIONS: { [number]: (any) -> () } = {
 	end,
 	-- Phiên bản 1 -> 2: giai đoạn lưu riêng (cấp 10+ Thiếu niên, 25+ Trưởng thành), chỉ số, cài đặt kiểu mới
 	[1] = function(p: any)
-		for _, d in p.dragons or {} do
-			local level = if type(d.level) == "number" then d.level else 1
-			d.stage = if level >= 25 then 3 elseif level >= 10 then 2 else 1
+		for _, d in if type(p.dragons) == "table" then p.dragons else {} do
+			if type(d) == "table" then -- mục hỏng để upgrade lọc; nổ ở đây là chủ hồ sơ không vào chơi được nữa
+				local level = if type(d.level) == "number" then d.level else 1
+				d.stage = if level >= 25 then 3 elseif level >= 10 then 2 else 1
+			end
 		end
 		local s = if type(p.settings) == "table" then p.settings else {}
 		local settings = {}
@@ -241,7 +245,7 @@ function ProfileSchema.upgrade(raw: any): Profile?
 		return nil
 	end
 	local p = ProfileSchema.copy(raw)
-	local version = number(p.schemaVersion, 0, 0)
+	local version = math.floor(number(p.schemaVersion, 0, 0))
 	if version > ProfileSchema.VERSION then
 		return nil
 	end
@@ -275,6 +279,8 @@ function ProfileSchema.upgrade(raw: any): Profile?
 					stats = stats(d.stats),
 					autoStats = d.autoStats == true,
 					overflowXp = number(d.overflowXp, 0, 0),
+					kills = math.floor(number(d.kills, 0, 0)),
+					elites = math.floor(number(d.elites, 0, 0)),
 					sealId = if type(d.sealId) == "string" then d.sealId else nil,
 				})
 				if d.id == p.mainId then
