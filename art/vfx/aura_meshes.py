@@ -1,8 +1,10 @@
-"""Mesh cho hào quang rồng Trưởng thành, tiến hóa, lên rồng, trứng nở. Gọi từ build_vfx.py (dùng lại M, finish, tongue...).
+"""Mesh cho hào quang rồng Trưởng thành (linh khí không viền mực, xem khối LINH KHÍ cuối tệp) và vài mesh dùng chung cho tiến hóa, lên rồng, trứng nở. Gọi từ build_vfx.py (dùng lại M, finish, tongue...).
 Quy ước: vầng/vòng nằm trong mặt XZ, nhìn về -Y (trong Roblox: mặt XY, nhìn về -Z). Dải dài nằm dọc Y, b1 ở phía đầu rồng (-Y),
 bề rộng theo Z. Mesh "trắng" (VfxPillar, VfxRays, VfxChip, VfxShade, VfxHoop...) để nhuộm màu bằng MeshPart.Color."""
 import math, numpy as np
 TAU = 2 * math.pi
+# mesh hào quang kiểu cũ (vầng đặc có viền mực...) không còn dùng: aura_build.py xóa file và dòng VfxMeta
+RETIRED = ('VfxAuRainbow', 'VfxAuSigilStorm', 'VfxHaloFire', 'VfxHaloWind', 'VfxHaloIce', 'VfxDrums', 'VfxRibbonMyth', 'VfxMistRoll', 'VfxLeaves', 'VfxBlades', 'VfxPawFire', 'VfxFrostFlower')
 def build(V):
     M, finish, tongue, chain, lerpw, rnd, both_, hexc = V.M, V.finish, V.tongue, V.chain, V.lerpw, V.rnd, V.both, V.hexc
     F = (V.F_CORE, V.F_LIGHT, V.F_MID, V.F_DARK, V.F_INK); W = (V.W_CORE, V.W_LIGHT, V.W_MID, V.W_DARK, V.W_INK)
@@ -25,68 +27,6 @@ def build(V):
                 for t in (i / n, (i + 1) / n): p, a = path(t); d = np.array([math.cos(a), 0, math.sin(a)]); h = w * k * (1 - .5 * t) * .5; q.append((p - d * h, p + d * h))
                 two(m, [q[0][0], q[0][1], q[1][1], q[1][0]], col, y + yy)
 
-    # ============ VẦNG LỬA: mặt trời Đông Sơn + 14 ngọn lửa, mỗi ngọn 1 xương
-    m = M('VfxHaloFire'); m.tag = 'c'; band(m, 5.0, 6.05, F[4], 0, 42); band(m, 5.08, 5.20, F[0], .07, 42); band(m, 5.86, 5.98, F[1], .07, 42)
-    for i in range(28): a = TAU * i / 28; h = TAU / 56 * .9; two(m, [P(5.26, a - h * .8), P(5.52, a), P(5.26, a + h * .8)], F[1], .07)
-    for i in range(14):
-        a = TAU * (i + .5) / 14; c = P(5.69, a); two(m, [c + P(.12, TAU * j / 5) for j in range(5)], F[0], .07)
-    tips = []
-    for i in range(14):
-        a = TAU * i / 14; big = i % 2 == 0; L = (4.3 if big else 2.6) * (.68 + .62 * rnd(i, 6.1)); m.tag = f't{i}'; tips.append(P(5.9 + L * .66, a))
-        tongue(m, P(5.85, a), P(1, a), (0, -1, 0), L, .56 if big else .42, 1.5 if big else 1.1, cols=(F[4], F[3], F[2], F[1]) if big else (F[4], F[3], F[2]), segs=5, ink=.12, gap=.05)
-    def wf(p, t):
-        if t == 'c': return [(0, 1)]
-        q = min(1, max(0, (math.hypot(p[0], p[2]) - 5.95) / 3.0)) ** 1.2; return [(0, 1 - q), (int(t[1:]) + 1, q)]
-    finish(m, [np.zeros(3)] + tips, wf)
-
-    # ============ VẦNG GIÓ: 8 cuộn mây nối nhau
-    m = M('VfxHaloWind'); m.tag = 'c'; band(m, 4.5, 5.0, W[4], 0, 40); band(m, 4.6, 4.9, W[1], .06, 40); sc = []
-    for i in range(8):
-        a = TAU * i / 8; r = 1.45 if i % 2 == 0 else 1.05; c = P(4.95 + r * .92, a); m.tag = f't{i}'; sc.append(c)
-        spiral(m, (c[0], c[2]), r, 1.55, .62 * (r / 1.3) ** .5, ((W[4], 1.55, 0), (W[0], 1.0, .06), (W[2], .32, .10)), a + math.pi * .75, 0, 18, 1)
-        A = [P(5.0 + r * 1.75, a - .10), P(5.0 + r * 1.75 + .95, a + .22), P(5.0 + r * 1.55, a + .12)]; two(m, A, W[2], .03); two(m, [A[0] * .985, A[1] * 1.03, A[2] * .97], W[4], 0)
-    finish(m, [np.zeros(3)] + sc, lambda p, t: [(0, 1)] if t == 'c' else [(int(t[1:]) + 1, 1)])
-
-    # ============ VẦNG BĂNG: lục giác sương, 6 mũi tinh thể lớn + 6 nhỏ
-    m = M('VfxHaloIce'); m.tag = 'c'; hx = lambda r, k: P(r, TAU * k / 6 + TAU / 12)
-    for r0, r1, col, y in ((4.5, 5.75, I[4], 0), (4.68, 4.98, I[0], .07), (5.3, 5.58, I[2], .07)):
-        for k in range(6): two(m, [hx(r0 * 1.06, k), hx(r1 * 1.06, k), hx(r1 * 1.06, k + 1), hx(r0 * 1.06, k + 1)], col, y)
-    for k in range(6):
-        for j in range(1, 6): c = hx(5.45, k) * (1 - j / 6) + hx(5.45, k + 1) * (j / 6); two(m, [c + P(.13, TAU * q / 4) for q in range(4)], LAV, .13)
-    cr = []
-    def crystal(base, d, L, w, tag):
-        d = d / np.linalg.norm(d); s = np.array([-d[2], 0, d[0]]); m.tag = tag
-        o = [base - d * .35, base + s * w + d * L * .22, base + d * L, base - s * w + d * L * .22]; k = [base - d * .2, base + s * w * .72 + d * L * .23, base + d * L * .9, base - s * w * .72 + d * L * .23]
-        two(m, o, I[4], .02); two(m, [k[0], k[1], k[2]], I[1], .14); two(m, [k[0], k[2], k[3]], I[0], .14); two(m, [k[0] + d * L * .3 - s * w * .12, k[2], k[0] + d * L * .3 + s * w * .22], I[2], .19)
-    for k in range(6):
-        p = hx(5.95, k); crystal(p, p, 4.6, .70, f't{k}'); cr.append(p)
-        for e in (1, -1): d = p / np.linalg.norm(p); s = np.array([-d[2], 0, d[0]]); crystal(p + d * .55 + s * e * .35, d * .8 + s * e, 1.45, .34, f't{k}')
-    for k in range(6): p = (hx(5.95, k) + hx(5.95, k + 1)) / 2; crystal(p, p, 2.5, .46, f't{k+6}'); cr.append(p)
-    finish(m, [np.zeros(3)] + cr, lambda p, t: [(0, 1)] if t == 'c' else [(int(t[1:]) + 1, 1)])
-
-    # ============ VÀNH TRỐNG SẤM: 7 trống nối bằng đai vàng, mỗi trống 1 xương
-    m = M('VfxDrums'); ND, RD = 7, 7.2; ang = [math.pi / 2 + (i - 3) * .56 for i in range(ND)]; C = [P(RD, a) for a in ang]
-    def drum(c, tag):
-        m.tag = tag; n = 10; r, d = 1.28, .62; e = lambda k, q, y: np.array([c[0] + q * math.cos(TAU * k / n), y, c[2] + q * math.sin(TAU * k / n)])
-        for q0, y0, q1, y1, col in ((r, -d, r * 1.13, -.18, S[1]), (r * 1.13, -.18, r * 1.13, .18, S[3]), (r * 1.13, .18, r, d, S[1])):
-            for k in range(n): m.poly([e(k, q0, y0), e(k + 1, q0, y0), e(k + 1, q1, y1), e(k, q1, y1)], col)
-        two(m, [e(k, r, 0) for k in range(n)], S[4], d); two(m, [e(k, r * .86, 0) for k in range(n)], S[0], d + .04); two(m, [e(k, r * .70, 0) for k in range(n)], S[2], d + .08)
-        for k in range(8): a = TAU * k / 8; h = .30; two(m, [c + P(.24, a - h), c + P(.80, a), c + P(.24, a + h)], S[1], d + .12)
-        two(m, [c + P(.27, TAU * k / 8 + .39) for k in range(8)], S[0], d + .12)
-        for k in range(n): m.poly([e(k + 1, r * 1.27, -.52), e(k, r * 1.27, -.52), e(k, r * 1.27, .52), e(k + 1, r * 1.27, .52)], S[4])
-    for i, c in enumerate(C): drum(c, f't{i}')
-    for i in range(ND - 1):                                                          # đai: khúc giữa hai trống uốn theo cả hai xương
-        for k in range(3):
-            q = []
-            for s in (k / 3, (k + 1) / 3): a = ang[i] + (ang[i+1] - ang[i]) * s; q.append((s, a))
-            for r0, r1, col, y in ((RD - .32, RD + .32, S[4], 0), (RD - .17, RD + .17, S[1], .05)):
-                Q = [P(r0, q[0][1]), P(r1, q[0][1]), P(r1, q[1][1]), P(r0, q[1][1])]; m.tag = f'h{i}'; two(m, Q, col, y)
-    def wf(p, t):
-        k = int(t[1:])
-        if t[0] == 't': return [(k, 1)]
-        a = math.atan2(p[2], p[0]); a += TAU if a < -math.pi / 2 else 0; s = min(1, max(0, (a - ang[k]) / (ang[k+1] - ang[k]))); return [(k, 1 - s), (k + 1, s)]
-    finish(m, C, wf)
-
     # ============ DẢI DÀI dọc thân: 18 xương
     K, L = 18, 34.0
     def strand(name, edges, cols, cn, bones=K, extra=None):
@@ -108,6 +48,7 @@ def build(V):
         w = .62 * env(s); x = s * LK; k = int(min(x, LK - 1e-6)); q = x - k; h = (.55 + .75 * rnd(k, 3.3)) * 1.75 * np.interp(q, [0, .25, .62, .80, 1], [0, .15, .75, 1, 0]) * env(s, .06, .3)
         ink = .13 * min(1, 3 * env(s)); b = -.5 * w; t = b + w + h; return [b - ink, b, b + w * .42 + h * .12, b + w * .78 + h * .5, t - ink * (h > .1) * .8, t + ink]
     strand('VfxRibbonFire', e_fire, [F[4], F[1], F[2], F[3], F[4]], 55)
+    # (dải kiểu cũ có viền mực: MomentChoreo/Ascend vẫn dùng qua AuraChoreo.TRAIL, KHÔNG xóa)
     def e_silk(s):
         w = 1.35 * env(s, .16, .62) * (1 + .16 * math.sin(9 * s)); c = .18 * math.sin(7 * s + 1); ink = .10 * min(1, 3 * env(s)); b, t = c - w / 2, c + w / 2; return [b - ink, b, b + w * .52, b + w * .84, t, t + ink]
     strand('VfxSilk', e_silk, [W[4], W[0], W[1], W[2], W[4]], 40)
@@ -118,24 +59,6 @@ def build(V):
     def e_storm(s):
         n = 24; x = s * n; k = int(min(x, n - 1e-6)); q = x - k; zz = lambda j: (.62 if j % 2 else -.62) * (.55 + .8 * rnd(j, 2.2)); c = (zz(k) + (zz(k + 1) - zz(k)) * q) * env(s, .06, .4); w = .52 * env(s, .10, .55); ink = .13 * min(1, 3 * env(s)); return [c - w - ink * 1.4, c - w - ink * .5, c - w * .42, c + w * .42, c + w + ink * .5, c + w + ink * 1.4]
     strand('VfxRibbonStorm', e_storm, [S[4], S[2], S[1], S[2], S[4]], 48)
-    RB = tuple(map(hexc, ('#FF7A6B', '#FFC247', '#8EE07A', '#5CC8F5', '#B48CFF')))
-    def e_myth(s):
-        w = 1.25 * env(s, .14, .5); c = .15 * math.sin(8 * s); g = .16 * min(1, 3 * env(s)); return [c - w / 2 - g, c - w / 2] + [c - w / 2 + w * j / 5 for j in range(1, 6)] + [c + w / 2 + g]
-    strand('VfxRibbonMyth', e_myth, [G[1], *RB, G[1]], 36)
-    def mist():                                                                      # dải sương mây cuộn, mép trên từng búi tròn
-        n = 9; bump = lambda s: abs(math.sin(math.pi * s * n)) ** .55 * (1.0 + .5 * rnd(int(min(s, .999) * n), 7))
-        def e(s): v = env(s, .10, .25); h = .30 * v + 1.15 * bump(s) * v; ink = .11 * min(1, 3 * v); return [-.42 * v - ink, -.42 * v, -.42 * v + h * .45, h, h + ink]
-        def curls(m):
-            for k in range(n):
-                s = (k + .5) / n; v = env(s, .10, .25); y = L * (s - .5); r = .52 * v * (1 + .3 * rnd(k, 7)); keep = len(m.v)
-                for i in range(12):
-                    q = []
-                    for t in (i / 12, (i + 1) / 12): a = 2.4 + TAU * 1.25 * t; rr = r * (1 - .82 * t); w = .15 * (1 - .4 * t); q.append(((rr - w / 2) * math.cos(a), (rr - w / 2) * math.sin(a), (rr + w / 2) * math.cos(a), (rr + w / 2) * math.sin(a)))
-                    z0 = .42 * v
-                    for x, rev in ((-.09, 0), (.09, 1)): Q = [(x, y + q[0][0], z0 + q[0][1]), (x, y + q[0][2], z0 + q[0][3]), (x, y + q[1][2], z0 + q[1][3]), (x, y + q[1][0], z0 + q[1][1])]; m.poly(Q if rev else Q[::-1], I[2])
-        strand('VfxMistRoll', e, [I[4], I[1], I[0], I[4]], 54, 14, curls)
-    mist()
-
     # ============ VÒNG MÂY xuyên thân (đai quanh trục Y, bán kính 1.0 -> phóng theo thân)
     m = M('VfxCloudHoop'); Rn = 3.0; cy = lambda a, y, o=0.0: np.array([(Rn + o) * math.cos(a), y, (Rn + o) * math.sin(a)])
     def wrap(pts, col, o):                                                           # đa giác trên mặt trụ, hai mặt
@@ -150,42 +73,6 @@ def build(V):
                 for t in (i / n, (i + 1) / n): a = -math.pi / 2 + TAU * 1.25 * t; rr = r * (1 - .80 * t); h = w0 * (1 - .45 * t) / 2; q.append((a, rr - h, rr + h))
                 pt = lambda a, rr: (a0 + rr * math.cos(a) / Rn, sg * (r + .10 + rr * math.sin(a)) + .16 * math.sin(3 * a0)); wrap([pt(q[0][0], q[0][1]), pt(q[0][0], q[0][2]), pt(q[1][0], q[1][2]), pt(q[1][0], q[1][1])], col, o)
     finish(m)
-
-    # ============ LÁ TRE: 10 lá, mỗi lá 1 xương (1 MeshPart)
-    BG = tuple(map(hexc, ('#F0FFC2', '#C6EB72', '#7CC24A', '#2F8A55'))); m = M('VfxLeaves'); c = []
-    for i in range(10):
-        p = P(6.5, TAU * i / 10) + [0, 2.5 * math.sin(i * 2.1), 0]; c.append(p); m.tag = str(i); l, w = 1.05 + .35 * rnd(i, 1), .27
-        o = [(-l, 0), (-.35 * l, -w), (.45 * l, -w * .75), (l * 1.15, 0), (.45 * l, w * .75), (-.35 * l, w)]; f = lambda x, z, k: p + [0, 0, 0] + np.array([z * k, x * k * 1.0, abs(z) * .5])
-        for sd in (1, -1):
-            for k, cols, off in ((1.22, (W[4],) * 2, 0), (.92, (BG[1], BG[2]), .05)):
-                A = [f(x, z, k) + [0, 0, off * sd] for x, z in o]; tr = (([A[0], A[1], A[2], A[3]], cols[0]), ([A[0], A[3], A[4], A[5]], cols[1]))
-                for q, col in tr:
-                    n = np.cross(q[1] - q[0], q[2] - q[0]); m.poly(q if n[2] * sd > 0 else q[::-1], col)
-    finish(m, c, lambda p, t: [(int(t), 1)])
-
-    # ============ PHIẾN TINH THỂ: 8 lưỡi băng, mỗi lưỡi 1 xương, mũi hướng -Y
-    m = M('VfxBlades'); c = []
-    for i in range(8):
-        p = P(6.0, TAU * i / 8); c.append(p); b = M('b'); b.tag = str(i); l = 2.0 if i % 2 == 0 else 1.45; w, d = .44, .20; q = [np.array(x) for x in ((w, .35, 0), (0, .2, d), (-w, .35, 0), (0, .2, -d))]; T, U = np.array([0, -l, 0]), np.array([0, l * .62, 0])
-        for k in range(4):
-            for tr, col in (((T, q[k], q[(k+1) % 4]), (I[0], I[1], I[1], LAV)[k]), ((U, q[(k+1) % 4], q[k]), (I[1], I[2], I[2], I[3])[k])): n = np.cross(tr[1] - tr[0], tr[2] - tr[0]); b.tri(*(tr if np.dot(n, sum(tr) / 3) > 0 else tr[::-1]), col)
-        b.hull(.13, I[4]); m.add(b, None, p)
-    finish(m, c, lambda p, t: [(int(t), 1)])
-
-    # ============ DẤU CHÂN
-    m = M('VfxPawFire')
-    for k, (x, y, r, l) in enumerate(((0, .25, .62, 0), (-.72, -.55, .24, .95), (0, -.82, .26, 1.15), (.72, -.55, .24, .95))):
-        n = 8; o = [(x + r * math.cos(TAU * j / n), y + r * math.sin(TAU * j / n) - (l if math.sin(TAU * j / n) < -.9 else 0)) for j in range(n)]
-        for q, col, z in ((1.35, F[4], 0), (1.0, F[2], .05), (.6, F[0], .10)): m.poly([((a - x) * q + x, (b - y) * q + y, z) for a, b in o], col)
-    for x, y, h in ((-.72, -.9, .9), (.05, .2, 1.4), (.72, -.9, .9)): tongue(m, (x, y, 0), (0, .15, 1), (0, -1, 0), h, .26, .5, cols=(F[4], F[2], F[1]), segs=3, ink=.09, gap=.04)
-    V.fix_flat(m, .2); finish(m)
-    m = M('VfxFrostFlower')
-    for k in range(6):
-        a = TAU * k / 6; d = np.array([math.cos(a), math.sin(a), 0]); s = np.array([-d[1], d[0], 0])
-        for q, col, z in ((1.0, I[4], 0), (.80, I[1], .06)): m.poly([d * .1 + [0, 0, z], d * .8 * q + s * .42 * q + [0, 0, z], d * 1.75 * (.5 + .5 * q) + [0, 0, z], d * .8 * q - s * .42 * q + [0, 0, z]], col)
-        a2 = a + TAU / 12; e = np.array([math.cos(a2), math.sin(a2), 0]); s2 = np.array([-e[1], e[0], 0]); b0 = e * .62; tp = e * 1.0 + np.array([0, 0, .95])
-        for q in ((b0 + s2 * .2, b0 - s2 * .2, tp), (b0 - s2 * .2, b0 + s2 * .2, tp)): m.poly(q, I[0] if q[0][0] == (b0 + s2 * .2)[0] else I[2])
-    m.poly([(.3 * math.cos(TAU * j / 6), .3 * math.sin(TAU * j / 6), .12) for j in range(6)], LAV); V.fix_flat(m, .2); finish(m)
 
     # ============ VÀNG HUYỀN THOẠI: vành chim Lạc thưa
     m = M('VfxCrown'); band(m, 9.35, 9.62, G[4], 0, 48); band(m, 9.41, 9.56, G[1], .05, 48)
@@ -224,3 +111,220 @@ def build(V):
         for k in range(4): b.tri(B[k], B[k-1], T, (I[1], I[0], I[2], I[3])[k])
         b.hull(.16, I[4]); m.add(b)
     V.fix_out(m) if hasattr(V, 'fix_out') else None; finish(m)
+
+    # ================================================================== LINH KHÍ MỚI (đội aura): không gộp viền mực
+    # Nét khắc ánh sáng mảnh, alpha theo đỉnh để tan dần ở mép. Mọi mesh ở đây dùng độ trong của MeshPart để hiện/tắt
+    # (không bao giờ đổi Size). Vầng/trống nằm mặt XZ nhìn về -Y (một mặt, code quay mặt về phía camera).
+    sm = lambda x, a, b: (lambda t: t * t * (3 - 2 * t))(min(1.0, max(0.0, (x - a) / (b - a))))
+    def fin(m, bones=None, wf=None, alpha=None):
+        """như finish() nhưng màu có thể là (r,g,b) / (r,g,b,a) hoặc danh sách màu từng góc; alpha(p, tag) nhân thêm theo đỉnh"""
+        raw = np.array(m.v); lo, hi = raw.min(0), raw.max(0); ctr = (lo + hi) / 2
+        me = V.bpy.data.meshes.new(m.name); me.from_pydata((raw - ctr).tolist(), [], m.f); me.update()
+        ca = me.color_attributes.new('Col', 'FLOAT_COLOR', 'CORNER')
+        lin1 = lambda x: x / 12.92 if x <= 0.04045 else ((x + 0.055) / 1.055) ** 2.4
+        k = 0
+        for f, c in zip(m.f, m.c):
+            for j, vi in enumerate(f):
+                cc = c[j] if isinstance(c, list) else c
+                a = (cc[3] if len(cc) > 3 else 1.0) * (alpha(raw[vi], m.t[vi]) if alpha else 1.0)
+                ca.data[k].color = (lin1(cc[0]), lin1(cc[1]), lin1(cc[2]), a); k += 1
+        for p in me.polygons: p.use_smooth = True
+        me.normals_split_custom_set([(0, 0, 1)] * len(me.loops))
+        o = V.bpy.data.objects.new(m.name, me); V.bpy.context.collection.objects.link(o); rig = None
+        if bones is not None:
+            rest = [np.array(b, float) - ctr for b in bones]; rig = V.make_rig(m.name, rest)
+            groups = [o.vertex_groups.new(name=f'b{i+1}') for i in range(len(rest))]
+            for i, (p, t) in enumerate(zip(raw, m.t)):
+                for b, w in wf(p, t):
+                    if w > 1e-3: groups[b].add([i], w, 'ADD')
+            o.parent = rig; md = o.modifiers.new('rig', 'ARMATURE'); md.object = rig
+        V.meshpack.export([o], m.name, V.OUT, armature=rig)
+        sz = hi - lo
+        V.META[m.name] = dict(size=(sz[0], sz[2], sz[1]), center=(-ctr[0], ctr[2], ctr[1]), tris=m.tris(), rest=[(-b[0], b[2], b[1]) for b in rest] if bones is not None else None)
+        V.BUILT[m.name] = rig or o
+        return o
+    d3 = lambda p, y=0.0: np.array([p[0], y, p[1]], float)
+    pol = lambda r, a: (r * math.cos(a), r * math.sin(a))
+    def face(m, pts, col, layer=0):
+        """đa giác trong mặt XZ, MỘT mặt nhìn về -Y; layer lớn hơn = gần người xem hơn (tránh z-fight)"""
+        q = [d3(p, -0.025 * layer) for p in pts]; n = np.zeros(3)
+        for i in range(1, len(q) - 1): n += np.cross(q[i] - q[0], q[i+1] - q[0])
+        m.poly(q[::-1] if n[1] > 0 else q, col)
+    def stroke(m, pts, w, col, layer=0, closed=False):
+        """nét khắc: đường gấp khúc dày w (số hoặc danh sách theo điểm)"""
+        n = len(pts); ws = [x * 2.4 for x in (list(w) if isinstance(w, (list, tuple)) else [w] * n)]; Q = [np.array(p, float) for p in pts]; E = []
+        for i in range(n):
+            a = Q[(i - 1) % n] if (closed or i > 0) else Q[i]; c = Q[(i + 1) % n] if (closed or i < n - 1) else Q[i]
+            t = c - a; t = t / max(np.linalg.norm(t), 1e-9); nn = np.array([-t[1], t[0]]); E.append((Q[i] + nn * ws[i] / 2, Q[i] - nn * ws[i] / 2))
+        for i in range(n if closed else n - 1):
+            j = (i + 1) % n; face(m, [E[i][0], E[i][1], E[j][1], E[j][0]], col, layer)
+    def ring(m, r, w, col, layer=0, n=28, a0=0.0, a1=TAU):
+        full = abs(a1 - a0 - TAU) < 1e-6
+        stroke(m, [pol(r, a0 + (a1 - a0) * i / (n if not full else n)) for i in range(n if full else n + 1)], w, col, layer, closed=full)
+    def star(m, n, ri, ro, col, layer=0, a0=math.pi / 2):
+        c = (0, 0)
+        for i in range(2 * n):
+            a, b = a0 + TAU * i / (2 * n), a0 + TAU * (i + 1) / (2 * n); face(m, [c, pol(ri if i % 2 == 0 else ro, a), pol(ri if i % 2 else ro, b)], col, layer)
+    def dots(m, r, n, s, col, layer=0, a0=0.0):
+        for i in range(n):
+            a = a0 + TAU * i / n; c = pol(r, a); d = np.array([math.cos(a), math.sin(a)]); t = np.array([-d[1], d[0]])
+            face(m, [c + d * s * 1.3, c + t * s * .9, c - d * s * 1.3, c - t * s * .9], col, layer)
+    LAC = [([(2.05, .10), (.95, .42), (.95, .02)], 0), ([(1.0, .48), (.55, .62), (.38, .25), (.55, -.10), (1.0, 0)], 0), ([(.72, .60), (-.35, 1.30), (.36, .42)], 1), ([(.46, .30), (.50, -.10), (-.25, -.34), (-.95, -.16), (-.75, .24), (-.1, .36)], 0), ([(.12, .30), (-.42, .26), (-1.15, 1.72), (-.62, 1.52)], 1), ([(.05, -.22), (-.45, -.28), (-1.35, -1.52), (-.75, -1.45)], 2), ([(-.85, .12), (-.85, -.12), (-2.05, -.40), (-1.80, .02), (-2.05, .42)], 2)]
+    def lac(m, r, a, s, cols, layer=0):
+        """chim Lạc bay vòng theo chiều kim đồng hồ tại bán kính r, góc a, cỡ s"""
+        t = np.array([math.sin(a), -math.cos(a)]); o = np.array(pol(r, a)); rad = np.array([math.cos(a), math.sin(a)])
+        for pts, k in LAC: face(m, [o + t * x * s + rad * y * s for x, y in pts], cols[k], layer)
+
+    SR = 5.0                                                                          # bán kính thiết kế của vầng
+    def fade_r(p, t): r = math.hypot(p[0], p[2]); return 1 - .88 * sm(r, 3.5, 6.4)       # tan dần ở mép
+    def disc_rig(m, rings=(2.3, 4.6), sectors=8, a=None):
+        """xương: tâm + 2 vòng x 8 hướng; trọng số nội suy theo bán kính rồi theo góc (tối đa 4 xương/đỉnh)"""
+        bones = [(0, 0, 0)] + [(r * math.cos(TAU * k / sectors), 0, r * math.sin(TAU * k / sectors)) for r in rings for k in range(sectors)]
+        def wf(p, t):
+            r = math.hypot(p[0], p[2]); ang = math.atan2(p[2], p[0]) % TAU; s = ang / TAU * sectors; k = int(s) % sectors; q = s - int(s); out = []
+            if r <= rings[0]: rw = [(0, 1 - r / rings[0]), (1, r / rings[0])]
+            elif r <= rings[1]: u = (r - rings[0]) / (rings[1] - rings[0]); rw = [(1, 1 - u), (2, u)]
+            else: rw = [(2, 1.0)]
+            for ri, w in rw:
+                if ri == 0: out.append((0, w))
+                else: out += [(1 + (ri - 1) * sectors + k, w * (1 - q)), (1 + (ri - 1) * sectors + (k + 1) % sectors, w * q)]
+            return out
+        return bones, wf
+
+    def sigil(name, kind, tone, birds, spin=1):
+        """mặt trống Đông Sơn khắc ánh sáng: sao tâm, đai răng cưa, vòng chấm, chim Lạc, vành lược; riêng từng hệ có hoa văn ngoài"""
+        core, light, mid, dark = tone; m = M(name); m.tag = 'd'; lc = (core, light, mid)
+        if kind == 'Fire':
+            star(m, 14, .52, 1.34, core, 3); ring(m, 1.62, .07, light, 1, 20)
+            for i in range(28): a = TAU * i / 28; h = TAU / 56 * .8; face(m, [pol(1.88, a - h), pol(2.52, a), pol(1.88, a + h)], light if i % 2 else mid, 1)
+        elif kind == 'Wind':
+            for k in range(3):
+                pts = [pol(1.34 * (1 - t) ** .85 + .06, TAU * k / 3 + TAU * 1.15 * t) for t in np.linspace(0, 1, 24)]; stroke(m, pts, [.17 * (1 - .75 * t) for t in np.linspace(0, 1, 24)], core, 3)
+            ring(m, 1.62, .07, light, 1, 20)
+            for i in range(12):
+                a = TAU * i / 12; c = np.array(pol(2.18, a)); d = 1 if i % 2 else -1
+                pts = [c + .40 * (1 - .78 * t) * np.array([math.cos(a + math.pi + d * TAU * .85 * t + .6), math.sin(a + math.pi + d * TAU * .85 * t + .6)]) for t in np.linspace(0, 1, 9)]
+                stroke(m, pts, [.10 * (1 - .6 * t) for t in np.linspace(0, 1, 9)], light if i % 2 else mid, 1)
+        elif kind == 'Ice':
+            for k in range(6):
+                a = TAU * k / 6 + math.pi / 6; d = np.array([math.cos(a), math.sin(a)]); t = np.array([-d[1], d[0]]); stroke(m, [(0, 0), tuple(d * 1.42)], [.16, .05], core, 3)
+                for f in (.45, .8): b = d * 1.42 * f; stroke(m, [tuple(b), tuple(b + (d * .5 + t * .42) * (1.1 - f))], [.09, .03], light, 3); stroke(m, [tuple(b), tuple(b + (d * .5 - t * .42) * (1.1 - f))], [.09, .03], light, 3)
+            stroke(m, [pol(1.62, TAU * k / 6 + math.pi / 6) for k in range(6)], .07, light, 1, closed=True)
+            for i in range(12): a = TAU * i / 12; c = pol(2.2, a); face(m, [pol(1.86, a), pol(2.2, a - .13), pol(2.56, a), pol(2.2, a + .13)], light if i % 2 else mid, 1)
+        else:
+            star(m, 8, .46, 1.30, core, 3); ring(m, 1.62, .07, light, 1, 20)
+            stroke(m, [pol(1.92 if i % 2 else 2.55, TAU * i / 32) for i in range(32)], [.10] * 32, light, 1, closed=True)
+        # đai chung từ vòng 2.7 trở ra
+        if kind == 'Ice': stroke(m, [pol(2.78, TAU * k / 6 + math.pi / 6) for k in range(6)], .06, mid, 1, closed=True)
+        else: ring(m, 2.78, .06, mid, 1, 28)
+        dots(m, 3.05, 24 if kind != 'Fire' else 30, .11, light, 2)
+        ring(m, 3.36, .05, mid, 1, 28)
+        for i in range(birds): lac(m, 3.95, TAU * (i + .5) / birds, .20 * (5 / birds) ** .3, lc, 2)
+        ring(m, 4.40, .07, light, 1, 36)
+        for i in range(40): a = TAU * i / 40; h = TAU / 80 * .75; face(m, [pol(4.50, a - h), pol(4.98, a), pol(4.50, a + h)], mid, 1)
+        if kind == 'Fire':
+            for i in range(14):                                                       # lưỡi lửa mảnh cong, chân dính vành, ngọn thon về 0
+                a = TAU * i / 14 + .05; Lg = (1.55 if i % 2 == 0 else .95) * (.8 + .4 * rnd(i, 3)); n = 12; dr = 1 if i % 3 else -1
+                pts = [pol(4.95 + Lg * t, a + dr * (.30 * t * t + .10 * math.sin(TAU * .8 * t))) for t in np.linspace(0, 1, n)]
+                stroke(m, pts, [.16 * (1 - t) ** .9 + .012 for t in np.linspace(0, 1, n)], light if i % 2 else mid, 1)
+        elif kind == 'Wind':
+            for i in range(8):
+                a = TAU * i / 8; pts = [np.array(pol(4.95 + 1.0 * t, a + .26 * t * t * 2)) + .55 * (1 - .8 * t) * np.array([math.cos(a + 1.6 * TAU * t), math.sin(a + 1.6 * TAU * t)]) * t for t in np.linspace(0, 1, 12)]
+                stroke(m, pts, [.13 * (1 - .7 * t) for t in np.linspace(0, 1, 12)], light, 1)
+        elif kind == 'Ice':
+            for i in range(12):                                                       # gai băng mảnh, ngọn thon, chân dính vành
+                a = TAU * i / 12; Lg = 1.9 if i % 2 == 0 else 1.1; n = 5
+                stroke(m, [pol(4.95 + Lg * t, a) for t in np.linspace(0, 1, n)], [.20 * (1 - t) ** .8 + .012 for t in np.linspace(0, 1, n)], light if i % 2 == 0 else mid, 1)
+        else:
+            for i in range(8):
+                a = TAU * i / 8; r = 4.95; pts = [pol(r, a)]
+                for j in range(1, 5): r += .33; a += (.13 if j % 2 else -.13) * (1.2 if j == 2 else 1); pts.append(pol(r, a))
+                stroke(m, pts, [.15, .13, .11, .08, .04], light, 1)
+        bones, wf = disc_rig(m); fin(m, bones, wf, fade_r)
+
+    for nm, kd, tone, nb in (('VfxAuSigilFire', 'Fire', F[:4], 5), ('VfxAuSigilWind', 'Wind', W[:4], 4), ('VfxAuSigilIce', 'Ice', I[:4], 6)): sigil(nm, kd, tone, nb)
+
+    # ---------------- dải mềm đứng trên thân: dọc trục Y (b1 ở -Y phía đầu), cao theo Z, xương nằm ở chân dải
+    def ribbon(name, prof, cols, ea, cn, bones, Ln, thick=.03):
+        """prof(s) -> độ cao Z các ranh giới dải màu; cols: màu từng dải; ea(s) -> alpha ở từng ranh giới; hai mặt, KHÔNG viền"""
+        m = M(name); m.tag = 'b'; rows = [prof(i / cn) for i in range(cn + 1)]; al = [ea(i / cn) for i in range(cn + 1)]; ys = [Ln * (i / cn - .5) for i in range(cn + 1)]
+        for k, c3 in enumerate(cols):
+            for i in range(cn):
+                q = [(ys[i], rows[i][k], al[i][k]), (ys[i], rows[i][k+1], al[i][k+1]), (ys[i+1], rows[i+1][k+1], al[i+1][k+1]), (ys[i+1], rows[i+1][k], al[i+1][k])]; d = []
+                for p in q:
+                    if all(abs(p[0] - o[0]) + abs(p[1] - o[1]) > 1e-3 for o in d): d.append(p)
+                if len(d) < 3: continue
+                for x, rev in ((-thick, 0), (thick, 1)):
+                    pts = [np.array([x, p[0], p[1]]) for p in d]; cs = [(*c3, p[2]) for p in d]
+                    m.poly(pts if rev else pts[::-1], cs if rev else cs[::-1])
+        yb = [Ln * (i / (bones - 1) - .5) for i in range(bones)]
+        fin(m, [(0, y, 0) for y in yb], lambda p, t: lerpw(p[1], yb))
+    env = lambda s, a=.10, b=.28: min(1, s / a) ** .8 * min(1, (1 - s) / b) ** .8
+    def flame(s, n):
+        x = s * n; k = int(min(x, n - 1e-6)); q = x - k
+        return (.50 + .85 * rnd(k, 3.3)) * np.interp(q, [0, .22, .6, .82, 1], [.18, .45, .85, 1, .0]) * env(s, .05, .2)
+    def e_silk(s): w = 1.9 * env(s, .14, .40) * (1 + .16 * math.sin(9 * s)); c = .16 * math.sin(7 * s + 1); return [c - w / 2, c - w * .17, c + w * .17, c + w / 2]
+    def mist(n):
+        def e(s):
+            v = env(s, .10, .22); b = abs(math.sin(math.pi * s * n)) ** .55 * (1 + .45 * rnd(int(min(s, .999) * n), 7)); h = (.35 + 1.9 * b) * v; return [0, h * .35, h * .7, h]
+        return e
+    def zig(n, amp, wd):
+        def e(s):
+            x = s * n; k = int(min(x, n - 1e-6)); q = x - k; zz = lambda j: (.5 if j % 2 else -.5) * amp * (.65 + .7 * rnd(j, 2.2)); c = (zz(k) + (zz(k + 1) - zz(k)) * q) * env(s, .06, .2); w = wd * env(s, .08, .25); return [c - w, c - w * .35, c + w * .35, c + w]
+        return e
+    ev = lambda s, a, b: env(s, a, b) ** .5
+    # dải dài chạy sau yên (34 stud, 14 xương) và bản NGẮN cho gáy (8 stud, 8 xương): cùng hoa văn, nhịp dày hơn để khỏi bị nén thành hình thoi
+    for suf, Ln, nb, cn, k in (('', 34.0, 14, 1.0, 1.0), ('S', 8.0, 8, .4, .25)):
+        c_ = lambda x: max(10, int(x * cn))
+        ribbon('VfxAuFlame' + suf, lambda s: (lambda h: [0, .13, .13 + h * .45, h + .13])(.16 + flame(s, max(3, int(13 * k))) * 2.6), [F[1], F[2], F[3]], lambda s: [.0, .85 * ev(s, .06, .22), .9 * ev(s, .06, .22), 0], c_(44), nb, Ln)
+        ribbon('VfxAuSilk' + suf, e_silk, [W[2], W[0], W[2]], lambda s: [0, .62 * ev(s, .10, .35), .62 * ev(s, .10, .35), 0], c_(40), nb, Ln)
+        ribbon('VfxAuMist' + suf, mist(max(2, int(9 * k))), [I[1], I[0], I[1]], lambda s: [.25 * ev(s, .1, .22), .7 * ev(s, .1, .22), .55 * ev(s, .1, .22), 0], c_(54), nb, Ln)
+        ribbon('VfxAuZig' + suf, zig(max(6, int(26 * k)), 1.15, .22), [S[1], S[0], S[1]], lambda s: [0, .9 * ev(s, .08, .25), .9 * ev(s, .08, .25), 0], c_(36), nb, Ln)
+    ribbon('VfxAuArc', zig(8, 1.4, .30), [S[1], S[0], S[1]], lambda s: [0, 1.0 * ev(s, .1, .25), 1.0 * ev(s, .1, .25), 0], 24, 10, 10.0)
+    def e_tongue(s): w = .52 * math.sin(math.pi * min(1, s * .99) ** .45) ** .8 * (1 - .35 * s); c = .9 * s ** 2.2; return [c - w, c - w * .35, c + w * .35, c + w]
+    ribbon('VfxAuTongue', e_tongue, [F[2], F[1], F[2]], lambda s: [0, .9 * (1 - s) ** .35, .9 * (1 - s) ** .35, 0], 14, 5, 4.2)
+
+    # ---------------- lá tre, phiến băng, chim Lạc bay, trống Thần Sét
+    BG = tuple(map(hexc, ('#F0FFC2', '#C6EB72', '#7CC24A', '#2F8A55')))
+    m = M('VfxAuLeaf'); lb = []
+    for i in range(6):
+        c = np.array([i * 2.0, 0, 0]); lb.append(c); m.tag = str(i); l = (1.35 + .4 * rnd(i, 1))
+        for sd, col in ((1, BG[1]), (-1, BG[2])):
+            q = [(0, .50), (.24 * sd, .15), (.22 * sd, -.30), (0, -.62)]; P3 = [c + np.array([x * l, y * l, abs(x) * l * .7]) for x, y in q]
+            m.poly(P3, [(*col, .85)] * 4); m.poly(P3[::-1], [(*col, .85)] * 4)
+    fin(m, lb, lambda p, t: [(int(t), 1)])
+    m = M('VfxAuShard'); sb = []
+    for i in range(5):
+        c = np.array([i * 2.0, 0, 0]); sb.append(c); m.tag = str(i); L2 = 1.5 + .5 * rnd(i, 5); w = .30 + .08 * rnd(i, 6); T, U = c + [0, -L2 * 1.05, 0], c + [0, L2 * .62, 0]; E = [c + [w, 0, 0], c + [0, 0, w * .62], c + [-w, 0, 0], c + [0, 0, -w * .62]]
+        for k in range(4):
+            for tri_, col in (((T, E[k], E[(k + 1) % 4]), (I[0], I[1], I[1], LAV)[k]), ((U, E[(k + 1) % 4], E[k]), (I[1], I[2], I[2], I[1])[k])):
+                nrm = np.cross(tri_[1] - tri_[0], tri_[2] - tri_[0]); cen = sum(tri_) / 3 - c; m.poly(tri_ if np.dot(nrm, cen) > 0 else tri_[::-1], [(*col, .9)] * 3)
+    fin(m, sb, lambda p, t: [(int(t), 1)])
+    m = M('VfxAuBird'); m.tag = 'b'; GC, GL, GM = G[0], G[1], G[2]
+    def flat(pts, col, a=.95): P3 = [np.array(p, float) * 1.9 for p in pts]; m.poly(P3, [(*col, a)] * len(P3)); m.poly(P3[::-1], [(*col, a)] * len(P3))
+    flat([(0, -1.05, 0), (.13, -.45, 0), (.16, .10, 0), (0, .60, 0), (-.16, .10, 0), (-.13, -.45, 0)], GC)
+    flat([(-.10, .5, 0), (.10, .5, 0), (.34, 1.55, 0), (0, 1.25, 0), (-.34, 1.55, 0)], GM)
+    for sd, tg in ((1, 'R'), (-1, 'L')):
+        m.tag = 'i' + tg; flat([(.12 * sd, -.40, 0), (.12 * sd, .40, 0), (.95 * sd, .62, .04), (1.0 * sd, -.05, .04)], GL)
+        m.tag = 'o' + tg; flat([(1.0 * sd, -.05, .04), (.95 * sd, .62, .04), (1.85 * sd, 1.0, .10), (2.15 * sd, .15, .10)], GC if tg == 'R' else GL, .8)
+    m.tag = 'b'
+    def wf_bird(p, t): 
+        if t == 'iR': return [(1, 1 - sm(abs(p[0]), .23, 1.9)), (2, sm(abs(p[0]), .23, 1.9))]
+        if t == 'iL': return [(3, 1 - sm(abs(p[0]), .23, 1.9)), (4, sm(abs(p[0]), .23, 1.9))]
+        if t == 'oR': return [(2, 1)]
+        if t == 'oL': return [(4, 1)]
+        return [(0, 1)]
+    fin(m, [(0, 0, 0), (.23, 0, 0), (1.9, .19, .076), (-.23, 0, 0), (-1.9, .19, .076)], wf_bird)
+    # bảy trống Thần Sét nhỏ, mỗi trống một xương; mặt trống nhìn về -Y, thành trống lùi ra sau
+    m = M('VfxAuDrums'); dc = []
+    ang = [math.pi / 2 + (i - 3) * .52 for i in range(7)]
+    for i in range(7):
+        c = pol(5.4, ang[i]); dc.append(np.array([c[0], 0, c[1]])); m.tag = f't{i}'; dsc = .8
+        def at_(r, a, off=(0, 0)): return (c[0] + off[0] + r * math.cos(a), c[1] + off[1] + r * math.sin(a))
+        ring_ = lambda r0, r1, col, lay, n=12: [face(m, [at_(r0, TAU * k / n), at_(r1, TAU * k / n), at_(r1, TAU * (k + 1) / n), at_(r0, TAU * (k + 1) / n)], col, lay) for k in range(n)]
+        ring_(.86 * dsc, 1.0 * dsc, S[1], 1); ring_(.54 * dsc, .62 * dsc, S[2], 1)
+        for k in range(8): a = TAU * k / 8 + .2; h = .22; face(m, [at_(.14 * dsc, a - h), at_(.52 * dsc, a), at_(.14 * dsc, a + h)], S[0], 2)
+        for k in range(12):
+            a0, a1 = TAU * k / 12, TAU * (k + 1) / 12; p = [d3(at_(dsc, a0)), d3(at_(dsc, a1)), d3(at_(.84 * dsc, a1), .45), d3(at_(.84 * dsc, a0), .45)]
+            cen = sum(p) / 4 - d3(c); nn = np.cross(p[1] - p[0], p[2] - p[0]); m.poly(p if np.dot(nn, cen) > 0 else p[::-1], [(*S[3], .9)] * 4)
+    fin(m, dc, lambda p, t: [(int(t[1:]), 1)])

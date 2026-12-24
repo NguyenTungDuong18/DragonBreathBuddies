@@ -4,7 +4,26 @@ KHÔNG phải ảnh Roblox. Hạt nhỏ là mô phỏng gần đúng theo thông
 import sys, os, json, math, subprocess, argparse
 import numpy as np
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import preview as P
+def _load_preview():
+    """Linux có gcc: dùng preview.py gốc. Máy khác (Windows): nạp preview.py đã vá để tô bằng numba (aura_raster.py), có alpha theo đỉnh"""
+    import shutil, types, tempfile
+    if os.name != 'nt' and shutil.which('gcc'):
+        import preview
+        return preview
+    here = os.path.dirname(os.path.abspath(__file__)); src = open(os.path.join(here, 'preview.py'), encoding='utf-8').read()
+    src = src.replace("TMP = '/tmp/vfxprev'", "TMP = %r" % os.path.join(tempfile.gettempdir(), 'vfxprev').replace('\\', '/'))
+    a, b = src.index("so = TMP + '/raster.so'"), src.index("hexc = lambda")
+    src = src[:a] + "import aura_raster\nVA = {}\nLIB = None\nfp = None\n" + src[b:]
+    src = src.replace("C = d('col', np.uint8, 4)[:, :3] / 255;", "C = d('col', np.uint8, 4)[:, :3] / 255; VA[name] = d('col', np.uint8, 4)[:, 3] / 255;")
+    src = src.replace("return V, T, C * np.array([r, g, bl]), 1 - tr", "return V, T, C * np.array([r, g, bl]), (1 - tr) * (VA[name][T].mean(1) if name in VA else 1)")
+    src = src.replace("A_.append(np.full(len(T), al, np.float32))", "A_.append(np.broadcast_to(np.asarray(al, np.float32), (len(T),)))")
+    src = src.replace("LIB.raster(len(T), fp(v), fp(C), fp(A), W, H, ctypes.c_float(f), fp(zb), fp(im))", "aura_raster.raster(v, C, A, W, H, np.float32(f), zb, im)")
+    src = src.replace("'/usr/share/fonts/truetype/google-fonts/ofl/opensans/OpenSans[wdth,wght].ttf'", "'C:/Windows/Fonts/segoeui.ttf'")
+    src = src.replace("ROOT + '/tools/lune'", "ROOT + '/tools/lune.exe'")
+    mod = types.ModuleType('preview'); mod.__file__ = os.path.join(here, 'preview.py'); sys.modules['preview'] = mod
+    exec(compile(src, 'preview.py', 'exec'), mod.__dict__)
+    return mod
+P = _load_preview()
 from preview import META, mesh_of, draw, sheet, video, ROOT, HERE, TMP
 from PIL import Image
 CF = lambda c: (np.array(c[:3]), np.array(c[3:12]).reshape(3, 3))
@@ -15,11 +34,12 @@ def part_verts(p):
         B = np.array(bones, float).reshape(-1, 12); X = np.zeros_like(V, float); s = k[0]
         for i, r in enumerate(m['rest']):
             w = W[:, i]; q = w > 0; X[q] += w[q, None] * ((V[q] - r) * s @ B[i, 3:].reshape(3, 3).T + r + B[i, :3])
-    return X @ R.T + pos, T, np.clip(C * np.array(col) / .6, 0, 1.2), 1 - tr   # chia NEON_DIM: Neon trong game sáng bù lại
+    return X @ R.T + pos, T, np.clip(C * np.array(col) / .6, 0, 1.2), (1 - tr) * (P.VA[name][T].mean(1) if name in getattr(P, 'VA', {}) else 1)   # chia NEON_DIM: Neon trong game sáng bù lại; alpha theo đỉnh nếu có
 _st = {}
 def frames_of(Q):
     F = -np.gradient(Q, axis=0); F /= np.linalg.norm(F, axis=1, keepdims=True); R = np.cross(F, [0, 1, 0]); R /= np.linalg.norm(R, axis=1, keepdims=True); return np.stack([R, np.cross(R, F), -F], 2)
 def rest_of(el):
+    if not os.path.exists(f'{TMP}/standin_{el}.npz'): return None   # có rồng thật (DragonAdult*) thì không cần bản phác thảo
     if el not in _st: _st[el] = dict(np.load(f'{TMP}/standin_{el}.npz'))
     d = _st[el]; return [[float(u), float(q[1]), float(q[2]), float(q[0])] for u, q in zip(d['UQ'][::4], d['Q'][::4])]
 _rd = {}
@@ -48,7 +68,7 @@ def dust_verts(D, t, cam):
         r = np.random.default_rng(abs(hash(e['id'])) % 9999); ph = (r.random(n) + t / e['life']) % 1; cyc = np.floor(r.random(n) * 1 + t / e['life']); pos, R = CF(e['cf']); b = (r.random((n, 3)) - .5) * e['size']
         v = r.normal(size=(n, 3)); v /= np.linalg.norm(v, axis=1, keepdims=True); a = ph * e['life']; X = pos + b @ R.T + v * (e['speed'] * .7 * a)[:, None]; X[:, 1] += .5 * e['rise'] * a * a; s = e['big'] * .42 * np.sin(np.pi * ph) ** .5
         d = cam - X; d /= np.linalg.norm(d, axis=1, keepdims=True); rt = np.cross([0, 1, 0], d); rt /= np.linalg.norm(rt, axis=1, keepdims=True); up = np.cross(d, rt); q = np.stack([X + rt * s[:, None] * .6, X + up * s[:, None], X - rt * s[:, None] * .6, X - up * s[:, None]], 1).reshape(-1, 3)
-        k = np.arange(n)[:, None] * 4; T = np.concatenate([k + [0, 1, 2], k + [0, 2, 3]]); out.append((q, T, np.tile(np.clip(np.array(e['color']) * 1.05, 0, 1), (len(q), 1)), .95))
+        k = np.arange(n)[:, None] * 4; T = np.concatenate([k + [0, 1, 2], k + [0, 2, 3]]); out.append((q, T, np.tile(np.clip(np.array(e['color']) * 1.05, 0, 1), (len(q), 1)), .95 if e['big'] < 1 else .14))   # hạt lớn = khói mờ (Transparency ~0,86), không phải hình đặc
     return out
 def tri_dragon(el, fr):
     if fr.get('skin'): return real(el, fr)
@@ -63,7 +83,7 @@ def shot(el, fr, size, off=None, cam=None, tgt=None, fov=50, glow=.0, bloom=.35,
     o = -np.array(CF(fr['root'])[0]) * [1, 0, 1] if 'root' in fr else np.zeros(3)      # phông đứng yên theo rồng
     ps = [(V + o, T, C, a) for V, T, C, a in ps]; return draw([], c + o, g + o, fov, size, glow, bloom, ss, extra=ps)
 def run(jobs):
-    i, o = f'{TMP}/aj{os.getpid()}.json', f'{TMP}/ao{os.getpid()}.json'; json.dump(jobs, open(i, 'w')); r = subprocess.run([ROOT + '/tools/lune', 'run', HERE + '/aura_dump.luau', i, o], capture_output=True, text=True)
+    i, o = f'{TMP}/aj{os.getpid()}.json', f'{TMP}/ao{os.getpid()}.json'; json.dump(jobs, open(i, 'w')); r = subprocess.run([ROOT + ('/tools/lune.exe' if os.name == 'nt' else '/tools/lune'), 'run', HERE + '/aura_dump.luau', i, o], capture_output=True, text=True)
     if r.stdout.strip() or r.returncode: print(r.stdout[-1500:], r.stderr[-1500:])
     d = json.load(open(o)); os.remove(i); os.remove(o); return d
 def aura(el, script='idle', seconds=.05, fps=20, warm=3., cam=(-34, 9, -20), **k): return dict(kind='aura', element=el, script=script, seconds=seconds, fps=fps, warm=warm, cam=cam, rest=rest_of(el), real=True, **k)

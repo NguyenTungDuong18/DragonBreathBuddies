@@ -16,7 +16,9 @@ local function total()
 	return n + fake.cloned
 end
 local ELEMENTS, QUALITIES = { "Fire", "Wind", "Ice", "Storm" }, { "High", "Medium", "Light" }
-local LIMIT = { High = 14, Medium = 8, Light = 4 }
+local LIMIT = { High = 16, Medium = 10, Light = 4 }
+local BUDGET = { High = 7000, Medium = 4000, Light = 1500 } -- ngân sách tam giác của cả hào quang
+local HEAD = 7.3 -- bề rộng đầu + bờm của rồng Trưởng thành (stud), đo từ DragonAdult*
 
 local function plan(t)
 	if t < 1.5 then return 0, false, false elseif t < 2.8 then return 0, false, true elseif t < 4.3 then return 22, false, false elseif t < 5.3 then return 34, true, false else return 56, true, false end
@@ -44,9 +46,11 @@ for _, element in ELEMENTS do
 			local aura = Aura.attach(dragon, element, { quality = quality, reduced = false, rarity = rarity, mine = true })
 			local most, tris, jump, still, seen, jumpAt = 0, 0, 0, 0, 0, ""
 			local before, older, base = {}, {}, nil
+			local sizes, sizeWrites, sizeAt, used = {}, 0, "", {}
 			for i = 1, 60 * 7 do
 				local t = i * H
 				local speed, flying, breathing = plan(t)
+				if i == 130 or i == 250 then aura:Pulse() end -- gầm
 				position += Vector3.new(0, 0, -dragon.speed * H)
 				cf = CFrame.new(position.X, if flying then 9 * math.min(1, t - 4.3) else 0, position.Z)
 				dragon:step(H, speed, flying, breathing, cf)
@@ -55,6 +59,19 @@ for _, element in ELEMENTS do
 				fake.frame(H)
 				aura:Update(H, { speed = dragon.speed, flying = flying, breathing = breathing, distance = 35 })
 				local parts = fake.visible()
+				-- Size: CẤM đổi theo khung. Sau 1 giây khởi động, mọi mảnh (kể cả đang ẩn) phải giữ nguyên cỡ tự nhiên
+				for _, part in fake.folder():GetChildren() do
+					if part.ClassName == "MeshPart" then
+						local want, size = META[part.Name].size, part.Size
+						local before = sizes[part]
+						if i > 60 and ((before ~= nil and before ~= size) or (before == nil and (size.X ~= want[1] or size.Y ~= want[2] or size.Z ~= want[3]))) then
+							sizeWrites += 1
+							sizeAt = part.Name
+						end
+						sizes[part] = size
+						used[part.Name] = true
+					end
+				end
 				local n, now = 0, {}
 				for _, part in parts do
 					n += META[part.Name].tris
@@ -70,8 +87,8 @@ for _, element in ELEMENTS do
 						end
 						seen += 1
 						if move < 0.002 then still += 1 end
-						-- mảnh được tái sinh khi đã thu nhỏ thì cho phép nhảy
-						if part.Size.Magnitude > 0.35 * Vector3.new(table.unpack(META[part.Name].size)).Magnitude * 0.6 and acc > jump then jump, jumpAt = acc, part.Name .. string.format(" t=%.2f", t) end
+						-- mảnh được tái sinh khi đã gần như vô hình (độ trong > 0,8) thì cho phép nhảy
+						if (part.Transparency or 0) < 0.8 and acc > jump then jump, jumpAt = acc, part.Name .. string.format(" t=%.2f", t) end
 					end
 				end
 				older, before = before, now
@@ -86,7 +103,12 @@ for _, element in ELEMENTS do
 			aura:Destroy()
 			local left = #fake.folder():GetChildren()
 			local name = `{element} {quality} {rarity}`
-			check(name .. " số mảnh", most <= LIMIT[quality], `{most} mảnh, {tris} tam giác`)
+			check(name .. " số mảnh", most <= LIMIT[quality], `{most} mảnh`)
+			check(name .. " ngân sách tam giác", tris <= BUDGET[quality], `{tris} tam giác, tối đa {BUDGET[quality]}`)
+			check(name .. " không đổi Size sau 1 giây", sizeWrites == 0, `{sizeWrites} lần, mảnh cuối {sizeAt}`)
+			for mesh in used do
+				if not mesh:find("^VfxAu") then check(name .. " mesh linh khí không viền", false, mesh) end
+			end
 			check(name .. " mượt", jump < 1.6, if jump >= 1.6 then string.format("%.2f stud/khung² ở %s", jump, jumpAt) else nil)
 			check(name .. " không mảnh nào đứng im", still <= seen * 0.12, if still > seen * 0.12 then `{still}/{seen}` else nil)
 			check(name .. " không tạo Instance mỗi khung", spare <= 60, if spare > 60 then spare else nil)
@@ -145,7 +167,7 @@ for _, element in ELEMENTS do
 		end
 		aura:Destroy()
 		assert(off < 6, "vầng rời đầu " .. off)
-		assert(most <= 14, most)
+		assert(most <= 16, most)
 		return most .. " mảnh"
 	end)
 	check(element .. " chạy với AdultAnimator", ok, result)
@@ -173,31 +195,94 @@ do
 	check("toán của 16 hào quang không phình (chạy trong Roblox giả, chậm hơn thật ~10 lần)", ms < 10, string.format("%.3f ms", ms))
 end
 
--- Lỗi 24/12: vầng Lửa và dàn trống Sét hoá đen thui trong Studio. Mesh vầng gộp sẵn viền đen, hễ hơi trong suốt
--- là viền lộ xuyên qua màu. Đi một vòng quanh rồng, đứng gần lẫn xa, vầng phải luôn đặc.
-print("== Vầng không bao giờ trong suốt ==")
-for _, element in ELEMENTS do
+-- Hào quang kiểu mới (linh khí): không viền mực, vầng mặt trống nhỏ gọn sau đầu, dải khí ôm thân giữ khoảng cách với da,
+-- không vắt ngang mặt rồng hay tầm nhìn người cưỡi. Đo trực tiếp trên toạ độ xương mà AuraChoreo ghi ra.
+print("== Linh khí ==")
+do
+	local Choreo = fake.load("Choreo")
 	local AuraChoreo = fake.load("AuraChoreo")
-	local dragon = Fake.new()
-	dragon:step(H, 10, false, false, CFrame.new())
-	local reader = fake.load("SpineReader").new(dragon, 20, true)
-	reader:read()
-	local aura = AuraChoreo.new(element, reader.body, META, function(_, y) return y end, { quality = "High", reduced = false, mine = true, seed = 3, rarity = "Mythic" })
-	local worst, seen = 0, 0
-	local draw = {
-		put = function() end,
-		skin = function(slot, _, _, _, _, _, transparency)
-			if slot == "halo" then seen += 1; worst = math.max(worst, transparency) end
-		end,
-		rigid = function(slot, _, _, _, _, transparency)
-			if slot == "crown" then worst = math.max(worst, transparency) end
-		end,
-	}
-	for i = 1, 720 do
-		local a, d = i / 30, 14 + (i % 90)
-		aura.step(H, { speed = 20, flying = i > 300, breathing = i % 200 > 120, distance = d }, math.sin(a) * d, 10, math.cos(a) * d, draw)
+	local BONES = Choreo.bones
+	for _, element in ELEMENTS do
+		for _, quality in { "High", "Medium", "Light" } do
+			local dragon = Fake.new()
+			dragon:step(H, 10, false, false, CFrame.new())
+			local reader = fake.load("SpineReader").new(dragon, AuraChoreo.QUALITY[quality].samples, false)
+			reader:read()
+			local aura = AuraChoreo.new(element, reader.body, META, function(_, y) return y end, { quality = quality, reduced = false, mine = true, seed = 3, rarity = "Mythic" })
+			local body = reader.body
+			local calm, burstMax, count, worst, skinGap, mouthGap, sightGap, solid = 0, 0, 0, 0, 1e9, 1e9, 1e9, 0
+			local seatP, headP, mouthP = dragon:GetSeat().Position, dragon:GetAnchor("Head").Position, dragon:GetMouth().Position
+			local eye = seatP + Vector3.new(0, 1.6, 0)
+			local sight = headP - eye
+			local camHigh, riderCam = Vector3.new(-30, 10, 16), seatP + Vector3.new(0, 4, 10)
+			local pose, checkSkin, spine, skinWho = "free", false, {}, ""
+			local function vecOf(o) return Vector3.new(BONES[o + 1], BONES[o + 2], BONES[o + 3]) end
+			local draw = {
+				put = function() end,
+				rigid = function() end,
+				skin = function(slot, mesh, _, _, _, size, transparency, _, _, _, bones)
+					count += 1
+					if size ~= 1 or not mesh:find("^VfxAu") then solid += 1 end
+					if transparency > 0.85 then return end
+					local sigilPiece = slot == "sigil"
+					if sigilPiece and mesh ~= "VfxAuDrums" then
+						-- đường kính tối đa của mép (bán kính xương vòng ngoài / bán kính nghỉ x nửa bề rộng mesh)
+						local rest = META[mesh].rest
+						local c = vecOf(0)
+						local k = 0
+						for i = 10, 17 do
+							local r0 = math.sqrt(rest[i * 3 - 2] ^ 2 + rest[i * 3 - 1] ^ 2)
+							k = math.max(k, (vecOf((i - 1) * 12) - c).Magnitude / r0)
+						end
+						local diameter = META[mesh].size[1] * k
+						if pose == "burst" then burstMax = math.max(burstMax, diameter) else calm = math.max(calm, diameter) end
+					end
+					for i = 1, bones do
+						local p = vecOf((i - 1) * 12)
+						if not sigilPiece and checkSkin then
+							-- cách da: so với đường sống lưng mịn (bảng điểm dựng sẵn mỗi khung)
+							local best = 1e9
+							for k = 1, #spine - 3, 4 do
+								local dx, dy, dz = p.X - spine[k], p.Y - spine[k + 1], p.Z - spine[k + 2]
+								best = math.min(best, math.sqrt(dx * dx + dy * dy + dz * dz) - spine[k + 3])
+							end
+							if best < skinGap then skinGap, skinWho = best, slot end
+						end
+						if pose == "rider" then
+							-- khoảng cách tới đường nhìn từ mắt người cưỡi tới đầu rồng
+							local along = math.clamp((p - eye):Dot(sight) / sight:Dot(sight), 0, 1)
+							sightGap = math.min(sightGap, (p - (eye + sight * along)).Magnitude)
+							mouthGap = math.min(mouthGap, (p - mouthP).Magnitude)
+						end
+					end
+				end,
+			}
+			for i = 1, 720 do
+				local t = i / 60
+				pose = if i > 480 then "rider" elseif i > 240 and i < 330 then "burst" else "free"
+				if i == 241 then aura.pulse() end
+				local cam = if pose == "rider" then riderCam else camHigh + Vector3.new(math.sin(t) * 12, 0, math.cos(t) * 12)
+				dragon:step(H, if pose == "rider" then 30 else 8, false, i % 200 > 120, CFrame.new(0, 0, -i * 0.1))
+				reader:read()
+				checkSkin = i % 3 == 0
+				if checkSkin then
+					table.clear(spine)
+					for u = 0, 1.25, 0.025 do
+						local x, y, z, _, _, _, _, _, _, _, _, _, rad = AuraChoreo.at(body, u)
+						table.insert(spine, x) table.insert(spine, y) table.insert(spine, z) table.insert(spine, rad)
+					end
+				end
+				aura.step(H, { speed = 8, flying = false, breathing = i % 200 > 120 and pose ~= "burst", distance = 40 }, cam.X, cam.Y, cam.Z, draw)
+			end
+			local name = `{element} {quality}`
+			check(name .. " cỡ vầng lúc thường <= 1,3 lần đầu+bờm", calm <= 1.3 * HEAD or calm == 0, string.format("%.1f stud (đầu %.1f)", calm, HEAD))
+			check(name .. " cỡ vầng lúc rực <= 2 lần", burstMax <= 2.0 * HEAD, string.format("%.1f stud", burstMax))
+			check(name .. " chỉ dùng mesh linh khí, cỡ cố định", solid == 0 and count > 600, `{solid} mảnh sai, {count} lần vẽ`)
+			check(name .. " cách da", skinGap > 0.1, string.format("%.2f stud, mảnh %s", skinGap, skinWho))
+			check(name .. " không vắt ngang tầm nhìn người cưỡi", sightGap > 1.2, string.format("%.2f stud", sightGap))
+			check(name .. " không che mặt rồng", mouthGap > 2.5, string.format("%.2f stud", mouthGap))
+		end
 	end
-	check(element .. " vầng luôn đặc", seen > 600 and worst == 0, `{seen} lần vẽ, trong suốt nhất {worst}`)
 end
 
 print("== Vệt bay ==")
