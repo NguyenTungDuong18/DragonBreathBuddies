@@ -19,7 +19,7 @@ export type Gap = { angle: number, width: number }
 local V3, CF = Vector3.new, CFrame.new
 local sin, cos, rad, clamp, min, max, floor, pi = math.sin, math.cos, math.rad, math.clamp, math.min, math.max, math.floor, math.pi
 local HIDDEN = CF(0, -5000, 0)
-local ROOT_POOL, THORN_POOL = 10, 160 -- giữ lại để đòn sau khỏi dựng
+local ROOT_POOL, THORN_POOL = 10, 200 -- giữ lại để đòn sau khỏi dựng
 local HOLD, SINK = 0.55, 0.35 -- rễ đứng lại rồi rút xuống
 
 local function smooth(x: number): number
@@ -45,6 +45,8 @@ local function takeRoot(parent: Instance): any
 end
 local function giveRoot(mob: any)
 	mob:SetShape(nil)
+	mob:SetState("Purify")
+	mob:SetState("Idle") -- xóa dáng cũ
 	if #rootPool < ROOT_POOL then
 		mob.model.Parent = nil
 		table.insert(rootPool, mob)
@@ -104,7 +106,7 @@ function BossProps.rootRun(from: Vector3, to: Vector3, seconds: number, parent: 
 		local s = head - (count - i) * 1.15
 		local under = if s < 0.5 then -2.5 else 0
 		local down = smooth((t - run + 0.1) / dive) * 4
-		return V3(sin(s * 0.33) * 0.9, sin(s * 0.62) * 1.25 - 0.55 + under - down, -s)
+		return V3(sin(s * 0.33) * 0.9, sin(s * 0.5) * 2.1 - 0.4 + under - down, -s)
 	end
 	local function claw(i: number, count: number, now: number, _s: number): Vector3
 		local u = (i - 1) / (count - 1)
@@ -132,7 +134,7 @@ function BossProps.rootRun(from: Vector3, to: Vector3, seconds: number, parent: 
 			dust -= dt
 			if dust <= 0 then
 				dust = 0.09
-				mob:Dust(from + dir * min(head, length), 0.02)
+				mob:Dust(from + dir * min(head, length), 0.12)
 			end
 		else
 			mob:SetShape(claw)
@@ -140,7 +142,7 @@ function BossProps.rootRun(from: Vector3, to: Vector3, seconds: number, parent: 
 			local up = outq((t - seconds + 0.05) / 0.12) * (1 - smooth((t - seconds - HOLD) / SINK))
 			for i, part in thorns do
 				local a = i * pi / 2 + 0.6
-				part:PivotTo(CF(to + V3(sin(a) * 2, -7 * (1 - up), cos(a) * 2)) * CFrame.Angles(0, a, 0) * CFrame.Angles(0.35, 0, 0))
+				part:PivotTo(CF(to + V3(sin(a) * 2, -2.6 - 5 * (1 - up), cos(a) * 2)) * CFrame.Angles(0, a, 0) * CFrame.Angles(0.35, 0, 0))
 			end
 			if not burst then
 				burst = true
@@ -158,15 +160,8 @@ end
 ---------------------------------------------------------------------- rễ quấn chân
 function BossProps.bind(getCFrame: () -> CFrame?, seconds: number, parent: Instance): Handle
 	local mob = takeRoot(parent)
+	mob:SetState("Spawn") -- dáng quấn sẵn của ReTroi: vụt lên rồi siết lại
 	local t = 0
-	local function coil(i: number, count: number, now: number, _s: number): Vector3
-		local u = (i - 1) / (count - 1)
-		local on = outq(t / 0.18) * (1 - smooth((t - seconds) / 0.3))
-		local a = u * 2.2 * 2 * pi * on + sin(now * 7) * 0.05
-		local r = 1.75 - 0.25 * u + sin(now * 11 + u * 6) * 0.05
-		return V3(cos(a) * r, -5.5 * (1 - on) + u * 4.6 * on - 0.3, sin(a) * r)
-	end
-	mob:SetShape(coil)
 	local self: any = { done = false }
 	function self.Stop()
 		if not self.done then
@@ -180,9 +175,12 @@ function BossProps.bind(getCFrame: () -> CFrame?, seconds: number, parent: Insta
 		end
 		t += dt
 		local cf = getCFrame()
-		if not cf or t > seconds + 0.3 then
+		if not cf or t > seconds + 0.8 then
 			self.Stop()
 			return
+		end
+		if t > seconds then
+			mob:SetState("Purify")
 		end
 		mob:SetPose(cf)
 		mob:Update(dt)
