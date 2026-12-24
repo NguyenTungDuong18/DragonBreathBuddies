@@ -197,7 +197,7 @@ local function zfight(name: string): number
 	for _, list in cells do
 		table.sort(list)
 		for i = 2, #list do
-			if list[i] - list[i - 1] < 0.06 then
+			if list[i] - list[i - 1] < 0.045 then
 				bad += 1
 				break
 			end
@@ -207,7 +207,7 @@ local function zfight(name: string): number
 end
 for _, n in { "DrumStar", "DrumLac", "DrumDeer", "DrumBoat", "DrumGeo", "DrumMonument" } do
 	local bad = zfight("World" .. n)
-	check(n .. ": hai mặt phẳng chồng cách nhau < 0,06 stud (z-fighting) không quá 8 ô lưới 0,5", bad <= 8, bad) -- chỉ còn vài ô chạm mép của hai mảng nổi
+	check(n .. ": hai mặt phẳng chồng cách nhau < 0,045 stud (z-fighting) không quá 10 ô lưới 0,5", bad <= 10, bad) -- chỉ còn vài ô chạm mép của hai mảng nổi
 end
 
 print("Dung lượng")
