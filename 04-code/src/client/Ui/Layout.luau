@@ -135,11 +135,14 @@ function Layout.compute(o: Options): { [string]: Item }
 	if shiftX ~= 0 or shiftY ~= 0 then
 		cluster(fx + dx + shiftX, fy + dy + shiftY)
 	end
-	-- Băng rôn hẹp lại nếu chạm cụm nút (chỉ xảy ra ở màn hình rất ngắn như 667x375)
+	-- Băng rôn hẹp lại, rồi lùi sang trái (dưới khối nhiệm vụ) nếu chạm cụm nút: màn hình ngắn hoặc nút phóng to
 	for _, name in { "fire", "Skill1", "Skill2", "Fusion", "Dash", "ride", "down" } do
 		local item: Item = out[name]
 		if Layout.overlap(out.banner, item, 6) then
-			out.banner.w = math.max(200, item.x - 8 - out.banner.x)
+			local right = item.x - 8
+			out.banner.w = math.max(200, right - out.banner.x)
+			out.banner.x = math.max(L, right - out.banner.w)
+			out.banner.y = math.max(out.banner.y, if out.banner.x < gapLeft then out.quest.y + out.quest.h + 4 else 0)
 		end
 	end
 	out.jump = jump

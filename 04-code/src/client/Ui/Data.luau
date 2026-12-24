@@ -1,37 +1,24 @@
 --!strict
 -- Data: chỗ DUY NHẤT giao diện chạm vào dữ liệu của đội khác (hồ sơ V2, khu vực, định nghĩa nhiệm vụ, luật chỉ số, ấn).
--- Mọi thứ qua pcall(require) và có số tạm theo tài liệu 06, nên module bên kia chưa có thì giao diện vẫn chạy.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local BambooLayout = require(ReplicatedStorage.DBB.BambooLayout)
 local Boss = require(ReplicatedStorage.DBB.Balance.Boss)
 local Config = require(ReplicatedStorage.DBB.Config)
+local Evolution = require(ReplicatedStorage.DBB.Balance.Evolution)
 local Items = require(ReplicatedStorage.DBB.Balance.Items)
 local Mobs = require(ReplicatedStorage.DBB.Balance.Mobs)
+local Quests = require(ReplicatedStorage.DBB.Balance.Quests)
+local QuestText = require(ReplicatedStorage.DBB.QuestText)
 local Skills = require(ReplicatedStorage.DBB.Balance.Skills)
 local Strings = require(script.Parent.Parent.Strings)
 local Species = require(ReplicatedStorage.DBB.Species)
 local StatRules = require(ReplicatedStorage.DBB.StatRules)
 local Types = require(ReplicatedStorage.DBB.Types)
+local WorldLayout = require(ReplicatedStorage.DBB.WorldLayout)
 local ProfileStore = require(script.Parent.Parent.ProfileStore)
 
 local Data = {}
-
-local shared = ReplicatedStorage:WaitForChild("DBB")
-
-local function optional(path: { string }): any
-	local node: Instance? = shared
-	for _, name in path do
-		node = if node then node:FindFirstChild(name) else nil
-	end
-	if node and node:IsA("ModuleScript") then
-		local ok, result = pcall(require, node)
-		if ok then
-			return result
-		end
-		warn("[DBB] Giao diện không nạp được " .. table.concat(path, ".") .. ": " .. tostring(result))
-	end
-	return nil
-end
 
 function Data.profile(): any
 	return ProfileStore.get()
@@ -43,47 +30,43 @@ function Data.points(): number
 	return if type(value) == "number" then value else 0
 end
 
--- Khu vực của Rừng tre (06 mục 6): id, cấp đề nghị. Tọa độ lấy từ BambooLayout nếu đã có.
-local AREAS = {
-	{ id = "BiaRung", levelMin = 1, levelMax = 7, boss = false },
-	{ id = "SuoiDomDom", levelMin = 7, levelMax = 14, boss = false },
-	{ id = "RungSau", levelMin = 14, levelMax = 20, boss = false },
-	{ id = "SanMocTinh", levelMin = 15, levelMax = 20, boss = true },
-}
-export type Area = { id: string, levelMin: number, levelMax: number, boss: boolean, x: number?, z: number? }
-
+-- Khu vực của Rừng tre
+export type Area = { id: string, levelMin: number, levelMax: number, x: number, z: number }
 function Data.areas(): { Area }
-	local layout = optional({ "BambooLayout" })
-	local list: { Area } = {}
-	for _, base in AREAS do
-		local area: Area = { id = base.id, levelMin = base.levelMin, levelMax = base.levelMax, boss = base.boss }
-		for _, real in if layout and type(layout.Areas) == "table" then layout.Areas else {} do
-			if real.id == base.id then
-				area.levelMin, area.levelMax, area.x, area.z = real.levelMin or area.levelMin, real.levelMax or area.levelMax, real.x, real.z
-			end
-		end
-		table.insert(list, area)
-	end
-	return list
+	return BambooLayout.Areas :: any
 end
 
-function Data.areaPosition(id: string): Vector3?
-	local layout = optional({ "BambooLayout" })
+-- Điểm đến của mũi tên: khu trong Rừng tre, "Plaza", hoặc "Nest" (tổ của mình)
+function Data.placePosition(id: string): Vector3?
+	if id == "Plaza" then
+		return Vector3.new(0, 4, 20)
+	elseif id == "Nest" then
+		local index = game:GetService("Players").LocalPlayer:GetAttribute("Nest")
+		local nest = if type(index) == "number" then WorldLayout.Nests[index] else nil
+		return if nest then Vector3.new(nest.x, 5, nest.z) else nil
+	end
 	for _, area in Data.areas() do
 		if area.id == id and area.x and area.z then
-			local ok, y = pcall(layout.groundAt, area.x, area.z)
-			return Vector3.new(area.x, if ok then y else 0, area.z)
+			return Vector3.new(area.x, BambooLayout.groundAt(area.x, area.z), area.z)
 		end
 	end
 	return nil
 end
 
-function Data.quest(id: string): { goal: number?, area: string? }?
-	local quests = optional({ "Balance", "Quests" })
-	if quests then
-		local ok, result = pcall(quests.get, id)
-		if ok then
-			return result
+function Data.quest(id: string): { goal: number, place: string?, hint: string, line: string }?
+	local info, text = Quests.get(id), QuestText.get(id, Strings.language())
+	if not info or not text then
+		return nil
+	end
+	return { goal = info.goal, place = info.area or info.place, hint = text.hint, line = text.line }
+end
+
+-- Boss đang sống trong bản đồ (Configuration của nó), nếu có
+function Data.boss(): Instance?
+	local folder = ReplicatedStorage:FindFirstChild("DBBMobs")
+	for _, config in if folder then folder:GetChildren() else {} do
+		if config:GetAttribute("Kind") == "MocTinh" and config:GetAttribute("State") ~= "Purify" then
+			return config
 		end
 	end
 	return nil
@@ -93,7 +76,7 @@ end
 export type Preview = { hp: number, mana: number, atk: number, skill: number, power: number }
 function Data.preview(dragon: Types.Dragon, add: Types.Stats?, bonus: { [string]: number }?): Preview
 	local stats = StatRules.add(dragon.stats, add or StatRules.empty())
-	local more = bonus or {}
+	local more: { [string]: number } = bonus or {}
 	local level = ProfileStore.levelOf(dragon)
 	local rules = Config.Stats
 	local info = Species.get(dragon.species)
@@ -108,30 +91,8 @@ function Data.preview(dragon: Types.Dragon, add: Types.Stats?, bonus: { [string]
 	}
 end
 
-export type Row = { kind: string, id: string, have: number, need: number, area: string? }
-function Data.evolution(dragon: any): { ok: boolean, rows: { Row } }
-	local rules = optional({ "Balance", "Evolution" })
-	if rules and type(rules.requirements) == "function" then
-		local ok, result = pcall(rules.requirements, dragon, Data.profile())
-		if ok and type(result) == "table" then
-			return result :: any
-		end
-	end
-	-- Số tạm theo 06 mục 5: cấp 20, thanh tẩy 40 quái, hạ 1 tinh anh, gom nhựa Mộc Tinh
-	local profile = Data.profile()
-	local items = if profile and profile.items then profile.items else {}
-	local level = ProfileStore.levelOf(dragon)
-	local rows: { Row } = {
-		{ kind = "Level", id = "Level", have = level, need = 20 },
-		{ kind = "Kill", id = "MangTinh", have = 0, need = 40, area = "BiaRung" },
-		{ kind = "Elite", id = "TreTramDot", have = 0, need = 1, area = "RungSau" },
-		{ kind = "Item", id = "NhuaThieng", have = items.NhuaThieng or 0, need = 5, area = "SanMocTinh" },
-	}
-	local done = true
-	for _, row in rows do
-		done = done and row.have >= row.need
-	end
-	return { ok = done, rows = rows }
+function Data.evolution(dragon: Types.Dragon): { ok: boolean, rows: { Evolution.Row } }
+	return Evolution.requirements(dragon, Data.profile())
 end
 
 -- Ấn: Balance/Items.seals { boss, stat ("hp" | "mana" | "atk" | "skill" | "both"), pct = {Đồng, Bạc, Vàng} theo phần trăm 0..1 }
@@ -160,7 +121,7 @@ end
 
 -- Mana của chiêu (Balance/Skills), để HUD biết đủ mana hay chưa
 function Data.skillMana(skill: string): number
-	local info = Skills.skills[skill]
+	local info = (Skills.skills :: any)[skill]
 	return if info then info.mana else 0
 end
 

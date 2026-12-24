@@ -13,6 +13,7 @@ local Species = require(ReplicatedStorage.DBB.Species)
 local DragonCard = require(script.Parent.Parent.DragonCard)
 local Palette = require(script.Parent.Parent.Palette)
 local PanelKit = require(script.Parent.Parent.PanelKit)
+local ProfileStore = require(script.Parent.Parent.ProfileStore)
 local Strings = require(script.Parent.Parent.Strings)
 local UiKit = require(script.Parent.Parent.UiKit)
 local Assign = require(script.Parent.Assign)
@@ -311,9 +312,11 @@ function CombatHud.init(gui: ScreenGui)
 	Guide.setTarget("fire", function()
 		return fireButton
 	end)
-	Guide.setTarget("Skill1", function()
-		return slots.Skill1.button
-	end)
+	for _, name in { "Skill1", "Fusion" } do
+		Guide.setTarget(name, function()
+			return slots[name].button
+		end)
+	end
 	PanelKit.setBusyCheck(CombatHud.busy)
 	Screen.onChanged(applyLayout)
 	Prefs.onChanged("keys", applyLayout)
@@ -428,6 +431,12 @@ local function updateSlot(slot: Slot, now: number, mana: number, element: string
 	end
 end
 
+-- Bước học Hợp Hơi: Hồn Rồng Cổ cho mượn sức dù chưa có rồng phụ
+local function borrowsFusion(): boolean
+	local profile = ProfileStore.get()
+	return profile ~= nil and profile.quests.active.m03_fusion == 0
+end
+
 function CombatHud.step(dt: number, view: View?)
 	local v: View = view or {}
 	Guide.step(dt)
@@ -503,7 +512,7 @@ function CombatHud.step(dt: number, view: View?)
 	local unlocked: { [string]: boolean } = {
 		Skill1 = true,
 		Skill2 = stage >= 2,
-		Fusion = type(companion) == "string" and companionStage >= 2,
+		Fusion = (type(companion) == "string" and companionStage >= 2) or borrowsFusion(),
 		Dash = true,
 	}
 	for name, slot in slots do

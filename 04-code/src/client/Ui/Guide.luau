@@ -48,7 +48,25 @@ local function attr(name: string): number
 end
 
 -- Năm phút đầu (06 mục 9), mỗi bước tự xong khi người chơi làm đúng việc
+local function onQuest(id: string): boolean
+	local profile = ProfileStore.get()
+	return profile ~= nil and profile.quests.tracked == id and profile.quests.active[id] == 0
+end
+local function never(): boolean
+	return false
+end
+
 local STEPS: { Step } = {
+	{
+		id = "Fusion", key = "GuideFusion", target = "Fusion",
+		when = function() return onQuest("m03_fusion") end,
+		done = never,
+	},
+	{
+		id = "Whistle", key = "GuideWhistle", target = "Whistle",
+		when = function() return onQuest("m05_tour") end,
+		done = never,
+	},
 	{
 		id = "Breath", key = "GuideBreath", target = "fire",
 		when = function() return attr("Level") <= 3 end,
@@ -113,7 +131,7 @@ end
 
 -- Chỉ đường: mũi tên bám điểm đích trên thế giới, ra mép màn hình khi điểm nằm ngoài tầm nhìn
 function Guide.navigate(target: Vector3 | string)
-	local point = if typeof(target) == "Vector3" then target else Data.areaPosition(target :: string)
+	local point = if typeof(target) == "Vector3" then target else Data.placePosition(target :: string)
 	navPoint = point
 	navUntil = Workspace:GetServerTimeNow() + NAVIGATE_SECONDS
 	arrow.Visible = point ~= nil

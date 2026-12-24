@@ -16,7 +16,12 @@ local ProfileStore = require(script.Parent.ProfileStore)
 local RideController = require(script.Parent.RideController)
 local Strings = require(script.Parent.Strings)
 local UiKit = require(script.Parent.UiKit)
+local Quests = require(game:GetService("ReplicatedStorage").DBB.Balance.Quests)
+local AudioBridge = require(script.Parent.AudioBridge)
+local Types = require(game:GetService("ReplicatedStorage").DBB.Types)
 local Assign = require(script.Parent.Ui.Assign)
+local Guide = require(script.Parent.Ui.Guide)
+local Net = require(script.Parent.Ui.Net)
 local Notices = require(script.Parent.Ui.Notices)
 local Prefs = require(script.Parent.Ui.Prefs)
 local Screen = require(script.Parent.Ui.Screen)
@@ -41,7 +46,7 @@ local rideButton: TextButton
 local downButton: TextButton
 local rideChip: TextLabel
 local saveNote: TextLabel
-local shownRiding: boolean? = nil
+local rideKey = "Ride"
 
 local function counter(parent: Instance, icon: UiKit.Icon, statName: string, order: number)
 	local pill = UiKit.frame(parent, UDim2.fromOffset(98, 34), UDim2.new(), Palette.Cream, -1)
@@ -113,7 +118,18 @@ function Hud.init(gui: ScreenGui)
 		Strings.setLanguage(saved)
 	end
 	rideButton = roundButton("NutCuoi", "Ride", Palette.Elements.Wind.light)
-	rideButton.Activated:Connect(RideController.toggle)
+	-- Cùng một chỗ: rồng còn bé thì là Còi Rồng Cổ, biết bay rồi thì là Cưỡi
+	rideButton.Activated:Connect(function()
+		if rideKey == "Whistle" then
+			AudioBridge.ui("Click")
+			Net.fire("UseWhistle")
+		else
+			RideController.toggle()
+		end
+	end)
+	Guide.setTarget("Whistle", function()
+		return if rideKey == "Whistle" then rideButton else nil
+	end)
 	rideChip = UiKit.label(rideButton, "F", 16, Palette.Cream, UDim2.fromOffset(24, 20), UDim2.fromScale(0.5, 1))
 	rideChip.AnchorPoint = Vector2.new(0.5, 0.5)
 	rideChip.BackgroundTransparency = 0.15
@@ -140,7 +156,7 @@ function Hud.init(gui: ScreenGui)
 		wallet.Size = UDim2.fromOffset(item.w, item.h)
 		placeCircle(rideButton, "ride")
 		placeCircle(downButton, "down")
-		rideChip.Visible = Screen.input() ~= "Touch"
+		rideChip.Visible = rideKey ~= "Whistle" and Screen.input() ~= "Touch"
 	end)
 
 	if RunService:IsStudio() then
@@ -179,29 +195,49 @@ function Hud.toast(text: string, seconds: number?)
 	Notices.show({ title = text, color = Palette.Brown, seconds = seconds or 2.5, priority = 1 })
 end
 
--- Số thưởng bay lên tại chỗ quái tan; Reward mới có gold, xp, items
-function Hud.popReward(reward: any)
-	local position = reward.position
-	if not position or (reward.gold or 0) <= 0 then
+-- Thưởng bay lên tại chỗ quái tan (vàng, rồi vật phẩm); thưởng nhiệm vụ không có chỗ thì hiện ở dòng nhắn
+function Hud.popReward(reward: Types.Reward)
+	local lines: { string } = {}
+	if reward.gold > 0 then
+		table.insert(lines, `+{reward.gold} {if reward.position then "" else Strings.get("Gold")}`)
+	end
+	for _, item in reward.items or {} do
+		table.insert(lines, `+{item.count} {Strings.get("Item_" .. item.id)}`)
+	end
+	if #lines == 0 then
+		return
+	elseif not reward.position then
+		Hud.toast(table.concat(lines, "   "), 3)
 		return
 	end
 	local anchor = Instance.new("Attachment")
-	anchor.WorldPosition = position + Vector3.new(0, 3, 0)
+	anchor.WorldPosition = reward.position + Vector3.new(0, 3, 0)
 	anchor.Parent = Workspace.Terrain
 	local board = Instance.new("BillboardGui")
-	board.Size = UDim2.fromOffset(120, 44)
+	board.Size = UDim2.fromOffset(240, 26 * #lines)
 	board.AlwaysOnTop = true
 	board.Adornee = anchor
 	board.Parent = anchor
-	UiKit.icon(board, "Gold", 38, UDim2.fromOffset(12, 3))
-	local label = UiKit.label(board, `+{reward.gold}`, 30, Palette.Cream, UDim2.fromOffset(60, 44), UDim2.fromOffset(52, 0))
-	label.TextXAlignment = Enum.TextXAlignment.Left
-	label.TextStrokeColor3 = Palette.Brown
-	label.TextStrokeTransparency = 0
+	for i, text in lines do
+		local label = UiKit.label(board, text, if i == 1 and reward.gold > 0 then 26 else 18, if i == 1 and reward.gold > 0 then Palette.Gold else Palette.Cream, UDim2.new(1, 0, 0, 26), UDim2.fromOffset(0, (i - 1) * 26))
+		label.TextStrokeColor3 = Palette.Brown
+		label.TextStrokeTransparency = 0
+	end
 	TweenService:Create(board, TweenInfo.new(1.1, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { StudsOffsetWorldSpace = Vector3.new(0, 4, 0) }):Play()
 	task.delay(1.2, function()
 		anchor:Destroy()
 	end)
+end
+
+-- Còi hiện khi thổi được: đủ cấp và đã hết giờ chờ, hoặc đang ở bước học thổi còi
+local function canWhistle(): boolean
+	local profile = ProfileStore.get()
+	local level = player:GetAttribute("Level")
+	if not profile or type(level) ~= "number" then
+		return false
+	end
+	return profile.quests.active.m05_tour == 0
+		or (level >= Quests.whistle.minLevel and Workspace:GetServerTimeNow() >= profile.whistleAt + Quests.whistle.wait)
 end
 
 function Hud.step(view: View)
@@ -210,11 +246,13 @@ function Hud.step(view: View)
 	set(wallet, "Visible", not cinema)
 	MenuBar.setVisible(not cinema and not hatching and ProfileStore.get() ~= nil)
 	local show = view.active and not view.mounting and not hatching and not cinema
-	set(rideButton, "Visible", show and (view.canRide or view.riding))
+	set(rideButton, "Visible", show and (view.canRide or view.riding or canWhistle()))
 	set(downButton, "Visible", show and view.riding)
-	if view.riding ~= shownRiding then
-		shownRiding = view.riding
-		Strings.bind(rideButton, if view.riding then "GetOff" else "Ride")
+	local key = if view.riding then "GetOff" elseif view.canRide then "Ride" else "Whistle"
+	if key ~= rideKey then
+		rideKey = key
+		Strings.bind(rideButton, key)
+		rideChip.Visible = key ~= "Whistle" and Screen.input() ~= "Touch"
 	end
 end
 

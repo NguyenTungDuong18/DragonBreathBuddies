@@ -84,7 +84,7 @@ local function refreshStats()
 	end
 	local level = ProfileStore.levelOf(dragon)
 	local left = pointsOf(dragon) - pendingCount()
-	preview:Show(dragon.species, level, true)
+	preview:Show(dragon.species, Config.Growth.Stages[dragon.stage].from, true)
 	nameLabel.Text = ProfileStore.nameOf(dragon)
 	infoLabel.Text = Strings.format("LevelPower", level, math.floor(ProfileStore.powerOf(dragon) + 0.5))
 	pointsLabel.Text = Strings.format("PointsLeft", left)
@@ -132,7 +132,7 @@ local function refreshDetail()
 	local view = Data.profile() :: Types.ProfileView
 	local isMain = ProfileStore.isMain(dragon)
 	local level = ProfileStore.levelOf(dragon)
-	detailPreview:Show(dragon.species, level, true)
+	detailPreview:Show(dragon.species, Config.Growth.Stages[dragon.stage].from, true)
 	detailName.Text = ProfileStore.nameOf(dragon)
 	detailInfo.Text = `{ProfileStore.speciesName(dragon.species)} · {Strings.get(if info then info.rarity else "Common")}\n{Strings.format("LevelPower", level, math.floor(ProfileStore.powerOf(dragon) + 0.5))}`
 	Strings.bind(mainButton, if isMain then "IsMain" else "MakeMain")
