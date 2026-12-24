@@ -24,7 +24,8 @@ local KINDS: { [string]: { data: string, height: number, radius: number } } = {
 	ReTroi = { data = "BossRoot", height = 14.4, radius = 1.8 },
 }
 local ACT_TAIL: { [string]: number } = { Sweep = 0.75, Roots = 0.9, Slam = 1.2 } -- thời gian thu tay sau cú trúng
-local ACT_TIME: { [string]: number } = { Sweep = 0.9, Roots = 1.1, Slam = 1.0, Roar = 1.6, Rage = 2.4, Dazed = 6, Appear = 4, Defeat = 5 }
+local ACT_TIME: { [string]: number } = { Sweep = 0.9, Roots = 1.1, Slam = 1.0, Roar = 1.6, Rage = 2.4, Dazed = 6, Appear = 4, Defeat = 5, Ring = 0.7 }
+local QUICK: { [string]: { [string]: number } } = { GocTreMa = { Appear = 1, Defeat = 1.2 }, ReTroi = { Appear = 0.25, Defeat = 0.8 } }
 local HIT_ACT: { [string]: boolean } = { Sweep = true, Roots = true, Slam = true }
 local NEON_DIM = 0.6 -- Neon nhân 0,6 để không cháy trắng
 local FLASH_GAP = 0.34 -- chớp trắng tối đa 3 lần mỗi giây
@@ -61,7 +62,7 @@ local function spring(s: Spring, goal: number, a: number, b: number, c: number, 
 	s.x, s.v = goal + dx * a + s.v * b, dx * c + s.v * d
 end
 local function rotOf(cf: CFrame): CFrame
-	return CFrame.fromMatrix(ZERO, cf.RightVector, cf.UpVector, -cf.LookVector)
+	return cf - cf.Position
 end
 -- Xoay nhỏ nhất đưa hướng a về hướng b (a, b đã chuẩn hóa)
 local function swing(a: Vector3, b: Vector3): CFrame
@@ -69,12 +70,13 @@ local function swing(a: Vector3, b: Vector3): CFrame
 	if d > 0.99999 then
 		return CFrame.identity
 	end
-	local axis = a:Cross(b)
-	if d < -0.99999 or axis.Magnitude < 1e-6 then
+	if d < -0.99999 then
 		local p = if abs(a.X) < 0.9 then V3(1, 0, 0):Cross(a) else V3(0, 1, 0):Cross(a)
 		return CFrame.fromAxisAngle(p.Unit, pi)
 	end
-	return CFrame.fromAxisAngle(axis.Unit, acos(clamp(d, -1, 1)))
+	local c, w = a:Cross(b), sqrt((1 + d) / 2) -- quaternion nửa góc
+	local k = 0.5 / w
+	return CF(0, 0, 0, c.X * k, c.Y * k, c.Z * k, w)
 end
 -- Hai đoạn l1, l2 từ S tới W; trả về khuỷu/gối và đích thực sự với được. pole: hướng khuỷu gập ra.
 local function ik2(S: Vector3, W: Vector3, l1: number, l2: number, pole: Vector3): (Vector3, Vector3)
@@ -122,22 +124,21 @@ Mob.__index = Mob
 
 local RIGS: { [string]: { init: (any) -> (), step: (any, number) -> (), anchors: (any, string) -> CFrame? } } = {}
 
-local function fk(self: any)
-	local world, pose, offset, parent = self.world, self.pose, self.offset, self.parent
-	for i = 1, self.count do
-		local p = parent[i]
-		world[i] = (if p > 0 then world[p] else CFrame.identity) * CF(offset[i]) * pose[i]
-	end
+-- CFrame của xương i trong hệ model. Chỉ tính khi cần: Roblox tự nối xương từ bone.Transform.
+local function worldOf(self: any, i: number): CFrame
+	local p = self.parent[i]
+	local here = self.offsetCF[i] * self.pose[i]
+	return if p > 0 then worldOf(self, p) * here else here
 end
 
 local function newState(kind: string, bones: { any }): any
 	local n = #bones
 	local self: any = {
-		kind = kind, count = n, names = {}, index = {}, parent = {}, rest = {}, offset = {}, pose = {}, world = {}, dirRest = {},
+		kind = kind, count = n, names = {}, index = {}, parent = {}, rest = {}, offset = {}, offsetCF = {}, pose = {}, dirRest = {},
 		cf = CFrame.identity, worldCF = CFrame.identity, time = 0, state = "Idle", speed = 0, vel = ZERO, prevPos = nil, hpRatio = 1,
 		anger = { x = 0, v = 0 }, shield = false, shieldA = { x = 0, v = 0 }, act = nil, actT = 0, flashAt = -9, frozen = false, stagger = 0,
-		hurt = { x = { x = 0, v = 0 }, z = { x = 0, v = 0 }, d = { x = 0, v = 0 } }, sink = 0, darkA = 0, bloomA = 0, coreA = 0, appeared = false,
-		seed = 0, sweepSide = 1, impacted = false, parts = {}, extra = {}, ch = {},
+		hurt = { x = { x = 0, v = 0 }, z = { x = 0, v = 0 }, d = { x = 0, v = 0 } }, dip = { x = 0, v = 0 }, darkA = 0, bloomA = 0, coreA = 0, appeared = false,
+		seed = 0, owed = 0, sweepSide = 1, impacted = false, parts = {}, extra = {}, ch = {},
 	}
 	local cfg = KINDS[kind]
 	self.height, self.radius, self.reach = cfg.height, cfg.radius, 0
@@ -145,7 +146,8 @@ local function newState(kind: string, bones: { any }): any
 		self.names[i], self.index[b.name], self.parent[i] = b.name, i, b.parent
 		self.rest[i] = V3(b.pos[1], b.pos[2], b.pos[3])
 		self.offset[i] = self.rest[i] - (if b.parent > 0 then V3(bones[b.parent].pos[1], bones[b.parent].pos[2], bones[b.parent].pos[3]) else ZERO)
-		self.pose[i], self.world[i] = CFrame.identity, CFrame.identity
+		self.offsetCF[i] = CF(self.offset[i])
+		self.pose[i] = CFrame.identity
 	end
 	for i = 1, n do -- hướng xương tới xương con đầu tiên lúc nghỉ (dùng cho aim)
 		self.dirRest[i] = V3(0, 1, 0)
@@ -158,16 +160,14 @@ local function newState(kind: string, bones: { any }): any
 	end
 	setmetatable(self, Mob)
 	RIGS[kind].init(self)
-	fk(self)
 	return self
 end
 
 -- aim: xoay xương i (cha đã xoay parentRot) sao cho hướng tới con của nó thành `want`; trả về xoay thế giới của i
 local function aim(self: any, i: number, parentRot: CFrame, want: Vector3): CFrame
-	local q = swing(parentRot:VectorToWorldSpace(self.dirRest[i]), want)
-	local worldRot = q * parentRot
-	self.pose[i] = parentRot:Inverse() * worldRot
-	return worldRot
+	local q = swing(self.dirRest[i], parentRot:VectorToObjectSpace(want))
+	self.pose[i] = q
+	return parentRot * q
 end
 
 ---------------------------------------------------------------------- Mộc Tinh
@@ -214,7 +214,6 @@ function moc.init(self: any)
 	for _, name in MANE do
 		self.sec[name] = { p = { x = 0, v = 0 }, r = { x = 0, v = 0 } }
 	end
-	self.dip = { x = 0, v = 0 }
 	self.headPrev, self.headVel = nil, ZERO
 	self.acc = ZERO
 	self.leanF = { x = 0, v = 0 }
@@ -237,7 +236,7 @@ local function baseChannels(self: any, dt: number)
 	ch.door = 0.18
 	ch.spread, ch.raise = anger * 0.25, 0
 	ch.glow, ch.eye = 0.35 + anger * 0.2, 0.6 + anger * 0.3
-	ch.shake, ch.sink = 0, 0
+	ch.shake, ch.sink, ch.dz = 0, 0, 0 -- dz âm: chồm người về trước
 	ch.dark, ch.bloom, ch.core = 1, 0, 1
 	ch.arm = {}
 	for _, side in { "L", "R" } do
@@ -252,7 +251,7 @@ local function baseChannels(self: any, dt: number)
 		ch.spread, ch.raise, ch.glow, ch.eye, ch.tp = 0.9, 0.4, 0.7, 1, -0.1
 		for _, side in { "L", "R" } do
 			local a, s = self.armData[side], ch.arm[side]
-			s.th, s.r, s.y, s.hs = a.th0 * 1.5, a.r0 * 0.8, a.y0 + 6, 0.5
+			s.th, s.r, s.y, s.hs = -1.35 * a.sx, 13, 26, 0.3
 		end
 	end
 	if self.stagger > 0 then
@@ -287,23 +286,22 @@ local function armCurve(self: any, side: string, t: number, T: number, windTh: n
 		out.th = th0 + (if th1 == th0 then 0 else scale * s)
 		out.r = lerp(windR, hitR, smooth(min(1, u * 1.6)))
 		out.y = lerp(windY, hitY, smooth(min(1, u * 1.5)))
-		out.hs, out.curl = 0.25, 0.1
+		local open = smooth(u * 2.2) -- bàn tay duỗi ra theo cú quất
+		out.hs, out.curl = lerp(0.6, 0.05, open), lerp(1.1, 0.05, open)
 	else
 		local u = smooth((t - te) / 0.55)
 		local thEnd = (windTh * f) + ((hitTh * f - windTh * f) / smooth((T - tw) / (te - tw))) * 1
-		out.th, out.r, out.y, out.hs, out.curl = lerp(thEnd, a.th0, u), lerp(hitR, a.r0, u), lerp(hitY, a.y0, u), lerp(0.25, 1, u), lerp(0.1, 0.25, u)
+		out.th, out.r, out.y, out.hs, out.curl = lerp(thEnd, a.th0, u), lerp(hitR, a.r0, u), lerp(hitY, a.y0, u), lerp(0.05, 1, u), lerp(0.05, 0.25, u)
 	end
 	return out
 end
 
 local function emitImpact(self: any, pos: Vector3, strength: number, kind: string)
-	local f = self.onImpact
+	local f = self.onImpact :: ((Vector3, number, string) -> ())?
 	if f then
 		f(pos, strength, kind)
 	end
-	if self.dustAt then
-		self.dustAt(self, pos, strength)
-	end
+	self:Dust(pos, strength)
 end
 
 local ACTS: { [string]: (any, number, number) -> any } = {}
@@ -311,11 +309,11 @@ local ACTS: { [string]: (any, number, number) -> any } = {}
 function ACTS.Sweep(self: any, t: number, T: number): any
 	local side = if self.act.side == 1 then "R" else "L"
 	local f = if side == "R" then 1 else -1 -- tay phải quét từ bên phải sang trái, tay trái ngược lại
-	local a = armCurve(self, side, t, T, -1.9, 10.5, 17.5, 0, 17.6, 6.4, 1.75, f)
+	local a = armCurve(self, side, t, T, -1.55, 13, 27, -0.2, 19.5, 6.4, 1.75, f)
 	local tw, te = T - 0.22, T + 0.2
 	local wind, swingU, recover = smooth(t / tw), smooth((t - tw) / (te - tw)), smooth((t - te) / 0.55)
-	local twist = if t < tw then lerp(0, -0.5, wind) elseif t < te then lerp(-0.5, 0.5, swingU) else lerp(0.5, 0, recover)
-	local r: any = { arm = { [side] = a }, ty = twist * f, tp = 0.05 + 0.16 * smooth(1 - abs(t - T) / 0.3), dy = -0.5 * wind * (1 - swingU) - 0.3 * smooth(1 - abs(t - T) / 0.25), hy = twist * f * 0.5, jaw = 0.35 * swingU * (1 - recover), brow = 1, glow = 0.6, eye = 0.9 }
+	local twist = if t < tw then lerp(0, -0.5, wind) elseif t < te then lerp(-0.5, 0.5, smooth((t - tw) / (T + 0.05 - tw))) else lerp(0.5, 0, recover)
+	local r: any = { arm = { [side] = a }, ty = twist * f, dz = 1.2 * wind * (1 - swingU) - 3.2 * smooth((t - tw) / 0.2) * (1 - recover), tp = 0.05 + 0.16 * smooth(1 - abs(t - T) / 0.3), dy = -0.5 * wind * (1 - swingU) - 0.3 * smooth(1 - abs(t - T) / 0.25), hy = twist * f * 0.5, jaw = 0.35 * swingU * (1 - recover), brow = 1, glow = 0.6, eye = 0.9 }
 	local other = if side == "R" then "L" else "R"
 	local o = self.armData[other]
 	r.arm[other] = { th = o.th0 * (1 + 0.35 * wind), r = o.r0 + 1.5 * wind, y = o.y0 + 2.5 * wind, hs = 1, curl = 0.5 }
@@ -328,10 +326,10 @@ function ACTS.Roots(self: any, t: number, T: number): any
 	local a: any = {}
 	if t < tw then
 		local u = smooth(t / tw)
-		a.th, a.r, a.y, a.hs, a.curl = lerp(self.armData.R.th0, -0.25, u), lerp(self.armData.R.r0, 7, u), lerp(self.armData.R.y0, 27, u), lerp(1, 0.5, u), lerp(0.25, 1.2, u)
+		a.th, a.r, a.y, a.hs, a.curl = lerp(self.armData.R.th0, -1.25, u), lerp(self.armData.R.r0, 9, u), lerp(self.armData.R.y0, 32, u), lerp(1, 0.5, u), lerp(0.25, 1.2, u)
 	elseif t < te + 0.35 then
 		local u = clamp((t - tw) / (T - tw), 0, 1)
-		a.th, a.r, a.y, a.hs, a.curl = lerp(-0.25, -0.15, u), lerp(7, 16.5, smooth(u)), lerp(27, 1.2, u * u), 0.35, 0.2
+		a.th, a.r, a.y, a.hs, a.curl = lerp(-1.25, -0.15, u), lerp(9, 16.5, smooth(u)), lerp(32, 1.2, u * u), 0.35, 0.2
 	else
 		local u = smooth((t - te - 0.35) / 0.55)
 		a.th, a.r, a.y, a.hs, a.curl = lerp(-0.15, self.armData.R.th0, u), lerp(16.5, self.armData.R.r0, u), lerp(1.2, self.armData.R.y0, u), lerp(0.35, 1, u), 0.25
@@ -352,13 +350,13 @@ function ACTS.Slam(self: any, t: number, T: number): any
 		local a, f, o: any, _, _ = self.armData[side], if side == "L" then -1 else 1, {}, 0, 0
 		if t < tw then
 			local u = smooth(t / tw)
-			o.th, o.r, o.y, o.hs, o.curl = lerp(a.th0, -0.35 * f, u), lerp(a.r0, 5.5, u), lerp(a.y0, 29.5, u), lerp(1, 0.5, u), lerp(0.25, 1.2, u)
+			o.th, o.r, o.y, o.hs, o.curl = lerp(a.th0, -1.25 * f, u), lerp(a.r0, 8, u), lerp(a.y0, 33, u), lerp(1, 0.5, u), lerp(0.25, 1.2, u)
 		elseif t < T + 0.4 then
 			local u = clamp((t - tw) / (T - tw), 0, 1)
-			o.th, o.r, o.y, o.hs, o.curl = lerp(-0.35 * f, -0.6 * f, u), lerp(5.5, 14.5, smooth(u)), lerp(29.5, 1.0, u * u), 0.3, 0.1
+			o.th, o.r, o.y, o.hs, o.curl = lerp(-1.25 * f, -0.5 * f, u), lerp(8, 14.5, smooth(u)), lerp(33, 1.0, u * u), 0.3, 0.1
 		else
 			local u = smooth((t - T - 0.4) / 0.7)
-			o.th, o.r, o.y, o.hs, o.curl = lerp(-0.6 * f, a.th0, u), lerp(14.5, a.r0, u), lerp(1.0, a.y0, u), lerp(0.3, 1, u), 0.25
+			o.th, o.r, o.y, o.hs, o.curl = lerp(-0.5 * f, a.th0, u), lerp(14.5, a.r0, u), lerp(1.0, a.y0, u), lerp(0.3, 1, u), 0.25
 		end
 		r.arm[side] = o
 	end
@@ -367,10 +365,21 @@ function ACTS.Slam(self: any, t: number, T: number): any
 	return r
 end
 
+-- Mỗi vòng gai lan ra: nhún mạnh, hai tay ấn xuống rồi trở lại dáng giơ
+function ACTS.Ring(self: any, t: number, _T: number): any
+	local k = smooth(t / 0.14) * (1 - smooth((t - 0.2) / 0.5))
+	local r: any = { arm = {}, dy = -2.2 * k, tp = 0.22 * k, hp = 0.2 * k, jaw = 0.5 * k, shake = 0.5 * k }
+	for _, side in { "L", "R" } do
+		local a = self.armData[side]
+		r.arm[side] = { y = lerp(a.y0 + 6, a.y0 - 2, k), r = lerp(a.r0 * 0.8, a.r0 + 2, k) }
+	end
+	return r
+end
+
 function ACTS.Roar(self: any, t: number, T: number): any
 	local on = smooth(seg(t, 0, 0.3)) * (1 - smooth(seg(t, T - 0.4, T)))
 	local open = smooth(seg(t, 0.25, 0.5)) * (1 - smooth(seg(t, T - 0.5, T - 0.15)))
-	local r: any = { arm = {}, tp = -0.24 * on, hp = -0.5 * on, jaw = 0.75 * open, brow = 1, spread = 0.9 * on, raise = 0.5 * on, shake = 0.55 * open, glow = 0.9, eye = 1, dy = 0.3 * on }
+	local r: any = { arm = {}, tp = -0.12 * on, hp = -0.22 * on, jaw = 0.75 * open, brow = 1, spread = 0.9 * on, raise = 0.5 * on, shake = 0.55 * open, glow = 0.9, eye = 1, dy = 0.3 * on }
 	for _, side in { "L", "R" } do
 		local a = self.armData[side]
 		r.arm[side] = { th = lerp(a.th0, a.th0 * 1.9, on), r = lerp(a.r0, 11, on), y = lerp(a.y0, 15, on), hs = lerp(1, 0.5, on), curl = lerp(0.25, 0.9, on) }
@@ -381,17 +390,17 @@ end
 function ACTS.Rage(self: any, t: number, T: number): any
 	local on = smooth(seg(t, 0, 0.35)) * (1 - smooth(seg(t, T - 0.4, T)))
 	local open = smooth(seg(t, 0.3, 0.6)) * (1 - smooth(seg(t, T - 0.6, T - 0.2)))
-	local r: any = { arm = {}, tp = -0.34 * on, hp = -0.5 * on, jaw = 0.85 * open, brow = 1, spread = 1, raise = 0.9 * on, shake = 0.9 * open, glow = 1, eye = 1, dy = 0.5 * on }
+	local r: any = { arm = {}, tp = -0.2 * on, hp = -0.28 * on, jaw = 0.85 * open, brow = 1, spread = 1, raise = 0.9 * on, shake = 0.9 * open, glow = 1, eye = 1, dy = 0.5 * on }
 	for _, side in { "L", "R" } do
 		local a, f = self.armData[side], if side == "L" then -1 else 1
-		r.arm[side] = { th = lerp(a.th0, -0.95 * f, on), r = lerp(a.r0, 7.5, on), y = lerp(a.y0, 28, on), hs = lerp(1, 0.2, on), curl = lerp(0.25, 1.2, on) }
+		r.arm[side] = { th = lerp(a.th0, -1.4 * f, on), r = lerp(a.r0, 13.5, on), y = lerp(a.y0, 30, on), hs = lerp(1, 0.2, on), curl = lerp(0.25, 1.2, on) }
 	end
 	return r
 end
 
 function ACTS.Dazed(self: any, t: number, T: number): any
 	local down = smooth(seg(t, 0, 0.6)) * (1 - smooth(seg(t, T - 0.7, T)))
-	local r: any = { arm = {}, dy = -3.2 * down, tp = 0.55 * down, hp = 0.5 * down, lid = 0.65 * down, door = lerp(0.18, 1, down), brow = lerp(0.35, -0.7, down), glow = lerp(0.35, 1, down),
+	local r: any = { arm = {}, dy = -3.2 * down, tp = 0.42 * down, hp = 0.05 * down + sin(t * 1.3) * 0.08 * down, lid = 0.65 * down, door = lerp(0.18, 1, down), brow = lerp(0.35, -0.7, down), glow = lerp(0.35, 1, down),
 		eye = lerp(0.6, 0.2, down), spread = -0.3 * down, raise = -0.4 * down, jaw = 0.12 * down, tr = sin(t * 1.7) * 0.07 * down, ty = sin(t * 1.1) * 0.1 * down, core = 1 }
 	for _, side in { "L", "R" } do
 		local a, f = self.armData[side], if side == "L" then -1 else 1
@@ -403,7 +412,7 @@ end
 function ACTS.Appear(self: any, t: number, T: number): any
 	-- 0-2,6: trồi khỏi đất (chân, thân, đầu), 2,6-3,6: đứng thẳng, vươn tay, 3,5: gầm, hết giờ: đứng yên
 	local k = T / 4
-	local rise = outq(seg(t, 0, 2.6 * k))
+	local rise = 0.3 * smooth(seg(t, 0, 1.2 * k)) + 0.7 * outq(seg(t, 1.35 * k, 2.6 * k)) -- tán nhô lên trước, khựng, rồi cả thân bật dậy
 	local stand = smooth(seg(t, 2.6 * k, 3.6 * k))
 	local roar = smooth(seg(t, 3.3 * k, 3.6 * k)) * (1 - smooth(seg(t, 3.85 * k, T)))
 	local r: any = { arm = {}, sink = -(KINDS.MocTinh.height + 4) * (1 - rise) , tp = 0.5 * (1 - stand), hp = 0.4 * (1 - stand) - 0.35 * roar, jaw = 0.7 * roar, lid = 0.9 * (1 - smooth(seg(t, 2.8 * k, 3.4 * k))), brow = 1, spread = lerp(0.2, 1, roar), raise = 0.6 * roar,
@@ -424,12 +433,12 @@ function ACTS.Defeat(self: any, t: number, T: number): any
 	local tree = smooth(seg(t, 4.2 * k, 5 * k))
 	local r: any = { arm = {}, shake = shud * 1.1 + (1 - calm) * 0.2, dark = 1 - smooth(seg(t, 0.2 * k, 2.2 * k)), bloom = smooth(seg(t, 1.6 * k, 3.4 * k)), core = 1 - smooth(seg(t, 1.2 * k, 2.2 * k)),
 		door = lerp(lerp(0.18, 1, smooth(seg(t, 0, 0.6 * k))), 0, calm), glow = (1 - calm) * 0.9, eye = lerp(1, 0.55, calm), brow = lerp(1, -0.8, calm), lid = lerp(0, 0.5, calm) + 0.45 * tree, jaw = 0.1 * (1 - calm),
-		tp = 0.5 * bow - 0.1 * calm * (1 - bow), hp = 0.35 * bow - 0.1 * tree, dy = -1.6 * bow, spread = lerp(0.9, 0.05, calm) - 0.3 * tree, raise = -0.3 * calm, hy = 0, eyesG = calm }
+		tp = 0.5 * bow - 0.1 * calm * (1 - bow), hp = 0.35 * bow - 0.1 * tree, dy = -1.6 * bow, spread = lerp(0.9, 0.05, calm) - 0.3 * tree, raise = -0.3 * calm, hy = 0 }
 	for _, side in { "L", "R" } do
 		local a, f = self.armData[side], if side == "L" then -1 else 1
 		local out = { th = lerp(lerp(a.th0, a.th0 * 1.5, calm), -1.1 * f, bow * 0.6), r = lerp(a.r0, 11, calm * (1 - tree)) , y = lerp(lerp(a.y0, a.y0 + 4, calm), 3, bow * 0.8), hs = 1.2, curl = 0.05 }
 		-- cuối cùng: tay giơ lên như cành cây thường
-		out.th, out.r, out.y = lerp(out.th, -1.05 * f, tree), lerp(out.r, 8, tree), lerp(out.y, 22, tree)
+		out.th, out.r, out.y = lerp(out.th, -1.35 * f, tree), lerp(out.r, 13, tree), lerp(out.y, 28, tree)
 		r.arm[side] = out
 	end
 	return r
@@ -453,9 +462,14 @@ local function mixAct(self: any, ch: any, a: any, w: number)
 end
 
 local function startAct(self: any, name: string, seconds: number?)
-	local T = if seconds and seconds > 0 then seconds else ACT_TIME[name]
+	local quick = QUICK[self.kind]
+	local T = if seconds and seconds > 0 then seconds else (if quick then quick[name] else ACT_TIME[name])
 	if not T then
 		return
+	end
+	local now = self.act
+	if now and now.name == name and abs((now.T - self.actT) - T) < 0.15 then
+		return -- server báo mỗi đường rễ một MobAct: cùng một cú giậm tay
 	end
 	self.act = { name = name, T = T, total = T + (ACT_TAIL[name] or 0), side = self.sweepSide, fired = false }
 	self.actT = 0
@@ -510,14 +524,12 @@ local function gaitStep(self: any, dt: number, free: boolean)
 					g.planted[k] = g.to[k]
 					g.pos[k] = g.to[k]
 					g.plantYaw[k] = yaw
-					local f = self.onStep
+					local f = self.onStep :: ((Vector3, number, number) -> ())?
 					if f then
-						f(g.to[k], clamp(0.55 + speed / 20, 0.55, 1), k)
+						f(V3(g.to[k].X, gy, g.to[k].Z), clamp(0.55 + speed / 20, 0.55, 1), k)
 					end
 					self.dip.v -= 5 + speed * 0.3
-					if self.dustAt then
-						self.dustAt(self, g.to[k], 0.25)
-					end
+					self:Dust(V3(g.to[k].X, gy, g.to[k].Z), 0.25)
 				end
 			end
 			g.last, g.group = g.group :: number, nil
@@ -527,8 +539,7 @@ local function gaitStep(self: any, dt: number, free: boolean)
 			g.pos[k] = g.planted[k]
 		end
 		local thresh = 2.6 + 0.08 * speed
-		local best, bestK = {} :: { number }, { 0, 0 }
-		best[1], best[2] = 0, 0
+		local best = { 0, 0 }
 		for k, d in self.legData do
 			local s = (g.planted[k] - homeOf(k)).Magnitude
 			if s > best[d.group + 1] then
@@ -537,7 +548,7 @@ local function gaitStep(self: any, dt: number, free: boolean)
 		end
 		g.stretch = max(best[1], best[2])
 		local grp = if best[1] >= best[2] then 0 else 1
-		if best[grp + 1] > thresh and not self.noStep then
+		if best[grp + 1] > thresh then
 			g.group, g.t = grp, 0
 			g.dur = clamp(5.5 / (speed + 8), 0.24, 0.42)
 			local lead = self.vel * g.dur * 0.6
@@ -554,10 +565,11 @@ end
 
 local function solveLegs(self: any, free: boolean, t: number)
 	local g: Gait = self.gait
-	local rootRot = rotOf(self.world[self.index.Root])
+	local root: CFrame = worldOf(self, self.index.Root)
+	local rootRot = rotOf(root)
 	local modelYaw = atan2(-self.worldCF.LookVector.X, -self.worldCF.LookVector.Z)
 	for k, d in self.legData do
-		local hipPos = (self.world[d.h]).Position
+		local hipPos = root:PointToWorldSpace(self.offset[d.h])
 		if free then -- đang trồi: chân quẫy tại chỗ
 			self.pose[d.h] = ANG(sin(t * 5 + k) * 0.25, 0, cos(t * 4 + k * 2) * 0.25)
 			self.pose[d.k] = ANG(sin(t * 6 + k * 3) * 0.3, 0, 0)
@@ -568,18 +580,17 @@ local function solveLegs(self: any, free: boolean, t: number)
 			local rh = aim(self, d.h, hipRot, (knee - hipPos).Unit)
 			local rk = aim(self, d.k, rh, (ankle - knee).Unit)
 			local want = ANG(0, g.plantYaw[k] - modelYaw, 0)
-			self.pose[d.a] = rk:Inverse() * want
+			self.pose[d.a] = rk:ToObjectSpace(want)
 		end
 	end
 end
 
-local function solveArm(self: any, side: string, s: any)
+local function solveArm(self: any, chest: CFrame, side: string, s: any)
 	local a = self.armData[side]
-	local W = self.world
-	local shoulder = W[a.A].Position
+	local shoulder = chest:PointToWorldSpace(self.offset[a.A])
 	local target = V3(0, s.y, self.zc) + dirPolar(s.th) * s.r
 	local elbow, wrist = ik2(shoulder, target, a.l1, a.l2, V3(a.sx * 0.5, 1.2, 0.7).Unit)
-	local parentRot = rotOf(W[self.parent[a.A]])
+	local parentRot = rotOf(chest)
 	local ra = aim(self, a.A, parentRot, (elbow - shoulder).Unit)
 	local rb = aim(self, a.B, ra, (wrist - elbow).Unit)
 	local fa = (wrist - elbow).Unit
@@ -597,7 +608,6 @@ function moc.step(self: any, dt: number)
 	local ch: any = baseChannels(self, dt)
 	local act = self.act
 	if act then
-		self.actT += dt
 		local at = self.actT
 		local fn = ACTS[act.name]
 		if fn then
@@ -632,9 +642,6 @@ function moc.step(self: any, dt: number)
 		end
 		if at >= act.total and act.name ~= "Defeat" then
 			self.act = nil
-			if self.appearing then
-				self.appearing = false
-			end
 		end
 	end
 	if ch.legFree == nil then
@@ -656,8 +663,7 @@ function moc.step(self: any, dt: number)
 	local I, pose = self.index, self.pose
 	local sh = ch.shake
 	local jx, jy, jz = sin(t * 37) * sh * 0.1, sin(t * 43) * sh * 0.07, sin(t * 31) * sh * 0.1
-	local ground = self.sinkS
-	pose[I.Root] = CF(jx, ch.dy + self.dip.x + jy, jz) * ANG(0, ch.yaw, 0) * ANG(-(ch.pitch + gust.z.x), 0, ch.roll + gust.x.x)
+	pose[I.Root] = CF(jx, ch.dy + self.dip.x + jy, jz + ch.dz) * ANG(0, ch.yaw, 0) * ANG(-(ch.pitch + gust.z.x), 0, ch.roll + gust.x.x)
 	local lean = ch.tp
 	pose[I.Trunk1] = ANG(-lean * 0.3, ch.ty * 0.2, ch.tr * 0.3)
 	pose[I.Trunk2] = ANG(-lean * 0.4, ch.ty * 0.35, ch.tr * 0.3)
@@ -667,13 +673,13 @@ function moc.step(self: any, dt: number)
 	local brow = clamp(ch.brow, -1, 1) * 0.35
 	pose[I.BrowL], pose[I.BrowR] = ANG(0, 0, -brow), ANG(0, 0, brow)
 	local lid = clamp(ch.lid, 0, 1)
-	pose[I.LidL] = CF(0, -1.7 * lid, -0.05 * lid) * ANG(-0.15 * lid, 0, 0)
+	pose[I.LidL] = CF(0, -2.75 * lid, -1.45 * lid)
 	pose[I.LidR] = pose[I.LidL]
 	local door = clamp(ch.door, 0, 1) * 1.8
 	pose[I.DoorL], pose[I.DoorR] = ANG(0, door, 0), ANG(0, -door, 0)
 
 	-- tóc, râu: lò xo bị gia tốc đầu đẩy
-	local head = self.worldCF * self.world[I.Head]
+	local head = self.worldCF * worldOf(self, I.Head)
 	local hp = head.Position
 	if self.headPrev and dt > 1e-4 then
 		local v = (hp - self.headPrev) / dt
@@ -708,44 +714,34 @@ function moc.step(self: any, dt: number)
 		spring(s.r, br + base * 0.6 + ar * gn[2] - shakeKick, aa, bb, cc, dd)
 		pose[I[name]] = ANG(s.p.x, 0, s.r.x)
 	end
-	for _, w in { { "BeardL", 0.18 }, { "BeardR", -0.18 } } do
-		pose[I[w[1] :: string]] = pose[I[w[1] :: string]] * ANG(0, 0, w[2] :: number * 0.2)
-	end
-
-	-- toàn thân phải có xoay thật trước khi giải tay chân (FK lần 1)
-	fk(self)
 	local free = ch.legFree == true
-	self.hideLegs = free
 	gaitStep(self, dt, free)
 	solveLegs(self, free, t)
+	local chest = worldOf(self, I.Trunk3)
 	for _, side in { "L", "R" } do
-		solveArm(self, side, ch.arm[side])
+		solveArm(self, chest, side, ch.arm[side])
 	end
-	fk(self)
 	self.ch = ch
 	self.coreA = ch.core * ch.glow
-	self.eyeG = ch.eye
-	self.glowL = ch.glow
-	ground = ground
 end
 
 function moc.anchors(self: any, name: string): CFrame?
-	local I, W = self.index, self.world
+	local I = self.index
 	if name == "Head" then
-		return W[I.Head] * CF(0, 1.5, -2.5)
+		return worldOf(self, I.Head) * CF(0, 1.5, -2.5)
 	elseif name == "Mouth" then
-		return W[I.Jaw] * CF(0, 0.6, -5.2)
+		return worldOf(self, I.Jaw) * CF(0, 0.6, -5.2)
 	elseif name == "Center" then
-		return W[I.Trunk2] * CF(0, 1.5, 0)
+		return worldOf(self, I.Trunk2) * CF(0, 1.5, 0)
 	elseif name == "Core" then
-		return W[I.Trunk2] * CF(0, 0, -3.2)
+		return worldOf(self, I.Trunk2) * CF(0, 0, -3.2)
 	elseif name == "Top" then
-		return W[I.ManeC2] * CF(0, 3, 0)
+		return worldOf(self, I.ManeC2) * CF(0, 3, 0)
 	elseif name == "EyeL" or name == "EyeR" then
-		return W[I.Head] * CF((if name == "EyeL" then -2.7 else 2.7), 2.8, -4.4)
+		return worldOf(self, I.Head) * CF((if name == "EyeL" then -2.7 else 2.7), 2.8, -4.4)
 	elseif name == "HandL" or name == "HandR" then
 		local a = self.armData[if name == "HandL" then "L" else "R"]
-		return W[a.F[2]] * CF(TIP)
+		return worldOf(self, a.F[2]) * CF(TIP)
 	elseif name:sub(1, 4) == "Foot" and #name == 6 then
 		local k = table.find(LEGS, name:sub(5, 6))
 		if k then
@@ -761,7 +757,6 @@ RIGS.GocTreMa = stump
 
 function stump.init(self: any)
 	self.blinkAt = 1.5 + (self.seed % 3)
-	self.rt = {}
 	self.wob = { x = 0, v = 0 }
 	self.lidS = { x = 0, v = 0 }
 end
@@ -770,7 +765,7 @@ function stump.step(self: any, dt: number)
 	local t, I, pose = self.time, self.index, self.pose
 	local act, state = self.act, self.state
 	local ph = self.seed * 1.7
-	local sway, eye, lid, sink, shake, shrink = 1, 1, 0, 0, 0, 0
+	local sway, lid, sink, shake = 1, 0, 0, 0
 	local anger = 0
 	if state == "Frozen" then
 		sway = 0
@@ -789,12 +784,9 @@ function stump.step(self: any, dt: number)
 		shake = (1 - u) * 1.2
 		sink = -10.6 * smooth(seg(u, 0.35, 1))
 		sway = 0
-		if self.actT >= act.T + 0.5 then
-			self.act = nil
-		end
 	elseif state == "Purify" and not self.purifying then
 		self.purifying = true
-		startAct(self, "Defeat", 1.2)
+		startAct(self, "Defeat", nil)
 	end
 	if state == "Windup" or state == "Attack" then
 		anger = 1
@@ -829,17 +821,16 @@ function stump.step(self: any, dt: number)
 		local f = if i % 2 == 0 then 1 else -1
 		pose[I["Rt" .. i]] = ANG(sin(t * 2.3 + i * 1.7 + ph) * 0.07 + 0.5 * grow * f, 0, cos(t * 2 + i) * 0.07 + 0.5 * grow)
 	end
-	fk(self)
 end
 
 function stump.anchors(self: any, name: string): CFrame?
-	local I, W = self.index, self.world
+	local I = self.index
 	if name == "Head" or name == "Top" then
-		return W[I.S3] * CF(0, 1.6, 0)
+		return worldOf(self, I.S3) * CF(0, 1.6, 0)
 	elseif name == "Center" or name == "Core" then
-		return W[I.S2] * CF(0, 0, -2.0)
+		return worldOf(self, I.S2) * CF(0, 0, -2.0)
 	elseif name == "Mouth" then
-		return W[I.S2] * CF(0, 0, -2.6)
+		return worldOf(self, I.S2) * CF(0, 0, -2.6)
 	end
 	return nil
 end
@@ -847,13 +838,10 @@ end
 ---------------------------------------------------------------------- Rễ Trói
 local root = {}
 RIGS.ReTroi = root
-local ROOT_N = 12
 
 function root.init(self: any)
-	self.mode, self.shape = "Free", nil
+	self.shape = nil
 	self.coil = { x = 0, v = 0 } -- 0 = rễ thả lỏng, 1 = quấn chặt
-	self.grow = { x = 0, v = 0 }
-	self.pos = {}
 end
 
 -- Dựng chuỗi xương theo các điểm đầu xương mong muốn (hệ model); mỗi xương chỉ xoay tới điểm kế
@@ -870,14 +858,8 @@ end
 function root.step(self: any, dt: number)
 	local t, state = self.time, self.state
 	local act = self.act
-	local p = self.rt
 	local sink, shakeA = 0, 0
-	local coilGoal, grow = 0, 1
-	if state == "Windup" or state == "Attack" then
-		coilGoal = 1
-	elseif state == "Walk" then
-		coilGoal = 0.3
-	end
+	local coilGoal = 1 -- ReTroi luôn đang quấn một người; hình khác thì đặt bằng SetShape
 	if act and act.name == "Appear" then
 		local u = clamp(self.actT / act.T, 0, 1)
 		sink = -(14.4 + 1) * (1 - outq(u))
@@ -889,15 +871,9 @@ function root.step(self: any, dt: number)
 		local u = clamp(self.actT / act.T, 0, 1)
 		coilGoal, shakeA = 0, 1 - u
 		sink = -15.4 * smooth(seg(u, 0.4, 1))
-		if self.actT >= act.T + 0.5 then
-			self.act = nil
-		end
 	elseif state == "Purify" and not self.purifying then
 		self.purifying = true
-		startAct(self, "Defeat", 1.2)
-	end
-	if self.mode == "Coil" then
-		coilGoal = 1
+		startAct(self, "Defeat", nil)
 	end
 	local a, b, c, d = coef(10, 0.5, dt)
 	spring(self.coil, coilGoal, a, b, c, d)
@@ -906,7 +882,7 @@ function root.step(self: any, dt: number)
 	local coil = clamp(self.coil.x, 0, 1.2)
 	local pts: { Vector3 } = {}
 	local step = (self.rest[2] - self.rest[1]).Y
-	local shape = self.shape
+	local shape = self.shape :: ((number, number, number, number) -> Vector3)?
 	local tremble = self.hurt.x.x
 	for i = 1, self.count do
 		local s = (i - 1) * step
@@ -924,17 +900,16 @@ function root.step(self: any, dt: number)
 		end
 		pts[i] = pos
 	end
-	pts[1] = V3(pts[1].X, pts[1].Y, pts[1].Z)
 	shapeChain(self, pts)
-	fk(self)
+	self.points = pts
 end
 
 function root.anchors(self: any, name: string): CFrame?
-	local W = self.world
-	if name == "Head" or name == "Top" then
-		return W[self.count]
-	elseif name == "Center" or name == "Core" or name == "Mouth" then
-		return W[floor(self.count / 2)]
+	local pts = self.points
+	if pts and (name == "Head" or name == "Top") then
+		return CF(pts[self.count])
+	elseif pts and (name == "Center" or name == "Core" or name == "Mouth") then
+		return CF(pts[floor(self.count / 2)])
 	end
 	return nil
 end
@@ -963,6 +938,16 @@ function Mob.SetState(self: any, state: string)
 	end
 	local old = self.state
 	self.state = state
+	if old == "Purify" then -- MobView dùng lại mô hình cho lần sau: trả về như mới
+		self.act, self.purifying, self.appeared, self.hpRatio, self.sinkS = nil, false, false, 1, 0
+		self.prevPos, self.headPrev, self.vel = nil, nil, ZERO
+		if self.gait then
+			self.gait.init = false
+		end
+	end
+	if state == "Idle" or state == "Walk" or state == "Stagger" or state == "Purify" then
+		self.shield = false -- hết Rừng Nổi Giận (phá đủ gốc hoặc quá giờ)
+	end
 	if state == "Stagger" then
 		self.stagger = 0.5
 	elseif state == "Spawn" then
@@ -986,7 +971,7 @@ function Mob.Act(self: any, act: string, seconds: number?)
 	if self.kind == "MocTinh" then
 		startAct(self, act, seconds)
 	elseif act == "Appear" or act == "Defeat" then
-		startAct(self, act, seconds or (if act == "Appear" then 1 else 1.2))
+		startAct(self, act, seconds)
 	end
 end
 
@@ -1050,6 +1035,7 @@ local function advance(self: any, dt: number)
 	spring(self.anger, if self.hpRatio < 0.5 then 1 else 0, a, b, c, d)
 	spring(self.shieldA, if self.shield then 1 else 0, a, b, c, d)
 	self.worldCF = self.cf * CF(0, self.sinkS or 0, 0)
+	self.actT += dt
 	RIGS[self.kind].step(self, dt)
 	self.worldCF = self.cf * CF(0, self.sinkS or 0, 0)
 end
@@ -1070,12 +1056,14 @@ local function makeFx(self: any, parent: Instance)
 	dust.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.5), NumberSequenceKeypoint.new(1, 1) })
 	dust.Acceleration, dust.LightEmission, dust.Parent = V3(0, 2, 0), 0, fx
 	self.extra.fx, self.extra.dust = fx, dust
-	self.dustAt = function(me: any, pos: Vector3, strength: number)
-		local f, e = me.extra.fx, me.extra.dust
-		if f and e then
-			f.CFrame = CF(pos)
-			e:Emit(floor(4 + 22 * strength))
-		end
+end
+
+-- Bụi đất tung lên tại `position`; strength 0..1
+function Mob.Dust(self: any, position: Vector3, strength: number)
+	local e = self.extra
+	if e.fx then
+		e.fx.CFrame = CF(position)
+		e.dust:Emit(floor(4 + 22 * strength))
 	end
 end
 
@@ -1084,6 +1072,8 @@ function BossAnimator.new(kind: string, parent: Instance, quality: string): Mob
 	assert(cfg, "BossAnimator: không có loại " .. tostring(kind))
 	local data = (require :: any)(Shared:WaitForChild("MeshData"):WaitForChild(cfg.data))
 	local self = newState(kind, data.bones)
+	self.frame = math.random(0, 1)
+	self.seed = math.random() * 6 -- mỗi gốc tre lắc và chớp mắt lệch nhau
 	local model = Instance.new("Model")
 	model.Name = kind
 	self.model = model
@@ -1151,7 +1141,6 @@ function BossAnimator.new(kind: string, parent: Instance, quality: string): Mob
 	return self
 end
 
-local ZERO_FRAME = CFrame.identity
 function Mob.Update(self: any, dt: number)
 	if #self.parts == 0 or dt ~= dt then
 		return
@@ -1160,6 +1149,14 @@ function Mob.Update(self: any, dt: number)
 	local camera = workspace.CurrentCamera
 	local far = camera ~= nil and (camera.CFrame.Position - self.cf.Position).Magnitude > 420
 	self.frame = (self.frame or 0) + 1
+	if self.kind ~= "MocTinh" and not self.act and not self.shape then -- gốc tre, rễ đang quấn: 30 lần mỗi giây là đủ mịn
+		self.owed += dt
+		if self.frame % 2 == 0 then
+			return
+		end
+		dt = min(self.owed, 0.1)
+	end
+	self.owed = 0
 	advance(self, dt)
 	local pose = self.pose
 	local skip = far and self.frame % 2 == 0
@@ -1204,7 +1201,6 @@ end
 
 function Mob.Destroy(self: any)
 	table.clear(self.parts)
-	self.dustAt = nil
 	self.onStep, self.onImpact = nil, nil
 	if self.model then
 		self.model:Destroy()
@@ -1215,11 +1211,8 @@ end
 function Mob.SetShape(self: any, fn: ((number, number, number, number) -> Vector3)?)
 	self.shape = fn
 end
-function Mob.SetMode(self: any, mode: string)
-	self.mode = mode
-end
 
 -- Chỉ dùng cho kiểm thử ngoài Roblox
-BossAnimator._test = { newState = newState, advance = advance, KINDS = KINDS }
+BossAnimator._test = { newState = newState, advance = advance, worldOf = worldOf }
 
 return BossAnimator

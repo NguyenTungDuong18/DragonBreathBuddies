@@ -75,6 +75,23 @@ def views(out, res=(900, 700), samples=10, layers=('mesh', 'outline')):
         aim(*cam); shot(os.path.join(out, name+'.png'))
     print('xong views', out)
 
+def poses(js, out, res=(640, 560), samples=6):
+    """mỗi mục trong JSON của dump_pose.luau ra một ảnh; hiện lớp ác mộng, hoa theo độ rõ"""
+    os.makedirs(out, exist_ok=True); C = np.array([[-1, 0, 0], [0, 0, 1], [0, 1, 0]], float)                  # Blender -> Roblox, tự nghịch đảo
+    for it in json.load(open(js, encoding='utf8')):
+        mod = dict(MocTinh=M, GocTreMa=Sm.Stump, ReTroi=Sm.Root)[it['kind']]; scene(res, samples); ground(); big = it['kind'] == 'MocTinh'; human((13, -17, 0) if big else (5, -3, 0))
+        g = make(mod); arm = rig(g); lays = [('mesh', g, False)]+[('outline', make(mod, hull=True), True)]
+        if big: lays += [(k, make(mod, k), False) for k in ('dark', 'bloom') if it[k] > .5]
+        for nm, gg, hull in lays:
+            o, (V, F, B, W) = obj_from(nm, gg, mat(nm, hull), hull); skin(o, arm, gg, V, B, W); o.visible_shadow = not hull
+        P = {}
+        for n, c in it['pose'].items(): P[n] = (Matrix((C.T@np.array(c[3:]).reshape(3, 3)@C).tolist()), Vector((C.T@np.array(c[:3])).tolist()))
+        pose(arm, P); arm.location.z = it['sink'] or 0
+        if big: aim((42, -92, 24), (0, -2, 17), 74)
+        else: aim((14, -26, 10), (0, 0, 5), 50)
+        shot(os.path.join(out, it['name']+'.png'))
+
 if __name__ == '__main__':
     a = sys.argv[sys.argv.index('--')+1:]
     if a[0] == 'views': views(a[1], layers=tuple(a[2].split(',')) if len(a) > 2 else ('mesh', 'outline'))
+    else: poses(a[1], a[2])

@@ -12,7 +12,7 @@ def rgb(h):
     h = h.lstrip('#'); return np.array([int(h[i:i+2], 16)/255 for i in (0, 2, 4)])
 PAL = {k: np.array([rgb(c) for c in v]) for k, v in dict(
     bark=('B08A5C', '7E5C3C', '4C3626'), bark2=('8F8250', '5F5535', '3A3322'), socket=('3A2A22', '2A1C18', '1A100E'),
-    moss=('A5D95E', '63A83E', '36692F'), bamboo=('E1EC96', 'A9C555', '62853A'), cream=('FFF3C8', 'E8D49A', 'B89B62'),
+    sick=('A3AD66', '6F7A45', '454C30'), canopy=('86AE4E', '557F3A', '2C5434'), root=('E0CDA0', 'AE9566', '725A3A'), moss=('A5D95E', '63A83E', '36692F'), bamboo=('E1EC96', 'A9C555', '62853A'), cream=('FFF3C8', 'E8D49A', 'B89B62'),
     purple=('C9A8FF', '8E6BE8', '5B3BB0'), void=('4A2D7A', '2E1A52', '1C0F36'), bronze=('8FE3C6', '47AE96', '206A60'),
     gold=('FFE58A', 'E8B93E', 'A67A1E'), red=('FF9A6A', 'E2503A', '9A2430'), mouth=('5E2234', '3A1220', '200A12'),
     leaf=('B8F27A', '6ED15A', '3B9A4C'), petal=('FFFFFF', 'FFE4EE', 'F7B6CD'), ink=('4A3A33', '2B1E1A', '1A100E'), eye=('FBFFC4', 'EAF77E', 'B8D04A')).items()}

@@ -43,7 +43,7 @@ class Stump:
         E, Tb, Sp = _tools(g); body = Chain(g, ['Root', 'S1', 'S2', 'S3'], (0, 0, 9.0), 1.3)
         n = 14; pts = np.stack([np.zeros(n), np.zeros(n), np.linspace(-.2, 8.6, n)], 1); t = np.linspace(0, 1, n)
         r = np.interp(t, [0, .12, .45, .8, 1], [3.5, 2.7, 2.5, 2.1, 1.9]); node = [i in (3, 8) for i in range(n-1)]; pals = []
-        for i in range(n-1): pals += ['bark' if node[i] else 'bamboo']*(2*g.seg(14, 6))
+        for i in range(n-1): pals += ['bark' if node[i] else 'sick']*(2*g.seg(14, 6))
         pals += ['bark']*g.seg(14, 6)+['cream']*g.seg(14, 6)
         V, F, rid, grv = loft(pts, r, None, g.seg(14, 6), (0, -1., 0), .06, .04, True, True, 5, 2, g.hull)
         if not g.hull:
@@ -57,6 +57,9 @@ class Stump:
         E((0, -2.25, 5.95), (1.7, .85, .95), 'bark', 'Lid', .12, la=4, lo=10)
         for s in (1, -1): Sp((1.6*s, -2.0, 7.5), (2.3*s, -2.6, 9.2), .45, 'purple', 'S3', 0., seg=5)
         for nm, (x, y), h in (('ShootA', (.9, .2), 3.0), ('ShootB', (-.9, .1), 2.5), ('ShootC', (0, .9), 2.8)): Tb([(x, y, 8.0), (x*1.2, y*1.2, 8.0+h*.5), (x*1.5, y*1.5, 8.0+h)], [.5, .38, .26], None, 'bamboo', nm, .1, seg=6, cap0=False, cap1=True)
+        for x, y, h, r in ((2.4, .7, 6.2, 1.15), (-2.3, 1.2, 4.6, 1.0), (.7, 2.4, 7.2, 1.05)):      # các gốc con gãy cao thấp
+            P = np.array([(x, y, -.2), (x*1.08, y*1.08, h*.5), (x*1.2, y*1.2, h)]); Tb(P, [r*1.15, r, r*.9], None, 'sick', body, .18, seg=8, cap0=False)
+            Sp(P[2]+[-r*.5, 0, -.3], P[2]+[-r*.55, 0, 1.6], .5, 'cream', body, 0., seg=4); Sp(P[2]+[r*.5, 0, -.3], P[2]+[r*.6, 0, .9], .5, 'cream', body, 0., seg=4)
         for a, h in ((20, 1.4), (100, 1.0), (170, 1.5), (250, 1.1), (320, 1.3)): d = np.array([np.cos(np.radians(a)), np.sin(np.radians(a)), 0]); Sp(d*2.9+[0, 0, 1.2], d*3.6+[0, 0, 1.2+h*1.7], .5, 'purple', 'S1', .1, seg=5)
 
 class Thorn:
