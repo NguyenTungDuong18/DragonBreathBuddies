@@ -69,6 +69,7 @@ local DEFAULT_SIZE: { [string]: { number } } = {
 	ReTroi = { 2, 3 },
 }
 local FAR_NONE = 180 -- xa hơn: không dựng
+local FAR_BOSS = 600 -- Mộc Tinh to như ngọn đồi: thấy từ xa, luôn cập nhật mượt và không tính vào số mô hình tối đa
 local FAR_SLOW = 90 -- xa hơn: cập nhật thưa
 local CAP = { High = 28, Medium = 20, Light = 12 } :: { [string]: number }
 local POOL_MAX = 2 -- mỗi loại, mỗi biến thể giữ lại tối đa chừng này mô hình rảnh
@@ -87,6 +88,8 @@ local sizes: any = nil
 local groundAt: ((number, number) -> number)? = nil
 local codec: any = nil
 local evictTimer = 0
+local bossProps: any = nil -- rễ chạy và vòng gai của Mộc Tinh
+local onImpact: ((Vector3, number) -> ())? = nil -- boss dậm chân, đập đất: Feedback rung camera theo khoảng cách
 
 local function sizeOf(kind: string): (number, number)
 	local data: any = sizes and (sizes.Kinds or sizes)
@@ -99,19 +102,21 @@ local function sizeOf(kind: string): (number, number)
 end
 
 ------------------------------------------------------------ dựng và trả mô hình
+local BOSS_KIND = { MocTinh = true, GocTreMa = true, ReTroi = true } -- dựng bằng BossAnimator
+
 -- Biến thể màu của quái thường (0..2), để bầy cùng loại không giống hệt nhau
 local function variantOf(entry: Entry): number
-	return if entry.info.boss or entry.info.kind == "TreTramDot" then 0 else entry.n % 3
+	return if BOSS_KIND[entry.info.kind] or entry.info.kind == "TreTramDot" then 0 else entry.n % 3
 end
 
-local function acquire(kind: string, boss: boolean, variant: number): any
+local function acquire(kind: string, variant: number): any
 	local list = pool[kind .. variant]
 	if list and #list > 0 then
 		local mob = table.remove(list) :: any
 		mob.model.Parent = folder
 		return mob
 	end
-	local module = if boss then animators.Boss else animators.Mob
+	local module = if BOSS_KIND[kind] then animators.Boss else animators.Mob
 	if module then
 		local ok, result = pcall(module.new, kind, folder, Net.quality(), variant)
 		if ok and result then
@@ -158,9 +163,10 @@ local function loadModules(root: Instance)
 	local mobs = root:FindFirstChild("Mobs")
 	animators.Mob = OptionalModules.load(mobs, "MobAnimator", "new")
 	animators.Boss = OptionalModules.load(mobs, "BossAnimator", "new")
+	bossProps = opt("BossProps", mobs)
 	-- Dựng sẵn mỗi loài một con: lần đầu phải nặn mesh, để lúc gặp quái mới dựng thì khựng hình
 	for _, kind in { "MangTinh", "CuMoc", "TreGay", "TreTramDot" } do
-		release(kind, 0, acquire(kind, false, 0))
+		release(kind, 0, acquire(kind, 0))
 		task.wait()
 	end
 end
@@ -169,7 +175,9 @@ local function dropVisual(entry: Entry)
 	if entry.mob then
 		release(entry.info.kind, variantOf(entry), entry.mob)
 		entry.mob = nil
-		visuals -= 1
+		if not entry.info.boss then
+			visuals -= 1
+		end
 	end
 	if entry.barPart then
 		entry.barPart:Destroy()
@@ -242,7 +250,7 @@ local function startBuild(entry: Entry)
 	entry.building = true
 	building += 1
 	task.spawn(function()
-		local mob = acquire(entry.info.kind, entry.info.boss, variantOf(entry))
+		local mob = acquire(entry.info.kind, variantOf(entry))
 		building -= 1
 		entry.building = false
 		if entry.removed then
@@ -250,11 +258,26 @@ local function startBuild(entry: Entry)
 			return
 		end
 		entry.mob = mob
-		visuals += 1
+		if not entry.info.boss then
+			visuals += 1
+		end
 		entry.info.radius = mob.radius or entry.info.radius
 		entry.info.height = mob.height or entry.info.height
 		pcall(mob.SetState, mob, entry.info.state)
-		if not entry.info.boss then
+		if entry.info.boss then
+			local function feel(position: Vector3, strength: number)
+				if onImpact then
+					onImpact(position, strength)
+				end
+			end
+			mob.onImpact = feel
+			mob.onStep = function(position: Vector3, strength: number)
+				feel(position, strength * 0.35)
+			end
+			if bossProps then
+				bossProps.preload(folder)
+			end
+		else
 			makeBar(entry)
 		end
 	end)
@@ -402,6 +425,11 @@ local function refresh(entry: Entry, serverNow: number)
 	end
 	info.hp = hp
 	info.hpMax = (c:GetAttribute("HpMax") :: number?) or info.hpMax
+	local mob = entry.mob
+	if info.boss and mob then
+		mob.SetHpRatio(mob, info.hp / math.max(info.hpMax, 1))
+		mob.SetShield(mob, c:GetAttribute("Immune") == true)
+	end
 	local state = (c:GetAttribute("State") :: string?) or info.state
 	local frozen = ((c:GetAttribute("FrozenUntil") :: number?) or 0) > serverNow
 	info.alive = state ~= "Purify" and info.hp > 0
@@ -492,7 +520,7 @@ function MobView.step(dt: number, camPos: Vector3)
 		refresh(entry, serverNow)
 		readPosition(entry, now)
 		local distance = (info.ground - camPos).Magnitude
-		if distance > FAR_NONE then
+		if distance > (if info.boss then FAR_BOSS else FAR_NONE) then
 			if entry.mob then
 				dropVisual(entry)
 			end
@@ -504,13 +532,13 @@ function MobView.step(dt: number, camPos: Vector3)
 			continue
 		end
 		if not entry.mob then
-			if not entry.building and building < 2 and visuals < cap and info.alive then
+			if not entry.building and building < 2 and (visuals < cap or info.boss) and info.alive then
 				startBuild(entry)
 			end
 		end
 		-- 90-180 stud: cập nhật thưa, mỗi 3 khung
 		local step = dt
-		if distance > FAR_SLOW then
+		if distance > FAR_SLOW and not info.boss then
 			entry.sleep += dt
 			if entry.sleep < dt * 2.5 then
 				continue
@@ -536,6 +564,9 @@ function MobView.step(dt: number, camPos: Vector3)
 			end
 		end
 	end
+	if bossProps then
+		bossProps.step(dt)
+	end
 	-- Hết chỗ mà quái gần chưa có hình thì nhường chỗ của quái xa nhất
 	evictTimer -= dt
 	if evictTimer <= 0 then
@@ -545,7 +576,7 @@ function MobView.step(dt: number, camPos: Vector3)
 			local near: number = math.huge
 			for _, entry in entries do
 				local d = (entry.info.ground - camPos).Magnitude
-				if entry.mob and d > worstD then
+				if entry.mob and not entry.info.boss and d > worstD then
 					worst, worstD = entry, d
 				elseif not entry.mob and entry.info.alive and d < near then
 					near = d
@@ -655,7 +686,14 @@ function MobView.act(act: Net.MobAct)
 	local mob = entry and entry.mob
 	if mob then
 		mob.Act(mob, act.act, math.max(0, act.hitAt - Net.now()))
+		if bossProps and entry.info.boss then
+			bossProps.onAct(act, Net.now(), entry.info.ground, folder)
+		end
 	end
+end
+
+function MobView.setImpact(fn: (Vector3, number) -> ())
+	onImpact = fn
 end
 
 function MobView.count(): (number, number)

@@ -438,6 +438,13 @@ function Feedback.init(parent: Instance)
 	numbersLayer.ZIndex = 2
 	numbersLayer.Parent = gui
 	makeEdges()
+	MobView.setImpact(function(position, strength)
+		local camera = Workspace.CurrentCamera
+		if camera then
+			local near = math.clamp(1 - (camera.CFrame.Position - position).Magnitude / 140, 0, 1)
+			Feedback.shake(Vector3.yAxis, strength * near * 0.7)
+		end
+	end)
 	-- Rung camera phải chạy sau script camera của Roblox nên cần bước riêng (ngoại lệ duy nhất của vòng lặp client)
 	RunService:BindToRenderStep("DBB_Shake", Enum.RenderPriority.Camera.Value + 1, applyShake)
 end
