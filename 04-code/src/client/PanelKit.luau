@@ -1,12 +1,14 @@
 --!strict
 -- PanelKit: khung cửa sổ dùng chung cho mọi bảng. Mỗi lúc chỉ mở một bảng, tự co vừa màn hình điện thoại.
 local GuiService = game:GetService("GuiService")
+local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 
 local AudioBridge = require(script.Parent.AudioBridge)
 local Palette = require(script.Parent.Palette)
 local Strings = require(script.Parent.Strings)
 local UiKit = require(script.Parent.UiKit)
+local Prefs = require(script.Parent.Ui.Prefs)
 
 local PanelKit = {}
 
@@ -14,12 +16,16 @@ export type Window = {
 	overlay: Frame,
 	body: Frame, -- vùng trống bên dưới tiêu đề
 	title: TextLabel,
+	focus: GuiObject?, -- ô được chọn sẵn khi mở bằng tay cầm
 	onOpen: () -> (),
 	onClose: () -> (),
 }
 
 local HEADER = 58
+local OPEN_SECONDS, CLOSE_SECONDS = 0.14, 0.1 -- mở và đóng dưới 0,2 giây
 local current: Window? = nil
+local busyCheck: (() -> boolean)? = nil
+local closing: { [Frame]: number } = {}
 
 function PanelKit.isOpen(window: Window): boolean
 	return current == window
@@ -29,16 +35,43 @@ function PanelKit.anyOpen(): boolean
 	return current ~= nil
 end
 
+-- Đội HUD báo "đang đánh" để bảng không tự bật lên che màn hình
+function PanelKit.setBusyCheck(check: () -> boolean)
+	busyCheck = check
+end
+
+function PanelKit.busy(): boolean
+	return busyCheck ~= nil and busyCheck()
+end
+
+local function scaleOf(window: Window): UIScale
+	return (window.overlay:FindFirstChild("Khung") :: Frame):FindFirstChild("Mo") :: UIScale
+end
+
 function PanelKit.close(silent: boolean?)
 	local window = current
 	if window then
 		current = nil
-		window.overlay.Visible = false
 		GuiService.SelectedObject = nil
 		window.onClose()
 		if not silent then
 			AudioBridge.ui("Close")
 		end
+		local overlay = window.overlay
+		if Prefs.reduced() or silent then
+			overlay.Visible = false
+			return
+		end
+		local token = (closing[overlay] or 0) + 1
+		closing[overlay] = token
+		local info = TweenInfo.new(CLOSE_SECONDS, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
+		TweenService:Create(overlay, info, { BackgroundTransparency = 1 }):Play()
+		TweenService:Create(scaleOf(window), info, { Scale = 0.94 }):Play()
+		task.delay(CLOSE_SECONDS, function()
+			if closing[overlay] == token then
+				overlay.Visible = false
+			end
+		end)
 	end
 end
 
@@ -48,12 +81,33 @@ function PanelKit.open(window: Window)
 	end
 	PanelKit.close(true)
 	current = window
-	window.overlay.Visible = true
+	local overlay = window.overlay
+	closing[overlay] = (closing[overlay] or 0) + 1
+	overlay.Visible = true
 	window.onOpen()
+	if Prefs.reduced() then
+		overlay.BackgroundTransparency = 0.5
+		scaleOf(window).Scale = 1
+	else
+		overlay.BackgroundTransparency = 1
+		scaleOf(window).Scale = 0.92
+		local info = TweenInfo.new(OPEN_SECONDS, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
+		TweenService:Create(overlay, TweenInfo.new(OPEN_SECONDS), { BackgroundTransparency = 0.5 }):Play()
+		TweenService:Create(scaleOf(window), info, { Scale = 1 }):Play()
+	end
 	AudioBridge.ui("Open")
 	if UserInputService.PreferredInput == Enum.PreferredInput.Gamepad then
-		GuiService:Select(window.body)
+		GuiService:Select(window.focus or window.body)
 	end
+end
+
+-- Mở do hệ thống gợi ý (không phải người chơi bấm): bỏ qua khi đang đánh
+function PanelKit.openIfIdle(window: Window): boolean
+	if PanelKit.busy() or PanelKit.anyOpen() then
+		return false
+	end
+	PanelKit.open(window)
+	return true
 end
 
 function PanelKit.toggle(window: Window)
@@ -96,8 +150,14 @@ function PanelKit.window(gui: ScreenGui, name: string, titleKey: string, width: 
 	panel.AnchorPoint = Vector2.new(0.5, 0.5)
 	UiKit.stroke(panel, Palette.Brown, 4)
 	PanelKit.fit(gui, panel, width, height)
+	local anim = Instance.new("UIScale") -- phóng nhẹ lúc mở, tách khỏi UIScale vừa màn hình
+	anim.Name = "Mo"
+	anim.Parent = panel
+	UiKit.drum(panel, UDim2.new(1, -6, 1, -6), Vector2.new(1, 1), 44)
+	UiKit.drum(panel, UDim2.fromOffset(6, 6), Vector2.zero, 30)
 
-	local title = UiKit.label(panel, Strings.get(titleKey), 28, Palette.Brown, UDim2.new(1, -90, 0, HEADER), UDim2.fromOffset(20, 0))
+	local title = UiKit.label(panel, "", 28, Palette.Brown, UDim2.new(1, -90, 0, HEADER), UDim2.fromOffset(20, 0))
+	Strings.bind(title, titleKey)
 	title.TextXAlignment = Enum.TextXAlignment.Left
 	local closeButton = UiKit.button(panel, "X", 22, UDim2.fromOffset(48, 48), UDim2.new(1, -56, 0, 7), Palette.Elements.Fire.light, Palette.Brown)
 	closeButton.Name = "Dong"
@@ -111,7 +171,7 @@ function PanelKit.window(gui: ScreenGui, name: string, titleKey: string, width: 
 	body.Position = UDim2.fromOffset(16, HEADER)
 	body.Size = UDim2.new(1, -32, 1, -HEADER - 14)
 	body.Parent = panel
-	return { overlay = overlay, body = body, title = title, onOpen = function() end, onClose = function() end }
+	return { overlay = overlay, body = body, title = title, focus = nil, onOpen = function() end, onClose = function() end }
 end
 
 -- Vùng cuộn xếp thẻ theo lưới

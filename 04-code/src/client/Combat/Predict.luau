@@ -42,6 +42,7 @@ local predictedAt: { [number]: number } = {} -- giờ server lúc mình đoán c
 local castId = { 0, 0 } -- tăng mỗi lần tung hoặc bị từ chối, để bỏ nhịp trúng đã hẹn của lần cũ
 local skillData: any = nil
 local dashing: { dir: Vector3, t: number, mover: LinearVelocity?, attachment: Attachment? }? = nil
+local dashFrom: { at: number, position: Vector3 }? = nil -- chỗ đứng ngay trước lần lướt gần nhất
 local lastDenied: { slot: number, reason: string, at: number }? = nil
 local breathOn = false
 local breathTimer, flashTimer = 0, 0
@@ -195,6 +196,7 @@ function Predict.breathStart(getPoint: () -> Vector3, point: Vector3)
 	breathOn = true
 	breathTimer, flashTimer = 0, 0.12 -- nhịp trúng đầu tới sau 0,08 giây, bằng lúc hơi thở chạm quái
 	EffectsController.startBreath(myKey, element, getPoint)
+	AudioBridge.cue("BreathOn", mouthCf() or CFrame.identity)
 	Net.fire("BreathStart", point)
 end
 
@@ -204,6 +206,7 @@ function Predict.breathStop()
 	end
 	breathOn = false
 	EffectsController.stopBreath(myKey)
+	AudioBridge.cue("BreathOff", mouthCf() or CFrame.identity)
 	Net.fire("BreathStop")
 end
 
@@ -324,6 +327,7 @@ local function startDash()
 	local look = root.CFrame.LookVector
 	local dir = if move.Magnitude > 0.1 then move.Unit else Vector3.new(look.X, 0, look.Z).Unit
 	setCooldown(4, cooldownOf(4))
+	dashFrom = { at = Net.now(), position = root.Position }
 	dashing = { dir = dir, t = 0 }
 	local d = dashing :: any
 	if player:GetAttribute("Mounted") ~= true then
@@ -374,6 +378,15 @@ function Predict.step(dt: number)
 	if player:GetAttribute("Mounted") == true then
 		RideController.setOverride(d.dir * (DASH.distance / DASH.seconds))
 	end
+end
+
+-- Né sát: đòn giáng lúc hitAt, mình vừa lướt trong 0,45 giây trước đó và chỗ đứng cũ nằm trong vùng trúng
+function Predict.dodged(act: Net.MobAct): boolean
+	local from = dashFrom
+	if not from or from.at > act.hitAt or act.hitAt - from.at > 0.45 then
+		return false
+	end
+	return Rules.inShape(act, from.position)
 end
 
 -- Ngất hoặc mất rồng: bỏ hết phần đang đoán

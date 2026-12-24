@@ -174,7 +174,11 @@ local DEBUG_KEYS: { [Enum.KeyCode]: string } = {
 	[Enum.KeyCode.H] = "Gold",
 	[Enum.KeyCode.J] = "Legendary",
 	[Enum.KeyCode.K] = "Mythic",
-	[Enum.KeyCode.U] = "Cave",
+	[Enum.KeyCode.L] = "Evolve",
+	[Enum.KeyCode.U] = "BiaRung",
+	[Enum.KeyCode.P] = "Mobs",
+	[Enum.KeyCode.T] = "God",
+	[Enum.KeyCode.Y] = "Mana",
 }
 if RunService:IsStudio() then
 	UserInputService.InputBegan:Connect(function(input, processed)

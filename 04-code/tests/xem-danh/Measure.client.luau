@@ -43,3 +43,5 @@ task.spawn(function()
 		frames, worst, over, total, list = 0, 0, 0, 0, {}
 	end
 end)
+
+game:GetService("StarterGui"):SetCoreGuiEnabled(Enum.CoreGuiType.Chat, false)
