@@ -399,7 +399,7 @@ test("quá giờ thì làm lại từ đầu", function()
 	local r = RingRules.new(Config.Rings, course)
 	r:Move(1, { x = 0, y = 0, z = 0 }, 0)
 	eq(r:NextOf(1), 2)
-	eq(r:Move(1, { x = 20, y = 0, z = 0 }, 80), "timeout")
+	eq(r:Move(1, { x = 20, y = 0, z = 0 }, Config.Rings.TimeLimit + 5), "timeout")
 	eq(r:NextOf(1), 1)
 end)
 

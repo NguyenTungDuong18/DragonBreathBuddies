@@ -64,7 +64,13 @@ for _, kind in { "Youth", "Adult" } do
 			if case == "Full" then
 				local names = {}
 				for _, e in s.events do table.insert(names, string.format("%s %.2f", e.kind, e.t)) end
-				check(`  đủ hiệu ứng`, #s.events == (if kind == "Adult" then 3 else 2), table.concat(names, ", "))
+				-- hiệu ứng cũ giữ nguyên; thêm tiếng bước chạy, bật, lộn, đáp (AudioBridge.cue). Mỗi tên xuất hiện đúng số lần
+				local count = {}
+				for _, e in s.events do count[e.kind] = (count[e.kind] or 0) + 1 end
+				local need = if kind == "Adult" then { AdultLeap = 1, AdultLand = 1, AdultRoar = 1, MountLeap = 1, MountFlip = 1, MountLand = 1 } else { YouthHop = 1, YouthSit = 1, MountLeap = 1, MountLand = 1 }
+				local good = (count.MountRunStep or 0) >= (if kind == "Adult" then 4 else 2)
+				for name, n in need do good = good and count[name] == n end
+				check(`  đủ hiệu ứng và tiếng`, good, table.concat(names, ", "))
 			end
 		end
 		-- cưỡi: chạy, bay, bay nhanh, lơ lửng, phun ra sau, bổ nhào, đổi liên tục
@@ -196,6 +202,101 @@ for _, style in { "Motor6D", "AnimationConstraint", "R6" } do
 		for _, name in Pose.JOINTS do worst = math.max(worst, ((build(name) * joints[name].c1).Position - world[name].Position).Magnitude) end
 		check(`  {style}: mọi khớp đúng chỗ`, worst < 0.01, worst)
 	end
+end
+-- ============ Quỹ đạo từng khung (tests/ride_trace.luau): giật tại chỗ nối, chân trượt, phụ thuộc số hình/giây ============
+do
+	local Trace = require("./ride_trace")
+	local JUNCTIONS = { Youth = { 0.36, 0.70, 0.76, 1.06, 1.30 }, Adult = { 0.30, 0.40, 1.22, 1.38, 2.04, 2.40, 2.70 } }
+	for _, kind in { "Youth", "Adult" } do
+		for _, fps in { 60, 144 } do
+			local r = Trace.record(kind, fps, "mount")
+			local worst, at = 0, 0
+			for _, j in JUNCTIONS[kind] do
+				local a = Trace.peakAccel(r.t, r.frame, j - 0.07, j + 0.07)
+				if a > worst then worst, at = a, j end
+			end
+			check(`{kind} {fps} lên: gia tốc thân quanh các chỗ nối`, worst < 500, string.format("%.0f stud/s² ở mốc %.2f", worst, at))
+			local all, allAt = Trace.peakAccel(r.t, r.frame)
+			check(`  gia tốc thân cả màn`, all < (if kind == "Adult" then 800 else 450), string.format("%.0f lúc %.2f", all, allAt))
+			local spin, spinAt = Trace.peakSpinAccel(r.t, r.frame)
+			check(`  gia tốc xoay thân`, spin < (if kind == "Adult" then 600 else 250), string.format("%.0f rad/s² lúc %.2f", spin, spinAt))
+			local slip, slipAt = 0, 0
+			for i, e in r.reach do
+				for limb, d in e do
+					if (limb == "LL" or limb == "RL") and d > slip then slip, slipAt = d, r.t[i] end
+				end
+			end
+			check(`  bàn chân bám điểm đặt khi chạm`, slip < 0.35, string.format("%.2f stud lúc %.2f", slip, slipAt))
+		end
+		for _, fps in { 60, 144 } do
+			local r = Trace.record(kind, fps, "dismount")
+			local a, at = Trace.peakAccel(r.t, r.frame)
+			local ap, apAt = Trace.peakAccel(r.t, r.pelvis)
+			check(`  gia tốc chậu thật (cả cú nhún gối)`, ap < 800, string.format("%.0f lúc %.2f", ap, apAt))
+			check(`{kind} {fps} xuống: gia tốc thân`, a < (if kind == "Adult" then 600 else 450), string.format("%.0f lúc %.2f", a, at))
+		end
+		-- độc lập số hình/giây: cùng thời điểm thì thân ở cùng chỗ (so với bản 240 hình/giây)
+		for _, mode in { "mount", "dismount" } do
+			local ref = Trace.record(kind, 240, mode)
+			for _, fps in { 144, 60, 30, "jitter", 20 } do
+				local r = Trace.record(kind, fps, mode)
+				local d, when = Trace.deviation(ref, r, "frame")
+				local limit = if fps == 144 or fps == 60 then 0.1 elseif fps == 20 then 0.45 else 0.25 -- 30 và dt dao động 8-50 ms: chạm đất, đổi trạng thái chỉ biết theo khung
+				check(`{kind} {mode} {fps} hình/giây: lệch so với 240`, d < limit, string.format("%.3f stud lúc %.2f", d, when))
+			end
+		end
+	end
+	-- bấm F lại giữa màn leo lên: người không bị kéo vọt đi, không đứng hình
+	for _, kind in { "Youth", "Adult" } do
+		for _, at in (if kind == "Adult" then { 0.5, 1.0, 1.5, 1.9, 2.3 } else { 0.3, 0.6, 0.9, 1.1 }) do
+			local r = Trace.record(kind, 60, "interrupt", { at = at })
+			local fast = 0
+			for i = 2, #r.t do fast = math.max(fast, (r.frame[i].Position - r.frame[i - 1].Position).Magnitude / (r.t[i] - r.t[i - 1])) end
+			local a, aAt = Trace.peakAccel(r.t, r.frame)
+			check(`{kind} ngắt ở {at}s: không vọt, không giật`, fast < 62 and a < 1700, string.format("%.0f stud/s, %.0f stud/s² lúc %.2f", fast, a, aAt))
+		end
+	end
+	do
+		-- đối chứng: không đặt nhân vật vật lý về chỗ đang vẽ (cách cũ) thì người bị kéo đi nhanh hơn hẳn
+		local function top(o)
+			local r = Trace.record("Adult", 60, "interrupt", o)
+			local fast = 0
+			for i = 2, #r.t do fast = math.max(fast, (r.frame[i].Position - r.frame[i - 1].Position).Magnitude / (r.t[i] - r.t[i - 1])) end
+			return fast
+		end
+		local old, new = top({ at = 1.0, noSpot = true }), top({ at = 1.0 })
+		check("đối chứng: cách cũ (không riderSpot) bị kéo nhanh hơn rõ rệt", old > new * 1.4, string.format("%.0f so với %.0f stud/s", old, new))
+	end
+	-- người chơi khác: vị trí nhân vật tới trễ 100-300 ms, nấc 20 gói/giây, mất 25% gói. Dáng người vẽ không được phụ thuộc vào nó
+	for _, kind in { "Youth", "Adult" } do
+		for _, case in { "Full", "Short", "Catch" } do
+			local s = Scene.new({ kind = kind, dragonAt = AT[kind] })
+			if case == "Catch" then s.root = CF.new(0, s.seat.Y, 0) s.body.frame = s.root end
+			local ch = s:mount({ reduced = case == "Short", late = case == "Catch" })
+			local history, seed, held, worst = {}, 99, s.root, 0
+			local clean = Pose.newBody(s.rig)
+			Pose.seed(clean, s.root)
+			while s.choreo and s.t < 4 do
+				local goal = s:step(1 / 60, { velocity = V3.new(12, 0, -6) }) -- người đang di chuyển
+				table.insert(history, { s.t, s.root })
+				local delay = 0.1 + 0.2 * ((math.floor(s.t * 3) % 3) / 2)
+				seed = (seed * 16807) % 2147483647
+				if #history % 3 == 0 and seed / 2147483647 > 0.25 then
+					for i = #history, 1, -1 do
+						if history[i][1] <= s.t - delay then held = history[i][2] break end
+					end
+				end
+				if s.choreo then
+					local noisy = Choreo.act(s.choreo, s.dragon, held)
+					worst = math.max(worst, (noisy.frame.Position - goal.frame.Position).Magnitude)
+				end
+			end
+			check(`{kind} {case}: máy khác, nhân vật tới trễ/rớt gói mà dáng người không lệch`, worst < 0.02, string.format("%.3f stud", worst))
+		end
+	end
+	-- tên tiếng lạ phải bị bộ âm thanh bỏ qua, không lỗi
+	local audio = require("@lune/fs").readFile(require("@lune/process").cwd .. "src/client/Audio/AudioController.luau")
+	check("AudioController bỏ qua tên cue lạ", string.find(audio, "MOMENTS[kind] or {}", 1, true) ~= nil)
 end
 print(`\nKết quả RIDE: {passed} đạt, {failed} lỗi (rồng lớn: {if lib.dragon("Adult", "Fire").real then "model thật" else "Thiếu niên phóng to"})`)
 if failed > 0 then error("Có test lỗi") end

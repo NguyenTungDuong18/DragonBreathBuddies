@@ -24,6 +24,10 @@ local function floor(yard: Instance)
 	end
 	disc(yard, "SanDa", Plaza.Radius, APRON, 12, C.Stone)
 	disc(yard, "SanGach", Plaza.Radius - 3, APRON + 0.04, 0.6, C.Brick)
+	-- Vành lát đá đồng tâm cho sân rộng bớt trống: gạch, đá sáng, đá xám xen nhau
+	for _, ring in { { Plaza.Radius - 5.5, C.Stone, 0.05 }, { Plaza.Radius - 8, C.StoneMid, 0.06 }, { Plaza.Radius - 10, C.Brick, 0.065 }, { 76, C.Stone, 0.07 }, { 74.5, C.StoneMid, 0.075 } } :: { { any } } do
+		disc(yard, "SanVanh", ring[1], APRON + ring[3], 0.6, ring[2])
+	end
 	disc(yard, "SanVien", 66.5, APRON + 0.08, 0.6, C.Stone)
 	-- Mặt trống: các vành đồng tâm, vành trong cao hơn một chút để không bị nhấp nháy
 	local rings: { { any } } = {
@@ -39,7 +43,7 @@ local function floor(yard: Instance)
 		{ 19.6, C.BronzeLight },
 	}
 	for i, ring in rings do
-		disc(yard, "Vanh" .. i, ring[1], -0.36 + (i - 1) * 0.055, if i == 1 then 10 else 0.6, ring[2])
+		disc(yard, "Vanh" .. i, ring[1], Plaza.DrumTop0 + (i - 1) * Plaza.DrumStep, if i == 1 then 10 else 0.6, ring[2])
 	end
 	decor(disc(yard, "TamTrong", 5.4, 0.3, 0.2, Color3.fromRGB(255, 232, 162)))
 end
@@ -86,7 +90,7 @@ local function gate(yard: Instance): Model
 	local top = g.base + g.openHeight
 	for _, side in { -1, 1 } do
 		for _, z in { -4.4, 4.4 } do
-			post(model, "DeCot", 2.4, 1.4, at * CFrame.new(side * halfOpen, g.base, z), C.StoneDark)
+			post(model, "DeCot", 2.4, 1.4, at * CFrame.new(side * (halfOpen + 0.8), g.base, z), C.StoneDark)
 			post(model, "CotCai", 1.7, g.openHeight + 2, at * CFrame.new(side * halfOpen, g.base, z), C.Lacquer)
 			post(model, "DeCot", 1.9, 1.2, at * CFrame.new(side * 28, g.base, z), C.StoneDark)
 			post(model, "CotQuan", 1.3, 16, at * CFrame.new(side * 28, g.base, z), C.Lacquer)
@@ -235,20 +239,37 @@ local function garden(yard: Instance)
 	end
 end
 
+-- Đầu cầu Nam: bậc lên cầu đá và hai bệ trống đồng đứng
+local function bridgehead(yard: Instance)
+	local b = Plaza.Bridgehead
+	part(yard, "ThemCau", Vector3.new(18, 1, 14), CFrame.new(b.x, -0.5, b.z), C.Stone)
+	for _, m in Plaza.Monuments do
+		disc(yard, "BeTrongDong", 27, 0, 6, C.StoneDark, Vector3.new(m.x, 0, m.z))
+		disc(yard, "BeTrongVien", 25, 0.05, 6, C.Stone, Vector3.new(m.x, 0, m.z))
+	end
+	-- Chân đèn đá dọc mép sân (client đặt đèn đá thật)
+	for i = 1, 16 do
+		local a = i / 16 * math.pi * 2
+		if math.abs(math.sin(a)) > 0.45 then -- chừa Tam quan (Bắc) và cầu (Nam)
+			disc(yard, "ChanDen", 1.3, APRON + 0.7, 0.7, C.StoneDark, Vector3.new(math.sin(a) * 96, 0, math.cos(a) * 96))
+		end
+	end
+end
+
 -- Biển chỉ đường cạnh chỗ xuất phát: mỗi thanh gỗ chỉ đúng hướng một cảnh đẹp
 local function signpost(yard: Instance)
-	local foot = Vector3.new(27, 0, 31)
+	local foot = Vector3.new(24, 0, 92) -- sát mép sân phía Nam: không che tầm nhìn xuống mặt trống
 	local model = Instance.new("Model")
 	model.Name = "BienChiDuong"
 	disc(model, "ChanBien", 1.5, 0.7, 1, C.StoneDark, foot)
-	post(model, "CotBien", 0.45, 11.5, CFrame.new(foot), C.WoodDark)
-	glow(ball(model, "Den", 1.3, foot + Vector3.new(0, 12, 0), C.Glow))
+	post(model, "CotBien", 0.45, 17.5, CFrame.new(foot), C.WoodDark)
+	glow(ball(model, "Den", 1.3, foot + Vector3.new(0, 18, 0), C.Glow))
 	local row = 0
-	for _, key in { "Cave", "Mother", "EggShrine", "Terraces", "SouthArch" } do
+	for _, key in { "Cave", "Mother", "Temple", "EggShrine", "HoaLu", "Village", "Terraces", "Cham", "Cape" } do
 		for _, place in WorldLayout.Places do
 			if place.key == key then
 				local direction = Vector3.new(place.x - foot.X, 0, place.z - foot.Z).Unit
-				local at = foot + Vector3.new(0, 10.4 - row * 1.75, 0) + direction * 2.6
+				local at = foot + Vector3.new(0, 16.4 - row * 1.75, 0) + direction * 2.6
 				local plank = part(model, "Thanh", Vector3.new(0.4, 1.5, 6.4), CFrame.lookAt(at, at + direction), if row % 2 == 0 then C.WoodLight else C.Straw)
 				for _, face in { Enum.NormalId.Left, Enum.NormalId.Right } do
 					PartKit.text(plank, face, if face == Enum.NormalId.Right then place.vi .. " →" else "← " .. place.vi, C.BronzeInk, C.Cream)
@@ -264,16 +285,16 @@ local function lighting()
 	Lighting.ClockTime = 14.6
 	Lighting.GeographicLatitude = 20 -- vĩ độ Hạ Long
 	Lighting.Brightness = 2
-	Lighting.Ambient = Color3.fromRGB(104, 106, 128)
-	Lighting.OutdoorAmbient = Color3.fromRGB(132, 138, 162)
+	Lighting.Ambient = Color3.fromRGB(116, 118, 138)
+	Lighting.OutdoorAmbient = Color3.fromRGB(144, 150, 172)
 	Lighting.EnvironmentDiffuseScale = 0.6
 	Lighting.EnvironmentSpecularScale = 0.3
 	Lighting.ShadowSoftness = 0.15
 	Lighting.GlobalShadows = true
 
 	local atmosphere = Instance.new("Atmosphere")
-	atmosphere.Density = 0.29
-	atmosphere.Offset = 0.12
+	atmosphere.Density = 0.34
+	atmosphere.Offset = 0.22
 	atmosphere.Color = Color3.fromRGB(206, 232, 245)
 	atmosphere.Decay = Color3.fromRGB(150, 190, 220)
 	atmosphere.Glare = 0.15
@@ -322,13 +343,14 @@ function YardBuilder.build(): (Model, SpawnLocation, { Vector3 })
 	spawnLocation.Parent = yard
 	yard.Parent = Workspace
 
-	part(yard, "DayBien", Vector3.new(2048, 4, 2048), CFrame.new(0, SEA - 11, 0), Color3.fromRGB(70, 190, 180))
+	part(yard, "DayBien", Vector3.new(3600, 4, 3600), CFrame.new(0, SEA - 11, 0), Color3.fromRGB(70, 190, 180))
 	lighting()
 	pillars(yard)
 	gate(yard)
 	clock(yard)
 	YardBuilder.stands = { eggStand = shrine(yard), handbook = handbook(yard) }
 	garden(yard)
+	bridgehead(yard)
 	signpost(yard)
 	yard:SetAttribute("DuelRadius", Plaza.DuelRadius) -- vòng sao giữa trống dành cho Đấu Hơi Thở
 

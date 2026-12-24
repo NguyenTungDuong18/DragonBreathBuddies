@@ -1281,7 +1281,8 @@ advance(14, function()
 	top = math.max(top, myRoot.CFrame.Y)
 end)
 key("Space", false)
-check("trần 250", top > 235 and top < 252, top)
+local ceiling = loaded["src/shared/Config.luau"][1].World.Ceiling
+check("trần " .. ceiling, top > ceiling - 15 and top < ceiling + 2, top)
 hands()
 
 -- Tường mây: bay thẳng vào vùng khóa
