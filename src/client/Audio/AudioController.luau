@@ -1,7 +1,10 @@
 --!strict
 -- AudioController: đầu mối âm thanh. Tự nghe Remote và attribute của Player rồi phát tiếng; module khác chỉ cần:
 --   init(), step(dt), ui("Click"|"Open"|"Close"|"Error"|"Buy"), play(tên, vị trí?), setMusic(on), setSound(on)
---   cue(kind, vị trí): nhận tên khoảnh khắc của MountFx (YouthHop, AdultLand, AdultRoar...) để tiếng khớp đúng khung hình.
+--   cue(kind, vị trí): nhận tên khoảnh khắc từ đội Cưỡi và đội Trứng để tiếng khớp đúng khung hình:
+--     Cưỡi: MountRunStep, MountLeap, MountFlip, MountLand, DismountLand (cũ: YouthHop, YouthSit, AdultLeap, AdultLand, AdultRoar, Dismount)
+--     Trứng: EggShake, EggCrack1, EggCrack2, EggCrack3, EggHold, EggBurst, BabyPeek, BabyShake, HatchReveal_Common|Rare|Epic|Legendary|Mythic
+--   Đã nhận cue nhóm nào thì thôi tự đoán giờ nhóm đó (tránh kêu đôi); chưa từng nhận thì vẫn dùng cách cũ.
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -14,7 +17,7 @@ local SoundPool = require(script.Parent.SoundPool)
 local AudioController = {}
 
 type Breath = { element: string, voice: SoundPool.Voice?, endsAt: number, userId: number? }
-type Later = { at: number, name: string, position: Vector3?, volume: number }
+type Later = { at: number, name: string, position: Vector3?, volume: number, legacyEgg: number? }
 
 local player = Players.LocalPlayer
 local random = Random.new()
@@ -23,18 +26,23 @@ local queue: { Later } = {}
 local clock, slowTimer = 0, 0
 local soundOn, focused = true, true
 local dragons: any, ride: any, layout: any = nil, nil, nil
-local cued = false -- có người gọi cue() thì thôi tự đoán giờ lên rồng
+local cuedMount = false -- có người gọi cue của cưỡi rồng thì thôi tự đoán giờ lên rồng
+local everEggCue = false -- đã từng nhận cue Egg* thì bỏ hẳn cách bắt sự kiện cũ của trứng
+local eggCueAt = -100 -- lần cue trứng gần nhất, để loại tiếng cũ đang xếp hàng
+local lastActive = 0
 
 -- vùng và chuyến bay
 local zone = "Plaza"
 local fastTime, slowTime, isFast = 0, 0, false
 local flying, speed, landedFrom = false, 0, 0
 local stride = 0
-local sea: SoundPool.Voice?, wind: SoundPool.Voice? = nil, nil
-local seaLevel, windLevel = 0, 0
-local bellAt, dripAt, callAt = 6, 3, 14
+local sea: SoundPool.Voice?, windLo: SoundPool.Voice?, windHi: SoundPool.Voice?, cave: SoundPool.Voice? = nil, nil, nil, nil
+local eggHold: SoundPool.Voice? = nil
+local eggHoldUntil = 0
+local seaLevel, windLevel, hiLevel, caveLevel = 0, 0, 0, 0
+local bellAt, dripAt, callAt, birdAt, breatheAt = 6, 3, 14, 9, 12
 
--- Khớp với HatchScene và MomentChoreo
+-- Khớp với HatchScene và MomentChoreo (cách cũ, khi chưa có cue)
 local CRACK_AT, OPEN_AT = { 0.9, 1.9, 2.9 }, 3.8
 local ASCEND_REVEAL = 3.1
 
@@ -45,8 +53,12 @@ local function play(name: string, position: Vector3?, volume: number?, pitch: nu
 	end
 end
 
-local function later(seconds: number, name: string, position: Vector3?, volume: number?)
-	table.insert(queue, { at = clock + seconds, name = name, position = position, volume = volume or 1 })
+local function later(seconds: number, name: string, position: Vector3?, volume: number?, legacyEgg: number?)
+	table.insert(queue, { at = clock + seconds, name = name, position = position, volume = volume or 1, legacyEgg = legacyEgg })
+end
+
+local function active()
+	lastActive = clock
 end
 
 local function rootOf(who: Player?): BasePart?
@@ -68,6 +80,11 @@ local function mouthOf(key: string, userId: number?): Vector3?
 		end
 	end
 	return if userId then placeOf(userId) else nil
+end
+
+local function nearCamera(position: Vector3, within: number): boolean
+	local camera = Workspace.CurrentCamera
+	return camera ~= nil and (camera.CFrame.Position - position).Magnitude < within
 end
 
 ---------------------------------------------------------------- hơi thở
@@ -92,9 +109,18 @@ local function beginBreath(payload: any)
 	local breath: Breath = { element = element, voice = nil, endsAt = clock + 2.4, userId = userId }
 	breaths[key] = breath
 	local position = mouthOf(key, userId)
+	if userId == player.UserId then
+		active()
+		Music.burst(2.5) -- hơi của mình: bộ gõ bùng lên
+	end
 	if position and soundOn then
 		play("BreathStart" .. element, position)
 		breath.voice = SoundPool.hold("BreathLoop" .. element, position, 0.18)
+		-- Rồng lớn gừ nhẹ trước khi thổi
+		local who = if userId then Players:GetPlayerByUserId(userId) else nil
+		if who and who:GetAttribute("Stage") == "Adult" and random:NextNumber() < 0.4 then
+			play("AdultGrowl", position, 0.55)
+		end
 	end
 end
 
@@ -108,6 +134,20 @@ local function stepBreaths()
 				SoundPool.move(breath.voice, position)
 			end
 		end
+	end
+end
+
+---------------------------------------------------------------- trứng nở
+local function startHatchMusic()
+	if Music.sceneName() == nil then
+		Music.scene("Hatch")
+	end
+end
+
+local function releaseEggHold()
+	if eggHold then
+		SoundPool.release(eggHold, 0.25)
+		eggHold = nil
 	end
 end
 
@@ -128,12 +168,14 @@ local HANDLERS: { [string]: (any) -> () } = {
 				task.delay(2.3, SoundPool.release, voice, 1)
 			end
 		end)
-		local camera = Workspace.CurrentCamera
-		if camera and (camera.CFrame.Position - at).Magnitude < 160 then
+		if nearCamera(at, 160) then
 			Music.duck(0.4, 2.6)
+			Music.burst(3)
 		end
+		active()
 	end,
 	Reward = function(reward)
+		active()
 		local coins = math.clamp(math.ceil((reward.gold or 0) / 6), if (reward.gold or 0) > 0 then 1 else 0, 4)
 		for i = 1, coins do
 			later((i - 1) * 0.075, "Gold")
@@ -143,6 +185,7 @@ local HANDLERS: { [string]: (any) -> () } = {
 		end
 	end,
 	Evolved = function(payload)
+		active()
 		local mine = payload.userId == player.UserId
 		local at = if mine then nil else placeOf(payload.userId)
 		if not mine and not at then
@@ -163,45 +206,109 @@ local HANDLERS: { [string]: (any) -> () } = {
 		end
 	end,
 	Hatched = function(payload)
+		active()
+		-- Đã có đội Trứng gọi cue thì chỉ làm phần nhạc nền, không tự đoán tiếng nữa (kẻo kêu đôi)
+		if everEggCue then
+			return
+		end
 		local mine = payload.userId == player.UserId
 		local at: Vector3 = payload.position
 		local egg = at + Vector3.new(0, 2, 0)
-		for i, seconds in CRACK_AT do
-			later(seconds - 0.12, "EggWobble", egg)
-			later(seconds, "EggCrack" .. i, egg)
-		end
-		later(OPEN_AT, "EggBurst", egg)
-		later(OPEN_AT + 0.05, "StingHatch" .. tostring(payload.rarity), if mine then nil else egg)
-		later(OPEN_AT + 0.9, "BabyChirp", egg)
+		local from = clock
 		if mine then
+			startHatchMusic()
+		end
+		for i, seconds in CRACK_AT do
+			later(seconds - 0.12, "EggShake", egg, 1, from)
+			later(seconds, "EggCrack" .. i, egg, 1, from)
+		end
+		later(OPEN_AT, "EggBurst", egg, 1, from)
+		later(OPEN_AT + 0.05, "HatchReveal_" .. tostring(payload.rarity), if mine then nil else egg, 1, from)
+		later(OPEN_AT + 0.9, "BabyChirp", egg, 1, from)
+		if mine then
+			later(OPEN_AT, "_EndHatchMusic", nil, 1, from)
 			Music.duck(0.3, OPEN_AT + 2.5)
 		end
 	end,
 }
 
+-- Tiếng nhỏ gắn với từng cue: { trễ, tên, độ to }
 local MOMENTS: { [string]: { { any } } } = {
-	YouthHop = { { 0, "MountHop", 1 } },
+	-- tên cũ của màn leo lên
+	YouthHop = { { 0, "MountLeap", 1 } },
 	YouthSit = { { 0, "YouthCall", 0.8 } },
-	AdultLeap = { { 0, "MountHop", 1 } },
+	AdultLeap = { { 0, "MountLeap", 1 } },
 	AdultLand = { { 0, "AdultLand", 1 } },
 	AdultRoar = { { 0, "AdultRoar", 1 } },
-	Dismount = { { 0, "MountHop", 0.7 } },
+	Dismount = { { 0, "DismountLand", 0.8 } },
+	-- tên mới
+	MountLeap = { { 0, "MountLeap", 1 } },
+	MountFlip = { { 0, "MountFlip", 1 } },
+	MountLand = { { 0, "MountLand", 1 } },
+	DismountLand = { { 0, "DismountLand", 1 } },
+	EggShake = { { 0, "EggShake", 1 } },
+	EggCrack1 = { { 0, "EggCrack1", 1 } },
+	EggCrack2 = { { 0, "EggCrack2", 1 } },
+	EggCrack3 = { { 0, "EggCrack3", 1 } },
+	BabyPeek = { { 0, "BabyPeek", 1 } },
+	BabyShake = { { 0, "BabyShake", 1 } },
 }
 
+local function isEggCue(kind: string): boolean
+	return string.find(kind, "^Egg") ~= nil or kind == "BabyPeek" or kind == "BabyShake" or string.find(kind, "^HatchReveal_") ~= nil
+end
+
 local function moment(kind: string, position: Vector3?)
+	local stage = player:GetAttribute("Stage")
+	if kind == "MountRunStep" then
+		-- Bước chân theo cỡ rồng: Trưởng thành nặng, Thiếu niên nhẹ hơn
+		play("MountRunStep", position)
+		if stage == "Adult" then
+			play("FootHeavy", position, 0.7)
+		elseif stage == "Youth" then
+			play("FootYouth", position, 0.55)
+		end
+		return
+	elseif kind == "EggHold" then
+		startHatchMusic()
+		if not eggHold and soundOn then
+			eggHold = SoundPool.hold("EggHold", position, 0.5)
+			eggHoldUntil = clock + 8
+		end
+		return
+	elseif kind == "EggBurst" then
+		releaseEggHold()
+		play("EggBurst", position)
+		Music.duck(0.4, 2.5)
+		return
+	elseif string.find(kind, "^HatchReveal_") then
+		releaseEggHold()
+		Music.scene(nil)
+		play(kind, position)
+		Music.duck(0.35, 4)
+		return
+	end
 	for _, item in MOMENTS[kind] or {} do
 		play(item[2], position, item[3])
 	end
-	if kind == "AdultRoar" and position then
-		local camera = Workspace.CurrentCamera
-		if camera and (camera.CFrame.Position - position).Magnitude < 90 then
-			Music.duck(0.3, 1.6)
-		end
+	if kind == "EggShake" then
+		startHatchMusic()
+	end
+	if kind == "AdultRoar" and position and nearCamera(position, 90) then
+		Music.duck(0.3, 1.6)
+	elseif kind == "MountLand" and stage == "Adult" then
+		play("AdultLand", position, 0.5)
 	end
 end
 
 function AudioController.cue(kind: string, where: any)
-	cued = true
+	active()
+	if isEggCue(kind) then
+		everEggCue = true
+		eggCueAt = clock
+	else
+		cuedMount = true
+	end
 	moment(kind, if typeof(where) == "CFrame" then where.Position elseif typeof(where) == "Vector3" then where else nil)
 end
 
@@ -216,19 +323,20 @@ local function watchPlayer(who: Player)
 		level = now
 	end)
 	who:GetAttributeChangedSignal("Mounted"):Connect(function()
+		active()
 		local root = rootOf(who)
-		if cued or not root then
+		if cuedMount or not root then
 			return
 		end
-		local mounted, adult = who:GetAttribute("Mounted") == true, who:GetAttribute("Stage") == "Adult"
-		if not mounted then
+		local isMounted, adult = who:GetAttribute("Mounted") == true, who:GetAttribute("Stage") == "Adult"
+		if not isMounted then
 			moment("Dismount", root.Position)
 		elseif adult then
-			later(1.38, "MountHop", root.Position)
+			later(1.38, "MountLeap", root.Position)
 			later(2.04, "AdultLand", root.Position, 0.7)
 			later(2.15, "AdultRoar", root.Position + Vector3.new(0, 8, 0))
 		else
-			later(0.7, "MountHop", root.Position)
+			later(0.7, "MountLeap", root.Position)
 			later(1.06, "YouthCall", root.Position, 0.8)
 		end
 	end)
@@ -283,6 +391,7 @@ local function stepZone(at: Vector3)
 		zone = "Bay"
 	end
 	Music.setZone(zone)
+	SoundPool.setReverb(if zone == "Cave" then 1 else 0) -- trong hang tiếng vang dài
 end
 
 local function readRide(root: BasePart?)
@@ -298,37 +407,70 @@ local function readRide(root: BasePart?)
 		speed = root.AssemblyLinearVelocity.Magnitude
 		flying = root.Position.Y > 12
 	end
+	if speed < 1 and root and player:GetAttribute("Mounted") ~= true then
+		speed = root.AssemblyLinearVelocity.Magnitude -- đi bộ cũng tính để chọn lớp nhạc
+	end
 	if wasFlying and not flying and clock - landedFrom > 1.2 then
-		if root and player:GetAttribute("Stage") == "Adult" and player:GetAttribute("Mounted") == true then
-			play("AdultLand", root.Position)
+		if not cuedMount and root and player:GetAttribute("Stage") == "Adult" and player:GetAttribute("Mounted") == true then
+			play("MountLand", root.Position)
 		end
 	end
 	if flying then
 		landedFrom = if wasFlying then landedFrom else clock
 	end
+	if speed > 1 or flying or player:GetAttribute("Mounted") == true then
+		active()
+	end
 end
 
 local function ambience(at: Vector3, root: BasePart?)
+	local stage = player:GetAttribute("Stage") :: string?
+	local isMounted = player:GetAttribute("Mounted") == true
 	-- Sóng biển nhỏ dần theo độ cao, tắt hẳn trong động
 	local wantSea = if zone == "Cave" then 0 else math.clamp(1 - (at.Y + 4) / 170, 0.1, 1) * (if zone == "Plaza" then 0.6 else 1)
-	local wantWind = if flying then math.clamp((speed - 12) / 34, 0.1, 1) else 0
+	-- Gió bay hai tầng: nhẹ từ lúc bay chậm, gầm khi nhanh
+	local wantLo = if flying then math.clamp((speed - 8) / 24, 0.12, 1) else 0
+	local wantHi = if flying then math.clamp((speed - 26) / 26, 0, 1) else 0
 	seaLevel += (wantSea - seaLevel) * 0.12
-	windLevel += (wantWind - windLevel) * 0.2
+	windLevel += (wantLo - windLevel) * 0.2
+	hiLevel += (wantHi - hiLevel) * 0.2
+	caveLevel += ((if zone == "Cave" then 1 else 0) - caveLevel) * 0.1
 	if soundOn and not sea then
 		sea = SoundPool.hold("SeaLoop", nil, 2)
 	end
-	if soundOn and not wind and wantWind > 0 then
-		wind = SoundPool.hold("FlightWind", nil, 0.6)
+	if soundOn and not windLo and wantLo > 0 then
+		windLo = SoundPool.hold("FlightWindLo", nil, 0.6)
+	end
+	if soundOn and not windHi and wantHi > 0 then
+		windHi = SoundPool.hold("FlightWindHi", nil, 0.8)
+	end
+	if soundOn and not cave and zone == "Cave" then
+		cave = SoundPool.hold("CaveAir", nil, 2.5)
 	end
 	if sea then
 		SoundPool.setLevel(sea, seaLevel)
 	end
-	if wind then
-		SoundPool.setLevel(wind, windLevel)
-		wind.sound.PlaybackSpeed = wind.speed * (0.85 + 0.35 * windLevel)
-		if windLevel < 0.02 and wantWind == 0 then
-			SoundPool.release(wind, 0.1)
-			wind = nil
+	if windLo then
+		SoundPool.setLevel(windLo, windLevel)
+		windLo.sound.PlaybackSpeed = windLo.speed * (0.9 + 0.3 * windLevel)
+		if windLevel < 0.02 and wantLo == 0 then
+			SoundPool.release(windLo, 0.1)
+			windLo = nil
+		end
+	end
+	if windHi then
+		SoundPool.setLevel(windHi, hiLevel)
+		windHi.sound.PlaybackSpeed = windHi.speed * (0.92 + 0.2 * hiLevel)
+		if hiLevel < 0.02 and wantHi == 0 then
+			SoundPool.release(windHi, 0.1)
+			windHi = nil
+		end
+	end
+	if cave then
+		SoundPool.setLevel(cave, caveLevel)
+		if caveLevel < 0.02 and zone ~= "Cave" then
+			SoundPool.release(cave, 0.1)
+			cave = nil
 		end
 	end
 	if zone == "Cave" and clock > dripAt then
@@ -338,19 +480,29 @@ local function ambience(at: Vector3, root: BasePart?)
 		bellAt = clock + random:NextNumber(8, 20)
 		play("LanternBell", at + Vector3.new(random:NextNumber(-34, 34), 12, random:NextNumber(-34, 34)))
 	end
+	-- Chim ở ngoài trời, gần mặt đất
+	if zone ~= "Cave" and not flying and at.Y < 60 and clock > birdAt then
+		birdAt = clock + random:NextNumber(7, 18)
+		play("BirdCall", at + Vector3.new(random:NextNumber(-45, 45), random:NextNumber(6, 18), random:NextNumber(-45, 45)))
+	end
 	if root and clock > callAt then
 		callAt = clock + random:NextNumber(26, 55)
-		local stage = player:GetAttribute("Stage") :: string?
 		if player:GetAttribute("Element") ~= nil and not flying and stage ~= "Adult" then
 			play(if stage == "Youth" then "YouthCall" else "BabyChirp", root.Position + root.CFrame.RightVector * 4, 0.55)
 		end
 	end
-	-- Bước chân nặng khi cưỡi rồng Trưởng thành dưới đất
-	if root and not flying and speed > 5 and player:GetAttribute("Stage") == "Adult" then
+	-- Rồng lớn thở nặng khi đứng chờ
+	if root and stage == "Adult" and isMounted and speed < 3 and not flying and clock > breatheAt then
+		breatheAt = clock + random:NextNumber(9, 16)
+		play("AdultBreathe", root.Position + Vector3.new(0, 4, 0))
+	end
+	-- Bước chân theo cỡ rồng khi cưỡi dưới đất. Chưa có cue MountRunStep thì tự đoán theo quãng đường
+	if root and not cuedMount and not flying and speed > 5 and isMounted then
 		stride += speed * 0.1
-		if stride > 8 then
+		local limit = if stage == "Adult" then 8 else 5
+		if stride > limit then
 			stride = 0
-			play("FootHeavy", root.Position - Vector3.new(0, 6, 0))
+			play(if stage == "Adult" then "FootHeavy" else "FootYouth", root.Position - Vector3.new(0, if stage == "Adult" then 6 else 3, 0))
 		end
 	end
 	-- Nhạc "Cưỡi mây" vào sau nửa giây bay nhanh, ra sau 2,5 giây bay chậm
@@ -365,6 +517,8 @@ local function ambience(at: Vector3, root: BasePart?)
 		isFast = not isFast
 		Music.setFlight(isFast)
 	end
+	Music.setSituation(isMounted, speed, flying)
+	Music.setIdle(clock - lastActive)
 end
 
 ---------------------------------------------------------------- API
@@ -418,7 +572,7 @@ function AudioController.init()
 		watchCrystal(model)
 	end
 	CollectionService:GetInstanceAddedSignal("DBBCrystal"):Connect(watchCrystal)
-	-- Rời cửa sổ game thì im, quay lại thì kêu tiếp
+	-- Rời cửa sổ game thì im, quay lại thì kêu tiếp. Chạm phím hay màn hình thì không còn là treo máy
 	pcall(function()
 		UserInputService.WindowFocusReleased:Connect(function()
 			focused = false
@@ -428,9 +582,10 @@ function AudioController.init()
 			focused = true
 			setGroups()
 		end)
+		UserInputService.InputBegan:Connect(active)
 	end)
 	setGroups()
-	task.spawn(SoundPool.preload, { "UiClick", "UiOpen", "Gold", "CrystalBreak", "StingFusion", "AdultRoar1", "BreathLoopFire", "MusicPlaza", "MusicBay" })
+	task.spawn(SoundPool.preload, { "UiClick1", "UiOpen1", "Gold1", "CrystalBreak1", "StingFusion", "AdultRoar1", "BreathLoopFire", "MusicPlazaNen", "MusicPlazaGiaiDieu", "MusicPlazaTrong", "MusicBayNen", "MusicBayGiaiDieu", "MusicBayTrong" })
 end
 
 function AudioController.step(dt: number)
@@ -440,8 +595,19 @@ function AudioController.step(dt: number)
 		local item = queue[i]
 		if clock >= item.at then
 			table.remove(queue, i)
-			play(item.name, item.position, item.volume)
+			-- Tiếng xếp hàng theo cách cũ của trứng: bỏ nếu cutscene mới đã tự gọi cue
+			local stale = item.legacyEgg ~= nil and (everEggCue or eggCueAt >= item.legacyEgg)
+			if item.name == "_EndHatchMusic" then
+				if not stale then
+					Music.scene(nil)
+				end
+			elseif not stale then
+				play(item.name, item.position, item.volume)
+			end
 		end
+	end
+	if eggHold and clock > eggHoldUntil then
+		releaseEggHold()
 	end
 	stepBreaths()
 	slowTimer += dt
@@ -457,6 +623,7 @@ function AudioController.step(dt: number)
 end
 
 function AudioController.ui(name: string)
+	active()
 	play("Ui" .. name)
 end
 

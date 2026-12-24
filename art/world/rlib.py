@@ -5,7 +5,7 @@ C2B = np.array([[-1, 0, 0], [0, 0, 1], [0, 1, 0]], float)      # roblox -> blend
 _cache = {}
 def load(name):
     if name not in _cache:
-        s = open(f'{ROOT}/src/shared/MeshData/{name}.luau').read(); out = {}
+        s = open(f"{os.environ.get('MESHDIR', ROOT + '/src/shared/MeshData')}/{name}.luau").read(); out = {}
         for part in ('mesh', 'outline'):
             i = s.find(part + '={')
             if i < 0: continue
@@ -39,9 +39,9 @@ def obj(name, V, T, C, mat, smooth=False):
     me.materials.append(mat); ob = bpy.data.objects.new(name, me); bpy.context.scene.collection.objects.link(ob)
     if name.endswith('_vien'): ob.visible_shadow = ob.visible_diffuse = ob.visible_glossy = False
     return ob
-def render(path, eye, at, fov=70, size=(960, 540), spp=8, sun=(.45, 1, .55), sun_e=3.0, sky=((.62, .84, .96), (.30, .60, .88)), amb=1.0, ortho=None, exposure=0.0):
+def render(path, eye, at, fov=70, size=(960, 540), spp=8, threads=2, sun=(.45, 1, .55), sun_e=3.0, sky=((.62, .84, .96), (.30, .60, .88)), amb=1.0, ortho=None, exposure=0.0):
     """eye, at: Roblox. fov là góc dọc như Roblox. sky = (chân trời, đỉnh)"""
-    sc = bpy.context.scene; sc.render.engine = 'CYCLES'; sc.cycles.device = 'CPU'; sc.cycles.samples = spp; sc.cycles.use_denoising = True; sc.cycles.max_bounces = 3; sc.cycles.transparent_max_bounces = 24; sc.render.threads_mode = 'FIXED'; sc.render.threads = 2
+    sc = bpy.context.scene; sc.render.engine = 'CYCLES'; sc.cycles.device = 'CPU'; sc.cycles.samples = spp; sc.cycles.use_denoising = True; sc.cycles.max_bounces = 3; sc.cycles.transparent_max_bounces = 24; sc.render.threads_mode = 'FIXED'; sc.render.threads = threads
     sc.render.resolution_x, sc.render.resolution_y = size; sc.view_settings.view_transform = 'Standard'; sc.view_settings.exposure = exposure; sc.render.filepath = path; sc.render.image_settings.file_format = 'PNG'
     from mathutils import Vector, Matrix
     b = lambda v: Vector(C2B @ np.asarray(v, float)); cam = bpy.data.cameras.new('c'); co = bpy.data.objects.new('c', cam); sc.collection.objects.link(co); d = b(at) - b(eye); co.location = b(eye); co.rotation_euler = d.to_track_quat('-Z', 'Y').to_euler(); cam.clip_end = 5000; sc.camera = co

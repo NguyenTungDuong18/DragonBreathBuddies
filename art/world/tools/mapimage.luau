@@ -45,7 +45,7 @@ for py = 0, SIZE - 1 do
 			elseif owner and owner.kind == "Terrace" then
 				r, g, b = 120 + k * 80, 170 - k * 30, 84 + k * 20
 			else
-				r, g, b = 104 + k * 110, 176 - k * 50, 88 + k * 100
+				r, g, b = 100 + k * 120, 170 + k * 40, 84 + k * 130
 			end
 			r, g, b = r + sh, g + sh, b + sh
 		end
