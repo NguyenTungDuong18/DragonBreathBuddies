@@ -93,7 +93,7 @@ return {
 	MocTinh = {
 		level = { min = 20, max = 20 },
 		tier = "boss",
-		hp = 22600,
+		hp = 27500,
 		damage = 0, -- đòn của boss nằm ở Balance/Boss.luau
 		speed = 5,
 		radius = 8,

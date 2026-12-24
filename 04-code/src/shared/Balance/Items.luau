@@ -14,8 +14,6 @@ return {
 	} :: { [string]: Seal },
 	sealTiers = 3,
 	mergeCount = 3, -- ghép 3 Ấn cùng loại cùng bậc lên bậc trên
-	mergeGold = { 50, 300 }, -- Vảy Vàng khi ghép lên bậc 2, bậc 3
-	itemMax = 9999, -- mỗi loại nguyên liệu
 	-- Rớt ở quái: mỗi mục { id, chance }. Vàng và XP nằm ở Mobs.
 	mobDrops = {
 		MangTinh = { { id = "LaTre", chance = 0.15 } },
