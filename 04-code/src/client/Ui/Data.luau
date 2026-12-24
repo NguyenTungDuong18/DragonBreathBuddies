@@ -11,6 +11,7 @@ local Skills = require(ReplicatedStorage.DBB.Balance.Skills)
 local Strings = require(script.Parent.Parent.Strings)
 local Species = require(ReplicatedStorage.DBB.Species)
 local StatRules = require(ReplicatedStorage.DBB.StatRules)
+local Types = require(ReplicatedStorage.DBB.Types)
 local ProfileStore = require(script.Parent.Parent.ProfileStore)
 
 local Data = {}
@@ -88,20 +89,21 @@ function Data.quest(id: string): { goal: number?, area: string? }?
 	return nil
 end
 
--- Số sau khi cộng điểm, tính bằng đúng StatRules mà server dùng
+-- Số sau khi cộng điểm (và sau khi đeo Ấn: bonus = phần trăm 0..1 mỗi chỉ số), tính bằng đúng StatRules mà server dùng
 export type Preview = { hp: number, mana: number, atk: number, skill: number, power: number }
-function Data.preview(dragon: any, add: { hp: number, atk: number, skill: number, mana: number }): Preview
-	local stats = StatRules.add(dragon.stats or StatRules.empty(), add)
+function Data.preview(dragon: Types.Dragon, add: Types.Stats?, bonus: { [string]: number }?): Preview
+	local stats = StatRules.add(dragon.stats, add or StatRules.empty())
+	local more = bonus or {}
 	local level = ProfileStore.levelOf(dragon)
 	local rules = Config.Stats
 	local info = Species.get(dragon.species)
 	local zone = Config.ZoneStats[dragon.zone] or Config.ZoneStats[1]
 	local base = (if info then info.basePower else 10) * zone.eggPower
 	return {
-		hp = StatRules.hpMax(level, stats, 0, rules),
-		mana = StatRules.manaMax(stats, 0, rules),
-		atk = math.floor(StatRules.power(base, level, "atk", stats, 0, rules) + 0.5),
-		skill = math.floor(StatRules.power(base, level, "skill", stats, 0, rules) + 0.5),
+		hp = StatRules.hpMax(level, stats, more.hp or 0, rules),
+		mana = StatRules.manaMax(stats, more.mana or 0, rules),
+		atk = math.floor(StatRules.power(base, level, "atk", stats, more.atk or 0, rules) + 0.5),
+		skill = math.floor(StatRules.power(base, level, "skill", stats, more.skill or 0, rules) + 0.5),
 		power = math.floor(ProfileStore.powerOf(dragon) + 0.5),
 	}
 end
