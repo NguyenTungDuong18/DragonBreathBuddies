@@ -292,7 +292,7 @@ def main(argv):
         bpy.ops.wm.read_factory_settings(use_empty=True); col = bpy.data.collections.new(kind); bpy.context.scene.collection.children.link(col)
         arm = K.armature('Rig' + kind, bones, col)
         mats = (K.material('MobBody'), K.material('MobInk', True))
-        ob = K.blender_object(body, kind, mats[0], col, bones); oi = K.blender_object(hull, kind + 'Ink', mats[1], col, bones, INK)
+        ob = K.blender_object(body, kind, mats[0], col, bones); oi = K.blender_object(hull, kind + 'Ink', mats[1], col, bones, (1, 1, 1))  # viền để trắng: MobAnimator tô mực qua Color, lúc thanh tẩy đổi thành bóng tím
         for o in (ob, oi): o.parent = arm
         K.export('Mob' + kind, bones, ob, oi, meta)
 if __name__ == '__main__': main(sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else [])

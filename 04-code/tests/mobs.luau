@@ -31,12 +31,9 @@ for _, k in KINDS do
 	data[k] = luau.load(luau.compile(fs.readFile(R .. "shared/MeshData/Mob" .. k .. ".luau")), { debugName = k })()
 end
 
--- ---- MeshLoader giả: MeshPart có cây Bone như thật; đếm số lần dựng
-local built = { n = 0, looks = {} :: { any } }
+-- ---- MeshLoader giả: MeshPart có cây Bone như thật
 local loader = {
-	create = function(d: any, part: string, look: any)
-		built.n += 1
-		table.insert(built.looks, look)
+	create = function(d: any, _part: string)
 		local mp = Instance.new("MeshPart")
 		mp.Size = V3.new(2, 2, 2)
 		local made: { any } = {}
@@ -323,12 +320,18 @@ end
 
 print("== Biến thể màu ==")
 for _, k in KINDS do
-	built.looks = {}
-	for v = 1, mod.VARIANTS do newMob(k, holder(), "Light", v):Destroy() end -- bản nhẹ không viền: mỗi con đúng một look
-	local function gap(a: any, b: any): number return math.abs(a.R - b.R) + math.abs(a.G - b.G) + math.abs(a.B - b.B) end
-	local green, purple = roblox.Color3.fromRGB(150, 190, 80), roblox.Color3.fromRGB(142, 107, 232)
-	local l1 = built.looks[1]
-	check(k .. " có 2 biến thể, giữ nguyên tím ác mộng và đổi màu tre", mod.VARIANTS == 2 and l1 ~= nil and gap(l1.recolor(purple), purple) < 0.01 and gap(l1.recolor(green), green) > 0.05, #built.looks)
+	local colors = {}
+	for v = 0, mod.VARIANTS do
+		local m = newMob(k, holder(), "Light", v)
+		colors[v] = m.parts[1].part.Color
+		m:SetState("Frozen")
+		m:Update(H)
+		m:SetState("Idle")
+		m:Update(H)
+		check(`{k} biến thể {v}: tan băng thì về đúng màu cũ`, m.parts[1].part.Color == colors[v])
+		m:Destroy()
+	end
+	check(k .. " có 2 biến thể khác màu gốc và khác nhau", mod.VARIANTS == 2 and colors[0] ~= colors[1] and colors[1] ~= colors[2] and colors[0] ~= colors[2])
 end
 
 print("== Dọn dẹp, vật thể, Size, Flash ==")

@@ -1,5 +1,5 @@
 --!strict
--- Quái Rừng tre: dựng mesh + viền (MeshLoader), điều khiển xương bằng code, mắt ác mộng là hai quả cầu Neon.
+-- Quái Rừng tre: dựng mesh + viền (MeshLoader), điều khiển xương bằng code, mắt ác mộng là hai khối cầu Neon.
 -- Ý chính để chuyển động không giật và đọc được ngay:
 --  * Mọi thứ là hàm liên tục theo thời gian hoặc lò xo tắt dần: không có chỗ nào đổi dáng đột ngột.
 --  * Đòn đánh có 3 nhịp, tính từ `seconds` của Act: GỒNG (nén, ngả ra sau, mắt sáng dần) -> BUNG (nhanh, chạm đúng lúc hết
@@ -74,6 +74,7 @@ type Fields = {
 	highlight: Highlight?,
 	smiling: boolean,
 	frozenTint: boolean,
+	tint: Color3,
 	fadeOn: boolean,
 	height: number,
 	radius: number,
@@ -385,6 +386,7 @@ local function newState(kind: string, bones: { any }, meta: any): Mob
 		highlight = nil,
 		smiling = false,
 		frozenTint = false,
+		tint = Color3.new(1, 1, 1),
 		fadeOn = false,
 		height = meta and meta.height or 3,
 		radius = meta and meta.radius or 1,
@@ -533,24 +535,11 @@ local function modules(): any
 	return { loader = (require :: any)(Shared:WaitForChild("MeshLoader")), data = Shared:WaitForChild("MeshData") }
 end
 
--- Đổi màu nhẹ giữ nguyên tím ác mộng: 1 = rêu lạnh, 2 = tre khô vàng nâu
-local VARIANTS: { { dh: number, ds: number, dv: number } } = { { dh = 0.17, ds = 0, dv = -0.02 }, { dh = -0.065, ds = 0.1, dv = -0.07 } }
-local function looks(variant: number): any
-	local v = VARIANTS[variant]
-	if not v then
-		return nil
-	end
-	return {
-		key = "mob" .. variant,
-		recolor = function(c: Color3): Color3
-			local h, s, val = c:ToHSV()
-			if (h > 0.68 and h < 0.82 and s > 0.25) or s < 0.12 then
-				return c
-			end
-			return Color3.fromHSV((h + v.dh) % 1, clamp(s + v.ds, 0, 1), clamp(val + v.dv, 0, 1))
-		end,
-	}
-end
+-- Biến thể màu: MeshPart.Color nhân với màu đỉnh, nên đổi màu mà không phải dựng thêm mesh nào.
+-- 0 = gốc, 1 = rêu lạnh, 2 = tre khô
+local WHITE = Color3.new(1, 1, 1)
+local TINTS: { Color3 } = { Color3.fromRGB(188, 255, 226), Color3.fromRGB(255, 212, 150) }
+local FROZEN, INK, GHOST = Color3.fromRGB(140, 205, 255), Color3.fromRGB(41, 18, 33), Color3.fromRGB(150, 96, 255)
 
 function MobAnimator.new(kind: string, parent: Instance, quality: string, variant: number?): Mob
 	local m = modules()
@@ -560,13 +549,13 @@ function MobAnimator.new(kind: string, parent: Instance, quality: string, varian
 	local model = Instance.new("Model")
 	model.Name = kind
 	self.model = model
-	local look = looks(variant or 0)
+	self.tint = TINTS[variant or 0] or WHITE
 	local noInk = quality == "Light" or quality == "Potato"
 	for _, part in { "mesh", "outline" } do
 		if part == "outline" and noInk then
 			continue
 		end
-		local ok, result = pcall(m.loader.create, data, part, if part == "mesh" then look else nil)
+		local ok, result = pcall(m.loader.create, data, part)
 		if not ok then
 			if part == "mesh" then
 				model:Destroy()
@@ -577,6 +566,7 @@ function MobAnimator.new(kind: string, parent: Instance, quality: string, varian
 		end
 		local mp = result :: MeshPart
 		mp.Name = if part == "mesh" then "body" else "ink"
+		mp.Color = if part == "mesh" then self.tint else INK
 		if part == "outline" then
 			mp.CastShadow = false
 		end
@@ -598,11 +588,14 @@ function MobAnimator.new(kind: string, parent: Instance, quality: string, varian
 	for _, e in data.meta.eyes do
 		local eye = Instance.new("Part")
 		eye.Name = "eye"
-		eye.Shape = Enum.PartType.Ball
 		eye.Material = Enum.Material.Neon
 		eye.Anchored, eye.CanCollide, eye.CanQuery, eye.CanTouch, eye.CastShadow = true, false, false, false, false
 		eye.Size = V3(e.size, e.size, e.size)
 		eye.Color = EYE_DIM
+		-- SpecialMesh chứ không phải Shape Ball: Ball luôn tròn, không bẹt lại thành mắt cười được
+		local ball = Instance.new("SpecialMesh")
+		ball.MeshType = Enum.MeshType.Sphere
+		ball.Parent = eye
 		eye.Parent = model
 		self.eyes[#self.eyes + 1] = { part = eye, bone = self.I[e.bone], pos = V3(e.pos[1], e.pos[2], e.pos[3]), size = e.size }
 	end
@@ -688,7 +681,7 @@ local function highlightFor(self: Mob): Highlight?
 	local ok, h = pcall(function()
 		local x = Instance.new("Highlight")
 		x.FillColor = Color3.new(1, 1, 1)
-		x.FillTransparency = 0.12
+		x.FillTransparency = 0.25
 		x.OutlineTransparency = 1
 		x.DepthMode = Enum.HighlightDepthMode.Occluded
 		x.Enabled = false
@@ -769,7 +762,7 @@ local function present(self: Mob)
 		if fading or self.fadeOn then
 			if item.ink then
 				part.Transparency = if fading then clamp(smooth(0.05, 0.6, pu) * 0.85 + fade, 0, 1) else 0
-				part.Color = if fading then Color3.fromRGB(104, 70, 190) else Color3.fromRGB(41, 18, 33)
+				part.Color = if fading then GHOST else INK
 			else
 				part.Transparency = fade
 			end
@@ -781,7 +774,7 @@ local function present(self: Mob)
 		local frozen = self.state == "Frozen"
 		if frozen ~= self.frozenTint then
 			self.frozenTint = frozen
-			body.part.Color = if frozen then Color3.fromRGB(176, 220, 255) else Color3.new(1, 1, 1)
+			body.part.Color = if frozen then FROZEN else self.tint
 		end
 		if self.flashT <= 0 then
 			local h = self.highlight
@@ -803,7 +796,7 @@ local function present(self: Mob)
 	if smile ~= self.smiling then
 		self.smiling = smile
 		for _, e in self.eyes do
-			e.part.Size = if smile then V3(e.size * 1.25, e.size * 0.35, e.size) else V3(e.size, e.size, e.size)
+			e.part.Size = if smile then V3(e.size * 1.5, e.size * 0.34, e.size * 1.15) else V3(e.size, e.size, e.size)
 		end
 	end
 end
@@ -843,7 +836,7 @@ function Mob.Destroy(self: Mob)
 	end
 end
 
-MobAnimator.VARIANTS = #VARIANTS
+MobAnimator.VARIANTS = #TINTS
 MobAnimator.KINDS = { "MangTinh", "CuMoc", "TreGay", "TreTramDot" }
 -- Chỉ dùng cho kiểm thử ngoài Roblox
 MobAnimator._test = {
