@@ -328,56 +328,136 @@ def fix_up(m):
         a, b, c = (np.array(m.v[i]) for i in f[:3])
         if np.cross(b - a, c - a)[2] < 0: m.f[k] = f[::-1]
 
-# ---------------------------------------------------------------- mặt trống Đông Sơn
+# ---------------------------------------------------------------- mặt trống Đông Sơn (mô phỏng mặt trống Ngọc Lũ)
+# Làm bằng nét sáng mảnh như khắc bằng ánh sáng, chia thành các vành rời nhau để mở dần từng vành từ tâm ra rìa:
+#   Core (sao 14 tia) -> Dots (vòng tròn chấm tiếp tuyến) -> Lac (chim Lạc bay) -> Deer (hươu) -> Rim (răng cưa, hạt)
+# VfxDrumBase là nền sẫm mờ để nét sáng nổi trên mặt đất sáng. Ba mesh cũ (Star, Birds, Teeth) vẫn giữ cho Choreo.luau,
+# nay là phần gộp của các vành mới cộng nền sẫm, vẫn đúng bán kính cũ: Star 0..5, Birds 5..11.4, Teeth 11.4..16.
 def pol(r, a, z): return (r * math.cos(a), r * math.sin(a), z)
 def ring(m, r0, r1, z, col, n=32):
     a = [TAU * i / n for i in range(n + 1)]
     m.strip([pol(r0, x, z) for x in a], [pol(r1, x, z) for x in a], col, True)
-def build_drum():
-    G, G2, K = F_LIGHT, F_CORE, F_INK
-    # 1. tâm: sao 14 cánh, hoạ tiết lông công giữa các cánh, vành
-    m = M('VfxDrumStar'); m.poly([pol(5.0, TAU * i / 32, 0) for i in range(32)], K); n = 14
+def circle(m, c, r, w, z, col, k=16):
+    """vòng tròn mảnh tâm c, bán kính r, dày w"""
+    P = lambda rr: [(c[0] + rr * math.cos(TAU * j / k), c[1] + rr * math.sin(TAU * j / k), z) for j in range(k + 1)]
+    m.strip(P(r - w / 2), P(r + w / 2), col, True)
+def dot(m, c, r, z, col, k=6): m.poly([(c[0] + r * math.cos(TAU * j / k), c[1] + r * math.sin(TAU * j / k), z) for j in range(k)], col)
+ZL = .16                                                    # độ cao nét sáng so với nền
+def drum_core(m, G, G2):
+    n = 14; h = TAU / n / 2
+    dot(m, (0, 0), .55, ZL, G2, 14); circle(m, (0, 0), .82, .08, ZL, G, 28); circle(m, (0, 0), 1.08, .06, ZL, G2, 28)
     for i in range(n):
-        a = TAU * i / n; h = TAU / n / 2; b = a + h
-        m.tri(pol(1.35, a - h, .16), pol(3.65, a, .16), pol(1.35, a + h, .16), G2)
-        for r, w in ((3.55, .135), (2.95, .10)):               # chữ V lồng giữa hai cánh
-            m.poly([pol(r, b - w, .16), pol(r - .62, b, .16), pol(r - .36, b, .16), pol(r, b - w * .55, .16)], G)
-            m.poly([pol(r, b + w * .55, .16), pol(r - .36, b, .16), pol(r - .62, b, .16), pol(r, b + w, .16)], G)
-    m.poly([pol(1.37, TAU * (i + .5) / 14, .16) for i in range(14)], G2)
-    ring(m, 4.0, 4.2, .16, G); ring(m, 4.6, 4.85, .16, G2)
-    fix_up(m); finish(m)
-    # 2. vành vòng tròn tiếp tuyến + chim Lạc bay ngược chiều kim đồng hồ
-    m = M('VfxDrumBirds'); ring(m, 5.0, 11.4, 0, K); ring(m, 5.05, 5.25, .16, G); n = 20
+        a = TAU * i / n; b = a + h
+        m.tri(pol(1.2, a - h * .5, ZL), pol(4.45, a, ZL), pol(1.2, a + h * .5, ZL), G2)               # tia dài
+        m.tri(pol(1.45, a - h * .22, ZL + .02), pol(3.75, a, ZL + .02), pol(1.45, a + h * .22, ZL + .02), G)   # gân giữa tia
+        m.tri(pol(1.2, b - h * .3, ZL), pol(3.0, b, ZL), pol(1.2, b + h * .3, ZL), G)                 # tia ngắn xen kẽ
+        for r, w in ((3.7, .12), (3.1, .09)):                                                      # chữ V lông công giữa hai tia
+            m.poly([pol(r, b - w, ZL), pol(r - .55, b, ZL), pol(r - .38, b, ZL), pol(r, b - w * .5, ZL)], G)
+            m.poly([pol(r, b + w * .5, ZL), pol(r - .38, b, ZL), pol(r - .55, b, ZL), pol(r, b + w, ZL)], G)
+    circle(m, (0, 0), 4.62, .07, ZL, G2, 56); circle(m, (0, 0), 4.95, .09, ZL, G, 56)
+    for i in range(28): dot(m, pol(4.78, TAU * (i + .5) / 28, 0)[:2], .07, ZL, G2, 4)
+def drum_dots(m, G, G2):
+    n = 24; rc = 6.65; rr = .78
     for i in range(n):
-        a = TAU * i / n; c = np.array([5.95 * math.cos(a), 5.95 * math.sin(a)]); q = 6
-        C = lambda r, k: [(*(c + r * np.array([math.cos(TAU*j/k), math.sin(TAU*j/k)])), .16) for j in range(k + 1)]
-        m.strip(C(.32, q), C(.52, q), G2); m.poly(C(.13, 4)[:4], G)
-        p, r = np.array(pol(6.45, a, 0))[:2], np.array(pol(5.45, a + TAU / n, 0))[:2]; d = r - p; d /= np.linalg.norm(d); nn = np.array([-d[1], d[0]]) * .07
-        m.poly([(*(p - nn), .16), (*(r - nn), .16), (*(r + nn), .16), (*(p + nn), .16)], G)
-    ring(m, 6.68, 6.86, .16, G); ring(m, 11.05, 11.3, .16, G)
-    parts = [                                                  # chim Lạc: (dọc hướng bay, ngang ra ngoài)
-        ([(2.05, .10), (.95, .42), (.95, .02)], G2),                                # mỏ dài
-        ([(1.0, .48), (.55, .62), (.38, .25), (.55, -.10), (1.0, 0)], G2),          # đầu
-        ([(.72, .60), (-.35, 1.30), (.36, .42)], G),                                # mào dài bay ngược
-        ([(.46, .30), (.50, -.10), (-.25, -.34), (-.95, -.16), (-.75, .24), (-.1, .36)], G2),  # thân
-        ([(.12, .30), (-.42, .26), (-1.15, 1.72), (-.62, 1.52)], G2),               # cánh ngoài
-        ([(.05, -.22), (-.45, -.28), (-1.35, -1.52), (-.75, -1.45)], G2),           # cánh trong
-        ([(-.85, .12), (-.85, -.12), (-2.05, -.40), (-1.80, .02), (-2.05, .42)], G),  # đuôi xoè
-    ]
-    n = 10; r = 8.95
+        a = TAU * i / n; c = pol(rc, a, 0)[:2]
+        circle(m, c, rr, .10, ZL, G, 14); circle(m, c, rr * .55, .06, ZL, G2, 10); dot(m, c, .15, ZL + .02, G2, 6)
+        # răng cưa nhỏ ở mép trong: 2 tam giác mỗi chu kỳ
+        for k in range(2):
+            b = a + TAU / n * (.25 + .5 * k); m.tri(pol(5.42, b - .04, ZL), pol(5.82, b, ZL), pol(5.42, b + .04, ZL), G2 if k else G)
+    circle(m, (0, 0), 5.86, .07, ZL, G2, 72); circle(m, (0, 0), 7.45, .07, ZL, G2, 72)       # hai vòng tiếp tuyến chung của mọi vòng tròn
+    circle(m, (0, 0), 5.32, .09, ZL, G, 72); circle(m, (0, 0), 7.98, .09, ZL, G, 72)
+def drum_lac(m, G, G2):
+    n = 10; r = 9.25; k = .78
+    circle(m, (0, 0), 8.12, .08, ZL, G, 72); circle(m, (0, 0), 11.28, .09, ZL, G, 72)
+    for i in range(20):                                                                               # chấm xoáy trang trí hai mép vành
+        a = TAU * (i + .5) / 20; dot(m, pol(8.4, a, 0)[:2], .09, ZL, G2, 4); dot(m, pol(11.0, a, 0)[:2], .09, ZL, G2, 4)
+    parts = [                                                                                          # chim Lạc: (dọc hướng bay, ngang ra ngoài)
+        ([(2.05, .10), (.95, .42), (.95, .02)], G2), ([(1.0, .48), (.55, .62), (.38, .25), (.55, -.10), (1.0, 0)], G2),
+        ([(.72, .60), (-.35, 1.30), (.36, .42)], G), ([(.46, .30), (.50, -.10), (-.25, -.34), (-.95, -.16), (-.75, .24), (-.1, .36)], G2),
+        ([(.12, .30), (-.42, .26), (-1.15, 1.72), (-.62, 1.52)], G2), ([(.05, -.22), (-.45, -.28), (-1.35, -1.52), (-.75, -1.45)], G2),
+        ([(-.85, .12), (-.85, -.12), (-2.05, -.40), (-1.80, .02), (-2.05, .42)], G)]
     for i in range(n):
         a = TAU * i / n
-        for pts, col in parts: m.poly([pol(r + y * 1.08, a + x * 1.22 / r, .16) for x, y in pts], col)
-        ec = .72 * 1.22 / r; m.poly([pol(r + .30 + .10 * math.cos(TAU*j/4), a + ec + .10 * math.sin(TAU*j/4) / r, .30) for j in range(4)], K)
-    fix_up(m); finish(m)
-    # 3. vành ngoài: răng cưa đối đỉnh, rãnh, rìa
-    n = 60; m = M('VfxDrumTeeth'); ring(m, 11.4, 16, 0, K, n)
+        for pts, col in parts: m.poly([pol(r + y * k, a + x * k * 1.12 / r, ZL) for x, y in pts], col)
+        ec = .72 * k * 1.12 / r; dot(m, pol(r + .30 * k, a + ec, 0)[:2], .09, ZL + .04, G, 4)
+        # vạch lông dọc thân và đuôi (đường mảnh) cho cảm giác khắc nét
+        for x0, x1, yy in ((-.1, -1.0, .12), (-.2, -1.5, -.02), (-.1, -.95, -.12)):
+            m.poly([pol(r + yy * k - .03, a + x0 * k * 1.12 / r, ZL + .03), pol(r + yy * k - .03, a + x1 * k * 1.12 / r, ZL + .03), pol(r + yy * k + .03, a + x1 * k * 1.12 / r, ZL + .03), pol(r + yy * k + .03, a + x0 * k * 1.12 / r, ZL + .03)], G)
+def deer_polys():
+    """hươu chạy nhìn nghiêng, quay mặt về +x, chân đặt ở y=0, cao ~3 (kể cả gạc)"""
+    return [
+        ([(-1.0, 1.0), (-.85, 1.40), (-.4, 1.58), (.35, 1.58), (.8, 1.46), (.95, 1.12), (.7, .95), (.2, .92), (-.5, .92)], 'b'),            # thân
+        ([(.55, 1.46), (.95, 2.0), (1.2, 2.1), (1.27, 1.9), (.95, 1.40)], 'b'),                                                              # cổ
+        ([(1.15, 2.07), (1.55, 1.95), (1.80, 1.86), (1.76, 1.76), (1.4, 1.75), (1.2, 1.85)], 'b'),                                           # đầu, mõm
+        ([(1.15, 2.07), (1.02, 2.35), (1.27, 2.15)], 'a'),                                                                                   # tai
+        ([(1.2, 2.1), (.98, 2.95), (1.06, 2.97), (1.3, 2.15)], 'a'), ([(1.03, 2.5), (.66, 2.72), (.68, 2.78), (1.1, 2.58)], 'a'),          # gạc chính và nhánh
+        ([(1.02, 2.72), (1.45, 2.98), (1.42, 3.04), (1.03, 2.82)], 'a'),
+        ([(.62, .95), (.82, .92), (.97, .08), (.87, .05)], 'b'), ([(.32, .95), (.52, .95), (.20, .18), (.08, .18)], 'b'),                  # hai chân trước
+        ([(-.72, .95), (-.46, .95), (-.26, .06), (-.40, .04)], 'b'), ([(-.42, .95), (-.20, .95), (-.78, .22), (-.90, .28)], 'b'),          # hai chân sau
+        ([(-.95, 1.45), (-1.22, 1.62), (-1.12, 1.38)], 'b')]                                                                               # đuôi
+def drum_deer(m, G, G2):
+    circle(m, (0, 0), 11.5, .08, ZL, G, 72); circle(m, (0, 0), 13.78, .09, ZL, G, 72)
+    n = 12; r0 = 11.72; k = .80
     for i in range(n):
-        a = TAU * i / n; h = TAU / n / 2
-        m.tri(pol(11.75, a - h * .92, .16), pol(12.95, a, .16), pol(11.75, a + h * .92, .16), G)
-        m.tri(pol(14.75, a, .16), pol(13.45, a + h, .16), pol(14.75, a + 2 * h, .16), G2)
-    ring(m, 13.12, 13.28, .16, G2, n); ring(m, 15.1, 15.75, .16, F_MID, n); ring(m, 15.75, 16, .2, G2, n)
-    fix_up(m); finish(m)
+        a = TAU * i / n
+        for pts, kind in deer_polys(): m.poly([pol(r0 + y * k, a + x * k * 1.0 / (r0 + 1.4), ZL) for x, y in pts], G2 if kind == 'a' else G)
+        c = pol(12.9, a + TAU / n / 2, 0)[:2]; circle(m, c, .2, .05, ZL, G2, 8); dot(m, c, .06, ZL, G, 4)     # xoáy nhỏ giữa hai con hươu
+def drum_rim(m, G, G2):
+    n = 48; h = TAU / n / 2
+    circle(m, (0, 0), 14.05, .08, ZL, G, 96)
+    for i in range(n):
+        a = TAU * i / n
+        m.tri(pol(14.2, a - h * .9, ZL), pol(15.25, a, ZL), pol(14.2, a + h * .9, ZL), G)                 # răng cưa lớn
+        m.tri(pol(14.5, a - h * .45, ZL + .02), pol(15.0, a, ZL + .02), pol(14.5, a + h * .45, ZL + .02), G2)
+        dot(m, pol(15.55, a + h, 0)[:2], .09, ZL, G2, 4)                                                      # hạt chuỗi
+    circle(m, (0, 0), 15.4, .06, ZL, G2, 96); circle(m, (0, 0), 15.78, .08, ZL, G, 96); circle(m, (0, 0), 15.95, .05, ZL, G2, 96)
+def build_drum():
+    G, G2, K = F_LIGHT, F_CORE, F_INK
+    # các vành rời, dùng cho MomentChoreo.drum (mở dần từng vành)
+    for name, fn in (('VfxDrumCore', drum_core), ('VfxDrumDots', drum_dots), ('VfxDrumLac', drum_lac), ('VfxDrumDeer', drum_deer), ('VfxDrumRim', drum_rim)):
+        m = M(name); fn(m, G, G2); fix_up(m); finish(m)
+    m = M('VfxDrumBase'); m.poly([pol(16.0, TAU * i / 64, 0) for i in range(64)], K); ring(m, 15.62, 16.0, .05, F_DEEP, 64); fix_up(m); finish(m)   # nền sẫm, dùng với độ trong
+    # ba mesh gộp cũ cho Choreo.luau: nền sẫm đặc dưới từng vành, giữ đúng bán kính cũ
+    m = M('VfxDrumStar'); m.poly([pol(5.0, TAU * i / 32, 0) for i in range(32)], K); drum_core(m, G, G2); fix_up(m); finish(m)
+    m = M('VfxDrumBirds'); ring(m, 5.0, 11.4, 0, K); drum_dots(m, G, G2); drum_lac(m, G, G2); fix_up(m); finish(m)
+    m = M('VfxDrumTeeth'); ring(m, 11.4, 16, 0, K, 60); drum_deer(m, G, G2); drum_rim(m, G, G2); fix_up(m); finish(m)
+
+# ---------------------------------------------------------------- trứng nở: chùm sáng mềm, khói
+def beams(name, w, n=15, seed=5):
+    """n tia sáng toả từ gốc, chủ yếu lên nửa vòm trên; mỗi tia hai tấm hình thoi dài chéo nhau, hai mặt, không viền mực.
+    Dài 1. Ba bản A, B, C rộng dần: vẽ chồng với ba độ trong khác nhau thành chùm có rìa mềm."""
+    m = M(name); gold = (1, 1, 1)
+    for i in range(n):
+        t = (i + .5) / n; z = -.18 + 1.18 * t ** .8; rr = math.sqrt(max(0, 1 - z * z)); ph = i * 2.399963 + seed
+        d = np.array([rr * math.cos(ph), rr * math.sin(ph), z]); L = .78 + .22 * rnd(seed, i, 1); pw = w * (.75 + .5 * rnd(seed, i, 2))
+        up = np.array([0, 0, 1.0]) if abs(d[2]) < .9 else np.array([1.0, 0, 0]); u = np.cross(d, up); u /= np.linalg.norm(u); v = np.cross(d, u)
+        for q in (u, v):
+            P = [np.zeros(3), d * .06 * L + q * pw * .45, d * .30 * L + q * pw, d * .62 * L + q * pw * .62, d * .90 * L + q * pw * .24, d * L, d * .90 * L - q * pw * .24, d * .62 * L - q * pw * .62, d * .30 * L - q * pw, d * .06 * L - q * pw * .45]
+            m.poly(P, gold); m.poly(P[::-1], gold)
+    finish(m)
+def icosphere(r, c, sub=1):
+    t = (1 + 5 ** .5) / 2; V = [np.array(p, float) for p in ((-1, t, 0), (1, t, 0), (-1, -t, 0), (1, -t, 0), (0, -1, t), (0, 1, t), (0, -1, -t), (0, 1, -t), (t, 0, -1), (t, 0, 1), (-t, 0, -1), (-t, 0, 1))]
+    F = [(0, 11, 5), (0, 5, 1), (0, 1, 7), (0, 7, 10), (0, 10, 11), (1, 5, 9), (5, 11, 4), (11, 10, 2), (10, 7, 6), (7, 1, 8), (3, 9, 4), (3, 4, 2), (3, 2, 6), (3, 6, 8), (3, 8, 9), (4, 9, 5), (2, 4, 11), (6, 2, 10), (8, 6, 7), (9, 8, 1)]
+    V = [v / np.linalg.norm(v) for v in V]
+    for _ in range(sub):
+        cache = {}; G = []
+        def mid(a, b):
+            k = (min(a, b), max(a, b))
+            if k not in cache: p = V[a] + V[b]; V.append(p / np.linalg.norm(p)); cache[k] = len(V) - 1
+            return cache[k]
+        for a, b, c2 in F:
+            ab, bc, ca = mid(a, b), mid(b, c2), mid(c2, a); G += [(a, ab, ca), (b, bc, ab), (c2, ca, bc), (ab, bc, ca)]
+        F = G
+    return [np.array(v) * r + c for v in V], F
+def build_hatch():
+    for name, w in (('VfxBeamA', .07), ('VfxBeamB', .17), ('VfxBeamC', .30)): beams(name, w, 12)
+    m = M('VfxSmoke')                                                       # đám khói mềm: bảy cụm cầu thấp đa giác, không viền; trên sáng, dưới xám nhạt
+    for cx, cy, cz, r in ((0, 0, 0, 1.0), (1.05, .2, .15, .72), (-.95, .3, .05, .78), (.15, .95, .3, .62), (-.25, -.9, .1, .58), (.6, -.55, .55, .5), (-.6, .55, .62, .46)):
+        V, F = icosphere(r, np.array([cx, cy, cz]), 1)
+        for a, b, c in F:
+            P = (V[a], V[b], V[c]); z = (P[0][2] + P[1][2] + P[2][2]) / 3; k = max(0, min(1, (z + 1.0) / 2.0)); col = (.78 + .22 * k, .80 + .20 * k, .86 + .14 * k)
+            m.poly(P, col)
+    finish(m)
 
 # ---------------------------------------------------------------- rồng lửa kiểu Lý: thân dài uốn khúc, bờm, không cánh
 def tube(m, P, U, Rr, colf, sides, hull=None):
@@ -572,7 +652,7 @@ if __name__ == '__main__':
     bpy.ops.wm.read_factory_settings(use_empty=True)
     for f in os.listdir(OUT):                                  # dọn mesh cũ không còn dùng
         if f.startswith('Vfx'): os.remove(os.path.join(OUT, f))
-    build_funnel(); build_wind(); build_base(); build_drum(); build_dragon(); build_dragon('VfxShade'); build_breath(); build_small()
+    build_funnel(); build_wind(); build_base(); build_drum(); build_hatch(); build_dragon(); build_dragon('VfxShade'); build_breath(); build_small()
     import aura_meshes; aura_meshes.build(sys.modules['__main__'])
     with open(os.path.join(OUT, 'VfxMeta.luau'), 'w') as fh:
         fh.write('-- Tự sinh bởi art/vfx/build_vfx.py, đừng sửa tay. size/center theo trục Roblox, đơn vị stud\nreturn {\n')

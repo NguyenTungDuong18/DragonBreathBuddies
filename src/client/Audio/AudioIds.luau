@@ -3,20 +3,20 @@
 -- Dán mỗi con số hoặc cả chuỗi rbxassetid://... đều được. Để trống "" thì game tự dùng tiếng có sẵn của Roblox (Fallback.luau), không báo lỗi.
 -- Mã riêng của một tiếng lẻ (ví dụ AdultRoar1 = "...") luôn được ưu tiên hơn gói. Đổi file gói thì phải đổi cả AudioPack.luau đi cùng.
 local AudioIds: { [string]: string } = {
-	SfxPack = "", -- goi-tieng-dong.ogg
-	LoopPack = "", -- goi-vong-lap.ogg
-	MusicBayNen = "", -- nhac-bay-nen.ogg
-	MusicBayGiaiDieu = "", -- nhac-bay-giai-dieu.ogg
-	MusicBayTrong = "", -- nhac-bay-trong.ogg
-	MusicFlightNen = "", -- nhac-cuoi-may-nen.ogg
-	MusicFlightGiaiDieu = "", -- nhac-cuoi-may-giai-dieu.ogg
-	MusicFlightTrong = "", -- nhac-cuoi-may-trong.ogg
-	MusicPlazaNen = "", -- nhac-quang-truong-nen.ogg
-	MusicPlazaGiaiDieu = "", -- nhac-quang-truong-giai-dieu.ogg
-	MusicPlazaTrong = "", -- nhac-quang-truong-trong.ogg
-	MusicCave = "", -- nhac-dong-ngoc.ogg
-	MusicHatch = "", -- nhac-trung-no.ogg
-	MusicNight = "", -- nhac-dem-em.ogg
+	SfxPack = "81026044317277", -- goi-tieng-dong.ogg
+	LoopPack = "98135012337264", -- goi-vong-lap.ogg
+	MusicBayNen = "138327910618164", -- nhac-bay-nen.ogg
+	MusicBayGiaiDieu = "109855534886167", -- nhac-bay-giai-dieu.ogg
+	MusicBayTrong = "91047526503020", -- nhac-bay-trong.ogg
+	MusicFlightNen = "90363914717390", -- nhac-cuoi-may-nen.ogg
+	MusicFlightGiaiDieu = "119046880875146", -- nhac-cuoi-may-giai-dieu.ogg
+	MusicFlightTrong = "102872204641672", -- nhac-cuoi-may-trong.ogg
+	MusicPlazaNen = "134475039856483", -- nhac-quang-truong-nen.ogg
+	MusicPlazaGiaiDieu = "131829404888274", -- nhac-quang-truong-giai-dieu.ogg
+	MusicPlazaTrong = "93105367753029", -- nhac-quang-truong-trong.ogg
+	MusicCave = "100106159153406", -- nhac-dong-ngoc.ogg
+	MusicHatch = "137689840425878", -- nhac-trung-no.ogg
+	MusicNight = "98331845010315", -- nhac-dem-em.ogg
 }
 
 return AudioIds

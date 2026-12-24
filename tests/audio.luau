@@ -202,6 +202,7 @@ local function build(ids, packs)
 		-- "script.Parent.X" cần tra con theo tên
 		rawset(audio, name, item)
 	end
+	table.clear(env.require(audio.AudioIds)) -- game đã có mã thật; bài thử tự chọn file nào có, file nào thiếu
 	for key, value in ids or {} do
 		env.require(audio.AudioIds)[key] = value
 	end
