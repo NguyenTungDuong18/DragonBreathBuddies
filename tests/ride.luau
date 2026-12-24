@@ -231,7 +231,7 @@ do
 		for _, fps in { 60, 144 } do
 			local r = Trace.record(kind, fps, "dismount")
 			local a, at = Trace.peakAccel(r.t, r.frame)
-			check(`{kind} {fps} xuống: gia tốc thân`, a < (if kind == "Adult" then 900 else 600), string.format("%.0f lúc %.2f", a, at))
+			check(`{kind} {fps} xuống: gia tốc thân`, a < (if kind == "Adult" then 600 else 450), string.format("%.0f lúc %.2f", a, at))
 		end
 		-- độc lập số hình/giây: cùng thời điểm thì thân ở cùng chỗ (so với bản 240 hình/giây)
 		for _, mode in { "mount", "dismount" } do

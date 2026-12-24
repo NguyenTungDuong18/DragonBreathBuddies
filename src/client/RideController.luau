@@ -37,7 +37,7 @@ local ride: Ride? = nil
 -- Cú bật khỏi lưng rồng trên mặt đất: ta tự tính đường bay (đúng theo thời gian, không phụ thuộc số hình/giây) và đặt nhân vật mỗi khung
 type Hop = { root: BasePart, humanoid: Humanoid, mover: LinearVelocity, turner: AlignOrientation, attachment: Attachment, position: Vector3, velocity: Vector3, fall: number, lift: number, yaw: number, time: number }
 local hop: Hop? = nil
-local LAND_BRAKE = 500 -- stud/s² hãm khi sắp chạm đất lúc bật khỏi rồng
+local LAND_BRAKE = 150 -- stud/s² hãm khi sắp chạm đất lúc bật khỏi rồng
 local MountChoreo = require(script.Parent.Rider.MountChoreo)
 local GLIDE_TIME = 20
 local gliding = 0 -- thời gian còn rơi nhẹ sau khi xuống rồng giữa trời
@@ -244,9 +244,9 @@ local function stepHop(h: Hop, dt: number)
 	local vy = math.max(v.Y - h.fall * dt, -Config.Ride.FallSpeed)
 	local floor = Ground.below(next + Vector3.new(0, 3, 0), 3 + h.lift + 8)
 	if floor and vy < 0 then
-		-- đáp mềm: gần mặt đất thì vận tốc rơi bị giới hạn theo quãng còn lại (hãm đều khoảng 500 stud/s²), như đầu gối hấp thụ cú đáp
+		-- đáp mềm: gần mặt đất thì vận tốc rơi bị giới hạn theo quãng còn lại (hãm đều khoảng 150 stud/s²), như đầu gối hấp thụ cú đáp
 		local dist = math.max(next.Y - h.lift - floor, 0)
-		vy = math.max(vy, -math.sqrt(2 * LAND_BRAKE * dist + 144))
+		vy = math.max(vy, -math.sqrt(2 * LAND_BRAKE * dist + 64))
 		next = Vector3.new(next.X, h.position.Y + (v.Y + vy) / 2 * dt, next.Z) -- vận tốc đổi đều trong khung hình: vị trí không lệch theo số hình/giây
 		if dist < 2 then
 			-- đà đi ngang cũng chùng dần trong 2 stud cuối, không khựng lại một khung

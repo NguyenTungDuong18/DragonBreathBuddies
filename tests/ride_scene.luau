@@ -45,7 +45,7 @@ function Scene:step(dt, input)
 			self.push -= V3.new(0, self.fall * dt, 0)
 			if self.push.Y < 0 then -- đáp mềm như RideController.stepHop
 				local vy0 = self.push.Y + self.fall * dt
-				local vy = math.max(self.push.Y, -math.sqrt(2 * 500 * math.max(p1.Y - 3, 0) + 144))
+				local vy = math.max(self.push.Y, -math.sqrt(2 * 150 * math.max(p1.Y - 3, 0) + 64))
 				p1 = V3.new(p1.X, p0.Y + (vy0 + vy) / 2 * dt, p1.Z)
 				local slow = if p1.Y - 3 < 2 then math.exp(-dt * 8 * (1 - math.max(p1.Y - 3, 0) / 2)) else 1
 				self.push = V3.new(self.push.X * slow, vy, self.push.Z * slow)
