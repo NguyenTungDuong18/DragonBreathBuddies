@@ -56,11 +56,10 @@ local function setupTerrain()
 	terrain:SetMaterialColor(Enum.Material.LeafyGrass, Color3.fromRGB(116, 188, 92))
 	terrain:SetMaterialColor(Enum.Material.Grass, Color3.fromRGB(150, 200, 96))
 	terrain:SetMaterialColor(Enum.Material.Sand, Color3.fromRGB(250, 228, 178))
-	terrain:SetMaterialColor(Enum.Material.Sandstone, Color3.fromRGB(226, 190, 140))
+	terrain:SetMaterialColor(Enum.Material.Sandstone, Color3.fromRGB(214, 150, 104)) -- đất đỏ bậc thang, vách đồi và cát đá
 	terrain:SetMaterialColor(Enum.Material.Slate, Color3.fromRGB(130, 142, 198)) -- vách động xanh tím
 	terrain:SetMaterialColor(Enum.Material.Ground, Color3.fromRGB(112, 194, 162)) -- nền động phủ rêu ngọc
-	terrain:SetMaterialColor(Enum.Material.Basalt, Color3.fromRGB(146, 106, 76)) -- đất đỏ bậc thang và đồi
-	terrain:SetMaterialColor(Enum.Material.Mud, Color3.fromRGB(122, 150, 96)) -- ruộng nước
+	terrain:SetMaterialColor(Enum.Material.Mud, Color3.fromRGB(96, 128, 72)) -- ruộng nước
 	terrain:SetMaterialColor(Enum.Material.Rock, Color3.fromRGB(150, 156, 160))
 	terrain:SetMaterialColor(Enum.Material.Cobblestone, Color3.fromRGB(206, 190, 164))
 	terrain.WaterColor = Color3.fromRGB(38, 176, 172)
@@ -78,7 +77,7 @@ local MATERIAL: { [string]: Enum.Material } = {
 	Sandstone = Enum.Material.Sandstone,
 	Slate = Enum.Material.Slate,
 	Ground = Enum.Material.Ground,
-	Earth = Enum.Material.Basalt,
+	Earth = Enum.Material.Sandstone,
 	Mud = Enum.Material.Mud,
 	Rock = Enum.Material.Rock,
 	Cobblestone = Enum.Material.Cobblestone,

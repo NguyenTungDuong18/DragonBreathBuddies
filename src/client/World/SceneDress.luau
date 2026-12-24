@@ -252,7 +252,7 @@ function SceneDress.add(add: Add)
 		local r = 240 + (i * 97 % 1100)
 		add("WorldCloud", CFrame.new(cos(a) * r, 150 + (i * 37 % 170), sin(a) * r) * CFrame.Angles(0, a, 0), math.huge, 1.6 + (i % 4) * 0.7, { motion = "Cloud", light = if i > 7 then false else nil })
 	end
-	for layer, spec in { { 20, 1800, 2000, 3.4, 4.6 }, { 16, 1560, 1680, 1.8, 2.6 } } do
+	for layer, spec in { { 20, 1800, 2000, 2.4, 3.3 }, { 16, 1560, 1680, 1.3, 1.9 } } do
 		local n, r0, r1, s0, s1 = spec[1], spec[2], spec[3], spec[4], spec[5]
 		for i = 1, n do
 			local a = (i + 0.35 * sin(i * 5 + layer)) / n * math.pi * 2

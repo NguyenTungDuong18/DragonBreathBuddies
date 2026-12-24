@@ -278,6 +278,27 @@ for _, i in K.ISLETS do
 end
 check("đảo đá nằm gọn trong ô ghi; ô đất liền không cắt đỉnh núi", rim == nil, rim)
 
+-- Lỗi cũ: nhiều cột đá cộng dồn "trên đỉnh cột" thành một tấm phẳng giữa trời phía trên Động Ngọc.
+-- Mọi chỗ có đá ở độ cao y phải nằm trong tầm của một cột cao hơn y - 12.
+local slab
+for x = L.Massif.minX, L.Massif.maxX, 8 do
+	for z = L.Massif.minZ, L.Massif.maxZ, 8 do
+		for y = 130, 166, 12 do
+			if K.depthAt(x, y, z) > -3 then
+				local held = false
+				for _, c in L.Massif.columns do
+					local reach = c.radius * (c.stretch or 1) * 1.7 + 6
+					held = held or (c.height >= y + 4 + 12 * 0 and math.sqrt((x - c.x) ^ 2 + (z - c.z) ^ 2) < reach)
+				end
+				if not held then
+					slab = `({x}, {y}, {z})`
+				end
+			end
+		end
+	end
+end
+check("không có tấm đá phẳng lơ lửng giữa các cột của Động Ngọc", slab == nil, slab)
+
 print("Châu ngọc, nơi có tên")
 local spotClash
 local one = 0

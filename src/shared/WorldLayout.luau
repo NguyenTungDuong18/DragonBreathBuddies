@@ -105,12 +105,12 @@ WorldLayout.Mother = { x = 255, z = -290, radius = 66, top = 62, yaw = -0.7 }
 -- ĐẤT LIỀN: bản đồ cao độ ghép từ các thành phần (đoạn xương + bán kính). Một nguồn duy nhất cho server (Terrain),
 -- client (đặt cây) và bài kiểm tra.
 -- ===================================================================================================
-export type Comp = { kind: string, x: number, z: number, x2: number, z2: number, r: number, h: number, seed: number, wob: number, w: number, tp: number, step: number }
+export type Comp = { kind: string, x: number, z: number, x2: number, z2: number, r: number, h: number, seed: number, wob: number, w: number, tp: number, step: number, q: number, p: number }
 export type Pad = { x: number, z: number, hx: number, hz: number, blend: number, y: number }
 
 local comps: { Comp } = {}
-local function comp(kind: string, x: number, z: number, r: number, h: number, seed: number, o: { x2: number?, z2: number?, wob: number?, w: number?, tp: number?, step: number? }?): Comp
-	local opt: { x2: number?, z2: number?, wob: number?, w: number?, tp: number?, step: number? } = o or {}
+local function comp(kind: string, x: number, z: number, r: number, h: number, seed: number, o: { x2: number?, z2: number?, wob: number?, w: number?, tp: number?, step: number?, q: number?, p: number? }?): Comp
+	local opt: { x2: number?, z2: number?, wob: number?, w: number?, tp: number?, step: number?, q: number?, p: number? } = o or {}
 	local c: Comp = {
 		kind = kind,
 		x = x,
@@ -124,6 +124,8 @@ local function comp(kind: string, x: number, z: number, r: number, h: number, se
 		w = opt.w or 0.15,
 		tp = opt.tp or 0.2,
 		step = opt.step or 7,
+		q = opt.q or 2, -- Spire: dáng (1 - u^q)^p; mặc định vách đứng đỉnh tròn, q nhỏ p lớn thì nhọn
+		p = opt.p or 0.3,
 	}
 	table.insert(comps, c)
 	return c
@@ -152,7 +154,7 @@ comp("Spire", 250, 1010, 66, 205, 16.4, { tp = 0.25 })
 comp("Spire", 110, 960, 55, 120, 17.2, { tp = 0.3 })
 -- Đảo Núi Thiên (đền trên đỉnh cao ~350 stud) và chân núi rừng
 comp("Hill", 760, -700, 310, 16, 18.3, { wob = 0.1 })
-comp("Spire", 760, -700, 215, 354, 19.1, { tp = 0.22, wob = 0.03 })
+comp("Spire", 760, -700, 215, 354, 19.1, { tp = 0.22, wob = 0.03, q = 1.25, p = 1.15 }) -- đỉnh nhọn, thấy từ mọi nơi
 
 -- Sàn phẳng cho công trình: hộp (hx, hz) cộng dải chuyển mượt `blend`
 local pads: { Pad } = {}
@@ -215,8 +217,8 @@ local function compHeight(c: Comp, x: number, z: number): number
 		return (k0 + smoothstep(((u - k0) - 0.58) / 0.42)) * c.step
 	elseif kind == "Dune" then
 		local body = 1 - t * t
-		local ridge = clamp(1 - math.abs(noise(x * 0.011 + c.seed, z * 0.019, 6.3)) * 1.6, 0, 1)
-		return c.h * body ^ 1.4 * (0.72 + 0.28 * ridge) + 1.2 * noise(x * 0.05, z * 0.05, c.seed) * body
+		local ridge = clamp(1 - math.abs(noise(x * 0.016 + c.seed, z * 0.026, 6.3)) * 1.8, 0, 1)
+		return c.h * body ^ 1.4 * (0.5 + 0.5 * ridge) + 2.4 * noise(x * 0.04, z * 0.04, c.seed) * body
 	end
 	-- Spire: đỉnh bằng, vách gần đứng, rãnh dọc theo góc
 	local u = clamp((t - c.tp) / (1 - c.tp), 0, 1)
@@ -224,7 +226,7 @@ local function compHeight(c: Comp, x: number, z: number): number
 	local ca, sa = math.cos(ang), math.sin(ang)
 	local flute = 0.07 * noise(ca * 2.6 + c.seed, sa * 2.6, 1.3) + 0.04 * noise(ca * 6.5, sa * 6.5 + c.seed, 5.5)
 	u = clamp(u + flute * u, 0, 1)
-	return c.h * (1 - u * u) ^ 0.3
+	return c.h * (1 - u ^ c.q) ^ c.p
 end
 
 -- Cao độ mặt đất (y thật) tại (x, z); trả thêm thành phần cao nhất để chọn chất liệu. Dưới đáy thì là Floor.

@@ -123,7 +123,7 @@ local function massifDepth(x: number, y: number, z: number, seed: number): numbe
 	local best = -60
 	for i, c in massif.columns do
 		local d = columnDepth(c, c.x, c.z, seed + i * 3.7, x, y, z)
-		if d > best - 9 then
+		if d > -7.5 and d > best - 9 then -- d = -8 là "trên đỉnh cột": không cộng dồn, nếu không nhiều cột sẽ nâng thành một tấm phẳng giữa trời
 			best = smoothMax(best, d, 9)
 		end
 	end
@@ -187,7 +187,10 @@ function KarstShape.depth(islet: Islet, x: number, y: number, z: number): number
 	local best = -60
 	for _, column in islet.columns do
 		-- Hòa mượt chỗ hai trụ gặp nhau
-		best = smoothMax(best, columnDepth(column, islet.x + column.x, islet.z + column.z, islet.seed, x, y, z), 7)
+		local d = columnDepth(column, islet.x + column.x, islet.z + column.z, islet.seed, x, y, z)
+		if d > -7.5 then
+			best = smoothMax(best, d, 7)
+		end
 	end
 	local hole = islet.hole
 	if hole then
@@ -284,7 +287,9 @@ function KarstShape.landMaterial(x: number, y: number, z: number, g: number, own
 		elseif slope > 0.65 then
 			return "Earth"
 		end
-		return if n > 0.55 and kind == "Hill" then "Grass" else "LeafyGrass"
+		-- Mảng cỏ nhạt và đất ẩm rải theo nhiễu tần thấp cho đồng cỏ đỡ đơn điệu
+		local patch = noise(x * 0.012 + 5.1, z * 0.012, 8.8)
+		return if patch > 0.28 then "Grass" elseif patch < -0.34 then "Mud" else "LeafyGrass"
 	end
 	if kind == "Dune" then
 		return "Sandstone"
