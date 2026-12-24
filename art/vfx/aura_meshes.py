@@ -303,7 +303,7 @@ def build(V):
                 nrm = np.cross(tri_[1] - tri_[0], tri_[2] - tri_[0]); cen = sum(tri_) / 3 - c; m.poly(tri_ if np.dot(nrm, cen) > 0 else tri_[::-1], [(*col, .9)] * 3)
     fin(m, sb, lambda p, t: [(int(t), 1)])
     m = M('VfxAuBird'); m.tag = 'b'; GC, GL, GM = G[0], G[1], G[2]
-    def flat(pts, col, a=.95): P3 = [np.array(p, float) for p in pts]; m.poly(P3, [(*col, a)] * len(P3)); m.poly(P3[::-1], [(*col, a)] * len(P3))
+    def flat(pts, col, a=.95): P3 = [np.array(p, float) * 1.5 for p in pts]; m.poly(P3, [(*col, a)] * len(P3)); m.poly(P3[::-1], [(*col, a)] * len(P3))
     flat([(0, -1.05, 0), (.13, -.45, 0), (.16, .10, 0), (0, .60, 0), (-.16, .10, 0), (-.13, -.45, 0)], GC)
     flat([(-.10, .5, 0), (.10, .5, 0), (.34, 1.55, 0), (0, 1.25, 0), (-.34, 1.55, 0)], GM)
     for sd, tg in ((1, 'R'), (-1, 'L')):
@@ -311,12 +311,12 @@ def build(V):
         m.tag = 'o' + tg; flat([(1.0 * sd, -.05, .04), (.95 * sd, .62, .04), (1.85 * sd, 1.0, .10), (2.15 * sd, .15, .10)], GC if tg == 'R' else GL, .8)
     m.tag = 'b'
     def wf_bird(p, t): 
-        if t == 'iR': return [(1, 1 - sm(abs(p[0]), .12, 1.0)), (2, sm(abs(p[0]), .12, 1.0))]
-        if t == 'iL': return [(3, 1 - sm(abs(p[0]), .12, 1.0)), (4, sm(abs(p[0]), .12, 1.0))]
+        if t == 'iR': return [(1, 1 - sm(abs(p[0]), .18, 1.5)), (2, sm(abs(p[0]), .18, 1.5))]
+        if t == 'iL': return [(3, 1 - sm(abs(p[0]), .18, 1.5)), (4, sm(abs(p[0]), .18, 1.5))]
         if t == 'oR': return [(2, 1)]
         if t == 'oL': return [(4, 1)]
         return [(0, 1)]
-    fin(m, [(0, 0, 0), (.12, 0, 0), (1.0, .1, .04), (-.12, 0, 0), (-1.0, .1, .04)], wf_bird)
+    fin(m, [(0, 0, 0), (.18, 0, 0), (1.5, .15, .06), (-.18, 0, 0), (-1.5, .15, .06)], wf_bird)
     # bảy trống Thần Sét nhỏ, mỗi trống một xương; mặt trống nhìn về -Y, thành trống lùi ra sau
     m = M('VfxAuDrums'); dc = []
     ang = [math.pi / 2 + (i - 3) * .52 for i in range(7)]
