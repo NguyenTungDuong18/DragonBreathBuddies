@@ -18,7 +18,7 @@ type Set = { name: string, family: string, stems: { Stem }, weight: number, goal
 
 -- Nhịp (giây mỗi phách) và độ dài vòng của từng bài, khớp art/audio/nhac_*.py
 local BEAT: { [string]: number } = { Plaza = 0.6, Bay = 60 / 108, Flight = 60 / 108, Bamboo = 60 / 96, Boss1 = 60 / 112, Boss2 = 60 / 126, Cave = 1, Hatch = 1, Night = 1 }
-local LENGTH: { [string]: number } = { Plaza = 105.6, Bay = 115.5556, Flight = 115.5556, Bamboo = 60, Boss1 = 34.2857, Boss2 = 30.4762, Cave = 120, Hatch = 10, Night = 100 }
+local LENGTH: { [string]: number } = { Plaza = 105.6, Bay = 115.5556, Flight = 115.5556, Bamboo = 60, Boss1 = 68.5714, Boss2 = 60.9524, Cave = 120, Hatch = 10, Night = 100 }
 local FAMILY: { [string]: string } = { Plaza = "Plaza", Bay = "Bay", Flight = "Bay", Bamboo = "Bamboo", Boss1 = "Boss1", Boss2 = "Boss2", Cave = "Cave", Hatch = "Hatch", Night = "Night" }
 -- Thiếu file của bài nào thì lùi về bài này (Rừng tre dùng tạm nhạc Vịnh, không để im lặng)
 local FALLBACK_SET: { [string]: string } = { Boss2 = "Boss1", Boss1 = "Bamboo", Bamboo = "Bay" }

@@ -5,29 +5,29 @@
   ĐẠT  Rừng tre: đỉnh thật <= -1 dBTP, không DC -2.66 0.00001
   ĐẠT  Rừng tre: lặp liền không lách tách 
               lớp: nen -25.8, dieu -21.0, trong -22.4
-  ĐẠT  Mộc Tinh 1: các lớp bằng nhau từng mẫu {1512000}
-  Mộc Tinh 1  dài  34.286s | -18.00 LUFS | đỉnh thật -3.46 | DC 0.00003 | nối: nhảy 0.0012 thường 0.0289 gai 0.12
-  ĐẠT  Mộc Tinh 1: độ to quanh -18 LUFS -18.00
-  ĐẠT  Mộc Tinh 1: đỉnh thật <= -1 dBTP, không DC -3.46 0.00003
+  ĐẠT  Mộc Tinh 1: các lớp bằng nhau từng mẫu {3024000}
+  Mộc Tinh 1  dài  68.571s | -17.99 LUFS | đỉnh thật -2.95 | DC 0.00001 | nối: nhảy 0.0055 thường 0.0294 gai 1.71
+  ĐẠT  Mộc Tinh 1: độ to quanh -18 LUFS -17.99
+  ĐẠT  Mộc Tinh 1: đỉnh thật <= -1 dBTP, không DC -2.95 0.00001
   ĐẠT  Mộc Tinh 1: lặp liền không lách tách 
-  ĐẠT  Mộc Tinh 2: các lớp bằng nhau từng mẫu {1344000}
-  Mộc Tinh 2  dài  30.476s | -18.00 LUFS | đỉnh thật -4.39 | DC 0.00003 | nối: nhảy 0.0256 thường 0.0424 gai 1.80
+  ĐẠT  Mộc Tinh 2: các lớp bằng nhau từng mẫu {2688000}
+  Mộc Tinh 2  dài  60.952s | -18.00 LUFS | đỉnh thật -3.99 | DC 0.00002 | nối: nhảy 0.0129 thường 0.0424 gai 1.31
   ĐẠT  Mộc Tinh 2: độ to quanh -18 LUFS -18.00
-  ĐẠT  Mộc Tinh 2: đỉnh thật <= -1 dBTP, không DC -4.39 0.00003
+  ĐẠT  Mộc Tinh 2: đỉnh thật <= -1 dBTP, không DC -3.99 0.00002
   ĐẠT  Mộc Tinh 2: lặp liền không lách tách 
 == TIẾNG CHIẾN ĐẤU: 161 tiếng ==
   ĐẠT  đỉnh thật dưới -1 dBTP, không DC, không vỡ 
   nhóm | số | độ to ngắn hạn (LUFS) thấp..cao | lệch
   hitL         12  -19.00 .. -19.00  lệch 0.00 dB
   ĐẠT  nhóm hitL: lệch độ to dưới 3 dB 0.00
-  hitH         12  -15.51 .. -15.50  lệch 0.01 dB
-  ĐẠT  nhóm hitH: lệch độ to dưới 3 dB 0.01
+  hitH         12  -16.60 .. -15.50  lệch 1.10 dB
+  ĐẠT  nhóm hitH: lệch độ to dưới 3 dB 1.10
   cast         24  -17.50 .. -17.50  lệch 0.00 dB
   ĐẠT  nhóm cast: lệch độ to dưới 3 dB 0.00
-  blast        18  -14.50 .. -14.50  lệch 0.00 dB
-  ĐẠT  nhóm blast: lệch độ to dưới 3 dB 0.00
-  blastS        6  -18.89 .. -18.00  lệch 0.89 dB
-  ĐẠT  nhóm blastS: lệch độ to dưới 3 dB 0.89
+  blast        18  -16.00 .. -14.50  lệch 1.50 dB
+  ĐẠT  nhóm blast: lệch độ to dưới 3 dB 1.50
+  blastS        6  -19.91 .. -18.00  lệch 1.91 dB
+  ĐẠT  nhóm blastS: lệch độ to dưới 3 dB 1.91
   dash          6  -19.00 .. -19.00  lệch 0.00 dB
   ĐẠT  nhóm dash: lệch độ to dưới 3 dB 0.00
   tick          9  -21.00 .. -21.00  lệch 0.00 dB
@@ -36,205 +36,205 @@
   ĐẠT  nhóm heart: lệch độ to dưới 3 dB 0.00
   windup       12  -19.00 .. -19.00  lệch 0.00 dB
   ĐẠT  nhóm windup: lệch độ to dưới 3 dB 0.00
-  strike       12  -16.63 .. -15.50  lệch 1.13 dB
-  ĐẠT  nhóm strike: lệch độ to dưới 3 dB 1.13
-  hurtMob      12  -22.37 .. -22.00  lệch 0.37 dB
-  ĐẠT  nhóm hurtMob: lệch độ to dưới 3 dB 0.37
+  strike       12  -17.61 .. -15.84  lệch 1.77 dB
+  ĐẠT  nhóm strike: lệch độ to dưới 3 dB 1.77
+  hurtMob      12  -23.64 .. -22.00  lệch 1.64 dB
+  ĐẠT  nhóm hurtMob: lệch độ to dưới 3 dB 1.64
   purify        3  -19.00 .. -19.00  lệch 0.00 dB
   ĐẠT  nhóm purify: lệch độ to dưới 3 dB 0.00
   purifyBoss    1  -15.00 .. -15.00  lệch 0.00 dB
   ĐẠT  nhóm purifyBoss: lệch độ to dưới 3 dB 0.00
-  hurt          3  -15.50 .. -15.50  lệch 0.00 dB
-  ĐẠT  nhóm hurt: lệch độ to dưới 3 dB 0.00
-  down          1  -15.00 .. -15.00  lệch 0.00 dB
+  hurt          3  -16.46 .. -15.96  lệch 0.51 dB
+  ĐẠT  nhóm hurt: lệch độ to dưới 3 dB 0.51
+  down          1  -15.28 .. -15.28  lệch 0.00 dB
   ĐẠT  nhóm down: lệch độ to dưới 3 dB 0.00
   up            1  -19.00 .. -19.00  lệch 0.00 dB
   ĐẠT  nhóm up: lệch độ to dưới 3 dB 0.00
-  bossRoar      3  -11.50 .. -11.50  lệch 0.00 dB
-  ĐẠT  nhóm bossRoar: lệch độ to dưới 3 dB 0.00
-  bossStep      3  -16.00 .. -16.00  lệch 0.00 dB
-  ĐẠT  nhóm bossStep: lệch độ to dưới 3 dB 0.00
-  bossSlam      3  -12.50 .. -12.50  lệch 0.00 dB
-  ĐẠT  nhóm bossSlam: lệch độ to dưới 3 dB 0.00
+  bossRoar      3  -12.23 .. -12.01  lệch 0.22 dB
+  ĐẠT  nhóm bossRoar: lệch độ to dưới 3 dB 0.22
+  bossStep      3  -16.83 .. -16.15  lệch 0.69 dB
+  ĐẠT  nhóm bossStep: lệch độ to dưới 3 dB 0.69
+  bossSlam      3  -14.18 .. -13.85  lệch 0.33 dB
+  ĐẠT  nhóm bossSlam: lệch độ to dưới 3 dB 0.33
   bossRoot      3  -15.00 .. -15.00  lệch 0.00 dB
   ĐẠT  nhóm bossRoot: lệch độ to dưới 3 dB 0.00
   bossThorn     3  -16.00 .. -16.00  lệch 0.00 dB
   ĐẠT  nhóm bossThorn: lệch độ to dưới 3 dB 0.00
   bossStun      1  -17.00 .. -17.00  lệch 0.00 dB
   ĐẠT  nhóm bossStun: lệch độ to dưới 3 dB 0.00
-  bossGong      2  -14.00 .. -14.00  lệch 0.00 dB
-  ĐẠT  nhóm bossGong: lệch độ to dưới 3 dB 0.00
-  fusion        1  -13.00 .. -13.00  lệch 0.00 dB
+  bossGong      2  -14.35 .. -14.00  lệch 0.35 dB
+  ĐẠT  nhóm bossGong: lệch độ to dưới 3 dB 0.35
+  fusion        1  -14.54 .. -14.54  lệch 0.00 dB
   ĐẠT  nhóm fusion: lệch độ to dưới 3 dB 0.00
-  pair          7  -14.50 .. -14.50  lệch 0.00 dB
-  ĐẠT  nhóm pair: lệch độ to dưới 3 dB 0.00
+  pair          7  -15.65 .. -14.50  lệch 1.15 dB
+  ĐẠT  nhóm pair: lệch độ to dưới 3 dB 1.15
   ui            1  -20.00 .. -20.00  lệch 0.00 dB
   ĐẠT  nhóm ui: lệch độ to dưới 3 dB 0.00
   ĐẠT  tiếng trúng đòn: đầu va (lên 90% đỉnh) dưới 10 ms  | chậm nhất 9.0 ms
   tên | dài | độ to | đỉnh | đầu va ms | trọng tâm phổ Hz
-  BossGong1               4.80s -14.00  -5.34  67.0    174
-  BossGong2               4.80s -14.00  -6.19  19.0    186
-  BossPurify              4.00s -15.00  -7.44 103.0   1796
-  BossRoar1               4.00s -11.50  -3.92 178.5   2230
-  BossRoar2               4.00s -11.50  -4.92  19.0   2053
-  BossRoar3               4.00s -11.50  -3.59 163.0   2079
-  BossRoots1              1.50s -15.00  -9.47 614.0   2319
-  BossRoots2              1.50s -15.00  -9.27 605.5   2219
-  BossRoots3              1.50s -15.00  -9.81 491.5   2318
-  BossSlam1               1.70s -12.50  -5.90 187.0   2891
-  BossSlam2               1.70s -12.50  -4.89 185.0   2635
-  BossSlam3               1.70s -12.50  -5.95 186.5   3018
-  BossStep1               1.10s -16.00  -7.58   7.0   1813
-  BossStep2               1.10s -16.00  -7.04   7.5   1803
-  BossStep3               1.10s -16.00  -8.04  29.0   2076
-  BossStun                1.80s -17.00  -7.73  18.5   2088
-  BossThorns1             1.20s -16.00  -9.58 181.0   4678
-  BossThorns2             1.20s -16.00  -8.04 241.5   4399
-  BossThorns3             1.20s -16.00  -8.93 193.0   4904
-  CuMocHurt1              0.22s -22.00 -10.25   5.0    768
-  CuMocHurt2              0.22s -22.00 -10.40   5.0    809
-  CuMocHurt3              0.22s -22.00 -10.37   5.0   2006
-  CuMocStrike1            0.40s -15.50  -2.34  31.5   3673
-  CuMocStrike2            0.40s -15.72  -2.30  21.0   3383
-  CuMocStrike3            0.40s -15.50  -3.24  20.0   4050
-  CuMocWindup1            0.55s -19.00  -9.11 195.0   1545
-  CuMocWindup2            0.55s -19.00  -8.11 305.0   1479
-  CuMocWindup3            0.55s -19.00  -7.92 232.0   1682
-  Dash1                   0.30s -19.00  -8.40  60.5   3802
-  Dash2                   0.30s -19.00  -7.11  60.0   3481
-  Dash3                   0.30s -19.00  -7.15  53.0   3844
-  DashPerfect1            0.70s -19.00 -10.84  50.5   3893
-  DashPerfect2            0.70s -19.00 -10.20  42.0   3849
-  DashPerfect3            0.70s -19.00 -10.60  41.0   4207
-  FireBallBlast1          1.40s -14.50  -9.10   6.0   2932
-  FireBallBlast2          1.40s -14.50  -9.17   4.5   2942
-  FireBallBlast3          1.40s -14.50  -9.55   6.5   3096
-  FireBallCast1           0.80s -17.50  -5.66 137.0   2973
-  FireBallCast2           0.80s -17.50  -6.49 132.0   2767
-  FireBallCast3           0.80s -17.50  -5.51 144.0   2979
-  FireCoilBlast1          1.20s -14.50  -5.84   6.0   3972
-  FireCoilBlast2          1.20s -14.50  -5.64   5.0   3868
-  FireCoilBlast3          1.20s -14.50  -5.95   4.0   4024
-  FireCoilCast1           1.20s -17.50 -11.22  99.0   3083
-  FireCoilCast2           1.20s -17.50 -11.77  93.5   2906
-  FireCoilCast3           1.20s -17.50 -11.48  88.0   3219
-  FusionPair_AuroraSnow   1.40s -14.50  -7.12 455.0   2982
-  FusionPair_CrystalRain  1.40s -14.50  -8.96  93.5   3416
-  FusionPair_FireTornado  1.40s -14.50  -5.35 157.5   2905
-  FusionPair_PlasmaCannon  1.40s -14.50  -4.70 481.5   2183
-  FusionPair_Resonance    1.40s -14.50  -5.06 114.5    221
-  FusionPair_SteamSpring  1.40s -14.50  -4.69 191.5   3954
-  FusionPair_ThunderSpout  1.40s -14.50  -5.21  24.5   3116
-  FusionScene             3.20s -13.00  -4.76 1612.0   3824
-  Heartbeat1              0.45s -25.00 -12.92   6.0     89
-  Heartbeat2              0.45s -25.00 -13.71   6.5     83
-  HitFireHeavy1           0.90s -18.80  -5.83   4.5   3378
-  HitFireHeavy2           0.90s -18.65  -5.50   5.0   3305
-  HitFireHeavy3           0.90s -18.44  -5.61   5.0   3429
-  HitFireLight1           0.40s -24.78  -5.31   0.5   4597
-  HitFireLight2           0.40s -24.12  -7.39   0.5   3499
-  HitFireLight3           0.40s -24.68  -5.59   1.0   5331
-  HitIceHeavy1            1.10s -15.91  -2.35   0.5   2626
-  HitIceHeavy2            1.10s -15.87  -2.30   0.5   2431
-  HitIceHeavy3            1.10s -15.87  -2.42   0.0   2908
-  HitIceLight1            0.46s -22.05  -8.84   1.5   2595
-  HitIceLight2            0.46s -21.49  -9.81   0.5   2820
-  HitIceLight3            0.46s -21.20  -9.36   1.0   4626
-  HitStormHeavy1          1.00s -17.18  -3.19   0.5   4009
-  HitStormHeavy2          1.00s -17.46  -3.11   4.5   4602
-  HitStormHeavy3          1.00s -17.78  -3.39   3.5   4783
-  HitStormLight1          0.26s -24.95  -4.62   1.0   4308
-  HitStormLight2          0.26s -24.80  -5.06   0.5   4374
-  HitStormLight3          0.26s -24.90  -5.06   0.5   5321
-  HitWindHeavy1           0.85s -17.63  -3.46   8.5   3475
-  HitWindHeavy2           0.85s -17.46  -3.85   9.0   3313
-  HitWindHeavy3           0.85s -17.14  -3.76   8.5   3766
-  HitWindLight1           0.26s -24.68  -6.31   7.0   3744
-  HitWindLight2           0.26s -24.72  -6.08   6.0   3590
-  HitWindLight3           0.26s -24.54  -6.31   7.5   4488
-  IceGardenBlast1         1.40s -14.50  -6.64  92.5   3368
-  IceGardenBlast2         1.40s -14.50  -6.10  43.5   3045
-  IceGardenBlast3         1.40s -14.50  -6.48  89.0   3219
-  IceGardenCast1          1.20s -17.50 -10.16 286.0   4679
-  IceGardenCast2          1.20s -17.50 -12.02 183.5   4843
-  IceGardenCast3          1.20s -17.50 -10.74 284.0   4965
-  IceLanceBlast1          1.10s -14.50  -6.53  21.5   2887
-  IceLanceBlast2          1.10s -14.50  -7.12  26.0   2935
-  IceLanceBlast3          1.10s -14.50  -6.39  29.0   3253
-  IceLanceCast1           0.40s -17.50  -5.34  49.0   4785
-  IceLanceCast2           0.40s -17.50  -9.05  35.5   4471
-  IceLanceCast3           0.40s -17.50  -8.45  39.5   5284
-  MangHurt1               0.20s -22.00 -12.71   3.0   2915
-  MangHurt2               0.20s -22.00 -12.70   3.5   3063
-  MangHurt3               0.20s -22.00 -12.98   3.0   3830
-  MangStrike1             0.30s -15.97  -2.30   0.5   3069
-  MangStrike2             0.30s -16.28  -2.30   2.0   2713
-  MangStrike3             0.30s -16.63  -2.30   1.0   3887
-  MangWindup1             0.45s -19.00  -9.07 250.5   2435
-  MangWindup2             0.45s -19.00  -9.25 259.5   2437
-  MangWindup3             0.45s -19.00  -9.40 286.0   2756
-  MobPurify1              1.70s -19.00 -10.52 208.5   4349
-  MobPurify2              1.70s -19.00 -11.01 219.5   4455
-  MobPurify3              1.70s -19.00 -12.58 296.5   3917
-  NoMana1                 0.26s -21.00  -5.32   1.0    215
-  NoMana2                 0.26s -21.00  -4.87   3.0    174
-  NoMana3                 0.26s -21.00  -5.34   0.5   4666
-  PlayerDown              2.40s -15.00  -9.48   9.0   2326
-  PlayerHurt1             0.50s -15.50  -5.13   4.5   2013
-  PlayerHurt2             0.50s -15.50  -4.84   4.5   1987
-  PlayerHurt3             0.50s -15.50  -5.42   3.5   2399
-  PlayerUp                1.90s -19.00 -11.76 342.5   1852
-  SkillReady1             0.45s -21.00 -13.43   0.5   4296
-  SkillReady2             0.45s -21.00 -13.31   1.5   4636
-  SkillReady3             0.45s -21.00 -13.85   1.0   5576
-  StormChainBlast1        0.32s -18.89  -2.30   0.5   4916
-  StormChainBlast2        0.32s -18.00  -2.67   0.5   4709
-  StormChainBlast3        0.32s -18.88  -2.30   0.5   5593
-  StormChainCast1         0.45s -17.50  -5.53   0.5   5025
-  StormChainCast2         0.45s -17.50  -7.25   0.5   5039
-  StormChainCast3         0.45s -17.50  -6.20   0.5   5064
-  StormStepBlast1         1.30s -14.50  -7.03   5.5   3017
-  StormStepBlast2         1.30s -14.50  -7.08   4.0   3216
-  StormStepBlast3         1.30s -14.50  -6.59   5.5   3230
-  StormStepCast1          0.34s -17.50  -6.15  56.5   3528
-  StormStepCast2          0.34s -17.50  -5.82  59.0   3348
-  StormStepCast3          0.34s -17.50  -5.65  62.5   3754
-  TreGayHurt1             0.20s -22.37  -2.30   0.0   1056
-  TreGayHurt2             0.20s -22.00  -3.84   1.0   1368
-  TreGayHurt3             0.20s -22.00  -5.13   0.0   5266
-  TreGayStrike1           0.35s -16.08  -2.30   3.5   4553
-  TreGayStrike2           0.35s -15.74  -2.30   5.5   4147
-  TreGayStrike3           0.35s -16.32  -2.30   8.0   5199
-  TreGayWindup1           0.55s -19.00  -8.80 289.5   1868
-  TreGayWindup2           0.55s -19.00  -8.78 275.5   1848
-  TreGayWindup3           0.55s -19.00  -6.59 352.0   2038
-  TreTramDotHurt1         0.25s -22.00  -9.44  73.5   1887
-  TreTramDotHurt2         0.25s -22.00  -8.67  38.0   1833
-  TreTramDotHurt3         0.25s -22.00  -9.83  70.0   2579
-  TreTramDotStrike1       0.45s -15.77  -2.30   6.5   3251
-  TreTramDotStrike2       0.45s -15.50  -2.80  10.0   2968
-  TreTramDotStrike3       0.45s -15.50  -3.10  12.5   3717
-  TreTramDotWindup1       0.60s -19.00 -11.82 274.0   2211
-  TreTramDotWindup2       0.60s -19.00 -11.24 374.0   2207
-  TreTramDotWindup3       0.60s -19.00 -11.71 380.0   2306
-  UiMerge                 1.50s -20.00 -14.03 209.0   3229
-  UiPoints1               0.50s -21.00 -14.30  21.0   2571
-  UiPoints2               0.50s -21.00 -15.84  21.0   3125
-  UiPoints3               0.50s -21.00 -15.68  21.0   4516
-  WindBladeBlast1         0.30s -18.00  -3.96  10.0   4178
-  WindBladeBlast2         0.30s -18.00  -3.93  10.0   3842
-  WindBladeBlast3         0.30s -18.00  -2.40  11.5   4790
-  WindBladeCast1          0.55s -17.50  -7.94  27.0   4796
-  WindBladeCast2          0.55s -17.50  -8.74  20.5   4474
-  WindBladeCast3          0.55s -17.50  -8.89  27.0   5177
-  WindVortexBlast1        1.20s -14.50  -9.40   6.0   2644
-  WindVortexBlast2        1.20s -14.50  -9.24   7.5   2509
-  WindVortexBlast3        1.20s -14.50 -10.14   6.0   2674
-  WindVortexCast1         1.30s -17.50  -8.75 553.0   2572
-  WindVortexCast2         1.30s -17.50  -7.83 474.5   2580
-  WindVortexCast3         1.30s -17.50  -9.23 496.0   2837
+  BossGong1               4.80s -14.35  -2.31  28.0    352
+  BossGong2               4.80s -14.00  -2.30  19.5    358
+  BossPurify              4.00s -15.00  -2.86  17.5   1684
+  BossRoar1               4.00s -12.23  -2.30  81.0   1567
+  BossRoar2               4.00s -12.01  -2.30  51.5   1469
+  BossRoar3               4.00s -12.18  -2.30  19.0   1490
+  BossRoots1              1.50s -15.00  -2.31 807.0   2143
+  BossRoots2              1.50s -15.00  -3.79 679.5   2119
+  BossRoots3              1.50s -15.00  -3.15 783.0   2211
+  BossSlam1               1.70s -14.03  -2.30 184.0   2771
+  BossSlam2               1.70s -14.18  -2.30 187.5   2557
+  BossSlam3               1.70s -13.85  -2.30 184.0   2925
+  BossStep1               1.10s -16.83  -2.30   3.0   1743
+  BossStep2               1.10s -16.76  -2.30  75.5   1055
+  BossStep3               1.10s -16.15  -2.30   7.0   2095
+  BossStun                1.80s -17.00  -5.94  18.5   2090
+  BossThorns1             1.20s -16.00  -4.85   2.5   4625
+  BossThorns2             1.20s -16.00  -4.65   3.0   4372
+  BossThorns3             1.20s -16.00  -6.03 273.5   4860
+  CuMocHurt1              0.22s -22.00  -8.90   5.5    734
+  CuMocHurt2              0.22s -22.00  -9.09   5.5    774
+  CuMocHurt3              0.22s -22.00  -9.04   5.5    735
+  CuMocStrike1            0.40s -16.31  -2.30  23.0   3646
+  CuMocStrike2            0.40s -16.45  -2.30  21.0   3354
+  CuMocStrike3            0.40s -15.84  -2.30  21.0   4034
+  CuMocWindup1            0.55s -19.00  -7.72 207.5   1555
+  CuMocWindup2            0.55s -19.00  -6.59 305.0   1480
+  CuMocWindup3            0.55s -19.00  -6.36 306.5   1698
+  Dash1                   0.30s -19.00  -6.85  60.5   3781
+  Dash2                   0.30s -19.00  -5.47  60.0   3467
+  Dash3                   0.30s -19.00  -5.54  55.5   3822
+  DashPerfect1            0.70s -19.00  -9.15  52.0   3844
+  DashPerfect2            0.70s -19.00  -8.53  48.0   3788
+  DashPerfect3            0.70s -19.00  -8.97  52.0   4174
+  FireBallBlast1          1.40s -15.38  -2.30   6.0   2876
+  FireBallBlast2          1.40s -15.32  -2.30   4.5   2904
+  FireBallBlast3          1.40s -15.37  -2.30   8.0   3094
+  FireBallCast1           0.80s -17.50  -3.97 143.5   2956
+  FireBallCast2           0.80s -17.50  -4.76 132.0   2742
+  FireBallCast3           0.80s -17.50  -3.99 147.0   2958
+  FireCoilBlast1          1.20s -16.00  -2.30   6.5   2097
+  FireCoilBlast2          1.20s -15.03  -2.30  11.0   2001
+  FireCoilBlast3          1.20s -15.46  -2.30   5.5   2105
+  FireCoilCast1           1.20s -17.50  -8.22 123.5   3027
+  FireCoilCast2           1.20s -17.50  -7.79 136.0   2849
+  FireCoilCast3           1.20s -17.50  -7.07 157.0   3158
+  FusionPair_AuroraSnow   1.40s -14.50  -3.82 460.5   2936
+  FusionPair_CrystalRain  1.40s -14.50  -6.15  96.0   3175
+  FusionPair_FireTornado  1.40s -14.72  -2.30 158.5   2888
+  FusionPair_PlasmaCannon  1.40s -14.50  -2.68 482.5   2167
+  FusionPair_Resonance    1.40s -15.16  -2.30  11.0    329
+  FusionPair_SteamSpring  1.40s -14.73  -2.30 193.0   3927
+  FusionPair_ThunderSpout  1.40s -15.65  -2.30   5.0   3109
+  FusionScene             3.20s -14.54  -2.30 1606.0   3652
+  Heartbeat1              0.45s -25.00  -8.55  18.5    259
+  Heartbeat2              0.45s -25.00  -9.09  20.0    245
+  HitFireHeavy1           0.90s -20.54  -2.63   4.5   3258
+  HitFireHeavy2           0.90s -20.63  -2.30   6.0   3251
+  HitFireHeavy3           0.90s -20.40  -2.30   7.0   3465
+  HitFireLight1           0.36s -24.89  -4.60   5.5   3888
+  HitFireLight2           0.36s -24.91  -3.50   3.5   3912
+  HitFireLight3           0.36s -24.90  -4.98   3.5   3992
+  HitIceHeavy1            1.10s -20.60  -2.30   0.5   2766
+  HitIceHeavy2            1.10s -20.67  -2.30   0.5   2645
+  HitIceHeavy3            1.10s -20.59  -2.30   0.0   3058
+  HitIceLight1            0.46s -24.56  -5.94   1.5   2703
+  HitIceLight2            0.46s -24.60  -5.79   0.5   2837
+  HitIceLight3            0.46s -24.62  -7.09   1.0   3349
+  HitStormHeavy1          1.00s -20.70  -2.31   0.5   3801
+  HitStormHeavy2          1.00s -20.69  -2.30   2.0   4268
+  HitStormHeavy3          1.00s -20.60  -2.30   0.0   4479
+  HitStormLight1          0.26s -24.93  -3.82   1.0   4187
+  HitStormLight2          0.26s -24.78  -3.83   0.5   4050
+  HitStormLight3          0.26s -24.92  -4.14   0.5   5128
+  HitWindHeavy1           0.85s -20.33  -2.30   8.5   3523
+  HitWindHeavy2           0.85s -19.99  -2.30   9.0   3300
+  HitWindHeavy3           0.85s -20.07  -2.30   8.5   3849
+  HitWindLight1           0.26s -24.73  -4.04   7.0   3673
+  HitWindLight2           0.26s -24.76  -3.55   6.0   3528
+  HitWindLight3           0.26s -24.77  -3.64   7.5   4106
+  IceGardenBlast1         1.40s -14.50  -2.31  13.5   3249
+  IceGardenBlast2         1.40s -14.50  -3.42   5.0   2938
+  IceGardenBlast3         1.40s -14.50  -2.52   9.0   3126
+  IceGardenCast1          1.20s -17.50  -9.00 286.0   3535
+  IceGardenCast2          1.20s -17.50 -10.59 236.5   3805
+  IceGardenCast3          1.20s -17.50  -9.59 284.0   3980
+  IceLanceBlast1          1.10s -15.18  -2.30   3.0   2709
+  IceLanceBlast2          1.10s -14.73  -2.30  15.5   2747
+  IceLanceBlast3          1.10s -14.75  -2.30  23.5   3171
+  IceLanceCast1           0.40s -17.50  -3.55  49.0   4771
+  IceLanceCast2           0.40s -17.50  -7.52  43.0   4419
+  IceLanceCast3           0.40s -17.50  -6.91  44.0   5236
+  MangHurt1               0.20s -22.00 -11.49   3.5   2762
+  MangHurt2               0.20s -22.00 -11.46   3.5   2905
+  MangHurt3               0.20s -22.00 -11.78   3.0   3060
+  MangStrike1             0.30s -16.96  -2.30   0.5   3067
+  MangStrike2             0.30s -17.20  -2.30   2.0   2714
+  MangStrike3             0.30s -17.61  -2.30   1.0   3908
+  MangWindup1             0.45s -19.00  -7.62 274.0   2418
+  MangWindup2             0.45s -19.00  -7.82 259.5   2432
+  MangWindup3             0.45s -19.00  -7.88 286.0   2744
+  MobPurify1              1.70s -19.00  -4.38   4.5   2819
+  MobPurify2              1.70s -19.00  -5.14   2.0   3060
+  MobPurify3              1.70s -19.00  -3.68   6.5   2843
+  NoMana1                 0.26s -21.00  -5.19  12.0    322
+  NoMana2                 0.26s -21.00  -3.58  28.5    307
+  NoMana3                 0.26s -21.00  -5.72  11.0    332
+  PlayerDown              2.40s -15.28  -2.30   4.5   2267
+  PlayerHurt1             0.50s -16.46  -2.30   1.5   2008
+  PlayerHurt2             0.50s -16.31  -2.30   2.0   1970
+  PlayerHurt3             0.50s -15.96  -2.30   2.5   2733
+  PlayerUp                1.90s -19.00 -10.32 342.5   1685
+  SkillReady1             0.80s -21.00  -8.05   0.5   3845
+  SkillReady2             0.80s -21.00  -8.18   2.5   4199
+  SkillReady3             0.80s -21.00  -8.49   1.5   4694
+  StormChainBlast1        0.32s -19.83  -2.30   0.5   4776
+  StormChainBlast2        0.32s -18.63  -2.30   1.0   4519
+  StormChainBlast3        0.32s -19.91  -2.30   0.5   5522
+  StormChainCast1         0.45s -17.50  -3.90   0.5   5028
+  StormChainCast2         0.45s -17.50  -5.64   0.5   5040
+  StormChainCast3         0.45s -17.50  -4.52   0.5   5066
+  StormStepBlast1         1.30s -15.19  -2.30   1.5   2958
+  StormStepBlast2         1.30s -15.67  -2.30   1.0   3180
+  StormStepBlast3         1.30s -15.67  -2.30   5.5   3161
+  StormStepCast1          0.34s -17.50  -4.60  60.5   3509
+  StormStepCast2          0.34s -17.50  -4.27  59.5   3328
+  StormStepCast3          0.34s -17.50  -4.06  62.5   3727
+  TreGayHurt1             0.20s -23.64  -2.30   0.0   1036
+  TreGayHurt2             0.20s -22.07  -2.30   1.0   1379
+  TreGayHurt3             0.20s -22.00  -3.33   0.0    987
+  TreGayStrike1           0.35s -17.29  -2.30   3.5   4495
+  TreGayStrike2           0.35s -16.73  -2.30   5.5   4086
+  TreGayStrike3           0.35s -17.26  -2.30   8.0   5170
+  TreGayWindup1           0.55s -19.00  -7.35 312.5   1872
+  TreGayWindup2           0.55s -19.00  -7.27 332.0   1857
+  TreGayWindup3           0.55s -19.00  -5.04 352.0   2025
+  TreTramDotHurt1         0.25s -22.00  -7.93  73.5   1870
+  TreTramDotHurt2         0.25s -22.00  -7.11  73.0   1841
+  TreTramDotHurt3         0.25s -22.00  -8.16  72.0   1801
+  TreTramDotStrike1       0.45s -16.43  -2.30   6.5   3227
+  TreTramDotStrike2       0.45s -15.95  -2.30  10.0   2938
+  TreTramDotStrike3       0.45s -15.86  -2.30   7.0   3687
+  TreTramDotWindup1       0.60s -19.00 -10.39 347.0   2191
+  TreTramDotWindup2       0.60s -19.00  -9.75 374.5   2195
+  TreTramDotWindup3       0.60s -19.00 -10.26 407.0   2289
+  UiMerge                 1.50s -20.00 -11.47 412.0   2834
+  UiPoints1               0.50s -21.00 -12.82  21.5   2424
+  UiPoints2               0.50s -21.00 -14.49  21.0   2906
+  UiPoints3               0.50s -21.00 -14.36  21.0   3255
+  WindBladeBlast1         0.30s -18.00  -2.45  27.0   4178
+  WindBladeBlast2         0.30s -18.00  -2.36  10.0   3844
+  WindBladeBlast3         0.30s -18.97  -2.30  12.0   4786
+  WindBladeCast1          0.55s -17.50  -6.24  40.0   4772
+  WindBladeCast2          0.55s -17.50  -7.09  20.5   4451
+  WindBladeCast3          0.55s -17.50  -7.14  27.0   5132
+  WindVortexBlast1        1.20s -14.87  -2.30   7.5   2626
+  WindVortexBlast2        1.20s -14.52  -2.30   7.5   2488
+  WindVortexBlast3        1.20s -14.50  -2.58   7.0   2677
+  WindVortexCast1         1.30s -17.50  -7.27 553.0   2559
+  WindVortexCast2         1.30s -17.50  -6.12 567.0   2568
+  WindVortexCast3         1.30s -17.50  -7.74 569.5   2826
 == Hợp Hơi ==
-  dài 3.200s | 0,0-0,2 -20.8 | 0,2-0,9 -21.2 | 0,9-1,5 -20.6 | 1,50-1,58 -40.8 | 1,6-1,8 -12.8 | 2,0-3,0 -18.4 | 3,0-3,2 -57.1 dBFS
+  dài 3.200s | 0,0-0,2 -20.5 | 0,2-0,9 -22.7 | 0,9-1,5 -22.9 | 1,50-1,58 -43.8 | 1,6-1,8 -14.1 | 2,0-3,0 -19.7 | 3,0-3,2 -60.3 dBFS
   ĐẠT  FusionScene dài đúng 3,2 giây 
   ĐẠT  mốc 1,5: lặng nửa nhịp trước khi nổ 
   ĐẠT  mốc 1,6: chiêu nổ lớn hơn đoạn dẫn 

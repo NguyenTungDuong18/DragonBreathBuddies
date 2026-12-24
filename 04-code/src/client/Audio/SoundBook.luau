@@ -128,7 +128,7 @@ for _, mob in SoundBook.MOBS do
 	fight(mob .. "Strike", 0.8, 24, 180, 3, 2, { gap = 0.06 })
 	fight(mob .. "Hurt", 0.5, 18, 120, 3, 1, { gap = 0.1 })
 end
-fight("BossRoar", 1, 80, 600, 3, 3, { voices = 2, gap = 1 })
+fight("BossRoar", 0.8, 80, 600, 3, 3, { voices = 2, gap = 1 })
 fight("BossStep", 0.8, 50, 300, 3, 2, { gap = 0.3 })
 fight("BossSlam", 0.95, 60, 400, 3, 3, { gap = 0.3 })
 fight("BossRoots", 0.8, 50, 350, 3, 2, { gap = 0.3 })

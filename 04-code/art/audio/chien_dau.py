@@ -5,6 +5,7 @@ import sys
 import zlib
 from tieng_dong import *  # noqa: F401,F403 (np, SR, T, put, wet, ROOM, HALL, glass, crackle, shatter, voice, swell, fit_to, finish, nhạc cụ...)
 from nhac_chung import OUT
+from scipy.signal import lfilter
 from dsp import _k_weight
 
 VARIANTS = {}
@@ -16,6 +17,10 @@ GROUPS = {  # nhóm đo: độ to ngắn hạn đích. Trong cùng nhóm lệch 
     "bossRoar": -11.5, "bossStep": -16.0, "bossSlam": -12.5, "bossRoot": -15.0, "bossThorn": -16.0, "bossStun": -17.0, "bossGong": -14.0,
     "fusion": -13.0, "pair": -14.5, "ui": -20.0,
 }
+
+
+# Nhóm cần làm nổi đầu va (bản gốc đặc, phẳng). Tiếng ngắn khác đã nhọn sẵn, làm thêm chỉ khiến bộ giới hạn ép nhỏ đi
+PUNCH = {"blast", "bossStep", "bossSlam", "bossRoot", "bossThorn", "bossGong", "purify", "purifyBoss", "fusion", "pair", "down", "ui"}
 
 
 # Bản thứ v của một tiếng khác thật về cấu trúc, không chỉ cao độ: sắc (đầu va chói gọn), đầy thân (đầu va trầm, thân dày), thoáng (đuôi dài, nhiều hơi)
@@ -97,16 +102,22 @@ def wet(x, room, amount, tail=0.8):  # noqa: F811 (ghi đè bản của tieng_do
     return y + amount * fftconvolve(y, room[:, 0])[: len(y)]
 
 
+def soft(y):
+    """Bão hòa nhẹ: chỉ ép phần vượt, đầu va vẫn nhô lên."""
+    return 2.5 * np.tanh(y / 2.5)
+
+
 def done(y, a=0.0005, b=0.06):
     return fade(taper(y - np.mean(y), 0.12), a, b)
 
 
 # ---------------------------------------------------------------- TRÚNG ĐÒN: 4 hệ x nhẹ/nặng x 3 bản
 @make("hitL", 3)
-def HitFireLight(r, v):
-    t = T(0.3)
-    y = 1.1 * click(t, r, 1800, 8000, 0.0016) + 0.9 * thump(t, pk([118, 128, 108], v), 0.07)
-    y += 0.5 * fit_to(go(r, 0.9, pk([300, 340, 270], v)), len(t)) + 0.5 * crackle(len(t), r, 70, False, 1500, 7000) * env(t, 0.004, 0.09)
+def HitFireLight(r, v):  # "phập": gõ khô, lửa phụt ngắn, vài hạt nổ lách tách
+    t = T(0.26)
+    y = 1.2 * click(t, r, 1800, 8000, 0.0018) + 0.35 * thump(t, pk([150, 165, 138], v), 0.045)
+    y += 0.9 * fit_to(go(r, 0.9, pk([420, 470, 370], v)), len(t)) + 0.8 * sweep(t, r, 3000, 600, 1.4) * env(t, 0.004, 0.05)
+    y += 0.5 * crackle(len(t), r, 60, False, 1500, 6000) * env(t, 0.01, 0.08)
     return done(wet(y, ROOM, 0.08, 0.1))
 
 
@@ -140,7 +151,7 @@ def HitFireHeavy(r, v):
     y = 1.0 * click(t, r, 1200, 8000, 0.003) + 1.0 * fit_to(big_drum(r, 0.95, pk([66, 72, 60], v)), len(t)) * np.exp(-t / 0.2)
     y += 0.9 * sweep(t, r, 2400, 260, 1.2) * env(t, 0.01, 0.14) + 0.6 * crackle(len(t), r, 55, False, 600, 5000) * env(t, 0.01, 0.25)
     put(y, bronze(r, 0.7, 86 + 6 * v), 0.0, 0.45)
-    return done(wet(np.tanh(1.1 * y), ROOM, 0.12, 0.2), 0.0005, 0.12)
+    return done(wet(soft(1.1 * y), ROOM, 0.12, 0.2), 0.0005, 0.12)
 
 
 @make("hitH", 3)
@@ -158,7 +169,7 @@ def HitStormHeavy(r, v):
     y = 1.1 * click(t, r, 1500, 10000, 0.0025) + 0.55 * buzz(t, 2400, 70, 0.12) + 0.9 * fit_to(drum(70 + 4 * v, r, 1.0, 0.25, 0.5, 0.5, 0.8), len(t))
     y += 0.7 * crackle(len(t), r, 120, False, 1800, 11000) * env(t, 0.004, 0.2)
     put(y, bronze(r, 0.5, 74), 0.01, 0.5)
-    return done(wet(np.tanh(y), ROOM, 0.1, 0.2), 0.0005, 0.15)
+    return done(wet(soft(y), ROOM, 0.1, 0.2), 0.0005, 0.15)
 
 
 @make("hitH", 3)
@@ -189,7 +200,7 @@ def FireBallBlast(r, v):
     y = 1.0 * click(t, r, 800, 7000, 0.006) + fit_to(big_drum(r, 1.0, 56 + 5 * v), len(t)) + 0.8 * sweep(t, r, 1800, 160, 0.9) * env(t, 0.02, 0.25)
     y += 0.7 * crackle(len(t), r, 60, False, 500, 4500) * env(t, 0.02, 0.4)
     put(y, bronze(r, 0.8, 70), 0.0, 0.5)
-    return done(wet(np.tanh(y), HALL, 0.14, 0.4), 0.0005, 0.25)
+    return done(wet(soft(y), HALL, 0.14, 0.4), 0.0005, 0.25)
 
 
 @make("cast", 3)
@@ -198,7 +209,7 @@ def FireCoilCast(r, v):  # rồng lửa xoáy: gầm cuộn dài
     rumble = voice(np.full(len(t), 70.0 + 10 * v) * (1 + 0.3 * np.sin(2 * np.pi * 5 * t)), 0.9, r, [(160, 3, 1.0), (420, 4, 0.6), (900, 5, 0.2)], 0.5, 30, 0.35, 0.9, 0.3, 1.6, 0.01)
     y = 0.9 * rumble * env(t, 0.1, 0.6) + 0.8 * sweep(t, r, 500, 2200, 1.4) * env(t, 0.15, 0.3) + 0.8 * click(t, r, 1000, 5000, 0.008)
     y += 0.5 * crackle(len(t), r, 50, False, 800, 5000) * env(t, 0.1, 0.4)
-    return done(wet(np.tanh(y), ROOM, 0.1, 0.3), 0.002, 0.2)
+    return done(wet(soft(y), ROOM, 0.1, 0.3), 0.002, 0.2)
 
 
 @make("blast", 3)
@@ -208,7 +219,7 @@ def FireCoilBlast(r, v):  # ba nhịp trống đất khi rồng lửa đi qua b�
     for k, at in enumerate([0.0, 0.12, 0.26]):
         put(y, fit_to(drum(66 - 4 * k + 3 * v, r, 0.95 - 0.12 * k, 0.15, 0.5, 0.6, 0.6), 30000), at, 1.0)
     y += 0.8 * click(t, r, 900, 6000, 0.005) + 0.6 * crackle(len(t), r, 70, False, 600, 5000) * env(t, 0.02, 0.35)
-    return done(wet(np.tanh(y), ROOM, 0.12, 0.3), 0.0005, 0.2)
+    return done(wet(soft(y), ROOM, 0.12, 0.3), 0.0005, 0.2)
 
 
 @make("cast", 3)
@@ -242,7 +253,7 @@ def WindVortexCast(r, v):  # bão xoáy dựng lên, cao độ leo dần
 def WindVortexBlast(r, v):  # bão sụp: hút vào rồi thụp
     t = T(0.9)
     y = 0.9 * sweep(t, r, 2200, 120, 1.5) * env(t, 0.03, 0.22) + 1.0 * fit_to(big_drum(r, 0.9, 62 + 4 * v), len(t)) + 0.8 * click(t, r, 700, 5000, 0.006)
-    return done(wet(np.tanh(y), ROOM, 0.12, 0.3), 0.0005, 0.2)
+    return done(wet(soft(y), ROOM, 0.12, 0.3), 0.0005, 0.2)
 
 
 @make("cast", 3)
@@ -266,7 +277,7 @@ def IceGardenCast(r, v):  # hoa băng nở: chuông thủy tinh leo bậc ngũ c
     y = out_of(0.9)
     for k in range(6):
         put(y, glass(r, pent(k, 84 + 2 * v), 0.55 + 0.07 * k, 0.5), 0.07 * k, 0.6)
-    put(y, 0.5 * bp(noise(len(y), r), 3000, 10000) * env(T(0.9), 0.2, 0.2), 0, 1.0)
+    put(y, 0.15 * bp(noise(len(y), r), 3000, 10000) * env(T(0.9), 0.2, 0.2), 0, 1.0)
     return done(wet(y, ROOM, 0.12, 0.3), 0.003, 0.2)
 
 
@@ -307,7 +318,7 @@ def StormStepBlast(r, v):  # nổ ở hai đầu: sấm cộc
     y = 1.1 * click(t, r, 1200, 9000, 0.004) + 1.0 * buzz(t, 2000, 60, 0.2) + fit_to(big_drum(r, 1.0, 58 + 5 * v), len(t))
     y += 0.6 * crackle(len(t), r, 100, False, 1500, 11000) * env(t, 0.005, 0.25)
     put(y, bronze(r, 0.7, 66), 0.0, 0.45)
-    return done(wet(np.tanh(y), HALL, 0.14, 0.4), 0.0005, 0.25)
+    return done(wet(soft(y), HALL, 0.14, 0.4), 0.0005, 0.25)
 
 
 # ---------------------------------------------------------------- LƯỚT, NÉ, HẾT MANA, CHIÊU SẴN SÀNG
@@ -336,10 +347,10 @@ def NoMana(r, v):  # gõ gỗ rơi tông: hết hơi
 
 @make("tick", 3)
 def SkillReady(r, v):  # chiêu sẵn sàng: cộc tre + chuông nhỏ
-    y = out_of(0.45)
+    y = out_of(0.8)
     put(y, tre(r, 0.8, 1000 + 80 * v), 0.0, 0.7)
-    put(y, bell(pent(2 + v, 93), r, 0.7, 0.4), 0.03, 0.5)
-    return done(y, 0.0004, 0.1)
+    put(y, bell(pent(2 + v, 93), r, 0.7, 0.8), 0.03, 0.5)
+    return done(y * np.exp(-T(0.8) / 0.25), 0.0004, 0.2)
 
 
 @make("tick", 3)
@@ -369,11 +380,13 @@ def wind_chimes(r, n, sec, base, vel=0.6):
 
 
 @make("purify", 3)
-def MobPurify(r, v):  # chuông gió + đom đóm lấp lánh bay lên
-    y = wind_chimes(r, 7, 1.3, pk([79, 81, 76], v))
+def MobPurify(r, v):  # cốc tre "bụp" xác nhận hạ, rồi chuông gió leo bậc như đom đóm bay lên
     t = T(1.3)
-    y += 0.25 * bp(noise(len(t), r), 4000, 11000) * env(t, 0.2, 0.3)
-    put(y, thump(T(0.2), 110, 0.08), 0.0, 0.5)
+    y = 0.12 * bp(noise(len(t), r), 4000, 9000) * env(t, 0.2, 0.25)
+    put(y, thump(T(0.3), 150, 0.09) + 0.6 * click(T(0.3), r, 1200, 6000, 0.003), 0.0, 1.0)
+    put(y, tre(r, 1.0, pk([620, 560, 700], v)), 0.0, 0.8)
+    for k, i in enumerate(pk([[0, 2, 4, 5, 7], [1, 2, 4, 6, 7], [0, 3, 4, 6, 8]], v)):
+        put(y, glass(r, pent(i, pk([79, 81, 76], v)), 0.75 - 0.08 * k, 0.8), 0.07 + 0.075 * k, 0.6)
     return done(wet(y, HALL, 0.2, 0.4), 0.002, 0.3)
 
 
@@ -390,7 +403,7 @@ def PlayerHurt(r, v):  # trúng đòn: thịch đục + vang đồng
     t = T(0.4)
     y = 1.0 * click(t, r, 600, 4000, 0.006) + 1.0 * fit_to(drum(70 + 8 * v, r, 0.95, 0.12, 0.5, 0.5, 0.4), len(t)) + 0.6 * sweep(t, r, 900, 200, 1.5) * env(t, 0.004, 0.08)
     put(y, bronze(r, 0.5, 92 - 8 * v), 0.0, 0.4)
-    return done(wet(np.tanh(y), ROOM, 0.08, 0.1), 0.0004, 0.1)
+    return done(wet(soft(y), ROOM, 0.08, 0.1), 0.0004, 0.1)
 
 
 @make("heart", 2)
@@ -408,7 +421,7 @@ def PlayerDown(r, v):  # ngất: thanh đồng trầm tụt, trống chậm
     y = 0.9 * thump(t, 74, 0.5, 0.8) + 0.8 * click(t, r, 500, 3000, 0.01) + 0.6 * sweep(t, r, 1400, 150, 1.4) * env(t, 0.04, 0.4)
     put(y, bronze(r, 0.8, 70), 0.0, 0.8)
     put(y, big_drum(r, 0.6, 50), 0.35, 0.6)
-    return done(wet(np.tanh(y), HALL, 0.2, 0.6), 0.001, 0.4)
+    return done(wet(soft(y), HALL, 0.2, 0.6), 0.001, 0.4)
 
 
 @make("up")
@@ -529,12 +542,12 @@ def BossRoar(r, v):  # rống: giọng cây già trầm, gỗ kẽo, đá lở
     u = t / sec
     f0 = 44 * swell(u, [(0, 0.8), (0.1, 1.2), (0.45, 1.1), (1, 0.6)]) * (1 + 0.04 * v)
     mouth = swell(u, [(0, 0.3), (0.12, 1), (0.6, 0.9), (1, 0.3)])
-    y = voice(f0, sec, r, [(120 + 90 * mouth, 3, 1.2), (300 + 250 * mouth, 4, 0.8), (780 + 400 * mouth, 5, 0.3)], 0.55, 22, 0.3, 0.9, 0.5, 1.8, 0.01) * swell(u, [(0, 0), (0.05, 0.9), (0.15, 1), (0.7, 0.8), (1, 0)])
+    y = voice(f0, sec, r, [(120 + 90 * mouth, 3, 1.2), (300 + 250 * mouth, 4, 0.8), (780 + 500 * mouth, 5, 0.6), (1700 + 500 * mouth, 5, 0.25)], 0.55, 22, 0.3, 0.9, 0.5, 1.8, 0.01) * swell(u, [(0, 0), (0.03, 1), (0.14, 0.75), (0.28, 0.45), (0.4, 1), (0.55, 0.7), (0.75, 0.3), (1, 0)])
     y += 0.4 * sweep(t, r, 120, 700, 10) * env(t, 0.5, 0.8) * (1 + 0.5 * np.sin(2 * np.pi * 7 * t))
     y += 0.8 * fit_to(big_drum(r, 1.0, 40), len(t)) * np.exp(-t / 0.4) + 0.6 * click(t, r, 200, 3000, 0.02)
     put(y, bronze(r, 0.8, 55), 0.0, 0.6)
     y += 0.5 * crackle(len(t), r, 30, False, 300, 3000) * env(t, 0.4, 0.9)  # đá và vỏ cây lở
-    return done(wet(np.tanh(1.2 * y), HALL, 0.3, 1.0), 0.003, 0.5)
+    return done(wet(soft(1.2 * y), HALL, 0.16, 1.0), 0.003, 0.5)
 
 
 @make("bossStep", 3)
@@ -542,7 +555,7 @@ def BossStep(r, v):
     t = T(0.8)
     y = 1.0 * fit_to(big_drum(r, 1.0, 46 + 4 * v), len(t)) * np.exp(-t / 0.18) + 0.9 * click(t, r, 200, 2500, 0.012) + 0.6 * sweep(t, r, 300, 120, 6) * env(t, 0.1, 0.2)
     y += 0.5 * crackle(len(t), r, 40, False, 300, 2500) * env(t, 0.02, 0.2)
-    return done(wet(np.tanh(y), ROOM, 0.12, 0.3), 0.0006, 0.2)
+    return done(wet(soft(y), ROOM, 0.12, 0.3), 0.0006, 0.2)
 
 
 @make("bossSlam", 3)
@@ -554,7 +567,7 @@ def BossSlam(r, v):  # quật cành: vút to rồi nện
     y += h * (1.2 * click(tt, r, 400, 5000, 0.01) + 1.0 * fit_to(big_drum(r, 1.0, 44 + 4 * v), len(t)) * 0 + 1.0 * thump(tt, 50 + 3 * v, 0.3, 1.2) + 0.8 * sweep(tt + 0.001, r, 1200, 150, 1.2) * env(tt, 0.01, 0.2))
     put(y, bronze(r, 0.9, 60), 0.18, 0.6)
     y += h * 0.5 * crackle(len(t), r, 50, False, 300, 3500) * env(tt, 0.01, 0.35)
-    return done(wet(np.tanh(1.1 * y), HALL, 0.2, 0.6), 0.002, 0.3)
+    return done(wet(soft(1.1 * y), HALL, 0.2, 0.6), 0.002, 0.3)
 
 
 @make("bossRoot", 3)
@@ -563,7 +576,7 @@ def BossRoots(r, v):  # rễ chạy dưới đất rồi trồi: ì ầm leo cao
     y = 0.9 * sweep(t, r, 80, 450, 4) * np.clip(t / 0.9, 0, 1) ** 1.5 * (1 + 0.5 * np.sin(2 * np.pi * 9 * t))
     y += 0.7 * crackle(len(t), r, 35, False, 500, 4000) * np.clip(t / 0.9, 0, 1)
     put(y, 1.2 * click(T(0.3), r, 800, 6000, 0.008) + 0.9 * thump(T(0.3), 62 + 4 * v, 0.2), 0.9, 1.0)
-    return done(wet(np.tanh(y), ROOM, 0.12, 0.3), 0.01, 0.2)
+    return done(wet(soft(y), ROOM, 0.12, 0.3), 0.01, 0.2)
 
 
 @make("bossThorn", 3)
@@ -589,6 +602,7 @@ def BossGong(r, v):  # cồng báo: ba nhịp trầm sáng ngời
     y = out_of(4.0)
     put(y, cong(pk([92, 98], v), r, 1.0, 4.0), 0.0, 1.0)
     put(y, bronze(r, 0.7, 62), 0.0, 0.6)
+    put(y, bronze(r, 0.9, 262), 0.0, 0.4)  # ánh đồng ở trên, không thì chỉ còn tiếng ù
     return done(wet(y, HALL, 0.22, 0.8), 0.001, 0.8)
 
 
@@ -687,35 +701,49 @@ def render_one(name):
     base = name.rstrip("0123456789")
     CUR = FLAVORS[(int(name[len(base):]) - 1) % 3] if base in VARIANTS else FLAVORS[0]
     y = fn(rng_of(zlib.crc32(name.encode())))
-    if CUR["air"] and len(y) > 200:  # bản thoáng: thêm một lớp hơi sáng tắt chậm
+    if CUR["air"] and group not in ("tick", "hurtMob", "purify", "hitL"):  # bản thoáng: thêm một lớp hơi sáng tắt chậm
         t = np.arange(len(y)) / SR
         y = y + CUR["air"] * 0.12 * np.max(np.abs(y)) * bp(noise(len(y), rng_of(7)), 3000, 9000) * env(t, 0.02, 0.18)
     y = np.asarray(y, dtype=np.float64)
     assert np.isfinite(y).all(), name
-    return finish_short(y, GROUPS[group], group in ("hitL", "hitH"))
+    return finish_short(y, GROUPS[group], group in ("hitL", "hitH"), group in PUNCH, group == "hitL")
 
 
-def finish_short(x, loud, hit=False):
+def loud_of(x, sec):
+    w = int(sec * SR)
+    c = np.cumsum(_k_weight(np.pad(x, (0, w))[:, None])[:, 0] ** 2)
+    return -0.691 + 10 * np.log10(np.max((c[w:] - c[:-w]) / w) + 1e-12)
+
+
+def finish_short(x, loud, hit=False, punch=False, light=False):
     x = x - np.mean(x)
     x = hp(x, 28)
     x = shelf(x, 3800, -4.5)  # dịu tai: bớt dải 4-10 kHz để không mệt sau 30 phút
     x = lp(x, 13000, 1)
     k = int(0.010 * SR)
+    if not hit:
+        top = np.max(np.abs(x)) + 1e-9
+        x = top * np.tanh(0.9 * x / top) / np.tanh(0.9)
     if hit:  # tiếng trúng: phần sau 10 ms không được to hơn đầu va (đầu va < 10 ms). Hạ bằng đường hệ số mượt, không bóp méo
         from scipy.ndimage import maximum_filter1d, uniform_filter1d
         c = 0.42 * np.max(np.abs(x[:k])) + 1e-9  # thân thấp hơn đầu va khoảng 7,5 dB: nghe 'cạch' rõ
         env_ = uniform_filter1d(maximum_filter1d(np.abs(x), int(0.004 * SR)), int(0.003 * SR))
-        gain = np.minimum(1.0, c / np.maximum(env_, 1e-9))
+        gain = np.minimum(1.0, c * np.exp(-np.arange(len(x)) / SR / (0.09 if light else 0.2)) / np.maximum(env_, 1e-9))
         gain[:k] = 1.0
         x = x * uniform_filter1d(gain, int(0.003 * SR))
-    if not hit:
-        top = np.max(np.abs(x)) + 1e-9
-        x = top * np.tanh(1.4 * x / top) / np.tanh(1.4)  # đậm đặc lại để độ to đạt mà không vỡ đỉnh
-    w = int((0.1 if hit else 0.4) * SR)  # tiếng trúng đo cửa sổ 100 ms vì cửa sổ 400 ms làm loãng tiếng ngắn
-    y = _k_weight(np.pad(x, (0, w))[:, None])[:, 0]
-    c2 = np.cumsum(y ** 2)
-    now = -0.691 + 10 * np.log10(np.max((c2[w:] - c2[:-w]) / w) + 1e-12)
-    x = x * db(loud - now)
+    # Loa điện thoại mất hết dưới 200 Hz: sinh họa âm 160-700 Hz từ phần trầm để tiếng trống, cồng, nhịp tim vẫn nghe được
+    low = lp(x, 130)
+    e = lfilter([1 - np.exp(-1 / (0.02 * SR))], [1, -np.exp(-1 / (0.02 * SR))], np.abs(low)) + 1e-6  # họa âm tắt dần theo đúng tiếng gốc
+    dry, extra = x, bp(e * np.tanh(3 * low / e + 0.6), 160, 700)
+    for amount in (0.4, 0.8, 1.5, 2.5, 4.0, 6.0):  # tăng tới khi phần nghe được trên loa điện thoại chỉ kém bản đầy dưới 6 dB
+        x = dry + amount * extra
+        if loud_of(x, 0.1) - loud_of(hp(hp(x, 250), 250), 0.1) < 6:
+            break
+    if punch:
+        fast, slow = (lfilter([1 - k], [1, -k], np.abs(x)) for k in (np.exp(-1 / (tau * SR)) for tau in (0.0015, 0.03)))
+        gain = np.clip(fast / (slow + 1e-6 + 0.02 * fast.max()), 1, 2.6)  # nổi đầu va: tiếng nổ phải "đấm" rồi mới tan
+        x = x * lfilter([0.02], [1, -0.98], gain - 1) + x
+    x = x * db(loud - loud_of(x, 0.1 if hit else 0.4))  # tiếng trúng đo cửa sổ 100 ms vì cửa sổ 400 ms làm loãng tiếng ngắn
     y = limit(x, -2.3, 0.002, 0.06)
     return fade(y - np.mean(y), 0.0002, 0.02)
 
