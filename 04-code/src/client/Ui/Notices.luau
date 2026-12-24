@@ -9,6 +9,7 @@ local AudioBridge = require(script.Parent.Parent.AudioBridge)
 local Palette = require(script.Parent.Parent.Palette)
 local Strings = require(script.Parent.Parent.Strings)
 local UiKit = require(script.Parent.Parent.UiKit)
+local Data = require(script.Parent.Data)
 local Net = require(script.Parent.Net)
 local Prefs = require(script.Parent.Prefs)
 local Screen = require(script.Parent.Screen)
@@ -101,7 +102,7 @@ function Notices.show(message: Message)
 end
 
 local function bossName(kind: string): string
-	return nameOf("Boss_" .. kind, kind)
+	return Data.mobName(kind)
 end
 
 local function areaName(area: string): string

@@ -12,10 +12,12 @@ local DragonNames = require(ReplicatedStorage.DBB.DragonNames)
 local Species = require(ReplicatedStorage.DBB.Species)
 local DragonCard = require(script.Parent.Parent.DragonCard)
 local Palette = require(script.Parent.Parent.Palette)
+local PanelKit = require(script.Parent.Parent.PanelKit)
 local Strings = require(script.Parent.Parent.Strings)
 local UiKit = require(script.Parent.Parent.UiKit)
 local Assign = require(script.Parent.Assign)
 local Data = require(script.Parent.Data)
+local Guide = require(script.Parent.Guide)
 local Prefs = require(script.Parent.Prefs)
 local Screen = require(script.Parent.Screen)
 local SkillIcons = require(script.Parent.SkillIcons)
@@ -305,6 +307,14 @@ function CombatHud.init(gui: ScreenGui)
 		slots[name] = buildSlot(name)
 	end
 	buildXp()
+	Guide.init(gui)
+	Guide.setTarget("fire", function()
+		return fireButton
+	end)
+	Guide.setTarget("Skill1", function()
+		return slots.Skill1.button
+	end)
+	PanelKit.setBusyCheck(CombatHud.busy)
 	Screen.onChanged(applyLayout)
 	Prefs.onChanged("keys", applyLayout)
 	task.spawn(loadCombat)
@@ -407,6 +417,9 @@ local function updateSlot(slot: Slot, now: number, mana: number, element: string
 			ring:Destroy()
 		end)
 	end
+	if cooling and not slot.cooling then
+		Guide.mark("skilled")
+	end
 	slot.cooling = cooling
 	local key = skillFor(name, element) .. element
 	if slot.iconKey ~= key then
@@ -417,6 +430,7 @@ end
 
 function CombatHud.step(dt: number, view: View?)
 	local v: View = view or {}
+	Guide.step(dt)
 	local now = Workspace:GetServerTimeNow()
 	local visible = v.active ~= false and Prefs.get("hideHud") ~= true
 	set(root, "Visible", visible)
@@ -470,6 +484,9 @@ function CombatHud.step(dt: number, view: View?)
 	local holding = combatCall("isHolding") == true
 	if holding ~= holdingBreath then
 		holdingBreath = holding
+		if holding then
+			Guide.mark("breathed")
+		end
 		set(fireStroke, "Color", if holding then colors.dark else Palette.Brown)
 		set(fireStroke, "Thickness", if holding then 7 else 3)
 	end

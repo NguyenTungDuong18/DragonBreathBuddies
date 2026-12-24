@@ -7,6 +7,7 @@ local Palette = require(script.Parent.Parent.Palette)
 local Strings = require(script.Parent.Parent.Strings)
 local UiKit = require(script.Parent.Parent.UiKit)
 local Assign = require(script.Parent.Assign)
+local Data = require(script.Parent.Data)
 local Net = require(script.Parent.Net)
 
 local DownScreen = {}
@@ -29,8 +30,7 @@ local function show(untilAt: number, by: string?)
 		return
 	end
 	shownFor = untilAt
-	local key = "Mob_" .. lastBy
-	byLabel.Text = if lastBy == "" then Strings.get("DownByUnknown") else Strings.format("DownBy", if Strings.get(key) ~= key then Strings.get(key) else lastBy)
+	byLabel.Text = if lastBy == "" then Strings.get("DownByUnknown") else Strings.format("DownBy", Data.mobName(lastBy))
 	box.Visible = true
 	task.spawn(function()
 		while shownFor == untilAt do

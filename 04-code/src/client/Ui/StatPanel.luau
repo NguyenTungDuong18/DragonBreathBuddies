@@ -20,6 +20,7 @@ local ProfileStore = require(script.Parent.Parent.ProfileStore)
 local Strings = require(script.Parent.Parent.Strings)
 local UiKit = require(script.Parent.Parent.UiKit)
 local Data = require(script.Parent.Data)
+local Guide = require(script.Parent.Guide)
 local Net = require(script.Parent.Net)
 
 local StatPanel = {}
@@ -424,6 +425,7 @@ function StatPanel.init(gui: ScreenGui)
 	buildDragons(pages[2])
 	window.focus = confirmButton
 	window.onOpen = function()
+		Guide.mark("statsOpened")
 		clearPending()
 		selectedId = nil
 		showPage(1)

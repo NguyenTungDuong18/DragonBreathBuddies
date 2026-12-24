@@ -89,6 +89,7 @@ end
 function Hud.init(gui: ScreenGui)
 	screen = gui
 	Screen.init(gui)
+	Strings.watch(gui)
 	wallet = Instance.new("Frame")
 	wallet.Name = "TaiSan"
 	wallet.BackgroundTransparency = 1
@@ -102,6 +103,15 @@ function Hud.init(gui: ScreenGui)
 	counter(wallet, "Gold", "Vảy Vàng", 1)
 	counter(wallet, "Heart", "Tim Rồng", 2)
 
+	Prefs.onChanged("language", function(code: any)
+		if type(code) == "string" then
+			Strings.setLanguage(code)
+		end
+	end)
+	local saved = Prefs.get("language")
+	if type(saved) == "string" then
+		Strings.setLanguage(saved)
+	end
 	rideButton = roundButton("NutCuoi", "Ride", Palette.Elements.Wind.light)
 	rideButton.Activated:Connect(RideController.toggle)
 	rideChip = UiKit.label(rideButton, "F", 16, Palette.Cream, UDim2.fromOffset(24, 20), UDim2.fromScale(0.5, 1))

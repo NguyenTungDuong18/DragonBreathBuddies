@@ -45,12 +45,41 @@ function Strings.language(): string
 	return if TABLES[language] then language else "en"
 end
 
+-- Chữ dựng sẵn (không gắn khóa) vẫn đổi theo: so chữ cũ với bảng ngôn ngữ cũ rồi thay bằng chữ mới cùng khóa
+local watched: { Instance } = {}
+
+function Strings.watch(root: Instance)
+	table.insert(watched, root)
+end
+
+local function retranslate(oldTable: { [string]: string })
+	local keyOf: { [string]: string } = {}
+	for key, text in En do
+		keyOf[text] = key
+	end
+	for key, text in oldTable do
+		keyOf[text] = key
+	end
+	for _, root in watched do
+		for _, item in root:GetDescendants() do
+			if (item:IsA("TextLabel") or item:IsA("TextButton")) and not bound[item] then
+				local key = keyOf[item.Text]
+				if key then
+					item.Text = Strings.get(key)
+				end
+			end
+		end
+	end
+end
+
 function Strings.setLanguage(code: string)
 	if not TABLES[code] or code == language then
 		return
 	end
+	local old = current
 	language = code
 	current = TABLES[code]
+	retranslate(old)
 	for label, item in bound do
 		label.Text = Strings.format(item.key, table.unpack(item.args))
 	end

@@ -6,7 +6,9 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Boss = require(ReplicatedStorage.DBB.Balance.Boss)
 local Config = require(ReplicatedStorage.DBB.Config)
 local Items = require(ReplicatedStorage.DBB.Balance.Items)
+local Mobs = require(ReplicatedStorage.DBB.Balance.Mobs)
 local Skills = require(ReplicatedStorage.DBB.Balance.Skills)
+local Strings = require(script.Parent.Parent.Strings)
 local Species = require(ReplicatedStorage.DBB.Species)
 local StatRules = require(ReplicatedStorage.DBB.StatRules)
 local ProfileStore = require(script.Parent.Parent.ProfileStore)
@@ -143,6 +145,15 @@ function Data.shardCost(): number
 end
 function Data.mergeCount(): number
 	return Items.mergeCount
+end
+
+-- Tên quái hoặc boss: quái đã có vi/en trong Balance/Mobs, boss chưa làm thì lấy khóa Boss_<id> ở Strings
+function Data.mobName(kind: string): string
+	local mob = (Mobs :: any)[kind]
+	if mob then
+		return Strings.pick(mob)
+	end
+	return Strings.get("Boss_" .. kind)
 end
 
 -- Mana của chiêu (Balance/Skills), để HUD biết đủ mana hay chưa

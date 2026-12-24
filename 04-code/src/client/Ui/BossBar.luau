@@ -8,6 +8,7 @@ local Palette = require(script.Parent.Parent.Palette)
 local Strings = require(script.Parent.Parent.Strings)
 local UiKit = require(script.Parent.Parent.UiKit)
 local Assign = require(script.Parent.Assign)
+local Data = require(script.Parent.Data)
 local Net = require(script.Parent.Net)
 local Prefs = require(script.Parent.Prefs)
 local Screen = require(script.Parent.Screen)
@@ -75,7 +76,7 @@ local function refreshPhase()
 	local immune = config:GetAttribute("Immune") == true
 	local kind = (config:GetAttribute("Kind") :: string?) or "MocTinh"
 	local phase = number(config, "Phase", 1)
-	set(nameLabel, "Text", `{Strings.get("Boss_" .. kind)} · {if immune then Strings.get("BossImmune") else Strings.format("BossPhase", phase)}`)
+	set(nameLabel, "Text", `{Data.mobName(kind)} · {if immune then Strings.get("BossImmune") else Strings.format("BossPhase", phase)}`)
 	set(hpFill, "BackgroundColor3", if immune then Palette.Sand else Palette.Heart)
 end
 
