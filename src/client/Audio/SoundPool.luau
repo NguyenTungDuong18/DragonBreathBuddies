@@ -38,6 +38,9 @@ local lastPlay: { [string]: number } = {}
 local random = Random.new()
 local home: Instance? = nil
 local muted = false
+local reverb: ReverbSoundEffect? = nil
+local reverbGoal, reverbNow = 0, 0 -- 0 ngoài trời, 1 trong hang
+local lastVariant: { [string]: string } = {}
 
 local function normalise(id: string?): string?
 	if not id then
@@ -54,11 +57,12 @@ function SoundPool.sourceOf(name: string): Source?
 		return if known and not dead[known.id] then known else nil
 	end
 	local found: Source? = nil
-	local own, pack, region = normalise(AudioIds[name]), normalise(AudioIds.Pack), AudioPack[name]
+	local own, region = normalise(AudioIds[name]), AudioPack[name]
+	local pack = if region then normalise(AudioIds[tostring(region[3]) .. "Pack"]) else nil -- region[3] = "Sfx" hoặc "Loop"
 	if own then
 		found = { id = own, speed = 1, volume = 1, from = 0, to = 0, real = true }
 	elseif pack and region then
-		found = { id = pack, speed = 1, volume = 1, from = region[1], to = region[2], real = true }
+		found = { id = pack, speed = 1, volume = 1, from = region[1] :: number, to = region[2] :: number, real = true }
 	else
 		local ref = Fallback.refs[name] or Fallback.refs[(string.gsub(name, "%d$", ""))]
 		if ref then
@@ -81,6 +85,16 @@ function SoundPool.init()
 		group.Parent = SoundService
 		SoundPool.groups[name] = group
 	end
+	-- Vang chung cho tiếng động: ngoài trời gần như khô, trong hang vang dài (đổi bằng setReverb)
+	local room = Instance.new("ReverbSoundEffect")
+	room.Name = "DBB_Vang"
+	room.DecayTime = 1.2
+	room.Density = 0.6
+	room.Diffusion = 0.7
+	room.DryLevel = 0
+	room.WetLevel = -22
+	room.Parent = SoundPool.groups.Sfx
+	reverb = room
 	local folder = Instance.new("Folder")
 	folder.Name = "DBB_Sounds"
 	folder.Parent = SoundService
@@ -115,6 +129,11 @@ function SoundPool.newVoice(name: string, entry: SoundBook.Entry, source: Source
 		sound.RollOffMaxDistance = entry.far
 		sound.Parent = point
 		anchor = point
+		-- Xa thì tối đi: Equalizer hạ tiếng cao theo khoảng cách lúc bắt đầu phát
+		local eq = Instance.new("EqualizerSoundEffect")
+		eq.Name = "DBB_Xa"
+		eq.HighGain = 0
+		eq.Parent = sound
 	else
 		sound.Parent = home
 	end
@@ -147,9 +166,27 @@ local function watchLoad(voice: Voice)
 	end)
 end
 
-local function near(position: Vector3, far: number): boolean
+local function distanceTo(position: Vector3): number
 	local camera = Workspace.CurrentCamera
-	return camera ~= nil and (camera.CFrame.Position - position).Magnitude <= far
+	return if camera then (camera.CFrame.Position - position).Magnitude else 0
+end
+
+local function near(position: Vector3, far: number): boolean
+	return distanceTo(position) <= far
+end
+
+local function activeCount(): number
+	local n = 0
+	for _, pool in pools do
+		for _, list in { pool.flat, pool.placed } do
+			for _, voice in list do
+				if not voice.held and voice.busyUntil > SoundPool.clock then
+					n += 1
+				end
+			end
+		end
+	end
+	return n
 end
 
 local function pickVoice(name: string, entry: SoundBook.Entry, source: Source, placed: boolean): Voice?
@@ -187,7 +224,20 @@ local function prepare(name: string, position: Vector3?, volume: number, speed: 
 	if now - (lastPlay[base] or -1) < entry.gap or (position and not near(position, entry.far)) then
 		return nil, nil
 	end
-	local pick = if entry.variants > 1 and name == base then base .. random:NextInteger(1, entry.variants) else name
+	-- Đang đông tiếng thì bỏ tiếng thường; khúc hiệu, gầm, giao diện luôn được kêu
+	if entry.priority < 2 and not entry.loop and activeCount() >= SoundBook.MAX_ACTIVE then
+		return nil, nil
+	end
+	local pick = name
+	if entry.variants > 1 and name == base then
+		-- Bản biến thể không lặp lại bản vừa phát để tai không nhận ra
+		local index = random:NextInteger(1, entry.variants)
+		if base .. index == lastVariant[base] then
+			index = index % entry.variants + 1
+		end
+		pick = base .. index
+		lastVariant[base] = pick
+	end
 	local source = SoundPool.sourceOf(pick)
 	if not source then
 		return nil, nil
@@ -203,6 +253,10 @@ local function prepare(name: string, position: Vector3?, volume: number, speed: 
 	voice.sound.PlaybackSpeed = voice.speed
 	if voice.anchor and position then
 		voice.anchor.WorldPosition = position
+		local eq = voice.sound:FindFirstChild("DBB_Xa")
+		if eq and eq:IsA("EqualizerSoundEffect") then
+			eq.HighGain = -math.clamp((distanceTo(position) - entry.near) / math.max(1, entry.far - entry.near), 0, 1) * 16
+		end
 	end
 	return voice, entry
 end
@@ -262,6 +316,15 @@ function SoundPool.move(voice: Voice, position: Vector3)
 	end
 end
 
+-- Vang theo vùng: 0 ngoài trời, 1 trong hang; đổi từ từ trong step
+function SoundPool.setReverb(amount: number)
+	reverbGoal = math.clamp(amount, 0, 1)
+end
+
+function SoundPool.reverbLevel(): number
+	return reverbNow
+end
+
 -- Tắt tiếng động: im ngay cả những tiếng lặp
 function SoundPool.setMuted(on: boolean)
 	muted = on
@@ -269,6 +332,11 @@ end
 
 function SoundPool.step(dt: number)
 	SoundPool.clock += dt
+	if reverb and reverbNow ~= reverbGoal then
+		reverbNow += math.clamp(reverbGoal - reverbNow, -dt * 0.5, dt * 0.5)
+		reverb.WetLevel = -22 + 15 * reverbNow
+		reverb.DecayTime = 1.2 + 2.2 * reverbNow
+	end
 	for i = #loops, 1, -1 do
 		local voice = loops[i]
 		if voice.fade ~= voice.fadeTo then

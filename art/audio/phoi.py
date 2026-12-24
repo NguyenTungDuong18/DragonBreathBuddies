@@ -79,10 +79,11 @@ class Song:
             self.bus(name).add(maker(m, self.rng, vel * (0.55 + 0.45 * u), 1.6), end - seconds * (1 - u) ** 0.85 + self.human(0.003), 0.8, pan + 0.4 * (u - 0.5))
 
 
-def mix(song, levels, reverb, sends, master=-16.0, echo=None, glue=(-15, 1.7, 0.03, 0.22), dynamics=None, low=42, sparkle=2.5, verbose=True):
-    """levels: LUFS đích từng lớp (tương đối); sends: tỉ lệ vang; echo: {tên: (số phách, tỉ lệ, số lần)}."""
-    dry = 0
-    wet = 0
+def mix(song, levels, reverb, sends, master=-18.0, echo=None, glue=(-15, 1.7, 0.03, 0.22), dynamics=None, low=42, sparkle=2.5, groups=None, verbose=True):
+    """levels: LUFS đích từng lớp (tương đối); sends: tỉ lệ vang; echo: {tên: (số phách, tỉ lệ, số lần)}.
+    groups: {tên stem: [tên bus]}. Mọi stem dùng CHUNG một đường nén và chặn đỉnh, nên cộng các stem lại đúng bằng bản trộn đầy đủ.
+    Trả về (bản đủ, {bus: tiếng riêng}, {stem: stereo})."""
+    groups = groups or {"all": list(levels)}
     # Đường to nhỏ theo đoạn: [(ô nhịp, hệ số)], nối vòng về đầu bài
     if dynamics:
         bars, gains = zip(*dynamics)
@@ -103,25 +104,80 @@ def mix(song, levels, reverb, sends, master=-16.0, echo=None, glue=(-15, 1.7, 0.
             for k in range(1, times + 1):
                 tap = circ(lambda v: lp(v, 4200 - 700 * k, 1), tap)[:, ::-1]
                 x = x + np.roll(tap, step * k, axis=0) * amount**k
-        x = x * curve
-        solo[name] = x
-        dry = dry + x
-        wet = wet + x * sends.get(name, 0.15)
-    space = circ_convolve(circ(lambda v: hp(v, 170), wet), reverb)
-    out = circ(lambda v: shelf(v, 3200, sparkle), dry + space)
-    out = circ(lambda v: compress(v, *glue), out - out.mean(axis=0), 4.0)
+        solo[name] = x * curve
+    lin = {}
+    dry_all = 0
+    space_all = 0
+    for g, names in groups.items():
+        dry = sum(solo[n] for n in names)
+        wet = sum(solo[n] * sends.get(n, 0.15) for n in names)
+        space = circ_convolve(circ(lambda v: hp(v, 170), wet), reverb)
+        lin[g] = circ(lambda v: shelf(v, 3200, sparkle), dry + space)
+        dry_all = dry_all + dry
+        space_all = space_all + space
+    total = sum(lin.values())
+    mean = total.mean(axis=0)
+    for g in lin:
+        lin[g] = lin[g] - mean / len(lin)  # bỏ thành phần một chiều, chia đều để tổng khớp
+    total = sum(lin.values())
+    # Đường hệ số chung: nén dính, rồi vài vòng chỉnh độ to + chặn đỉnh
+    gain = circ(lambda v: compress_gain(v, *glue), total, 4.0)
+    cur = total * gain[:, None]
     for _ in range(4):
-        out = out * db(master - lufs(out))
-        out = circ(limit, out, 1.0)
+        s = db(master - lufs(cur))
+        cur, gain = cur * s, gain * s
+        lim = circ(limit_gain, cur, 1.0)
+        cur, gain = cur * lim[:, None], gain * lim
+    stems = {g: lin[g] * gain[:, None] for g in lin}
     if verbose:
-        total = lufs(dry)
-        print("  lớp:", ", ".join(f"{k} {lufs(v) - total:+.1f}" for k, v in solo.items()), f"| vang {lufs(space) - total:+.1f}")
-    return out, solo
+        ref = lufs(dry_all)
+        print("  lớp:", ", ".join(f"{k} {lufs(v) - ref:+.1f}" for k, v in solo.items()), f"| vang {lufs(space_all) - ref:+.1f}")
+    return cur, solo, stems
 
 
-BAC_D = [2, 4, 7, 9, 11]  # điệu Bắc: Rê Mi Sol La Si
-NAM_D = [2, 5, 7, 9, 0]  # điệu Nam: Rê Fa Sol La Đô
+BAC = (0, 2, 5, 7, 9)  # Bắc: Hò Xự Xang Xê Cống, sáng
+XUAN = (0, 2, 5, 7, 10)  # Xuân: tươi, có thêm nốt thứ bảy
+NAM = (0, 3, 5, 7, 10)  # Nam: dịu, hơi buồn
+OAN = (0, 3, 5, 7, 8)  # Oán: sâu, nức nở, hợp hang động
+
+
+class Mode:
+    """Một điệu thức ngũ cung có chủ âm. degree: số thứ tự nốt (0 = chủ âm quãng tám 4, 5 = chủ âm quãng tám 5)."""
+
+    def __init__(self, tonic, shape):
+        self.tonic, self.shape = tonic, shape
+        self.pcs = sorted({(tonic + i) % 12 for i in shape})
+
+    def midi(self, degree, octave=4):
+        return self.tonic + 12 * (octave + 1) + 12 * (degree // 5) + self.shape[degree % 5]
+
+    def text(self, tokens, octave=4):
+        """'5:1.5~ 6:.5 r:1' -> 'D5:1.5~ E5:.5 r:1' (dạng parse() hiểu), dịch theo điệu thức này."""
+        out = []
+        for tok in tokens.replace("|", " | ").split():
+            if tok == "|":
+                out.append("|")
+                continue
+            head, _, rest = tok.partition(":")
+            out.append(tok if head == "r" else f"{name_of(self.midi(int(head), octave))}:{rest}")
+        return " ".join(out)
+
+
+_NAMES = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"]
+
+
+def name_of(midi):
+    return f"{_NAMES[midi % 12]}{midi // 12 - 1}"
 
 
 def notes(text):
     return [note(x) for x in text.split()]
+
+
+# ===== CHỦ ĐỀ CỦA GAME (dùng xuyên suốt mọi bản nhạc) =====
+# Chữ số là bậc trong điệu thức (5 = chủ âm quãng tám trên), nên mỗi vùng tự mang màu điệu riêng nhưng vẫn nhận ra cùng một giai điệu.
+# Câu hỏi (2 ô nhịp) rồi câu đáp (2 ô nhịp): "gọi - đáp", như người gọi rồng và rồng đáp.
+THEME_Q = "5:1.5~ 6:.5 7:1 6:1 | 5:1' 3:1 5:2~"
+THEME_A = "7:1.5~ 8:.5^ 7:1 6:1 | 5:3~ r:1"
+THEME_TAIL = "8:1 7:.5 6:.5 5:1~ 3:1~"  # đuôi ngắn để đệm cuối đoạn
+THEME_HEAD = "5:1 6:1 7:2~"  # ba nốt đầu: làm động cơ nhỏ báo hiệu
