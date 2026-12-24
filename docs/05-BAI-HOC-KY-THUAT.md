@@ -15,6 +15,16 @@
 | Vầng hào quang, mặt trống bị đen | Mesh có viền mực bên trong; hơi trong suốt là lộ khối viền đen | Mesh có viền luôn `Transparency = 0`. Canh: `vfx3.luau` "vầng luôn đặc" |
 | Cảnh nở bị nhân vật che | Camera quay từ sau lưng người chơi | Camera đứng phía bên kia quả trứng. Canh: `sim.luau real` |
 | Màn leo rồng bị thanh nhắc phím che | HUD không biết đang leo | `Hud` ẩn khi `mounting`. Canh: `sim.luau soak` |
+| Lõi trứng trồi lên đỉnh, nhà và cây lơ lửng, vành trống văng ra ngoài | Mesh KHÔNG xương được vẽ quanh tọa độ gốc, không tự dời về tâm hộp bao | `MeshLoader` trừ tâm khỏi đỉnh lúc dựng. Không bù tọa độ bằng tay. Canh: `species.luau` "gốc model nằm đúng cf" |
+| Tụt còn khoảng 35 FPS khi có rồng Trưởng thành hệ Lửa | 4 lưỡi lửa của hào quang đổi `MeshPart.Size` mỗi khung | Co giãn bằng xương hoặc độ trong. Tráo sẵn nhiều bản khác cỡ cũng chậm y vậy. Canh: `vfx3.luau` "không đổi Size" |
+| Mép hiệu ứng vẫn cứng dù đã đặt alpha theo đỉnh | Roblox không vẽ alpha đỉnh của MeshPart | Làm mềm bằng Beam, ParticleEmitter; mesh chỉ để làm nét khắc mảnh |
+| Người cưỡi rung | Dáng người tính theo vị trí vật lý 60 Hz cộng đoán trước, rồng tính theo khung hình | Màn leo đặt thẳng CFrame nhân vật mỗi khung với vận tốc 0. Canh: `ride.luau` gia tốc chỗ nối |
+| Camera nhảy khi lên rồng | Đặt `CameraMinZoomDistance` một phát, xoay một lượng cố định mỗi khung | Tăng dần theo giây, đi theo quỹ đạo quanh điểm ngắm |
+| Tấm đá phẳng treo giữa trời | Gộp nhiều cột đá, giá trị "trên đỉnh cột" bị cộng dồn | Bỏ qua cột mà điểm nằm trên đỉnh. Canh: `world.luau` |
+| Mặt trống bị sọc và chớp | Các lớp cách nhau dưới 0,06 stud | Mỗi lớp cách 0,1. Đổi độ cao phải đổi cùng lúc YardBuilder, SceneList, chỗ xuất phát |
+| Khung 3D trắng xóa, tưởng rồng biến mất | Cửa sổ Studio bị che hoặc mất tiêu điểm | Đưa cửa sổ lên trước. Game cũng tự tắt tiếng khi mất tiêu điểm |
+| `sim` hỏng trên máy này | Lune 0.11.1 không gán được `nil` cho thuộc tính Instance | Dùng đúng `04-code/tools/lune.exe` 0.11.2 |
+| File ogg chỉ dài 4 KB | libsndfile trên Windows tràn ngăn xếp khi ghi cả bài một lần | Ghi từng khối 8.192 mẫu |
 
 ## Chạy thử trong Studio bằng computer use
 - Mở file: `Ctrl+O`, bấm vào ô tên file, `Ctrl+A`, gõ đường dẫn đầy đủ, `Enter`. Làm từng bước, chụp màn hình giữa các bước.

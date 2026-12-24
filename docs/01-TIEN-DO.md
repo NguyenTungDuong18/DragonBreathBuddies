@@ -1,21 +1,30 @@
 # Tiến độ
 
-Cập nhật: 24/12/2026, 15:45. **Mốc 3 và Mốc 4 đã dựng xong, CHỜ DƯƠNG DUYỆT.** Bản chơi: `01-game/Moc4-DragonBreathBuddies.rbxlx`.
+Cập nhật: 25/12/2026. **Mốc 5 đã ghép xong, CHỜ DƯƠNG DUYỆT.** Bản chơi: `01-game/Moc5-DragonBreathBuddies.rbxlx`.
+Cơ chế game: `06-CO-CHE-GAME-V2.md` (đã khóa). File đó thắng `02-CATALOG-THIET-KE.md` ở mọi chỗ khác nhau.
 
 ## Bản đồ các mốc
 
 ```text
-[x] Mốc 1  Lốc Lửa, rồng bé Lửa + Gió ........ duyệt 24/12
-[x] Mốc 2  4 rồng bé, 4 Thiếu niên, cưỡi, bay . duyệt 24/12
-[?] Mốc 3  Trưởng thành, hào quang, leo rồng,
-           trứng, 20 loài, Sổ Tay, lưu dữ liệu  <- CHỜ DUYỆT
-[?] Mốc 4  Quảng trường, 16 tổ, Vịnh Rồng Hạ,
-           Động Ngọc, nhạc, âm thanh .......... <- CHỜ DUYỆT
-[ ] Mốc 5  Năm chiêu Hợp Hơi còn lại, tối ưu RAM 6 GB, 16 người  <- VIỆC KẾ TIẾP
-[ ] Mốc 6  Rồng Mẹ mỗi giờ, Đấu Hơi Thở, bánh xe biểu cảm, hướng dẫn, cửa hàng 5 món
-[ ] Mốc 7  Ra mắt 16+, đọc số liệu, đủ điều kiện thì mở cho dưới 16 tuổi
-     Sau đó: hệ Đất, vùng 3 và 4, lai tạo
+[x] Mốc 1-4  Nền game, 12 rồng, trứng, bản đồ, âm thanh
+[?] Mốc 5    Nâng cấp hình, tiếng, bản đồ ............ <- CHỜ DUYỆT
+[ ] Mốc 6    Lõi chiến đấu, Rừng tre 3 khu ........... <- VIỆC KẾ TIẾP
+[ ] Mốc 7    Mộc Tinh, tiến hóa, Hợp Hơi, người thật chơi thử
+[ ] Mốc 8    Quay trứng, chuồng, trang bị
+[ ] Mốc 9    3 vùng, 3 boss, 5 chiêu Hợp Hơi
+[ ] Mốc 10   Động Ngọc, Rồng Mẹ, Trưởng thành, chiêu 3
+[ ] Mốc 11   Ra mắt 16+, trần cấp 50
+[ ] Mốc 12   Núi Thiên, Đột Phá cấp 60
+[ ] Mốc 13   Tháp Chăm, đua bay, Đấu Hơi Thở
 ```
+
+### Mốc 5 còn biết là chưa hoàn hảo
+- Chân rồng Trưởng thành còn đơn giản: model sát hạn 20.000 tam giác.
+- Dải bảy sắc của rồng Thần thoại mảnh trên nền trời sáng.
+- Camera lên rồng Trưởng thành từng nhảy 1 khung ở 2/30 lần.
+- Ruộng bậc thang còn vuông như bàn cờ, làm lại ở Mốc 9.
+- Chưa thử: điện thoại thật, hai người thật, lưu dữ liệu thật.
+- Chưa ai duyệt nhạc và tiếng động bằng tai.
 
 ## Quyết định mới hơn catalog
 
