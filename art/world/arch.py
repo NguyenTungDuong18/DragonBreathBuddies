@@ -71,18 +71,42 @@ def plinth(m, c, w, d, steps, cols=STONE, ch=.25, nb=2):
     for i, (h, ins) in enumerate(steps):
         k += ins; block(m, (c[0], y, c[2]), (w - 2 * k, h, d - 2 * k), lambda f, j, i=i: cols[min(2, i % 2 + (1 if f in 'lr' else 0))] if f != 't' else cols[0], ch, nb if LOD == 0 else 1); y += h
     return y
-def brick(m, o, u, v, W, H, bw, bh, cols, out, seed=0):
-    """Mặt tường gạch xếp so le: o góc dưới trái, u/v trục ngang/dọc đơn vị. LOD 1: một mảng"""
-    o = np.asarray(o, float); u = unit(u); v = unit(v); bw *= 1.2; bh *= 1.2
+MORTAR = (104, 78, 66)
+def brick(m, o, u, v, W, H, bw, bh, cols, out, seed=0, mortar=MORTAR):
+    """Mặt tường gạch xếp so le: o góc dưới trái, u/v trục ngang/dọc đơn vị. Nền vữa tối theo từng hàng, gạch thụt vào 0,06 nên có mạch vữa hai chiều.
+    LOD 1: một mảng"""
+    o = np.asarray(o, float); u = unit(u); v = unit(v); out = unit(np.asarray(out, float))
     if LOD or W <= bw or H <= bh: face(m, [o, o + u * W, o + u * W + v * H, o + v * H], cols[1], out); return
-    nr = max(1, round(H / bh)); bh = H / nr
+    nr = max(1, round(H / bh)); bh = H / nr; g = .07
     for r in range(nr):
         off = bw / 2 if r % 2 else 0.0; xs = [0.0] + [off + k * bw for k in range(-1, int(W / bw) + 2) if 0 < off + k * bw < W - .01] + [W]
-        xs = sorted(set(round(x, 3) for x in xs))
+        xs = sorted(set(round(x, 3) for x in xs)); p = o + v * r * bh
+        face(m, [p, p + u * W, p + u * W + v * bh, p + v * bh], mortar, out)
         for a, b in zip(xs[:-1], xs[1:]):
-            if b - a < .05: continue
-            c = pick(cols, seed, r, a); p = o + v * r * bh
-            face(m, [p + u * a, p + u * b, p + u * b + v * bh, p + u * a + v * bh], c, out)
+            if b - a < .3: continue
+            c = pick(cols, seed, r, a); k = p + out * .035
+            face(m, [k + u * (a + g) + v * g, k + u * (b - g) + v * g, k + u * (b - g) + v * (bh - g), k + u * (a + g) + v * (bh - g)], c, out)
+def quoins(m, x, z, y0, h, sx, sz, size=(1.4, 1.1), cols=STONE):
+    """Đá góc xen dài ngắn dọc một cạnh đứng tại (x, z); sx, sz = hướng ra ngoài của hai mặt"""
+    if LOD: return
+    n = int(h / size[1])
+    for i in range(n):
+        L = size[0] * (1.0 if i % 2 else 1.7); y = y0 + i * size[1]; c = cols[i % 2]
+        face(m, [V3(x - sx * L, y + .03, z + sz * .02), V3(x, y + .03, z + sz * .02), V3(x, y + size[1] - .03, z + sz * .02), V3(x - sx * L, y + size[1] - .03, z + sz * .02)], c, V3(0, 0, sz))
+        L2 = size[0] * (1.7 if i % 2 else 1.0)
+        face(m, [V3(x + sx * .02, y + .03, z - sz * L2), V3(x + sx * .02, y + .03, z), V3(x + sx * .02, y + size[1] - .03, z), V3(x + sx * .02, y + size[1] - .03, z - sz * L2)], sh(c, .93), V3(sx, 0, 0))
+def grass(m, pts, h=1.6, seed=0):
+    """Khóm cỏ dại mọc chân tường tại các điểm pts"""
+    if LOD: return
+    for i, p in enumerate(pts):
+        for q in range(2):
+            a = rnd(seed, i, q) * 6.28; d = V3(math.sin(a), 0, math.cos(a)); b = np.asarray(p, float)
+            m.blade(b, b + d * .5 + V3(0, h * (.7 + .6 * rnd(seed, i, q + 3)), 0), .3, .08, [LEAF[2], LEAF[1], LEAF[0]], bend=d * .3, side=np.cross(d, (0, 1, 0)), n=2)
+def vine(m, top, L, seed=0, out=(0, 0, 1)):
+    """Dây leo rủ từ mép trên xuống L stud, dán sát vách"""
+    if LOD: return
+    t = np.asarray(top, float); o = V3(*out) * .12
+    m.blade(t + o, t + o + V3(rnd(seed, 1) - .5, -L, 0) * 1, .55, .08, [LEAF[2], LEAF[1], LEAF[1], LEAF[0]], bend=V3(.4, 0, .25), n=4, side=np.cross(V3(0, 1, 0), V3(*out)))
 def lathe_open(m, prof, n, col, c=(0, 0, 0), phase=0.0, k=(1, 1, 1), caps=True):
     """Tiện tròn không đáy; col(i, j)"""
     f = colfn2(col); V = []; F = []; C = []; c = np.asarray(c, float); k = np.asarray(k, float)
