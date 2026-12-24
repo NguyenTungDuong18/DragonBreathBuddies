@@ -49,13 +49,16 @@ class Mesh:
             W[:, i] = w
         return W
 
-    def add(s, V, F, spec, p, colorfn=None, t=None, N=None):
+    def add(s, V, F, spec, p, colorfn=None, t=None, N=None, quad=None):
         V = np.asarray(V, float); F = np.asarray(F, int)
         if N is None:
             fn = np.cross(V[F[:, 1]] - V[F[:, 0]], V[F[:, 2]] - V[F[:, 0]]); N = np.zeros_like(V)
             for k in range(3): np.add.at(N, F[:, k], fn)
             N = unit(N)
-        fn = unit(np.cross(V[F[:, 1]] - V[F[:, 0]], V[F[:, 2]] - V[F[:, 0]])); cen = V[F].mean(1); tone = tones(fn)
+        fn = unit(np.cross(V[F[:, 1]] - V[F[:, 0]], V[F[:, 2]] - V[F[:, 0]])); cen = V[F].mean(1)
+        if quad is not None:  # hai tam giác của một ô chung màu, không thì vân gãy thành răng cưa
+            n = np.bincount(quad)[quad][:, None]; avg = lambda a: np.stack([np.bincount(quad, a[:, k])[quad] for k in range(3)], 1) / n; cen, fn = avg(cen), unit(avg(fn))
+        tone = tones(fn)
         col = np.stack([p[i] for i in tone]) if p else np.ones((len(F), 3))
         if colorfn is not None and not s.ink: col = colorfn(cen, fn, tone, col)
         if s.ink: col = np.ones_like(col)
@@ -82,7 +85,7 @@ class Mesh:
         # đỉnh cực nằm trên trục z cục bộ; mặt ngoài quay ra ngoài vì th chạy từ cực +z xuống
         F = np.array(F); P = pts @ R.T + np.asarray(c, float)
         cen = P[F].mean(1); fn = np.cross(P[F[:, 1]] - P[F[:, 0]], P[F[:, 2]] - P[F[:, 0]]); bad = ((fn * (cen - np.asarray(c, float))).sum(1) < 0); F[bad] = F[bad][:, ::-1]
-        s.add(P, F, bone, p, colorfn, t=None)
+        m = (v - 2) * u; s.add(P, F, bone, p, colorfn, quad=np.r_[np.arange(u), u + np.arange(2 * m) // 2, u + m + np.arange(u)])
 
     def tube(s, pts, radii, bone, p, u=10, caps=(True, True), flat=(1, 1), closed=False, colorfn=None, ink_ok=True, up=(0, 0, 1), twist=0.0):
         """ống chạy dọc đường pts, bán kính từng điểm (số hoặc (rx, ry)). bone có thể là ('t', [(xương, t)...])"""
@@ -93,6 +96,8 @@ class Mesh:
         if s.ink:
             if not ink_ok: return
             u = max(5, round(u * .6)); rad = np.where(rad > 0, rad / math.cos(math.pi / u) + s.ink, 0)
+            if not closed:  # đẩy hai đầu ra theo bề dày viền để thành ống khớp với nắp
+                pts = pts.copy(); d0, d1 = unit(pts[0] - pts[1]), unit(pts[-1] - pts[-2]); pts[0] += d0 * s.ink; pts[-1] += d1 * s.ink
         T = np.zeros_like(pts)
         for i in range(n):
             lo, hi = ((i - 1) % n, (i + 1) % n) if closed else (max(i - 1, 0), min(i + 1, n - 1)); T[i] = unit(pts[hi] - pts[lo])
@@ -119,20 +124,20 @@ class Mesh:
         # mặt quay ra ngoài: so với điểm gần nhất trên đường tâm
         cen = V[F].mean(1); fn = np.cross(V[F[:, 1]] - V[F[:, 0]], V[F[:, 2]] - V[F[:, 0]]); near = pts[np.argmin(((cen[:, None] - pts[None]) ** 2).sum(-1), 1)]
         bad = ((fn * (cen - near)).sum(1) < 0); F[bad] = F[bad][:, ::-1]
-        s.add(V, F, bone, p, colorfn, t=tv)
+        nq = 2 * u * (rows - 1 + (1 if closed else 0)); s.add(V, F, bone, p, colorfn, t=tv, quad=np.r_[np.arange(nq) // 2, nq // 2 + np.arange(len(F) - nq)])
         c0, c1 = caps  # nắp phẳng, đỉnh riêng để pháp tuyến cứng
-        ext = s.ink
         for end, on in ((0, c0 and not apex0 and not closed), (n - 1, c1 and not apex1 and not closed)):
             if not on: continue
-            sign = -1 if end == 0 else 1; ring = np.array([pts[end] + Ns[end] * np.cos(ph[k]) * rad[end, 0] + Bs[end] * np.sin(ph[k]) * rad[end, 1] + T[end] * sign * ext for k in range(u)])
-            cen = pts[end] + T[end] * sign * ext; CV = np.vstack([cen, ring]); CF = np.array([[0, 1 + k, 1 + (k + 1) % u] for k in range(u)])
+            sign = -1 if end == 0 else 1; ring = np.array([pts[end] + Ns[end] * np.cos(ph[k]) * rad[end, 0] + Bs[end] * np.sin(ph[k]) * rad[end, 1] for k in range(u)])
+            cen = pts[end]; CV = np.vstack([cen, ring]); CF = np.array([[0, 1 + k, 1 + (k + 1) % u] for k in range(u)])
             if np.cross(CV[CF[0, 1]] - CV[0], CV[CF[0, 2]] - CV[0]) @ T[end] * sign < 0: CF = CF[:, ::-1]
             s.add(CV, CF, bone, p, colorfn, t=np.full(len(CV), tp[end]), N=np.tile(T[end] * sign, (len(CV), 1)))
 
     def ring(s, c, R, r, axis, bone, p, u=14, v=5, colorfn=None, ink_ok=False):
-        """vòng tròn (dây, đai): tâm c, bán kính lớn R, bán kính tiết diện r, quanh trục axis"""
+        """vòng (dây, đai): tâm c, bán kính lớn R (số hoặc (rx, ry)), bán kính tiết diện r, quanh trục axis"""
+        rx, ry = R if isinstance(R, tuple) else (R, R)
         Rm = lookrot(axis); ph = np.linspace(0, 2 * np.pi, u, endpoint=False)
-        pts = np.stack([np.cos(ph) * R, np.sin(ph) * R, np.zeros(u)], 1) @ Rm.T + np.asarray(c, float)
+        pts = np.stack([np.cos(ph) * rx, np.sin(ph) * ry, np.zeros(u)], 1) @ Rm.T + np.asarray(c, float)
         s.tube(pts, r, bone, p, u=v, closed=True, colorfn=colorfn, ink_ok=ink_ok)
 
     def leaf(s, base, tip, width, thick, bone, p, bend=(0, 0, 0), u=8, n=4, colorfn=None, up=(0, 0, 1), ink_ok=True, plank=False):

@@ -49,6 +49,8 @@ type Fields = {
 	che: number,
 	st: number,
 	af: number,
+	from: { CFrame }?, -- dáng lúc bị gọi Act chồng lên đòn dở, hòa dần sang đòn mới để không giật
+	fromT: number,
 	onContact: (() -> ())?,
 	-- hurt: nghiêng theo hướng đòn (lx, lz) và nén-nảy (sq)
 	lx: number, lxv: number, lz: number, lzv: number, sq: number, sqv: number,
@@ -84,6 +86,9 @@ export type Mob = typeof(setmetatable({} :: Fields, Mob))
 
 local SPAWN_TIME, PURIFY_TIME, FLASH_TIME = 0.9, 1.2, 0.08
 local LOD_FAR = 150
+local ACT_TAIL = 0.95 -- sau lúc trúng chừng này thì mọi dáng đánh đã về không
+local BLEND = 0.1 -- giây hòa dáng khi đòn mới chồng lên đòn cũ; dài hơn thì tay roi lệch quá nửa vòng, Lerp đi đường tắt
+local OWL_FLY = 5 -- Balance/Mobs.CuMoc.fly: server đặt chân cú cách đất chừng này
 local MAX_HIGHLIGHTS = 20
 local highlights = 0
 local seed = 0
@@ -114,12 +119,19 @@ end
 -- che: 0->1 mượt suốt thời gian gồng, về 0 khi bung. st: 0->1 trong `rel` giây, chạm 1 đúng lúc a = D, giữ rồi thả.
 local function envelope(D: number, a: number): (number, number, number)
 	local rel = clamp(D * 0.2, 0.06, 0.14)
-	local ch = smooth(0, D - rel, a)
+	-- vào thế nhanh rồi ghì thêm từ từ: nửa đầu đã đọc ra là sắp đánh, nửa sau là lúc để né
+	local ch = 0.85 * smooth(0, 0.5 * (D - rel), a) + 0.15 * smooth(0, D - rel, a)
 	local rs = smooth(D - rel, D, a)
 	local p = a - D
 	local fall = if p > 0 then smooth(0.14, 0.62, p) else 0
 	local af = if p > 0 then exp(-6.5 * p) * sin(24 * p) else 0
 	return ch * (1 - rs), rs * (1 - fall), af
+end
+
+-- thời điểm so với lúc trúng (âm: chưa tới). Không có đòn thì rất xa.
+local function sinceHit(self: Mob): number
+	local a = self.act
+	return if a then a.a - a.D else -100
 end
 
 -- nghiêng theo hướng đòn: xoay quanh trục (lz, 0, -lx); k là phần góc mà xương này gánh
@@ -148,7 +160,8 @@ local function poseMangTinh(self: Mob)
 	local shiver = sin(self.rt * 43) * 0.02 * ch
 	local lx, lz, sq = self.lx, self.lz, self.sq
 	local wob = stg * sin(t * 9 + self.p0)
-	T[I.Root] = CF(lx * 0.35, hop * 0.34 + bob * 0.03 - crouch * 0.12 - 0.3 * ch + 0.14 * st + sq * 0.18, lz * 0.35 - 0.8 * st)
+	local leap = sin(smooth(-0.14, 0.12, sinceHit(self)) * pi) -- nhảy bổ tới, đầu cắm xuống
+	T[I.Root] = CF(lx * 0.35, hop * 0.34 + bob * 0.03 - crouch * 0.12 - 0.3 * ch + 0.1 * st + leap * 0.9 + sq * 0.18, lz * 0.35 + 0.35 * ch - 1.7 * st)
 		* euler(0.12 * crouch - 0.12 * hop + shiver, s * 0.1 * w, wob * 0.25 + c * 0.06 * w)
 	T[I.Belly] = lean(self, 0.3) * euler(0.2 * back + 0.06 * bob, 0, 0)
 	T[I.Chest] = CF(0, sq * 0.16, 0) * lean(self, 0.35) * euler(0.22 * back + 0.05 * hop, 0, wob * 0.15)
@@ -180,8 +193,11 @@ local function poseCuMoc(self: Mob)
 	local lx, lz, sq = self.lx, self.lz, self.sq
 	local pitch = 0.5 * ch - 1.05 * st - 0.22 * w -- dương: ngả ra sau; âm: bổ nhào
 	local hover = sin(t * 1.6 + self.p0) * 0.1
-	local flutter = stg * sin(self.rt * 26)
-	T[I.Root] = CF(lx * 0.4, hover - 0.14 * fl + 0.45 * ch - 1.0 * st + sq * 0.2, lz * 0.4 - 1.6 * st)
+	-- thân đang ở độ cao bay: cắm xuống ngang tầm rồng đúng lúc trúng, lướt là là rồi vút lên
+	local p = sinceHit(self)
+	local dive = smooth(-0.2, 0.05, p) * (1 - smooth(0.32, 0.9, p))
+	local flutter = stg * 0.7 * sin(self.rt * 22)
+	T[I.Root] = CF(lx * 0.4, hover - 0.14 * fl + 0.7 * ch - 4.4 * dive + sq * 0.2, lz * 0.4 + 0.6 * ch - 1.6 * st)
 		* euler(pitch + 0.06 * sin(ph - 1), 0.1 * sin(t * 0.9) * (1 - calm), stg * 0.5 * sin(t * 8 + self.p0) + 0.03 * fl)
 	T[I.Body] = lean(self, 0.8) * euler(0.12 * af, 0, 0)
 	T[I.Head] = lean(self, 0.4) * euler(-0.55 * pitch + 0.1 * sin(t * 1.1) - 0.25 * ch + 0.3 * af, sin(t * 0.7 + self.p0) * 0.35 * (1 - calm) + 0.5 * stg * sin(t * 6), 0)
@@ -217,7 +233,7 @@ local function poseTreGay(self: Mob)
 	local _, st2, af2 = envelope(D, aa + 0.045)
 	local wob = stg * sin(t * 8 + self.p0)
 	local sway = sin(t * 1.3 + self.p0)
-	T[I.Root] = CF(lx * 0.4, -0.55 * ch - 0.15 * w * abs(sin(ph)) + sq * 0.3 + 0.1 * st, lz * 0.4 - 0.4 * st)
+	T[I.Root] = CF(lx * 0.4, -0.55 * ch - 0.15 * w * abs(sin(ph)) + sq * 0.3 + 0.1 * st, lz * 0.4 + 0.4 * ch - 1.1 * st)
 		* euler(0.05 * w + 0.12 * ch - 0.1 * st, 0.18 * sin(ph) * w, 0.1 * sin(ph) * w + wob * 0.2)
 	T[I.Spine] = lean(self, 0.25) * euler(-0.08 * w + 0.25 * ch - 0.15 * st + 0.03 * sway, 0.25 * ch - 0.2 * st - 0.12 * sin(ph) * w, 0)
 	T[I.Chest] = CF(0, sq * 0.2, 0) * lean(self, 0.35) * euler(-0.05 * w + 0.2 * ch - 0.2 * st + 0.04 * sway, 0.45 * ch - 0.7 * st + 0.15 * af - 0.1 * sin(ph) * w, 0.04 * sway + wob * 0.15)
@@ -228,9 +244,10 @@ local function poseTreGay(self: Mob)
 		local i1, i2, i3 = I["Arm" .. side .. "1"], I["Arm" .. side .. "2"], I["Arm" .. side .. "3"]
 		local g = self.sgn[i1]
 		if g < 0 then -- tay quất (bên -X): giơ cao ra sau rồi vạch thẳng về trước
+			local reach = 0.75 * st1 + 0.15 * af1 -- dây ác mộng giãn ra: roi vươn dài đúng lúc trúng
 			T[i1] = euler(-2.35 * ch + 1.55 * st1 + 0.2 * af1 - 0.2 * sin(ph) * w + 0.04 * sway, 0, g * (0.05 + 0.1 * ch))
-			T[i2] = euler(-0.8 * ch - 0.1 * st2 + 0.3 * af2, 0, 0)
-			T[i3] = euler(-0.5 * ch + 0.45 * af, 0, 0)
+			T[i2] = CF(self.rest[i2] * reach) * euler(-0.8 * ch - 0.1 * st2 + 0.3 * af2, 0, 0)
+			T[i3] = CF(self.rest[i3] * reach) * euler(-0.5 * ch + 0.45 * af, 0, 0)
 		else -- tay kia giơ lên giữ thăng bằng, vung nhẹ theo bước chân
 			T[i1] = euler(0.25 * sin(ph) * w - 0.95 * ch + 0.7 * st + 0.04 * sway, 0, g * (0.05 + 0.35 * ch))
 			T[i2] = euler(-0.15 - 0.4 * ch - 0.2 * w + 0.2 * af, 0, 0)
@@ -246,6 +263,7 @@ local function poseTreGay(self: Mob)
 	end
 end
 
+local UNCURL = 0.5 -- mỗi đốt đuôi duỗi ra chừng này khi quật
 local function poseTreTramDot(self: Mob)
 	local I, T = self.I, self.T
 	local w, ph, t = self.walkW, self.ph, self.t
@@ -253,12 +271,12 @@ local function poseTreTramDot(self: Mob)
 	local a = self.act
 	local lx, lz, sq = self.lx, self.lz, self.sq
 	local slam = a ~= nil and a.name == "Slam"
-	-- quật tròn: quay 360 độ quanh trục đứng, tâm vòng quay trùng lúc trúng; nghiêng người ra ngoài trong lúc quay
+	-- quật tròn: cuộn chặt lấy đà, rồi quay một vòng, đuôi bung khỏi cuộn quét rộng dẫn đầu vòng gai
 	local spin, bump = 0, 0
 	if a and not slam then
-		local u = (a.a - (a.D - 0.22)) / 0.5
+		local u = (sinceHit(self) + 0.2) / 0.85
 		spin = 2 * pi * smooth(0, 1, u)
-		bump = smooth(0, 0.25, u) * (1 - smooth(0.75, 1, u))
+		bump = smooth(0, 0.3, u) * (1 - smooth(0.55, 1, u))
 	end
 	local lt = if slam then st else bump
 	local spawnGap = (1 - smooth(0, 1, self.spawnT / SPAWN_TIME)) * 0.5
@@ -271,25 +289,25 @@ local function poseTreTramDot(self: Mob)
 		local j = sin(self.rt * 47 + k * 1.7) * jitter
 		T[i] = CF(off.X, off.Y, off.Z) * euler(rx + j, ry, rz + j)
 	end
-	T[I.Root] = CF(lx * 0.4, 0.5 * ch + sq * 0.3 - 0.25 * st, lz * 0.4) * euler(0, 0, 0.02 * sin(t * 0.8))
+	T[I.Root] = CF(lx * 0.4, 0.5 * ch + sq * 0.3 - 0.25 * st, lz * 0.4) * euler(0, spin - 0.55 * ch, 0.02 * sin(t * 0.8))
 	local wave = 1.4 + 0.5 * w
 	for k = 1, 6 do
 		local i = I["Spine" .. k]
 		local s1 = sin(t * wave - k * 0.5)
 		local rx = 0.05 * s1 * (1 + w) + 0.11 * ch - 0.1 * lt * (if slam then 3 else 1) + 0.035 * af * k * 0.3
 		local rz = 0.05 * sin(t * 0.9 - k * 0.45 + self.p0) + 0.1 * sin(ph - k * 0.6) * w + stg * 0.12 * sin(t * 6 - k)
-		node(i, k, rx, if k == 1 then spin else 0, rz)
+		node(i, k, rx, -0.07 * ch, rz)
 		if k == 1 then
 			T[i] = T[i] * lean(self, 0.25) -- lực đánh nghiêng cả cột
 		end
 	end
 	node(I.Neck, 7, -0.1 * ch + 0.05 * sin(t * 1.1), 0, 0)
 	T[I.Head] = lean(self, 0.3) * euler(-0.1 + 0.22 * ch - 0.25 * st + 0.3 * af + 0.2 * stg * sin(t * 5), sin(t * 0.6 + self.p0) * 0.35 * (1 - ch) * (1 - bump), 0)
-	T[I.Mane1] = euler(0.25 * sin(t * 2 + 1) + 0.5 * af + 0.3 * ch, 0, 0)
-	T[I.Mane2] = euler(0.3 * sin(t * 2.2) + 0.5 * af, 0, 0)
+	T[I.Mane1] = CF(0, 0.5 * ch, 0) * euler(0.05 * sin(t * 2 + 1) + 0.3 * af - 0.3 * ch + 0.3 * st, 0, 0) -- mang xòe dựng lên khi dọa
+	T[I.Mane2] = euler(0.12 * sin(t * 2.2) + 0.5 * af, 0, 0)
 	for k = 1, 10 do
 		local i = I["Tail" .. k]
-		local ry = 0.07 * sin(t * 0.8 - k * 0.4) + 0.22 * sin(ph - k * 0.5) * w - (if k == 1 then spin * 0.35 else 0) * 1
+		local ry = 0.07 * sin(t * 0.8 - k * 0.4) + 0.22 * sin(ph - k * 0.5) * w + UNCURL * bump - 0.06 * UNCURL * ch
 		node(i, 10 + k, 0, ry + 0.03 * af * sin(k), 0)
 	end
 	for _, side in { "L", "R" } do
@@ -345,6 +363,8 @@ local function newState(kind: string, bones: { any }, meta: any): Mob
 		che = 0,
 		st = 0,
 		af = 0,
+		from = nil,
+		fromT = 0,
 		onContact = nil,
 		lx = 0, lxv = 0, lz = 0, lzv = 0, sq = 0, sqv = 0,
 		leanAxis = V3(1, 0, 0),
@@ -413,7 +433,7 @@ local function advance(self: Mob, dt: number)
 		end
 		local c2, s2, f2 = envelope(a.D, a.a)
 		ch, st, af = max(ch, c2), s2, f2
-		if a.a > a.D + 0.75 then
+		if a.a > a.D + ACT_TAIL then
 			self.act = nil
 		end
 	end
@@ -454,6 +474,17 @@ local function advance(self: Mob, dt: number)
 		self.flashT -= dt
 	end
 	def.pose(self)
+	local from = self.from
+	if from then
+		self.fromT += td
+		local k = smooth(0, BLEND, self.fromT)
+		for i, cf in from do
+			self.T[i] = cf:Lerp(self.T[i], k)
+		end
+		if k >= 1 then
+			self.from = nil
+		end
+	end
 	-- thanh tẩy: nhún mừng hai nhịp
 	if self.purifyT >= 0 then
 		local p = self.purifyT
@@ -487,7 +518,7 @@ local function pivotOf(self: Mob): CFrame
 		local u = self.spawnT / SPAWN_TIME
 		local e = smooth(0, 1, u)
 		local pop = sin(smooth(0.55, 1, u) * pi) * 0.05 * self.height
-		cf = cf * CF(0, -(1 - e) * self.height * 1.05 + pop, 0) * euler(0, (1 - e) * 1.4, 0)
+		cf = cf * CF(0, -(1 - e) * (self.height * 1.05 + (if self.kind == "CuMoc" then OWL_FLY else 0)) + pop, 0) * euler(0, (1 - e) * 1.4, 0)
 	end
 	return cf
 end
@@ -621,6 +652,9 @@ function Mob.Act(self: Mob, act: string, seconds: number)
 	if self.purifyT >= 0 or seconds ~= seconds then
 		return
 	end
+	if self.act then
+		self.from, self.fromT = table.clone(self.T), 0
+	end
 	self.act = { name = act, D = max(seconds, 0.12), a = 0, fired = false }
 end
 
@@ -711,7 +745,7 @@ local function eyeLook(self: Mob): (Color3, number)
 	if pu >= 0 then
 		color = color:Lerp(EYE_PURE, smooth(0.2, 0.55, pu))
 	end
-	return color, clamp(0.45 - g * 0.45 + (if pu >= 0 then smooth(0.75, 1.15, pu) else 0), 0, 1)
+	return color, clamp(0.45 - g * 0.45 + (if pu >= 0 then smooth(0.88, 1.2, pu) else 0), 0, 1)
 end
 
 -- đẩy tư thế lên xương và mắt; ink: bóng tím bong ra khi thanh tẩy
@@ -719,7 +753,7 @@ local function present(self: Mob)
 	local pivot = pivotOf(self)
 	local pu = self.purifyT
 	local fading = pu >= 0
-	local fade = if fading then smooth(0.75, 1.15, pu) else 0
+	local fade = if fading then smooth(0.88, 1.2, pu) else 0
 	local lift = if fading then smooth(0.05, 0.6, pu) * self.height * 0.5 else 0
 	for _, item in self.parts do
 		local part = item.part

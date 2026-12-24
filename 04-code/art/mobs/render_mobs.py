@@ -86,7 +86,7 @@ def main(a):
         for e in (frame or {}).get('eyes', []):
             eyes.append(sphere(Vector(e['pos']), e['size'] * .5, emissive('E', e['color'])))
     if mode == 'sheet':
-        P = poses[0]['pose'] if poses else {}; pose(arm, P)
+        P = poses[0]['pose'] if poses else {}; pose(arm, P); place_eyes(poses[0] if poses else dict(eyes=[dict(pos=q, size=z, color=(.8, .62, 1)) for _, q, z in meta['eyes']]))
         for i, (yaw, el) in enumerate(((0, 8), (40, 14), (90, 8), (160, 14), (-45, 35), (0, 70))):
             orbit(ctr, dist, yaw, el); f = os.path.join(tmp, f'{i}.png'); shot(f); files.append(f)
         grid(files, 3, out)

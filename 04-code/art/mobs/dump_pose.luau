@@ -41,10 +41,7 @@ local function snap(tag)
 		table.insert(eyes, { pos = { -p.X, p.Z, p.Y }, size = e.size, color = { color.R, color.G, color.B }, alpha = transparency })
 	end
 	local pp = pivot.Position
-	local pu = mob.purifyT
-	local fade = if pu >= 0 then math.clamp((pu - 0.75) / 0.4, 0, 1) else 0
-	local lift = if pu >= 0 then math.clamp((pu - 0.05) / 0.55, 0, 1) * mob.height * 0.5 else 0
-	table.insert(frames, { tag = tag, pose = pose, eyes = eyes, base = { pp.X, pp.Y, pp.Z }, fade = fade, lift = lift })
+	table.insert(frames, { tag = tag, pose = pose, eyes = eyes, base = { pp.X, pp.Y, pp.Z } })
 end
 
 -- gồng -> bung -> đau -> thanh tẩy; D là số giây từ lúc bắt đầu gồng tới lúc trúng
@@ -84,7 +81,7 @@ step(0.6)
 mob.state = "Purify"
 mob.purifyT = 0
 mob.act = nil
-for _, at in { 0.15, 0.3, 0.6, 0.9, 1.15 } do
+for _, at in { 0.15, 0.45, 0.8 } do
 	step(at - mob.purifyT)
 	snap(string.format("thanh tay %.2f", at))
 end
