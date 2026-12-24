@@ -200,6 +200,22 @@ function Rules.mergeNumber(old: Number?, now: number, amount: number, strong: bo
 	return { amount = amount, at = now, strong = strong, kind = kind }, false
 end
 
+-- Một điểm có nằm trong vùng đòn của quái không (cùng hình học với vệt đỏ, bán kính người 1 stud)
+function Rules.inShape(act: { shape: string, origin: Vector3, yaw: number, range: number, radius: number, angle: number }, p: Vector3): boolean
+	local vx, vz = p.X - act.origin.X, p.Z - act.origin.Z
+	local d = math.sqrt(vx * vx + vz * vz)
+	local fx, fz = -math.sin(act.yaw), -math.cos(act.yaw)
+	if act.shape == "Circle" then
+		return d <= math.max(act.radius, 0) + 1
+	elseif act.shape == "Cone" then
+		return d <= act.range + 1 and (d < 1 or (vx * fx + vz * fz) / d >= math.cos(math.rad(act.angle / 2)))
+	elseif act.shape == "Line" then
+		local along = vx * fx + vz * fz
+		return along >= -1 and along <= act.range + 1 and math.abs(vx * fz - vz * fx) <= act.radius / 2 + 1
+	end
+	return d <= act.range + 1 -- Ring: vòng lan qua hết vùng
+end
+
 -- Đoán trúng của một chiêu: quái nào trúng và sau bao nhiêu giây, để chớp, khựng, tiếng nổ đúng lúc hình chạm quái.
 -- data là một dòng của Balance/Skills. Server vẫn quyết định sát thương; đoán sai chỉ thừa một nhịp giật.
 export type SkillHit = { id: string, delay: number }

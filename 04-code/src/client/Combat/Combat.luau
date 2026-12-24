@@ -32,6 +32,7 @@ local blockedUntil = 0 -- server vừa ngắt hơi thở của mình: chưa phun
 local canAct = false
 local wasDown = false
 local aims: { [string]: Vector3 } = {} -- hướng phun của người khác
+local hurtAt = -10 -- lần cuối mình bị trúng
 local foughtAt = -10 -- lần cuối mình ra đòn
 local lastDenyCue = -10
 local boundSaved: { speed: number, jump: number }? = nil
@@ -299,9 +300,14 @@ local function connect()
 	Net.on("MobAct", function(act: Net.MobAct)
 		MobView.act(act)
 		EffectsController.telegraph(act)
-		AudioBridge.cue("MobWarn", CFrame.new(act.origin))
+		task.delay(act.hitAt - Net.now() + 0.15, function() -- chờ thêm một nhịp mạng xem server có báo trúng không
+			if Predict.dodged(act) and os.clock() - hurtAt > 0.4 then
+				Feedback.perfectDodge()
+			end
+		end)
 	end)
 	Net.on("PlayerHit", function(p: Net.PlayerHit)
+		hurtAt = os.clock()
 		Feedback.onPlayerHit(p)
 	end)
 	Net.on("MobDown", function(p: Net.MobDown)

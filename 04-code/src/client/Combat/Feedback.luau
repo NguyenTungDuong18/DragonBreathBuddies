@@ -33,7 +33,6 @@ type Floating = {
 	jitter: number,
 	age: number,
 	number: Rules.Number,
-	color: Color3,
 }
 local active: { Floating } = {}
 local byMob: { [string]: Floating } = {} -- khóa = id quái + loại đòn, để số cháy không cắt ngang số phun
@@ -80,6 +79,23 @@ local function numberColor(kind: string, element: string?): (Color3, Color3)
 	return Palette.Cream, colors.ink
 end
 
+local function numberText(amount: number): string
+	return tostring(math.max(1, math.floor(amount + 0.5)))
+end
+
+local function popText(world: Vector3, text: string, size: number, color: Color3, stroke: Color3): Floating
+	local label, scale = takeLabel()
+	label.Text = text
+	label.TextSize = size
+	label.TextColor3 = color
+	label.TextStrokeColor3 = stroke
+	label.TextTransparency = 0
+	label.TextStrokeTransparency = 0
+	local f: Floating = { label = label, scale = scale, slot = "", world = world, jitter = 0, age = 0, number = { amount = 0, at = 0, strong = false, kind = "" } }
+	table.insert(active, f)
+	return f
+end
+
 local function showNumber(id: string, world: Vector3, amount: number, strong: boolean, kind: string, element: string?)
 	if Net.setting("damageNumbers", true) == false then
 		return
@@ -91,7 +107,7 @@ local function showNumber(id: string, world: Vector3, amount: number, strong: bo
 	if old and did then
 		old.number = merged
 		old.age = math.min(old.age, 0.12) -- nảy lại một nhịp
-		old.label.Text = tostring(math.floor(merged.amount + 0.5))
+		old.label.Text = numberText(merged.amount)
 		old.label.TextSize = Rules.numberSize(merged.strong, kind, merged.amount)
 		return
 	end
@@ -104,16 +120,9 @@ local function showNumber(id: string, world: Vector3, amount: number, strong: bo
 			putBack(oldest)
 		end
 	end
-	local label, scale = takeLabel()
 	local color, stroke = numberColor(kind, element)
-	label.Text = tostring(math.floor(merged.amount + 0.5))
-	label.TextSize = Rules.numberSize(strong, kind, amount)
-	label.TextColor3 = color
-	label.TextStrokeColor3 = stroke
-	label.TextTransparency = 0
-	label.TextStrokeTransparency = 0
-	local f: Floating = { label = label, scale = scale, slot = slot, world = world, jitter = (math.random() - 0.5) * 36, age = 0, number = merged, color = color }
-	table.insert(active, f)
+	local f = popText(world, numberText(merged.amount), Rules.numberSize(strong, kind, amount), color, stroke)
+	f.slot, f.number, f.jitter = slot, merged, (math.random() - 0.5) * 36
 	byMob[slot] = f
 end
 
@@ -383,6 +392,17 @@ function Feedback.onPlayerHit(payload: Net.PlayerHit)
 	cue("PlayerHurt", root.Position, 0.15)
 end
 
+-- Né sát thành công: một tiếng riêng, rung nhẹ, rồng khoái chí. Không khựng để người chơi phản công ngay.
+function Feedback.perfectDodge()
+	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+	if root and root:IsA("BasePart") then
+		cue("DashPerfect", root.Position, 0.5)
+		Feedback.rumble(0.3, 0.1)
+		DragonController.cheer(myKey, 0.8)
+		popText(root.Position + Vector3.new(0, 3, 0), Net.text("PerfectDodge", "Né đẹp!"), 26, Palette.of(myElement()).light, Palette.of(myElement()).ink)
+	end
+end
+
 -- Lướt: vệt mờ từ chỗ cũ tới chỗ mới
 function Feedback.dash(from: CFrame, to: CFrame)
 	if hitFx and type(hitFx.dash) == "function" then
@@ -392,7 +412,6 @@ function Feedback.dash(from: CFrame, to: CFrame)
 end
 
 function Feedback.levelUp(key: string, element: string)
-	AudioBridge.cue("StingLevelUp", DragonController.getMouth(key) or CFrame.identity)
 	if hitFx and type(hitFx.levelUp) == "function" then
 		pcall(hitFx.levelUp, function(): CFrame
 			return DragonController.getMouth(key) or CFrame.identity
