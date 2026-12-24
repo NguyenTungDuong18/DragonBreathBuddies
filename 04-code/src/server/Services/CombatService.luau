@@ -106,6 +106,7 @@ function CombatService.PublishTimers(self: CombatService, userId: number)
 	local session, f = self.players:Get(userId), self.fighters[userId]
 	if session and f then
 		local player = session.player
+		player:SetAttribute("Mana", math.floor(f.mana))
 		player:SetAttribute("Skill1ReadyAt", f.readyAt.skill1)
 		player:SetAttribute("Skill2ReadyAt", f.readyAt.skill2)
 		player:SetAttribute("FusionReadyAt", f.readyAt.fusion)
