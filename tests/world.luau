@@ -299,6 +299,25 @@ for x = L.Massif.minX, L.Massif.maxX, 8 do
 end
 check("không có tấm đá phẳng lơ lửng giữa các cột của Động Ngọc", slab == nil, slab)
 
+-- Mặt trống: các lớp chồng nhau phải cách nhau đủ xa để không nhấp nháy ở góc nhìn thấp
+do
+	local P = L.Plaza
+	local tops = {}
+	for i = 1, 10 do
+		tops[i] = P.DrumTop0 + (i - 1) * P.DrumStep
+	end
+	-- mặt đĩa Part kề nhau (mặt đĩa trong nằm trên mặt đĩa ngoài) và sàn sân dưới mép trống
+	local tight
+	for i = 2, 10 do
+		if tops[i] - tops[i - 1] < 0.05 then
+			tight = i
+		end
+	end
+	check("đĩa Part của mặt trống cách nhau ít nhất 0,05 stud", tight == nil, tight)
+	check("mesh mặt trống nâng khỏi đĩa Part ít nhất 0,06 stud (khoảng hở thêm trên 0,035 dựng sẵn)", P.DrumLift >= 0.06, P.DrumLift)
+	check("mặt trống cao hơn sàn gạch quanh nó (không bị sàn nuốt)", tops[1] > -0.5 + 0.08 - 0.001 or tops[1] >= -0.36, tops[1])
+end
+
 print("Châu ngọc, nơi có tên")
 local spotClash
 local one = 0

@@ -43,7 +43,7 @@ local function floor(yard: Instance)
 		{ 19.6, C.BronzeLight },
 	}
 	for i, ring in rings do
-		disc(yard, "Vanh" .. i, ring[1], -0.36 + (i - 1) * 0.055, if i == 1 then 10 else 0.6, ring[2])
+		disc(yard, "Vanh" .. i, ring[1], Plaza.DrumTop0 + (i - 1) * Plaza.DrumStep, if i == 1 then 10 else 0.6, ring[2])
 	end
 	decor(disc(yard, "TamTrong", 5.4, 0.3, 0.2, Color3.fromRGB(255, 232, 162)))
 end

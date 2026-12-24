@@ -61,6 +61,11 @@ WorldLayout.Plaza = {
 	-- Hai trống đồng đứng canh đầu cầu Nam
 	Monuments = { { x = -42, z = 88, yaw = math.pi }, { x = 42, z = 88, yaw = math.pi } },
 	Bridgehead = { x = 0, z = 104 },
+	-- Mặt trống: đĩa Part chồng nhau, mặt trên cách nhau DrumStep (bảng TOPS trong art/world/drum.py khớp số này);
+	-- mesh WorldDrum* nâng thêm DrumLift so với chỗ đã dựng sẵn để không dính mặt đĩa dưới (chống nhấp nháy z-fighting)
+	DrumTop0 = -0.36,
+	DrumStep = 0.055,
+	DrumLift = 0.07,
 }
 
 -- ===== 16 tổ rồng: hai cánh cung Đông và Tây, chừa trống hướng Bắc (cổng) và Nam (cầu) =====

@@ -49,7 +49,7 @@ local FAR: { [string]: { number } } = { -- { tầm mesh chi tiết, tầm bản 
 	WorldGateGrand = { 600, 1500 },
 	WorldWallTower = { 500, 1300 },
 	WorldCommunalHouse = { 450, 1100 },
-	WorldStoneBridge = { 380, 1300 },
+	WorldStoneBridge = { 300, 1300 },
 	WorldChamTower = { 600, 2000 },
 	WorldDragonStatue = { 400, 2000 },
 	WorldDrumMonument = { 300, 1000 },
@@ -344,7 +344,7 @@ function SceneDress.add(add: Add)
 	-- Núi xa: ba lớp nhạt dần theo sương, khác dáng, cỡ, góc xoay; chân chìm xuống biển
 	local TINT = { Color3.fromRGB(226, 238, 250), Color3.fromRGB(206, 224, 245), Color3.fromRGB(190, 212, 240) }
 	local farRand = rng(777)
-	for layer, spec in { { 18, 1560, 1700, 1.2, 2, 14 }, { 24, 1800, 2000, 2, 3.2, 30 }, { 22, 2150, 2450, 3, 4.6, 55 } } do
+	for layer, spec in { { 14, 1560, 1700, 1.2, 2, 14 }, { 18, 1800, 2000, 2, 3.2, 30 }, { 16, 2150, 2450, 3, 4.6, 55 } } do
 		local n, r0, r1, s0, s1, sink = spec[1], spec[2], spec[3], spec[4], spec[5], spec[6]
 		for i = 1, n do
 			local a = (i + (farRand() - 0.5) * 0.9) / n * math.pi * 2
