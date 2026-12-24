@@ -109,8 +109,8 @@ export type Comp = { kind: string, x: number, z: number, x2: number, z2: number,
 export type Pad = { x: number, z: number, hx: number, hz: number, blend: number, y: number }
 
 local comps: { Comp } = {}
-local function comp(kind: string, x: number, z: number, r: number, h: number, seed: number, o: { [string]: number }?): Comp
-	local opt = o or {}
+local function comp(kind: string, x: number, z: number, r: number, h: number, seed: number, o: { x2: number?, z2: number?, wob: number?, w: number?, tp: number?, step: number? }?): Comp
+	local opt: { x2: number?, z2: number?, wob: number?, w: number?, tp: number?, step: number? } = o or {}
 	local c: Comp = {
 		kind = kind,
 		x = x,
@@ -284,7 +284,7 @@ local function addLandTiles(list: { Islet })
 			end
 		end
 	end
-	table.sort(tiles, function(a, b)
+	table.sort(tiles, function(a: { number }, b: { number })
 		return a[1] * 1000 + a[2] < b[1] * 1000 + b[2]
 	end)
 	for _, t in tiles do
@@ -580,11 +580,11 @@ local function filler(name: string, cx: number, cz: number, radius: number, coun
 	local rand = rng(seed)
 	local made = 0
 	local tries = 0
-	while made < count and tries < count * 40 do
+	while made < count and tries < count * 150 do
 		tries += 1
 		local a, d = rand() * math.pi * 2, sqrt(rand()) * radius
 		local x, z = cx + math.cos(a) * d, cz + math.sin(a) * d
-		local s = 0.6 + rand() * 0.9
+		local s = 0.6 + rand() ^ 2 * 0.95 -- nhiều trụ nhỏ, thỉnh thoảng một khối lớn
 		local mainR, mainH = (16 + rand() * 12) * s, (54 + rand() * 80) * s
 		local cols: { Column } = { { x = 0, z = 0, radius = mainR, height = mainH, leanX = (rand() - 0.5) * 0.12, leanZ = (rand() - 0.5) * 0.12 } }
 		for k = 1, 1 + floor(rand() * 2.4) do
@@ -599,15 +599,19 @@ local function filler(name: string, cx: number, cz: number, radius: number, coun
 			hole = { angle = cols[1].angle :: number, y = 8, halfWidth = mainR * 0.8, halfHeight = mainH * 0.42 }
 		end
 		local item = islet(name .. (made + 1), x, z, math.ceil((mainH + 16) / 2) * 2, 100 + seed + made * 3.3, cols, hole)
-		local ok = not blocked(x, z, item.reach * 0.86)
-		for _, other in taken do
-			-- ô ghi Terrain không được đè nhau, và hai đảo cách nhau ít nhất 40 stud
-			local gap = if other.kind == "Land" then item.reach + other.reach + 8 else item.reach * 0.86 + other.reach * 0.86 + 40
-			if (x - other.x) ^ 2 + (z - other.z) ^ 2 < gap * gap or (math.abs(x - other.x) < item.reach + other.reach + 4 and math.abs(z - other.z) < item.reach + other.reach + 4) then
-				ok = false
-				break
+		-- ô ghi Terrain không quá lớn (dưới 130 nghìn ô) để mỗi lần ghi nhẹ
+		local ok = (math.ceil(item.reach / 4) * 2) ^ 2 * math.ceil((item.top + 12) / 4) <= 120000
+		if ok then
+			for _, other in taken do
+				-- ô ghi Terrain không được đè nhau, và hai đảo cách nhau ít nhất 12 stud
+				local gap = if other.kind == "Land" then item.reach + other.reach + 8 else item.reach * 0.86 + other.reach * 0.86 + 12
+				if (x - other.x) ^ 2 + (z - other.z) ^ 2 < gap * gap or (math.abs(x - other.x) < item.reach + other.reach + 4 and math.abs(z - other.z) < item.reach + other.reach + 4) then
+					ok = false
+					break
+				end
 			end
 		end
+		ok = ok and not blocked(x, z, item.reach * 0.86)
 		if ok then
 			made += 1
 			table.insert(taken, item)
@@ -625,17 +629,19 @@ do
 		end
 	end
 	-- Vịnh Rồng Hạ: rừng núi đá vôi dày ở Bắc, Tây, Đông
-	filler("KBac", -220, -640, 430, 14, 11, taken)
-	filler("KDong", 760, -150, 360, 10, 12, taken)
-	filler("KTay", -820, -140, 320, 9, 13, taken)
-	filler("KDongNam", 760, 360, 260, 6, 14, taken)
-	filler("KTayNam", -760, 330, 220, 5, 15, taken)
-	filler("KXaBac", 60, -980, 420, 12, 16, taken)
-	filler("KXaTay", -1060, -520, 280, 8, 17, taken)
-	filler("KXaDong", 1130, -320, 260, 7, 18, taken)
-	filler("KXaTayNam", -1150, 160, 160, 4, 19, taken)
-	filler("KXaDongNam", 1150, 220, 200, 5, 20, taken)
-	filler("KNamSan", 80, 360, 240, 4, 21, taken)
+	filler("KBac", -220, -640, 430, 34, 11, taken)
+	filler("KDong", 760, -150, 360, 24, 12, taken)
+	filler("KTay", -820, -140, 320, 22, 13, taken)
+	filler("KTrungTay", -420, -150, 260, 12, 22, taken)
+	filler("KTrungDong", 520, -300, 260, 12, 23, taken)
+	filler("KDongNam", 760, 360, 260, 14, 14, taken)
+	filler("KTayNam", -760, 330, 220, 11, 15, taken)
+	filler("KXaBac", 60, -980, 420, 30, 16, taken)
+	filler("KXaTay", -1060, -520, 280, 18, 17, taken)
+	filler("KXaDong", 1130, -320, 260, 16, 18, taken)
+	filler("KXaTayNam", -1150, 160, 160, 9, 19, taken)
+	filler("KXaDongNam", 1150, 220, 200, 11, 20, taken)
+	filler("KNamSan", 80, 360, 240, 6, 21, taken)
 end
 
 -- ===================================================================================================
@@ -671,7 +677,7 @@ local function faceTo(x: number, z: number, tx: number, tz: number): number
 end
 -- on: "land" (y theo đất), "sea" (nổi trên nước), "fixed" (y cho sẵn)
 local function put(mesh: string, x: number, z: number, yaw: number, region: string, o: { y: number?, sx: number?, on: string? }?)
-	local opt = o or {}
+	local opt: { y: number?, sx: number?, on: string? } = o or {}
 	local on = opt.on or "land"
 	local y = opt.y
 	if not y then
@@ -780,7 +786,7 @@ WorldLayout.Market = { x = -560, z = 330, width = 70, depth = 44, yaw = 0.35 }
 do
 	local v = WorldLayout.Village
 	local rand = rng(77)
-	local ring = { { 0, 0 }, { 44, 12 }, { -40, 26 }, { 18, -46 }, { -30, -40 }, { 80, -20 }, { 70, 50 }, { -84, 0 }, { -60, 70 }, { 20, 88 }, { 100, 20 }, { -110, -34 } }
+	local ring = { { 0, 0 }, { 44, 12 }, { -40, 26 }, { 18, -46 }, { -30, -40 }, { 80, -20 }, { 70, 50 }, { -84, 0 }, { 100, 20 } }
 	for i, p in ring do
 		table.insert(WorldLayout.RaftHouses, { x = v.x + p[1] + rand() * 8, z = v.z + p[2] + rand() * 8, yaw = rand() * math.pi * 2, tint = i % 3 + 1 })
 	end
@@ -893,7 +899,7 @@ WorldLayout.Stacks = {} :: { { x: number, z: number, size: number, yaw: number }
 do
 	local rand = rng(4242)
 	local n = 0
-	while n < 90 do
+	while n < 44 do
 		local a, d = rand() * math.pi * 2, 160 + sqrt(rand()) * 1300
 		local x, z = math.cos(a) * d, math.sin(a) * d
 		local size = 0.9 + rand() * 1.5
@@ -938,7 +944,6 @@ WorldLayout.CrystalSpots = {
 	{ x = -352, z = -232, zone = 1, islet = "HonDua" },
 	{ x = -420, z = 150, zone = 1, islet = "HonKiem" },
 	{ x = -560, z = -60, zone = 1, islet = "HonRua" },
-	{ x = -540, z = -340, zone = 1, islet = "HonCong" },
 	{ x = -420, z = -520, zone = 1, islet = "HonNgu" },
 	{ x = 540, z = -250, zone = 1, islet = "HonMay" },
 	{ x = 500, z = 170, zone = 1, islet = "HonDao" },
@@ -946,10 +951,8 @@ WorldLayout.CrystalSpots = {
 	{ x = -230, z = 220, zone = 1, islet = "VomNam" },
 	{ x = 306, z = -92, zone = 1, islet = "VomDong" },
 	{ x = 255, z = -460, zone = 1, islet = "NuiRongMe" },
-	{ x = -380, z = 310, zone = 1, islet = "HonBut" },
 	-- Bãi cát, gò
 	{ x = -320, z = 90, zone = 1, islet = "BaiCat" },
-	{ x = 190, z = 250, zone = 1, islet = "BaiDua" },
 	{ x = -640, z = 60, zone = 1, islet = "BaiSao" },
 	{ x = 255, z = -290, zone = 1, islet = "GoMe" },
 	-- Làng chài nổi
@@ -958,7 +961,6 @@ WorldLayout.CrystalSpots = {
 	-- Đất liền
 	{ x = 0, z = 470, zone = 1, y = onLand(0, 470) }, -- ngay sau đầu cầu
 	{ x = 0, z = 560, zone = 1, y = onLand(0, 560) }, -- sân thành cổ
-	{ x = 120, z = 760, zone = 1, y = onLand(120, 760) },
 	{ x = 600, z = 780, zone = 1, y = onLand(600, 780) }, -- bản nhà sàn
 	{ x = 580, z = 880, zone = 1, y = onLand(580, 880) }, -- đỉnh đồi tre
 	{ x = 920, z = 560, zone = 1, y = onLand(920, 560) }, -- đồi cát
@@ -995,10 +997,12 @@ WorldLayout.Rings = {
 	{ x = 420, y = 150, z = -330 },
 	{ x = 560, y = 230, z = -520 },
 	{ x = 760, y = 392, z = -630 }, -- quanh đền trên đỉnh Núi Thiên
+	{ x = 533, y = 206, z = -361 },
 	{ x = 306, y = 20, z = -92 }, -- Vòm Đông (bay từ Đông Bắc xuống Tây Nam)
 	{ x = 180, y = 40, z = 100 },
 	{ x = 620, y = 90, z = 260 },
 	{ x = 950, y = 160, z = 470 }, -- trên đồi cát Tháp Chăm
+	{ x = 755, y = 135, z = 715 },
 	{ x = 560, y = 110, z = 960 }, -- trên đồi tre
 	{ x = 330, y = 35, z = 660 },
 	{ x = 180, y = 20, z = 640 }, -- lọt cổng Đông thành cổ
@@ -1006,7 +1010,9 @@ WorldLayout.Rings = {
 	{ x = -180, y = 20, z = 640 }, -- lọt cổng Tây
 	{ x = -420, y = 100, z = 720 },
 	{ x = -660, y = 235, z = 880 }, -- trên đỉnh bậc thang
+	{ x = -860, y = 170, z = 690 },
 	{ x = -1070, y = 110, z = 500 }, -- Mũi Rồng
+	{ x = -780, y = 80, z = 380 },
 	{ x = -480, y = 50, z = 250 }, -- trên làng chài nổi
 	{ x = -250, y = 45, z = 60 },
 	{ x = -40, y = 34, z = -4 }, -- về lại mặt trống

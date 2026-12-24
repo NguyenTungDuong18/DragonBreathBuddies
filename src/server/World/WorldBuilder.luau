@@ -41,7 +41,7 @@ local function fillSea()
 			table.insert(chunks, { x, z })
 		end
 	end
-	table.sort(chunks, function(a, b)
+	table.sort(chunks, function(a: { number }, b: { number })
 		return a[1] * a[1] + a[2] * a[2] < b[1] * b[1] + b[2] * b[2]
 	end)
 	for _, c in chunks do
@@ -186,7 +186,7 @@ local function writeLand(islet: KarstShape.Islet)
 	Workspace.Terrain:WriteVoxels(Region3.new(low, low + Vector3.new(n, ny, n) * VOXEL), VOXEL, materials, occupancy)
 end
 
-local RING_SEGMENTS = 10
+local RING_SEGMENTS = 8
 local function buildRings(parent: Instance)
 	local rings = WorldBuilder.RINGS
 	for i, center in rings do

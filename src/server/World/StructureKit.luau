@@ -96,7 +96,7 @@ local BUILD: { [string]: Builder } = {
 local function bridge(model: Instance, b: WorldLayout.Struct, info: any)
 	local base = CFrame.new(b.x, b.y, b.z)
 	local half, width, rise = info.span / 2, info.width, info.rise
-	local n = 8
+	local n = 6
 	local function height(t: number): number
 		return rise * 4 * t * (1 - t)
 	end
@@ -143,11 +143,6 @@ function StructureKit.viewpoints(parent: Instance)
 		local y = (WorldLayout.landHeight(v.x, v.z))
 		local base = CFrame.new(v.x, y, v.z)
 		part(model, "Buc", Vector3.new(14, 1, 14), base * CFrame.new(0, 0.3, 0), C.WoodLight)
-		for _, sx in { -1, 1 } do
-			for _, sz in { -1, 1 } do
-				post(model, "Coc", 0.5, 4.5, base * CFrame.new(sx * 6.6, 0, sz * 6.6), C.WoodDark)
-			end
-		end
 		for _, s in { -1, 1 } do
 			part(model, "LanCan", Vector3.new(14, 0.6, 0.6), base * CFrame.new(0, 3.6, s * 6.6), C.Lacquer)
 			part(model, "LanCan", Vector3.new(0.6, 0.6, 14), base * CFrame.new(s * 6.6, 3.6, 0), C.Lacquer)

@@ -31,7 +31,6 @@ local originals: { [string]: MeshPart | false } = {}
 local cursor = 0
 local cells: { [number]: { Prop } } = {}
 local active: { Prop } = {} -- vật gần đủ để có thể hiện, đã lọc theo ô
-local activeSet: { [Prop]: boolean } = {}
 local maxRange = 0
 local lastCx, lastCz, lastK = 1e9, 1e9, 0
 local quality = "High"
@@ -204,7 +203,7 @@ local function refresh(eye: Vector3, k: number)
 			show(prop, false)
 		end
 	end
-	active, activeSet = fresh, freshSet
+	active = fresh
 	cursor = 0
 	lastCx, lastCz, lastK = ex, ez, k
 end
