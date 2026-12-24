@@ -399,6 +399,13 @@ w.controller.cue("EggBurst", CFrame.new(0, 2, 10))
 w.advance(0.4)
 w.controller.cue("HatchReveal_Epic", CFrame.new(0, 2, 10))
 w.advance(5)
+local wrongName = {}
+for name in w.pool.fallbackLog do
+	if string.find(name, "^EggBurst%d") or string.find(name, "^HatchReveal_%a+%d") then
+		table.insert(wrongName, name)
+	end
+end
+check("hẹn giờ tiếng chỉ có một bản: không tra nhầm tên bản thứ 1", #wrongName == 0, table.concat(wrongName, ", "))
 check("có cue giữa chừng: không kêu đôi (nứt, vỡ, lộ diện)", w.count("EggCrack") == 3 and w.count("EggBurst") == 1 and w.count("HatchReveal_Epic") == 1 and w.count("EggShake") == 1, `{w.count("EggCrack")} {w.count("EggBurst")} {w.count("HatchReveal_Epic")} {w.count("EggShake")}`)
 check("có cue: rồng con không bị gọi thêm bởi cách cũ", w.count("BabyChirp") == 0, w.count("BabyChirp"))
 -- Đã từng nhận cue Egg*: lần nở sau Remote Hatched không tự đoán tiếng nữa
@@ -776,6 +783,12 @@ w.remotes.Hits:Fire({ { id = "m1", amount = 1, kind = "Burn", strong = false }, 
 w.advance(0.2)
 check("hai nhịp cháy cùng lúc chỉ kêu một tiếng", w.count("HitFireLight") == 1, w.count("HitFireLight"))
 w = fight()
+for _ = 1, 20 do
+	w.remotes.Hits:Fire({ { id = "m1", amount = 1, kind = "Burn", strong = false } })
+	w.advance(0.1)
+end
+check("lửa cháy dồn dập 2 giây: xèo tối đa 5 lần", w.count("HitFireLight") >= 3 and w.count("HitFireLight") <= 5, w.count("HitFireLight"))
+w = fight()
 w.controller.cue("HitBreath", CFrame.new(5, 3, 5))
 w.remotes.Hits:Fire({ { id = "m1", amount = 3, kind = "Breath", strong = false } })
 w.advance(0.2)
@@ -842,9 +855,10 @@ w.remotes.MobAct:Fire({ id = "boss", act = "Roots", at = w.clock, hitAt = w.cloc
 w.remotes.MobAct:Fire({ id = "boss", act = "Sweep", at = w.clock, hitAt = w.clock + 0.9, shape = "Cone", origin = Vector3.new(0, 1, -60) })
 w.advance(1.2)
 w.remotes.MobAct:Fire({ id = "boss", act = "Dazed", at = w.clock, hitAt = w.clock + 0.3, shape = "Circle", origin = Vector3.new(0, 1, -60), range = 0 })
+w.remotes.MobAct:Fire({ id = "boss", act = "Appear", at = w.clock, hitAt = w.clock + 0.3, shape = "Circle", origin = Vector3.new(0, 1, -60) })
 w.remotes.MobAct:Fire({ id = "boss", act = "Rage", at = w.clock, hitAt = w.clock + 0.3, shape = "Circle", origin = Vector3.new(0, 1, -60), range = 0 })
 w.advance(1)
-check("Mộc Tinh: Rage là tiếng rống, Dazed không kêu quật cành", w.count("BossRoar") == 1 and w.count("BossSlam") == 1, `{w.count("BossRoar")} {w.count("BossSlam")}`)
+check("Mộc Tinh: Rage là tiếng rống, Dazed và Appear không kêu quật cành", w.count("BossRoar") == 1 and w.count("BossSlam") == 1, `{w.count("BossRoar")} {w.count("BossSlam")}`)
 check("Mộc Tinh: vòng gai, rễ, quật cành mỗi đòn một tiếng", w.count("BossThorns") == 1 and w.count("BossRoots") == 1 and w.count("BossSlam") == 1, `{w.count("BossThorns")} {w.count("BossRoots")} {w.count("BossSlam")}`)
 w = fight()
 w.remotes.MobDown:Fire({ id = "m1", kind = "MangTinh", position = Vector3.new(8, 1, 8), by = { 7 } })

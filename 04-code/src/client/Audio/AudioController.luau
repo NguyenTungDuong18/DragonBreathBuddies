@@ -42,6 +42,7 @@ local readyAt: { [string]: number } = {} -- tên attribute -> giờ server chiê
 local lastVolumes = ""
 local lastBoss: Instance? = nil
 local bossScanAt = 0
+local burnAt = -100
 local heardHitAt = -100 -- lần gần nhất Remote Hits tự phát tiếng: cue cùng khung hình thì im
 local cuedBreath = false -- đội Combat đã gọi BreathOn/BreathOff thì hơi của mình theo cue (không trễ mạng), bỏ Remote
 local dashFrom: Vector3? = nil -- chỗ đứng lúc bắt đầu lướt, để biết né sát
@@ -93,7 +94,8 @@ end
 
 local function later(seconds: number, name: string, position: Vector3?, volume: number?, legacyEgg: number?, speed: number?, mob: string?)
 	-- Gói dài mất khoảng 0,08 giây mới ra tiếng: tiếng hẹn giờ trước thì gọi sớm chừng đó cho khớp hình
-	local source = SoundPool.sourceOf(name .. "1") or SoundPool.sourceOf(name)
+	local entry = SoundBook.entries[name]
+	local source = if entry then SoundPool.sourceOf(if entry.variants > 1 then name .. "1" else name) else nil
 	local lead = if source and source.slow then 0.08 else 0
 	table.insert(queue, { at = clock + math.max(0, seconds - lead), name = name, position = position, volume = volume or 1, legacyEgg = legacyEgg, speed = speed, mob = mob })
 end
@@ -325,9 +327,10 @@ local function onHits(list: any)
 			local at = positionOfMob(hit.id)
 			-- Gộp tiếng dày: mỗi lượt gửi tối đa 2 tiếng nhẹ + 1 tiếng nặng + 1 tiếng cháy; còn lại im
 			if hit.kind == "Burn" then
-				if not burn then
+				if not burn and clock - burnAt > 0.4 then -- lửa cháy gây thương 10 lần mỗi giây: chỉ xèo khẽ 0,4 giây một lần
 					burn = true
 					if not cued then
+						burnAt = clock
 						hitSound("Burn", false, at, 1)
 					end
 				end
@@ -386,16 +389,15 @@ local function onMobAct(payload: any)
 		table.insert(dodges, { at = clock + hitIn, origin = at, reach = reach })
 	end
 	if prefix == "Boss" then
-		local act = string.lower(tostring(payload.act or ""))
-		if payload.shape == "Ring" or string.find(act, "thorn") or string.find(act, "gai") then
+		-- Tên đòn do BossService đặt. Appear (BossEvent lo) và Dazed (State "Stagger" lo) không có tiếng ở đây
+		local act = payload.act
+		if act == "Ring" then
 			later(startIn, "BossThorns", at, 1, nil, nil, id)
-		elseif string.find(act, "root") then
+		elseif act == "Root" or act == "Roots" then
 			later(math.max(startIn, hitIn - 0.9), "BossRoots", at, 1, nil, nil, id) -- trong tiếng: ì ầm 0,9 giây rồi trồi
-		elseif act == "rage" then
+		elseif act == "Rage" then
 			later(startIn, "BossRoar", at, 0.8)
-		elseif act == "dazed" then
-			return -- choáng: stepCombat nghe State "Stagger"
-		else
+		elseif act == "Sweep" then
 			later(math.max(0, hitIn - 0.18), "BossSlam", at, 1, nil, nil, id) -- trong tiếng: vút 0,18 giây rồi nện
 		end
 	else
