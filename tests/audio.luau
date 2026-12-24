@@ -539,6 +539,19 @@ w.controller.setMusic(false)
 w.advance(4)
 check("tắt nhạc", w.active("Music") == 0, w.active("Music"))
 
+-- Chỉ tải một phần file: bài nào thiếu thì ở lại bài của vùng, không im lặng
+local PARTIAL = { MusicPlazaNen = "101", MusicPlazaGiaiDieu = "102", MusicBayNen = "201", MusicBayGiaiDieu = "202" }
+w = build(PARTIAL, {})
+w.root.Position = Vector3.new(200, 60, 50)
+w.advance(4)
+w.ride = { flying = true, velocity = Vector3.new(45, 0, 0), yawRate = 0 }
+w.me:SetAttribute("Mounted", true)
+w.advance(6)
+check("thiếu file Cưỡi mây: bay nhanh vẫn nghe nhạc Vịnh", (w.music.state()) == "Bay" and w.active("MusicBayNen") == 1, (w.music.state()))
+w.controller.cue("EggShake", CFrame.new(0, 2, 10))
+w.advance(4)
+check("thiếu file Hatch: nhạc thường không bị tắt lặng", w.active("MusicBayNen") == 1, w.active("MusicBayNen"))
+
 print("== Nhạc cảnh trứng nở, nhạc treo máy ==")
 w = build(IDS, PACKS)
 w.advance(3)

@@ -128,15 +128,29 @@ function Music.setFocus(value: boolean)
 end
 
 ---------------------------------------------------------------- chọn bài và lớp
-local function wantedSet(): string
-	if sceneName then
-		return sceneName
-	elseif idleFor > 60 and zone ~= "Cave" and not mounted then
-		return "Night"
-	elseif zone == "Bay" and flight then
-		return "Flight"
+local function hasVoice(setName: string): boolean
+	for _, item in sets[setName].stems do
+		if item.voice then
+			return true
+		end
 	end
-	return zone
+	return false
+end
+
+-- Bài muốn phát; thiếu file của bài đặc biệt (Hatch, Night, Flight) thì ở lại bài của vùng, không để im lặng
+local function wantedSet(): string
+	local pick = zone
+	if sceneName then
+		pick = sceneName
+	elseif idleFor > 60 and zone ~= "Cave" and not mounted then
+		pick = "Night"
+	elseif zone == "Bay" and flight then
+		pick = "Flight"
+	end
+	if pick ~= zone and not hasVoice(pick) then
+		pick = zone
+	end
+	return pick
 end
 
 -- Mức từng lớp cho tình huống hiện tại
@@ -355,15 +369,6 @@ local function ping(pitch: number, volume: number)
 	sound.PlaybackSpeed = pitch
 	sound.Volume = volume
 	sound:Play()
-end
-
-local function hasVoice(setName: string): boolean
-	for _, item in sets[setName].stems do
-		if item.voice then
-			return true
-		end
-	end
-	return false
 end
 
 local function stepTune(dt: number)
