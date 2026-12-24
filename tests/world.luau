@@ -522,6 +522,103 @@ for _, t in L.Tunnels do
 end
 check("hang xuyên núi có thật: giữa hang trong lòng núi, hai đầu mở ra ngoài", tunnelBad == nil, tunnelBad)
 
+-- Vòng 2: ruộng bậc thang đúng cỡ Mù Cang Chải, núi đá vôi trên đất có vách, vòng Nam khép kín, trống đồng ra khỏi sân
+do
+	local tt = L.TerraceTop
+	local widths, heights = {}, {}
+	for _, deg in { 20, 140, 260, 330 } do
+		local a = math.rad(deg)
+		local prev, run, runStart = nil, 0, nil
+		for r = 30, 280 do
+			local g = L.landHeight(tt.x + math.cos(a) * r, tt.z + math.sin(a) * r)
+			if g < SEA + 14 then
+				break
+			end
+			if prev and math.abs(g - prev) < 0.12 then
+				run += 1
+			else
+				if prev and run >= 4 then
+					table.insert(widths, run)
+				end
+				if prev and math.abs(g - prev) > 0.3 then
+					table.insert(heights, 0)
+				end
+				run = 0
+			end
+			prev = g
+		end
+	end
+	table.sort(widths)
+	local median = widths[math.ceil(#widths / 2)] or 0
+	-- chiều cao bậc: nhảy giữa hai mặt phẳng liền nhau theo đường đồng mức
+	local steps = {}
+	for _, deg in { 20, 140, 260 } do
+		local a = math.rad(deg)
+		local last = nil
+		for r = 30, 260, 1 do
+			local g = L.landHeight(tt.x + math.cos(a) * r, tt.z + math.sin(a) * r)
+			local level = math.floor((g - SEA) / 2.5 + 0.5)
+			if last and level ~= last then
+				table.insert(steps, math.abs(level - last) * 2.5)
+			end
+			last = level
+		end
+	end
+	table.sort(steps)
+	local stepMedian = steps[math.ceil(#steps / 2)] or 0
+	print(string.format("       ruộng bậc thang: %d bậc đo được, bề rộng giữa %d stud, cao mỗi bậc %.1f stud", #widths, median, stepMedian))
+	check("ruộng bậc thang: bậc rộng 8-14 stud, cao 2-3 stud (mẫu dọc bốn hướng từ đỉnh)", #widths >= 12 and median >= 8 and median <= 14 and stepMedian >= 2 and stepMedian <= 3.2, `{#widths} bậc, rộng {median}, cao {stepMedian}`)
+	-- sườn không đối xứng: độ cao ở bốn hướng cách đỉnh 150 stud khác nhau rõ
+	local hs = {}
+	for _, deg in { 0, 90, 180, 270 } do
+		hs[#hs + 1] = L.landHeight(tt.x + math.cos(math.rad(deg)) * 150, tt.z + math.sin(math.rad(deg)) * 150)
+	end
+	table.sort(hs)
+	check("núi bậc thang không đối xứng quanh đỉnh (chênh ít nhất 12 stud giữa các hướng)", hs[4] - hs[1] >= 12, hs[4] - hs[1])
+	local loop
+	for _, t in L.Trails do
+		if t.id == "VongNam" then
+			loop = t
+		end
+	end
+	check("đường mòn vòng Nam khép kín (điểm đầu trùng điểm cuối), có từ 8 điểm", loop ~= nil and #loop.pts >= 8 and loop.pts[1][1] == loop.pts[#loop.pts][1] and loop.pts[1][2] == loop.pts[#loop.pts][2], "hở")
+	local mono
+	for _, m in L.Plaza.Monuments do
+		if flat(m, { x = 0, z = 0 }) < L.Plaza.EdgeRadius + 30 then
+			mono = "trống đồng đứng còn sát sân"
+		end
+	end
+	check("trống đồng đứng dời ra hai bên cầu Nam, cách mép sân ít nhất 30 stud", mono == nil and #L.Plaza.Monuments == 2, mono)
+	local karstBad
+	for _, k in L.LandKarsts do
+		local c = k.columns[1]
+		if K.depthAt(k.x + c.x, SEA + c.height * 0.5, k.z + c.z) <= 0 or L.landHeight(k.x, k.z) < SEA + 3 then
+			karstBad = k.name
+		end
+		-- ba mặt cắt ngang: vách có thay đổi bán kính theo độ cao (không phải trụ tròn đều)
+		local radii = {}
+		for _, f in { 0.3, 0.6, 0.85 } do
+			local y = SEA + c.height * f
+			local r = 0
+			while K.depthAt(k.x + c.x + r, y, k.z + c.z) > 0 and r < 120 do
+				r += 1
+			end
+			table.insert(radii, r)
+		end
+		if radii[1] == radii[2] and radii[2] == radii[3] then
+			karstBad = k.name .. " trụ đều"
+		end
+	end
+	check("núi đá vôi sau Hoa Lư dựng bằng cột đá có vách (3D), nằm trên đất", karstBad == nil, karstBad)
+	local lakeBad
+	for _, lk in L.Lakes do
+		if (L.landHeight(lk.x, lk.z)) > SEA - 2 then
+			lakeBad = "hồ không có nước"
+		end
+	end
+	check("hồ có nước (đáy thấp hơn mặt biển)", lakeBad == nil and #L.Lakes >= 2, lakeBad)
+end
+
 if fast then
 	print(string.format("\nKết quả (nhanh): %d đạt, %d lỗi", passed, failed))
 	if failed > 0 then
@@ -806,6 +903,22 @@ for step = 0, 120 do
 end
 print(string.format("       vật đang xét mỗi khung nhiều nhất %d (tổng %d)", worstActive, #all))
 check("Scenery chia ô: chỉ xét vật gần, không hiện vật quá tầm khi bay xa", shownFar == nil and worstActive < #all / 3, shownFar or worstActive)
+do
+	local shapes, fades = {}, 0
+	for _, prop in all do
+		if prop.item.mesh:find("^WorldFar%u$") then
+			shapes[prop.item.mesh] = true
+		end
+		if prop.item.fade then
+			fades += 1
+		end
+	end
+	local n = 0
+	for _ in shapes do
+		n += 1
+	end
+	check("núi xa có từ 4 dáng khác nhau và màu đặc (không dùng độ trong suốt)", n >= 4 and fades == 0, `{n} dáng, {fades} vật trong suốt`)
+end
 check("chạy 90 khung hình cử động không lỗi", true)
 print(string.format("\nKết quả: %d đạt, %d lỗi (bộ nhớ +%d KB)", passed, failed, gcinfo() - before))
 if failed > 0 then

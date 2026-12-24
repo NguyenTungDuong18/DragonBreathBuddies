@@ -53,10 +53,10 @@ local function pillars(yard: Instance)
 	for i = 1, 8 do
 		local a = (i - 0.5) / 8 * math.pi * 2
 		local base = CFrame.new(math.sin(a) * 62, APRON, math.cos(a) * 62) * CFrame.Angles(0, a, 0)
-		part(yard, "De", Vector3.new(4.6, 1.4, 4.6), base * CFrame.new(0, 0.7, 0), C.StoneDark)
-		post(yard, "Cot", 1.25, 11, base * CFrame.new(0, 1.4, 0), C.Lacquer)
+		part(yard, "De", Vector3.new(3.4, 1.2, 3.4), base * CFrame.new(0, 0.6, 0), C.StoneDark)
+		post(yard, "Cot", 0.8, 11, base * CFrame.new(0, 1.4, 0), C.Lacquer)
 		disc(yard, "Dai", 1.5, APRON + 4.2, 0.8, C.Gilt, base.Position)
-		part(yard, "Mu", Vector3.new(4, 0.9, 4), base * CFrame.new(0, 12.8, 0), C.Jade)
+		part(yard, "Mu", Vector3.new(3, 0.8, 3), base * CFrame.new(0, 12.8, 0), C.Jade)
 		glow(ball(yard, "Ngoc", 2.4, (base * CFrame.new(0, 14.4, 0)).Position, C.Glow))
 	end
 end

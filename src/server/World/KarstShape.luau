@@ -168,17 +168,35 @@ function KarstShape.tunnelsNear(islet: Islet): { any }
 	return list
 end
 
-local function landDepth(x: number, y: number, z: number): number
-	local g = WorldLayout.landHeight(x, z)
-	if y > g + 2 then
-		return g - y
+-- Cột đá vôi nhô lên từ đất (LandKarsts): độ sâu lớn nhất trong các cột chạm điểm này
+local function karstDepth(karsts: { any }?, x: number, y: number, z: number): (number, any?)
+	local best, owner = -100, nil
+	if karsts then
+		for _, k in karsts do
+			if y < k.top and math.abs(x - k.x) <= k.reach and math.abs(z - k.z) <= k.reach then
+				local d = KarstShape.depth(k, x, y, z)
+				if d > best then
+					best, owner = d, k
+				end
+			end
+		end
 	end
-	return math.min(g - y, -tunnelAir(WorldLayout.Tunnels, x, y, z))
+	return best, owner
+end
+KarstShape.karstDepth = karstDepth
+
+local function landDepth(islet: Islet, x: number, y: number, z: number): number
+	local g = WorldLayout.landHeight(x, z)
+	local kd = karstDepth((islet :: any).karsts, x, y, z)
+	if y > g + 2 then
+		return math.max(g - y, kd)
+	end
+	return math.max(math.min(g - y, -tunnelAir(WorldLayout.Tunnels, x, y, z)), kd)
 end
 
 function KarstShape.depth(islet: Islet, x: number, y: number, z: number): number
 	if islet.kind == "Land" then
-		return landDepth(x, y, z)
+		return landDepth(islet, x, y, z)
 	elseif islet.kind == "Massif" then
 		return massifDepth(x, y, z, islet.seed)
 	elseif islet.kind == "Dome" then
@@ -282,11 +300,14 @@ function KarstShape.landMaterial(x: number, y: number, z: number, g: number, own
 			end
 			return if moss > 0.12 and slope < 2.2 and y > SEA + 6 then "LeafyGrass" else "Limestone"
 		elseif kind == "Terrace" then
-			if slope > 0.55 then
-				return "Earth"
+			if slope > 0.3 then
+				-- bờ ruộng: nửa dưới lộ đất đỏ, nửa trên phủ cỏ
+				local step = (owner :: Comp).step
+				local u = (g - SEA) / step
+				return if u - math.floor(u) < 0.5 then "Earth" else "LeafyGrass"
 			end
-			local level = math.floor((g - SEA) / (owner :: Comp).step + 0.5)
-			return if level % 2 == 0 then "LeafyGrass" else if level % 4 == 1 then "Mud" else "Grass"
+			local field = WorldLayout.terraceField(x, z, g)
+			return if field == "water" then "Glacier" elseif field == "green" then "LeafyGrass" else "Grass"
 		elseif slope > 1.1 then
 			return "Rock"
 		elseif slope > 0.65 then
@@ -294,7 +315,7 @@ function KarstShape.landMaterial(x: number, y: number, z: number, g: number, own
 		end
 		-- Mảng cỏ nhạt và đất ẩm rải theo nhiễu tần thấp cho đồng cỏ đỡ đơn điệu
 		local patch = noise(x * 0.012 + 5.1, z * 0.012, 8.8)
-		return if patch > 0.28 then "Grass" elseif patch < -0.34 then "Mud" else "LeafyGrass"
+		return if patch < -0.3 then "Mud" else "LeafyGrass"
 	end
 	if kind == "Dune" then
 		return "Sandstone"
