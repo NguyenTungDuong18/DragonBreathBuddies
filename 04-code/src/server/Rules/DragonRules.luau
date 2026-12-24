@@ -11,6 +11,11 @@ export type Dragon = {
 	locked: boolean,
 	zone: number,
 	trained: boolean,
+	stage: number,
+	stats: { hp: number, atk: number, skill: number, mana: number },
+	autoStats: boolean,
+	overflowXp: number,
+	sealId: string?,
 }
 
 function DragonRules.find(dragons: { Dragon }, id: string?): (Dragon?, number?)
