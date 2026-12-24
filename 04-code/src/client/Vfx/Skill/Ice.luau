@@ -20,7 +20,7 @@ Ice.IceLance = {
 		local origin = ctx.origin
 		local dir = Kit.aimFrom(origin, ctx.aim, P.range)
 		local right, up = Kit.basis(dir)
-		local gather, fly = 0.18, P.range / P.speed
+		local gather, fly = P.windup or 0.18, P.range / P.speed
 		local w = P.width * 0.5
 		local hits: { { number } } = {}
 		for _, p in scene.targets() do
@@ -146,7 +146,6 @@ Ice.IceGarden = {
 			end
 			if t >= delay and not burst then
 				burst = true
-				scene.kick(center, 0.7)
 				for k = 1, 10 do
 					local a = k / 10 * tau + seed
 					scene.spark(center + Vector3.new(0, 0.8, 0), Vector3.new(cos(a), 0.12, sin(a)), 6, R * 1.6, 8)

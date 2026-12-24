@@ -22,7 +22,7 @@ Wind.WindBlade = {
 		local origin = ctx.origin
 		local dir = Kit.aimFrom(origin, ctx.aim, P.range)
 		local right, up = Kit.basis(dir)
-		local gather = 0.1
+		local gather = P.windup or 0.1
 		local fly = P.range / P.speed
 		local blades, gap = P.count, P.gap
 		local size = P.width * 1.3 / 20.3 -- liềm tự nhiên rộng 20 stud
@@ -149,7 +149,6 @@ Wind.WindVortex = {
 			end
 			if not opened then
 				opened = true
-				scene.kick(center, 0.5)
 				scene.puff(center + Vector3.new(0, 0.5, 0), Vector3.yAxis, 8, 8, 85)
 			end
 			local grow = smooth(v, 0, 0.3)

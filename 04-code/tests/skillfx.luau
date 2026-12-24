@@ -95,5 +95,157 @@ for _, id in IDS do
 	end
 end
 
+-- chạy n giây, đếm số vật thể lớn nhất và số lần một mảnh đổi Size
+local function watch(seconds, each)
+	local peak, writes, sizes = 0, 0, {}
+	local t = 0
+	while t < seconds and (fake.running() or t < 0.05) do
+		if each then each(t) end
+		fake.frame(H)
+		t += H
+		local folder = fake.folder()
+		local parts = if folder then folder:GetChildren() else {}
+		peak = math.max(peak, #parts)
+		for _, part in parts do
+			if part.ClassName == "MeshPart" then
+				if sizes[part] and sizes[part] ~= part.Size then writes += 1 end
+				sizes[part] = part.Size
+			end
+		end
+	end
+	return peak, writes, t
+end
+local function empty() return fake.folder() == nil or #fake.folder():GetChildren() == 0 end
+
+print("== Phun hơi không giới hạn ==")
+local BREATH_CAP = { High = 60, Medium = 35, Light = 15, Potato = 8 }
+for _, element in { "Fire", "Wind", "Ice", "Storm" } do
+	for quality, cap in BREATH_CAP do
+		local Breath = fake.load("Breath")
+		coroutine.wrap(fake.load("Common").preload)(quality) -- hàm này nhường luồng
+		settle()
+		local aim = 0
+		local handle = Breath.start(element, function() return CFrame.new(math.sin(aim) * 4, 5, 0) end, function() return Vector3.new(12 * math.sin(3 * aim), 4, -24) end, quality, false)
+		local lit = nil
+		watch(1.5, function(t)
+			aim = t
+			if not lit and #fake.visible() > 0 then lit = t end
+		end)
+		local made = fake.created.MeshPart
+		local cloned = fake.cloned
+		local peak, writes = watch(if quality == "High" then 60 else 5, function(t) aim = t end)
+		local name = `Breath {element} {quality}`
+		check(name .. " có hình dưới 0,1 s", lit ~= nil and lit < 0.1, lit)
+		check(name .. " số vật thể <= " .. cap, peak <= cap, peak)
+		check(name .. " giữ lâu không đổi Size", writes == 0, writes)
+		check(name .. " giữ lâu không sinh thêm mảnh", fake.created.MeshPart == made and fake.cloned - cloned <= 12, fake.cloned - cloned)
+		handle:Stop()
+		local _, _, off = watch(3)
+		check(name .. " tắt mềm rồi dọn sạch", off > 0.3 and off < 1.3 and empty(), off)
+	end
+end
+
+print("== HitFx ==")
+for quality, cap in CAP do
+	local HitFx = fake.load("HitFx")
+	local opts = { quality = quality, reduced = false }
+	for _, element in { "Fire", "Wind", "Ice", "Storm" } do HitFx.hit(element, Vector3.zero, Vector3.zAxis, "Skill", opts) end
+	settle()
+	local n = 0
+	local peak, writes = watch(3, function(t)
+		while n < t * 20 do
+			n += 1
+			HitFx.hit(({ "Fire", "Wind", "Ice", "Storm" })[n % 4 + 1], Vector3.new(n % 5, 3, 0), Vector3.zAxis, ({ "Breath", "Skill", "Fusion" })[n % 3 + 1], opts)
+		end
+	end)
+	check(`hit {quality} 20 lần/giây: vật thể <= {cap}`, peak <= cap, peak)
+	local _, _, off = watch(4)
+	check(`hit {quality} tự dọn`, off < 2 and empty(), off)
+	local dragon = Vector3.new(20, 4, 0)
+	HitFx.purify(Vector3.new(0, 3, 0), 5, { quality = quality, reduced = false, toward = function() dragon += Vector3.new(0.1, 0, 0) return dragon end })
+	local last = 0
+	local p2, _, off2 = watch(3, function(t)
+		for _, part in fake.folder() and fake.folder():GetChildren() or {} do
+			if part.Name == "DomDom" and part.Transparency < 1 then last = t end
+		end
+	end)
+	check(`purify {quality} gọn và dọn sạch`, p2 <= 20 and off2 < 1.6 and empty(), `{p2} mảnh, {off2} s`)
+	check(`purify {quality} đom đóm về tới trong 1,2 s`, last > 0.8 and last < 1.2, last)
+	for name, run in {
+		dash = function() HitFx.dash(CFrame.new(0, 3, 0), CFrame.new(14, 3, 0), "Storm", opts) end,
+		levelUp = function() HitFx.levelUp(function() return CFrame.new(0, 3, 0) end, "Fire", opts) end,
+		heal = function() HitFx.heal(function() return CFrame.new(0, 3, 0) end, opts) end,
+	} do
+		run()
+		local p, w, o = watch(3)
+		check(`{name} {quality}`, p <= 8 and w <= 3 and o < 1.5 and empty(), `{p} mảnh, {w} lần đổi Size, {o} s`)
+	end
+end
+
+print("== Telegraph ==")
+local Rules = require("../src/shared/CombatRules")
+local ACTS = {
+	Circle = { range = 6, radius = 6, angle = 0 },
+	Cone = { range = 9, radius = 0, angle = 80 },
+	Line = { range = 14, radius = 4, angle = 0 },
+	Ring = { range = 12, radius = 3, angle = 0, points = { { angle = 0, width = 45 }, { angle = 180, width = 40 } } },
+}
+local FILL = fake.roblox.Color3.fromHex("FF6A2A")
+for shape, act in ACTS do
+	for _, strong in { false, true } do
+		local Telegraph = fake.load("Telegraph")
+		local yaw = 0.7
+		local a = table.clone(act)
+		a.shape, a.origin, a.yaw, a.at, a.hitAt = shape, Vector3.new(3, 0, -2), yaw, fake.clock, fake.clock + 1
+		Telegraph.show(a, { strong = strong, reduced = false })
+		local board = fake.folder():FindFirstChild("VetBao")
+		-- phần tô đã vươn tới đâu (stud tính từ tâm)
+		local function reach()
+			local far = 0
+			for _, beam in board:GetChildren() do
+				if beam.ClassName == "Beam" and beam.Enabled and beam.Color.Keypoints[1].Value == FILL and beam.Width1 > 0 then
+					local d = beam.Attachment1.WorldCFrame.Position - a.origin
+					far = math.max(far, Vector3.new(d.X, 0, d.Z).Magnitude)
+				end
+			end
+			return far
+		end
+		local name = `{shape}{if strong then " đậm" else ""}`
+		local half, full = nil, nil
+		local peak, _, off = watch(2, function(t)
+			if not half and t >= 0.5 then half = reach() end
+			if t >= 0.98 and t < 0.999 then full = reach() end
+		end)
+		check(name .. " tô nửa đường lúc nửa giờ", math.abs(half - a.range / 2) < 0.6, half)
+		check(name .. " đầy đúng hitAt", math.abs(full - a.range) < 0.6, full)
+		check(name .. " tắt trong 0,2 s, dọn sạch", off > 1 and off < 1.25 and empty() and peak == 1, off)
+	end
+end
+-- khe của vòng gai: không múi tô nào phủ vào vùng mà hàm trúng của server coi là an toàn, và ngược lại
+do
+	local Telegraph = fake.load("Telegraph")
+	local a = table.clone(ACTS.Ring)
+	a.shape, a.origin, a.yaw, a.at, a.hitAt = "Ring", Vector3.zero, 0.7, fake.clock, fake.clock + 1
+	Telegraph.show(a, { strong = false, reduced = false })
+	for _ = 1, 57 do fake.frame(H) end
+	local wrong = 0
+	for deg = 0, 359, 3 do
+		local x, z = 11 * math.sin(math.rad(deg)), -11 * math.cos(math.rad(deg))
+		local hit = Rules.ringHit(0, 0, 0.7, 12, 3, a.points, x, z, 0)
+		local painted = false
+		for _, beam in fake.folder():FindFirstChild("VetBao"):GetChildren() do
+			if beam.ClassName == "Beam" and beam.Enabled and beam.Color.Keypoints[1].Value == FILL then
+				local p = beam.Attachment1.WorldCFrame.Position
+				local wide = math.deg(math.asin(math.min(1, beam.Width1 / 2 / Vector3.new(p.X, 0, p.Z).Magnitude)))
+				local off = math.abs((math.deg(math.atan2(p.X, -p.Z)) - deg + 180) % 360 - 180)
+				if off <= wide + 0.5 then painted = true end
+			end
+		end
+		if hit ~= painted then wrong += 1 end
+	end
+	check("Ring hình khớp hàm trúng của server", wrong <= 4, wrong)
+	watch(3)
+end
+
 print(`\nKết quả: {passed} đạt, {failed} lỗi`)
 if failed > 0 then error("có bài kiểm tra lỗi") end

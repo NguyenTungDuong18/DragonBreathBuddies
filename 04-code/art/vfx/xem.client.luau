@@ -79,12 +79,25 @@ local function hideCharacter()
 end
 hideCharacter()
 local live = {}
+local floor = Workspace:FindFirstChild("Floor")
+if floor then floor.CFrame = CFrame.new(0, -1, 0) end
+-- Đồng hồ: slow quay chậm, pauseAt đóng băng khi chạy tới giây đó (Common.pace nhân dt của mọi hiệu ứng)
+local clock, pauseAt, slow = 0, nil, 1
+RunService:BindToRenderStep("XemClock", Enum.RenderPriority.Camera.Value, function(dt)
+	clock += math.min(dt, 0.1) * Common.pace
+	local pace = if pauseAt and clock >= pauseAt then 0 else slow
+	if pace ~= Common.pace then
+		Common.pace = pace
+		for _, item in Common.getFolder():GetDescendants() do
+			if item:IsA("ParticleEmitter") then item.TimeScale = pace end
+		end
+	end
+end)
+local function go(c) clock, pauseAt, slow = 0, c.pauseAt, c.slow or 1 Common.pace = slow end
+function handlers.resume(c) pauseAt = c.at end
 function handlers.skill(c)
 	hideCharacter()
 	local Skills = require(Vfx.Skills)
-	local Kit = require(Vfx.Skill.Kit)
-	Kit.timeScale = c.slow or 1
-	Kit.pauseAt = c.pauseAt
 	local origin = v3(c.origin or { 0, 5, 0 })
 	local targets = {}
 	for i, p in c.targets or {} do
@@ -93,12 +106,66 @@ function handlers.skill(c)
 	end
 	Skills.preload(c.element, c.quality)
 	task.wait(c.wait or 3)
+	go(c)
 	local ctx = { origin = origin, aim = v3(c.aim), element = c.element, quality = c.quality or "High", reduced = false, mine = true, seed = c.seed or 5,
 		getMouth = function() return CFrame.new(origin) end, getTargets = function() return targets end }
 	table.insert(live, Skills.play(c.id, ctx))
 end
-function handlers.pause(c) require(Vfx.Skill.Kit).pauseAt = c.at end
-function handlers.stopAll() for _, h in live do h:Stop() end table.clear(live) end
+function handlers.stopAll() for _, h in live do h:Stop() end table.clear(live) pauseAt = nil Common.pace = 1 slow = 1 end
+-- bốn hệ phun cạnh nhau, đầu lắc qua lại
+function handlers.breath(c)
+	local Breath = require(Vfx.Breath)
+	for _, names in require(Vfx.Choreo).BREATH_MESHES do Common.need(names) end
+	task.wait(c.wait or 4)
+	go(c)
+	for i, e in c.elements or { "Fire", "Wind", "Ice", "Storm" } do
+		local x = (i - 2.5) * (c.gap or 14)
+		local t = 0
+		local mouth = CFrame.new(x, 5, 0)
+		table.insert(live, Breath.start(e, function() return mouth end, function()
+			t += 1 / 60
+			return Vector3.new(x + (c.sway or 0) * math.sin(3 * t), 4, -(c.dist or 24))
+		end, c.quality or "High", false))
+	end
+end
+function handlers.hits(c)
+	local HitFx = require(Vfx.HitFx)
+	local Kit = require(Vfx.Skill.Kit)
+	local names = { "Fire", "Wind", "Ice", "Storm" }
+	for _, e in names do HitFx.hit(e, Vector3.new(0, -50, 0), Vector3.zAxis, "Breath", { quality = "High", reduced = false }) end
+	task.wait(3)
+	go(c)
+	for i, e in names do
+		for j, kind in { "Breath", "Skill", "Fusion" } do
+			local p = Vector3.new((i - 2.5) * 11, 0, -(j - 1) * 12)
+			dummy(p, 5)
+			HitFx.hit(e, p + Vector3.new(0, 3, 2.4), Vector3.zAxis, kind, { quality = "High", reduced = false })
+		end
+	end
+	local _ = Kit
+end
+function handlers.fx(c) -- purify, dash, levelUp, heal
+	local HitFx = require(Vfx.HitFx)
+	local e = c.element or "Fire"
+	local o = { quality = c.quality or "High", reduced = false, toward = c.toward and v3(c.toward) }
+	local function run()
+		if c.what == "purify" then HitFx.purify(v3(c.at), c.h or 5, o)
+		elseif c.what == "dash" then HitFx.dash(CFrame.new(v3(c.at)), CFrame.new(v3(c.to)), e, o)
+		elseif c.what == "levelUp" then HitFx.levelUp(function() return CFrame.new(v3(c.at)) end, e, o)
+		else HitFx.heal(function() return CFrame.new(v3(c.at)) end, o) end
+	end
+	run() task.wait(c.wait or 3.5) go(c) run()
+end
+function handlers.tele(c)
+	go(c)
+	local now = Workspace:GetServerTimeNow()
+	for _, a in c.acts do
+		a.origin = v3(a.origin)
+		a.at, a.hitAt = now, now + (c.seconds or 1)
+		require(Vfx.Telegraph).show(a, { strong = a.strong == true, reduced = false })
+		dummy(a.origin, 5)
+	end
+end
 function handlers.dummy(c) for _, p in c.at do dummy(v3(p), c.h) end end
 function handlers.run(c) -- chạy hàm trong module Xem phụ (Xem/<tên>)
 	local mod = script:FindFirstChild(c.name)

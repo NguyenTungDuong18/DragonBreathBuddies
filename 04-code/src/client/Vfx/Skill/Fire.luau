@@ -33,7 +33,7 @@ Fire.FireBall = {
 		local origin = ctx.origin
 		local dir, dist = Kit.aimFrom(origin, ctx.aim, P.range)
 		local right, up = Kit.basis(dir)
-		local gather, fly = 0.16, dist / P.speed
+		local gather, fly = P.windup or 0.16, dist / P.speed
 		local tBlast = gather + fly
 		local endPos = origin + dir * dist
 		local ground = Vector3.new(endPos.X, (Kit.ground(endPos)), endPos.Z)
@@ -99,7 +99,6 @@ Fire.FireBall = {
 			local u = (t - tBlast) / 0.7
 			if not blasted then
 				blasted = true
-				scene.kick(ground, 0.9)
 				scene.spark(ground + Vector3.new(0, 0.6, 0), Vector3.yAxis, 30, 40, 75)
 				for k = 1, 6 do
 					local a = k / 6 * tau + seed
@@ -151,7 +150,7 @@ Fire.FireCoil = {
 		local origin = ctx.origin
 		local dir = Kit.aimFrom(origin, ctx.aim, P.range)
 		local right, up = Kit.basis(dir)
-		local gather, fly = 0.14, P.range / P.speed
+		local gather, fly = P.windup or 0.14, P.range / P.speed
 		local lag = 0.02 -- mỗi xương đi sau xương trước 0,02 giây: thân bung dần ra khỏi vầng lửa
 		local detail = scene.detail
 		local targets: { { number } } = {}
@@ -161,7 +160,7 @@ Fire.FireCoil = {
 				table.insert(targets, { along, p.X, p.Y, p.Z, 0 })
 			end
 		end
-		local finished, kicked = false, false
+		local finished = false
 		local tEnd = gather + fly + 22 * lag + 0.2
 		local function axis(lt: number): number
 			return max(0, min(P.range, P.speed * lt))
@@ -180,10 +179,6 @@ Fire.FireCoil = {
 			end
 			if lt <= 0 then
 				return true
-			end
-			if not kicked then
-				kicked = true
-				scene.kick(origin + dir * 6, 0.5)
 			end
 			-- tung: đầu rồng dẫn, xoắn ốc quanh trục; thân đi theo vết của đầu
 			for k = 1, 22 do

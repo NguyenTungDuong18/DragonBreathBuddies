@@ -51,7 +51,7 @@ Storm.StormChain = {
 		local origin = ctx.origin
 		local dir, dist = Kit.aimFrom(origin, ctx.aim, P.range)
 		local right, up = Kit.basis(dir)
-		local gather, step = 0.06, P.step
+		local gather, step = P.windup or 0.06, P.step
 		-- đường xích: nguồn rồi từng mục tiêu gần nhất trong tầm nhảy (không có mục tiêu thì bắn thẳng một tia)
 		local points: { Vector3 } = { origin + dir * 1.4 }
 		local pool = scene.targets()
@@ -103,7 +103,6 @@ Storm.StormChain = {
 						struck[k] = true
 						scene.spark(b, up, 16, 26, 70)
 						scene.puff(b, up, 2, 5, 70)
-						scene.kick(b, 0.3)
 					end
 				end
 			end
@@ -161,7 +160,6 @@ Storm.StormStep = {
 			end
 			if not blasted then
 				blasted = true
-				scene.kick(g1, 0.8)
 				for _, g in { g0, g1 } do
 					scene.spark(g + Vector3.new(0, 0.6, 0), Vector3.yAxis, 24, 34, 75)
 					scene.puff(g + Vector3.new(0, 1, 0), Vector3.yAxis, 5, 8, 80)

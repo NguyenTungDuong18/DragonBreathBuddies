@@ -14,9 +14,8 @@ local Kit = {}
 local sin, cos, max, min, floor, pi = math.sin, math.cos, math.max, math.min, math.floor, math.pi
 local hex = Color3.fromHex
 
+Kit.bones = Choreo.bones
 Kit.smooth, Kit.span, Kit.hash, Kit.spring, Kit.outCubic = Choreo.smooth, Choreo.span, Choreo.hash, Choreo.spring, Choreo.outCubic
-Kit.timeScale = 1 -- quay chậm để duyệt hình trong Studio, bình thường luôn là 1
-Kit.pauseAt = nil :: number? -- đóng băng khi chiêu chạy tới giây này (chỉ để chụp hình duyệt)
 
 -- Số vật thể tối đa của một chiêu (MeshPart + Part hạt), hạt, đèn
 local LEVEL = {
@@ -42,7 +41,7 @@ Kit.TINT = {
 ----------------------------------------------------------------- cài đặt hạt
 local settingsModule: any = nil
 local settingsTried = false
-local function particleSetting(): number
+function Kit.particles(): number
 	if not settingsTried then
 		settingsTried = true
 		local holder = script.Parent.Parent.Parent:FindFirstChild("Settings")
@@ -64,7 +63,8 @@ end
 
 ----------------------------------------------------------------- mặt đất
 local rayParams: RaycastParams? = nil
-function Kit.ground(position: Vector3): (number, Vector3)
+-- drop: không thấy đất thì coi đất nằm thấp hơn position chừng này
+function Kit.ground(position: Vector3, drop: number?): (number, Vector3)
 	local params = rayParams
 	if not params then
 		params = RaycastParams.new()
@@ -82,7 +82,7 @@ function Kit.ground(position: Vector3): (number, Vector3)
 	if result and result.Normal.Y > 0.5 then
 		return result.Position.Y + 0.12, result.Normal
 	end
-	return position.Y - 2.6, Vector3.yAxis
+	return position.Y - (drop or 2.6), Vector3.yAxis
 end
 
 ----------------------------------------------------------------- hạt (một Part, hai bộ phát, một đèn)
@@ -120,7 +120,7 @@ local function dressRig(rig: Rig, element: string, reduced: boolean)
 	local colors = Kit.PALETTE[element] or Kit.PALETTE.Fire
 	rig.element = element
 	rig.spark.Color = Common.steps({ colors[1], colors[2], colors[3] })
-	rig.spark.Size = Common.sequence({ { 0, 0.9, 0.3 }, { 1, 0 } })
+	rig.spark.Size = Common.sequence({ { 0, 0.55, 0.2 }, { 1, 0 } })
 	rig.spark.Lifetime = NumberRange.new(0.4, 0.8)
 	rig.spark.Drag = 2
 	rig.spark.LightEmission = if reduced then 0 else 0.4
@@ -149,7 +149,6 @@ export type Scene = {
 	spark: (pos: Vector3, dir: Vector3, n: number, speed: number, spread: number) -> (),
 	puff: (pos: Vector3, dir: Vector3, n: number, speed: number, spread: number) -> (),
 	glow: (pos: Vector3, power: number) -> (),
-	kick: (pos: Vector3, strength: number) -> (),
 	flash: () -> boolean,
 	mouth: () -> Vector3,
 	targets: () -> { Vector3 },
@@ -209,7 +208,7 @@ function Kit.run(ctx: Ctx, spec: Spec): Handle
 	local reduced = ctx.reduced == true
 	local element = if Kit.PALETTE[ctx.element] then ctx.element else "Fire"
 	local seed = ctx.seed or 1
-	local fx = level.fx * particleSetting() * (if reduced then 0.5 else 1) * (if ctx.mine then 1 else 0.6)
+	local fx = level.fx * Kit.particles() * (if reduced then 0.5 else 1) * (if ctx.mine then 1 else 0.6)
 	local rng = Random.new(seed)
 	local scene: any = {
 		ctx = ctx, t = 0, dt = 0, fade = 1, level = level, detail = level.detail, fx = fx, element = element,
@@ -353,11 +352,6 @@ function Kit.run(ctx: Ctx, spec: Spec): Handle
 			rig.light.Brightness = 1.3 * power * fade * (if reduced then 0.5 else 1)
 		end
 	end
-	scene.kick = function(pos: Vector3, strength: number)
-		if ctx.mine then
-			Common.kick(pos, strength, 0.24, reduced)
-		end
-	end
 	scene.flash = function(): boolean
 		return not reduced and Common.allowFlash()
 	end
@@ -378,14 +372,7 @@ function Kit.run(ctx: Ctx, spec: Spec): Handle
 	local frameFn = spec.start(scene :: Scene)
 	local stopAt: number? = nil
 	Common.run(function(dt: number): boolean
-		dt = min(dt, 0.1) * Kit.timeScale
-		if Kit.pauseAt and scene.t >= Kit.pauseAt then
-			dt = 0
-		end
-		local pace = if dt > 0 then Kit.timeScale else 0
-		if rig.spark.TimeScale ~= pace then
-			rig.spark.TimeScale, rig.puff.TimeScale = pace, pace
-		end
+		dt = min(dt, 0.1)
 		scene.t += dt
 		scene.dt = dt
 		if scene.stopping then
