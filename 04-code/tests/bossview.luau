@@ -191,6 +191,13 @@ do
 	local b = Props.bind(function() n += 1 return CF.new(n * 0.01, 3, 0) end, 2, stage)
 	for _ = 1, 200 do b:Update(H) end
 	check("rễ quấn tự hết", b.done)
+	Props.onAct({ act = "Ring", at = 10, hitAt = 12.25, origin = c, range = R, radius = 3, yaw = 0, points = gaps }, 10.1, c, stage)
+	Props.onAct({ act = "Roots", at = 10, hitAt = 11.2, origin = to, range = 3 }, 10.1, c, stage)
+	Props.onAct({ act = "Rage", at = 10, hitAt = 12, origin = to, range = 0 }, 10.1, c, stage)
+	Props.step(H)
+	check("onAct dựng vòng gai và rễ", #stage:GetChildren() > 60, #stage:GetChildren())
+	for _ = 1, 200 do Props.step(H) end
+	check("step tự dọn hết", #stage:GetChildren() == 0, #stage:GetChildren())
 end
 
 -- 7. Tạo hủy không rò, không đổi Size, chi phí mỗi khung

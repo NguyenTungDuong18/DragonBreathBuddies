@@ -4,6 +4,7 @@
 --  bind(getCFrame, seconds, parent): rễ quấn quanh chân người
 --  thornRing(center, radius, gaps, seconds, opts): sóng gai lan đều từ tâm ra `radius` trong `seconds`, chừa khe. Góc khe và
 --    bề dày theo đúng CombatRules.ringHit: độ, so với hướng yaw, vùng trúng là từ mép ngoài vào trong `width`.
+-- Cách dùng gọn: BossProps.onAct(act, now, from, parent) khi nhận MobAct, BossProps.step(dt) mỗi khung.
 -- Có thể yield lúc dựng lần đầu, nên gọi trong task.spawn. BossProps.preload() dựng sẵn.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
@@ -193,7 +194,7 @@ end
 type Slot = { x: number, z: number, angle: number, every: number, tilt: CFrame }
 local SPACING = 4.6 -- khoảng cách hai gai ở vành ngoài cùng
 
-function BossProps.thornRing(center: Vector3, radius: number, gaps: { Gap }?, seconds: number, opts: { yaw: number?, width: number?, elapsed: number?, parent: Instance }): Handle
+function BossProps.thornRing(center: Vector3, radius: number, gaps: { Gap }?, seconds: number, opts: { yaw: number?, width: number?, parent: Instance }): Handle
 	local width, yaw = opts.width or 3, opts.yaw or 0
 	local fx, fz = -sin(yaw), -cos(yaw)
 	local count = max(8, floor(2 * pi * radius / SPACING / 4 + 0.5) * 4)
@@ -223,7 +224,7 @@ function BossProps.thornRing(center: Vector3, radius: number, gaps: { Gap }?, se
 	end
 	local offset = if parts[1] then parts[1].PivotOffset:Inverse() else CFrame.identity
 	local speed = radius / max(seconds, 0.05)
-	local t = opts.elapsed or 0
+	local t = 0
 	local self: any = { done = false }
 	function self.Stop()
 		if not self.done then
@@ -261,6 +262,35 @@ function BossProps.thornRing(center: Vector3, radius: number, gaps: { Gap }?, se
 		Workspace:BulkMoveTo(parts :: any, frames, Enum.BulkMoveMode.FireCFrameChanged)
 	end
 	return self
+end
+
+---------------------------------------------------------------------- nối với MobAct
+local playing: { Handle } = {}
+
+-- now: giờ server; from: chân boss. Đòn khác Ring/Roots/Root thì bỏ qua.
+function BossProps.onAct(act: any, now: number, from: Vector3, parent: Instance)
+	local clock = os.clock()
+	if act.act == "Ring" then
+		task.spawn(function()
+			local ring = BossProps.thornRing(act.origin, act.range, act.points, act.hitAt - act.at, { yaw = act.yaw, width = act.radius, parent = parent })
+			ring:Update(now - act.at + os.clock() - clock) -- bù trễ mạng và lúc dựng
+			table.insert(playing, ring)
+		end)
+	elseif (act.act == "Roots" or act.act == "Root") and act.range > 0 then
+		task.spawn(function()
+			BossProps.preload(parent) -- dựng trước rồi mới tính giờ còn lại
+			table.insert(playing, BossProps.rootRun(from, act.origin, math.max(act.hitAt - now - (os.clock() - clock), 0.1), parent))
+		end)
+	end
+end
+
+function BossProps.step(dt: number)
+	for i = #playing, 1, -1 do
+		playing[i]:Update(dt)
+		if playing[i].done then
+			table.remove(playing, i)
+		end
+	end
 end
 
 return BossProps
