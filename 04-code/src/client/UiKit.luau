@@ -11,7 +11,7 @@ UiKit.MIN_BUTTON = 48
 local FONT = Font.fromEnum(Enum.Font.Nunito) -- Nunito có đủ dấu tiếng Việt
 FONT.Weight = Enum.FontWeight.ExtraBold
 
-export type Icon = "Fire" | "Ice" | "Storm" | "Wind" | "Gold" | "Heart" | "Egg" | "Dragon" | "Book" | "Nest" | "Gear" | "Lock"
+export type Icon = "Fire" | "Ice" | "Storm" | "Wind" | "Gold" | "Heart" | "Egg" | "Dragon" | "Book" | "Nest" | "Gear" | "Lock" | "Map" | "Shield" | "Check"
 
 function UiKit.corner(parent: Instance, radius: number)
 	local corner = Instance.new("UICorner")
@@ -296,6 +296,22 @@ function UiKit.icon(parent: Instance, name: Icon, pixels: number, position: UDim
 		end
 		bar(box, 0.5, 0.5, 0.64, 0.64, Palette.Brown)
 		bar(box, 0.5, 0.5, 0.28, 0.28, Palette.Cream)
+	elseif name == "Map" then
+		-- Tờ bản đồ gấp ba, đường đi và cọc đỏ
+		for i = 0, 2 do
+			UiKit.frame(box, UDim2.fromScale(0.3, 0.64), UDim2.fromScale(0.06 + i * 0.29, 0.18), if i == 1 then Palette.Cream else Palette.Sand, 3)
+		end
+		bar(box, 0.34, 0.66, 0.34, 0.07, Palette.Brown, -30)
+		bar(box, 0.62, 0.6, 0.3, 0.07, Palette.Brown, 25)
+		drop(box, 0.3, 0.38, Palette.Heart)
+	elseif name == "Shield" then
+		-- Khiên: thân tròn đáy nhọn
+		drop(box, 0.74, 0.5, Palette.Brown)
+		drop(box, 0.58, 0.52, Palette.Gold)
+		bar(box, 0.5, 0.46, 0.08, 0.5, Palette.Brown)
+	elseif name == "Check" then
+		bar(box, 0.34, 0.6, 0.3, 0.14, Palette.Elements.Wind.dark, 45)
+		bar(box, 0.58, 0.5, 0.6, 0.14, Palette.Elements.Wind.dark, -50)
 	elseif name == "Lock" then
 		local ring = UiKit.frame(box, UDim2.fromScale(0.44, 0.5), UDim2.fromScale(0.28, 0.12), Palette.Cream, -1)
 		ring.BackgroundTransparency = 1

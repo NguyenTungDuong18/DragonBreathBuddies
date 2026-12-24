@@ -72,9 +72,11 @@ function Notices.show(message: Message)
 		action.Text = Strings.get(message.button.key)
 	end
 	-- Chữ và nút dùng chung một hàng: có nút thì chữ hẹp lại
-	local textWidth = if message.button then UDim2.new(1, -132, 0, 22) else UDim2.new(1, -20, 0, 22)
-	titleLabel.Size = textWidth
-	subLabel.Size = UDim2.new(textWidth.X.Scale, textWidth.X.Offset, 0, 22)
+	local width = if message.button then -132 else -20
+	titleLabel.Size = UDim2.new(1, width, 0, if message.sub then 22 else 48)
+	titleLabel.TextWrapped = message.sub == nil
+	titleLabel.TextTruncate = if message.sub then Enum.TextTruncate.AtEnd else Enum.TextTruncate.None
+	subLabel.Size = UDim2.new(1, width, 0, 22)
 	box.Visible = true
 	local item = Screen.item("banner")
 	if not Prefs.reduced() then
