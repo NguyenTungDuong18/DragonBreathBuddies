@@ -3,6 +3,7 @@
 -- vòng sáng, màn sương cửa động bằng khối. Cây, mái, thuyền buồm, Rồng Mẹ, thạch nhũ là mesh phía client.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerScriptService = game:GetService("ServerScriptService")
+local CollectionService = game:GetService("CollectionService")
 local Workspace = game:GetService("Workspace")
 
 local Config = require(ReplicatedStorage.DBB.Config)
@@ -310,27 +311,6 @@ local function buildMother(parent: Instance)
 	model.Parent = parent
 end
 
--- Màn sương hai cửa động. Tên thuộc tính ZoneId giữ nguyên để client làm tan khi đã mở vùng.
-local function buildMistGates(parent: Instance, rng: Random)
-	local white, blue, jade = Color3.fromRGB(250, 252, 255), Color3.fromRGB(214, 238, 250), Color3.fromRGB(196, 246, 226)
-	for index, gate in WorldLayout.MistGates do
-		local model = Instance.new("Model")
-		model.Name = "TuongMay_" .. gate.zone .. index
-		model:SetAttribute("ZoneId", gate.zone)
-		model.ModelStreamingMode = Enum.ModelStreamingMode.Persistent
-		for i = 1, 18 do
-			local u, v = ((i - 1) % 6) / 5 - 0.5, math.floor((i - 1) / 6) / 2 - 0.5
-			local across = u * gate.width
-			local at = Vector3.new(gate.x, gate.y + v * gate.height * 0.8, gate.z)
-			at += if index == 1 then Vector3.new(across, 0, rng:NextNumber(-7, 3)) else Vector3.new(rng:NextNumber(-3, 7), 0, across)
-			local size = rng:NextNumber(20, 30)
-			local cloud = decor(PartKit.blob(model, "May", Vector3.new(size, size * 0.66, size * 0.7), CFrame.new(at), if i % 3 == 0 then jade elseif i % 3 == 1 then white else blue))
-			cloud.Transparency = 0.12
-		end
-		model.Parent = parent
-	end
-end
-
 local function buildPools(parent: Instance)
 	for i, pool in WorldLayout.Cave.pools do
 		local at = Vector3.new(pool.x, 0, pool.z)
@@ -340,29 +320,29 @@ local function buildPools(parent: Instance)
 	end
 end
 
--- Cao độ đặt ngọc, và bệ đá phẳng cho ngọc đứng vững
-local function crystalSpots(yard: Instance): { Spot }
-	local list: { Spot } = {}
-	for _, spot in WorldLayout.CrystalSpots do
-		local y = spot.y
-		if not y then
-			for _, islet in KarstShape.ISLETS do
-				local mine = islet.name == spot.islet or (islet.kind == "Massif" and spot.islet == "NuiNgoc")
-				if mine and math.abs(spot.x - islet.x) <= islet.reach and math.abs(spot.z - islet.z) <= islet.reach then
-					local from = if islet.kind == "Massif" then 26 else nil
-					y = (KarstShape.surface(islet, spot.x, spot.z, from) or 0) + 0.8
-				end
+-- Cầu tre bắc qua suối cạn: một tấm ván đặc, lan can và cọc chỉ để nhìn (client thêm dây, đèn lồng)
+local function buildBridges(parent: Instance)
+	local folder = Instance.new("Folder")
+	folder.Name = "CauTre"
+	for i, b in WorldLayout.Bamboo.bridges do
+		local ux, uz = math.sin(b.yaw), math.cos(b.yaw)
+		local g0 = WorldLayout.landHeight(b.x - ux * b.length / 2, b.z - uz * b.length / 2)
+		local g1 = WorldLayout.landHeight(b.x + ux * b.length / 2, b.z + uz * b.length / 2)
+		local ground = math.max(g0, g1)
+		local deck = CFrame.new(b.x, ground + 0.5, b.z) * CFrame.Angles(0, b.yaw, 0)
+		part(folder, "VanCau" .. i, Vector3.new(b.width, 0.6, b.length), deck, C.WoodLight)
+		for _, side in { -1, 1 } do
+			decor(part(folder, "LanCan", Vector3.new(0.4, 0.4, b.length), deck * CFrame.new(side * (b.width / 2 - 0.2), 2.2, 0), C.Grass))
+			for _, along in { -1, 0, 1 } do
+				decor(post(folder, "CocCau", 0.35, 3, deck * CFrame.new(side * (b.width / 2 - 0.2), 0.3, along * (b.length / 2 - 0.5)), C.Straw))
 			end
 		end
-		local top = y or 4
-		disc(yard, "Be", 4.6, top, 7, if spot.zone == 2 then Color3.fromRGB(150, 176, 190) else Color3.fromRGB(196, 200, 198), Vector3.new(spot.x, 0, spot.z))
-		table.insert(list, { position = Vector3.new(spot.x, top, spot.z), zone = spot.zone })
 	end
-	return list
+	folder.Parent = parent
 end
 
 -- Dựng phần khối ngay, phần đá Terrain ghi dần ở nền (gần quảng trường trước).
--- Trả về: ngọc ngoài sân, 16 chỗ đứng trong tổ, chỗ đứng mua trứng, chỗ đứng xem Sổ Tay.
+-- Trả về: ngọc (luôn rỗng), 16 chỗ đứng trong tổ, chỗ đứng mua trứng, chỗ đứng xem Sổ Tay.
 -- Ruộng bậc thang: chỉ khối va chạm thô vô hình (mỗi mảnh một khối đặc từ mặt bậc xuống sâu quá chân dốc);
 -- tường bờ, mặt ruộng nước và lúa do client dựng (TerraceDress)
 local function buildTerraces(parent: Instance)
@@ -382,10 +362,8 @@ function WorldBuilder.build(yard: Model): Result
 	local world = Instance.new("Folder")
 	world.Name = "DBBWorld"
 	world.Parent = Workspace
-	local rng = Random.new(1948)
 	local nests = NestKit.build(world)
 	buildRings(world)
-	buildMistGates(world, rng)
 	buildVillage(world)
 	buildJunks(world)
 	StructureKit.build(world)
@@ -393,7 +371,13 @@ function WorldBuilder.build(yard: Model): Result
 	buildMother(world)
 	buildPools(world)
 	buildTerraces(world)
-	local crystals = crystalSpots(yard)
+	buildBridges(world)
+	-- Khối chỉ để nhìn (không va chạm, không dò, không chạm) gắn tag để chế độ Máy yếu bỏ đi
+	for _, d in world:GetDescendants() do
+		if d:IsA("BasePart") and not d.CanCollide and not d.CanQuery and not d.CanTouch then
+			CollectionService:AddTag(d, "DBBDecor")
+		end
+	end
 
 	task.spawn(function()
 		fillSea()
@@ -414,7 +398,7 @@ function WorldBuilder.build(yard: Model): Result
 	local stands = YardBuilder.stands
 	local fallback = CFrame.new(0, 0.2, 10)
 	return {
-		crystals = crystals,
+		crystals = {} :: { Spot }, -- châu ngọc đã bỏ ở Mốc 6
 		nests = nests,
 		eggStand = if stands then stands.eggStand else fallback,
 		handbook = if stands then stands.handbook else fallback,
