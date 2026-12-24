@@ -152,7 +152,7 @@ def build(V):
         m.poly(q[::-1] if n[1] > 0 else q, col)
     def stroke(m, pts, w, col, layer=0, closed=False):
         """nét khắc: đường gấp khúc dày w (số hoặc danh sách theo điểm)"""
-        n = len(pts); ws = [x * 1.7 for x in (list(w) if isinstance(w, (list, tuple)) else [w] * n)]; Q = [np.array(p, float) for p in pts]; E = []
+        n = len(pts); ws = [x * 2.4 for x in (list(w) if isinstance(w, (list, tuple)) else [w] * n)]; Q = [np.array(p, float) for p in pts]; E = []
         for i in range(n):
             a = Q[(i - 1) % n] if (closed or i > 0) else Q[i]; c = Q[(i + 1) % n] if (closed or i < n - 1) else Q[i]
             t = c - a; t = t / max(np.linalg.norm(t), 1e-9); nn = np.array([-t[1], t[0]]); E.append((Q[i] + nn * ws[i] / 2, Q[i] - nn * ws[i] / 2))
