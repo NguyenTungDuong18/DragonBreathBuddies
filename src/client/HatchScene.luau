@@ -90,6 +90,7 @@ local cineGui: ScreenGui
 local eggView: any = nil
 local hatchFx: any = nil
 local preloaded: { [string]: boolean } = {}
+local lastFocus: Vector3? = nil
 
 local sin, cos, rad, clamp, exp = math.sin, math.cos, math.rad, math.clamp, math.exp
 
@@ -238,13 +239,13 @@ local function fullKeys(line: Timeline): { Key }
 	return {
 		{ t = 1.1, az = 14, el = 26, d = 17.0, fy = 2.4, fov = 52 }, -- toàn cảnh từ trên cao nhìn xuống ổ
 		{ t = c1 - 0.15, az = 18, el = 24, d = 16.0, fy = 2.4, fov = 51 },
-		{ t = c1 + 0.45, az = -52, el = 9, d = 11.0, fy = 2.3, fov = 46 }, -- nứt 1: thấp, lệch trái
-		{ t = c2 - 0.1, az = -58, el = 8, d = 10.4, fy = 2.3, fov = 45 },
+		{ t = c1 + 0.45, az = -52, el = 16, d = 11.0, fy = 2.3, fov = 46 }, -- nứt 1: thấp, lệch trái
+		{ t = c2 - 0.1, az = -58, el = 15, d = 10.4, fy = 2.3, fov = 45 },
 		{ t = c2 + 0.45, az = 48, el = 20, d = 10.0, fy = 2.4, fov = 45 }, -- nứt 2: vòng sang phải, cao hơn
 		{ t = c3 - 0.1, az = 52, el = 22, d = 9.4, fy = 2.4, fov = 44 },
-		{ t = c3 + 0.5, az = -8, el = 3, d = 8.6, fy = 2.3, fov = 42 }, -- nứt 3: sát, thấp, chính diện
-		{ t = hold, az = -6, el = 4, d = 8.0, fy = 2.3, fov = 41 },
-		{ t = open - 0.02, az = -4, el = 5, d = 6.9, fy = 2.3, fov = 39 }, -- nín: tiến chậm vào
+		{ t = c3 + 0.5, az = -8, el = 11, d = 8.6, fy = 2.3, fov = 42 }, -- nứt 3: sát, thấp, chính diện
+		{ t = hold, az = -6, el = 11, d = 8.0, fy = 2.3, fov = 41 },
+		{ t = open - 0.02, az = -4, el = 12, d = 6.9, fy = 2.3, fov = 39 }, -- nín: tiến chậm vào
 		{ t = open + 0.3, az = -70, el = 24, d = 12.5, fy = 1.5, fov = 52 }, -- bung: giật lùi ra và nhìn từ trên xuống, bắt đầu vòng nửa vòng
 		{ t = open + 1.6, az = -42, el = 21, d = 11.5, fy = 1.7, fov = 50 },
 		{ t = open + 2.9, az = 10, el = 15, d = 9.6, fy = 1.9, fov = 48 },
@@ -845,7 +846,9 @@ local function advance(scene: Scene, dt: number)
 			Bursts.sparkle(payload.position + Vector3.new(0, 2, 0), color, if Settings.reduced() then 12 else 40, 24)
 		end
 		if Species.rank(payload.rarity) >= TOP_RANK then
-			fx("pillar", payload.position, payload.rarity, options())
+			-- chính chủ đang xem phim: đẩy cột sáng ra sau lưng rồng con (phía đối diện camera) cho khỏi đè màu lên mặt
+			local at = if scene.cine then payload.position - scene.front * 4 else payload.position
+			fx("pillar", at, payload.rarity, options())
 		end
 	end
 	if scene.opened then
@@ -905,6 +908,55 @@ local function advance(scene: Scene, dt: number)
 	end
 end
 
+-- Rồng của mình và Bé Khói đứng gần trứng thì mờ đi trong lúc quay, khỏi lọt khung. DragonController chỉ ghi
+-- LocalTransparencyModifier khi độ mờ của nó đổi, và chạy trước HatchScene.step, nên phần ghi đè ở đây giữ được; trả lại giá trị cũ khi hết phim.
+local BYSTANDER_RANGE, BYSTANDER_FADE = 14, 0.92
+local bystander = 0
+local touched: { [BasePart]: number } = setmetatable({}, { __mode = "k" }) :: any
+local function stepBystanders(dt: number)
+	local focus: Vector3? = nil
+	for _, scene in scenes do
+		if scene.mine and scene.cine and not scene.closed then
+			focus = scene.pose.Position
+		end
+	end
+	bystander = clamp(bystander + (if focus then 1 else -1) * dt / 0.5, 0, 1)
+	local dragons = Workspace:FindFirstChild("DBBDragons")
+	local seen: { [BasePart]: boolean } = {}
+	local at = focus or lastFocus
+	if dragons and at and bystander > 0 then
+		for _, model in dragons:GetChildren() do
+			local ok, pivot = pcall(function()
+				return (model :: Model):GetPivot().Position
+			end)
+			if model:IsA("Model") and ok and (pivot - at).Magnitude < BYSTANDER_RANGE then
+				for _, part in model:GetChildren() do
+					if part:IsA("BasePart") then
+						if touched[part] == nil then
+							touched[part] = part.LocalTransparencyModifier
+						end
+						seen[part] = true
+						part.LocalTransparencyModifier = math.max(touched[part], BYSTANDER_FADE * smooth(0, 1, bystander))
+					end
+				end
+			end
+		end
+	end
+	for part, original in touched do
+		if not seen[part] then
+			if part.Parent then
+				part.LocalTransparencyModifier = original
+			end
+			touched[part] = nil :: any
+		end
+	end
+	if focus then
+		lastFocus = focus
+	elseif bystander <= 0 then
+		lastFocus = nil
+	end
+end
+
 -- Đang xem trứng của mình nở (Hud ẩn bớt nút)
 function HatchScene.isPlaying(): boolean
 	for _, scene in scenes do
@@ -916,6 +968,7 @@ function HatchScene.isPlaying(): boolean
 end
 
 function HatchScene.step(dt: number)
+	stepBystanders(dt)
 	for i = #scenes, 1, -1 do
 		local scene = scenes[i]
 		if not scene.closed then

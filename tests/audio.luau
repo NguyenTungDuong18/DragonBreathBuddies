@@ -337,7 +337,7 @@ w = build()
 w.remotes.Hatched:Fire({ userId = 7, rarity = "Mythic", position = Vector3.new(0, 0, 10) })
 w.advance(1)
 check("trứng nở (cách cũ, chưa có cue): nhạc nền Hatch bắt đầu", w.music.sceneName() == "Hatch", tostring(w.music.sceneName()))
-w.advance(4.5)
+w.advance(6.4) -- mốc dự phòng khớp phim mới: bung vỏ ở giây 5,2, rồng con kêu ở 6,1
 check("trứng nở cách cũ: ba vết nứt, vỡ vỏ, lộ diện, rồng con kêu", w.count("EggCrack") == 3 and w.count("EggBurst") == 1 and w.count("HatchReveal_Mythic") == 1 and w.count("BabyChirp") >= 1, w.count("EggCrack"))
 check("hết cảnh thì nhạc Hatch dừng", w.music.sceneName() == nil, tostring(w.music.sceneName()))
 -- Cutscene mới gọi cue giữa chừng: tiếng cũ đang xếp hàng phải bị bỏ, mỗi tiếng đúng một lần

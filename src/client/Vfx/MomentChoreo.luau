@@ -96,7 +96,7 @@ local function chunk(x: number): number
 	return exp(floor(math.log(max(x, 0.03)) / CHUNK + 0.5) * CHUNK)
 end
 -- chùm sáng mềm: ba lớp rộng dần chồng nhau với ba độ trong, rìa tan dần. fade 0 = đậm nhất, 1 = tắt hẳn
-local BEAM: { { mesh: string, tr: number } } = { { mesh = "VfxBeamA", tr = 0.34 }, { mesh = "VfxBeamB", tr = 0.66 }, { mesh = "VfxBeamC", tr = 0.90 } }
+local BEAM: { { mesh: string, tr: number } } = { { mesh = "VfxBeamA", tr = 0.42 }, { mesh = "VfxBeamB", tr = 0.72 }, { mesh = "VfxBeamC", tr = 0.92 } }
 local function beams(d: Draw, name: string, y: number, size: number, spin: number, fade: number, c: RGB, layers: number)
 	if size > 0.05 and fade < 0.97 then
 		size = coarse(size)
@@ -181,10 +181,12 @@ local function shock(d: Draw, o: Frame, t: number, start: number, k: number)
 		end
 	elseif e == "Wind" then
 		for i = 1, amount(o, 2, 2, 1) do
-			local u = span(q, 0.08 * (i - 1), 0.62 + 0.08 * i)
+			local u = span(q, 0.08 * (i - 1), 0.9 + 0.1 * i)
 			if u > 0 and u < 1 then
-				local s = k * (0.5 + 2.6 * outCubic(u))
-				d.put(slot("gale", i), "VfxCloudHoop", 0, 0, k * (0.9 + (1.0 + 2.2 * (i - 1)) * u), 0, 0.08 * sin(9 * u), 0.08 * cos(8 * u + i), (if i == 1 then 4 else -3.4) * outCubic(u), s, max(0.05, k * 2.0 * (1 - u) ^ 0.7), s, smooth(u, 0.7, 1), 1, 1, 1)
+				-- luồng gió mềm, trong: dải loe xoắn nhẹ không viền, nở rộng và tan dần (cỡ chỉ ~12 bậc nhờ Moment)
+				local s = (k / 0.4) * (1.4 + 5.2 * outCubic(u))
+				local fade = 1 - 0.5 * smooth(u, 0, 0.15) * (1 - smooth(u, 0.35, 1))
+				d.put(slot("gale", i), "VfxWindBand", 0, 0, k * (0.2 + (0.6 + 1.2 * (i - 1)) * u), 0, 0, 0, (if i == 1 then 3 else -2.4) * outCubic(u), s, (k / 0.4) * (1.6 + 0.8 * i), s, fade, 1, 1, 1)
 			end
 		end
 	else
@@ -303,6 +305,11 @@ MomentChoreo.BURST_AT = 0.6 -- ánh độ hiếm 0,6 giây, rồi vỏ bung
 MomentChoreo.BURST_TIME = 2.6
 MomentChoreo.PILLAR_TIME = 7.0
 
+-- màu mảnh vỏ: màu sáng của hệ pha trắng (không bao giờ tối đặc)
+local function shellTint(o: Frame): (number, number, number)
+	local c = (TINT[o.element] or TINT.Fire)[2]
+	return c[1] + (1 - c[1]) * 0.35, c[2] + (1 - c[2]) * 0.35, c[3] + (1 - c[3]) * 0.35
+end
 local function chip(d: Draw, i: number, q: number, seed: number, y0: number, power: number, size: number, r: number, g: number, b: number)
 	if q <= 0 then
 		return
@@ -312,7 +319,7 @@ local function chip(d: Draw, i: number, q: number, seed: number, y0: number, pow
 	local y = y0 + up * q - 24 * q * q
 	local s = size * (0.7 + 0.6 * hash(i, 4)) * (1 - smooth(q, 0.6, 1.0))
 	if y > -1 and s > 0.03 then
-		d.put(slot("chip", i), "VfxChip", 0, cos(a) * (0.8 + out * q), y, -sin(a) * (0.8 + out * q), 9 * q + i, 7 * q, 5 * q + i, s, s, s, 0, r, g, b)
+		d.put(slot("chip", i), if i % 2 == 0 then "VfxEggChipA" else "VfxEggChipB", 0, cos(a) * (0.8 + out * q), y, -sin(a) * (0.8 + out * q), 9 * q + i, 7 * q, 5 * q + i, s, s, s, 0, r, g, b)
 	end
 end
 
@@ -324,11 +331,12 @@ function MomentChoreo.crack(t: number, step: number, rarity: string, o: Frame, d
 	r, g, b = r + (1 - r) * w, g + (0.97 - g) * w, b + (0.86 - b) * w
 	local glow = min(1, t * 9) * (1 - smooth(t, 0.25, MomentChoreo.CRACK_TIME))
 	-- ánh sáng lọt qua khe vỏ: chùm mềm toả từ ruột trứng, phần trong vỏ bị vỏ che nên chỉ thấy phần ló ra ngoài
-	beams(d, "beam", 1.9, 5.6 * k, 0.6 * step + 0.7 * t, 1 - glow, { r, g, b }, if o.quality == "Light" or o.reduced then 2 else 3)
+	beams(d, "beam", 1.9, 4.4 * k, 0.6 * step + 0.7 * t, 1 - glow, { r, g, b }, if o.quality == "Light" or o.reduced then 2 else 3)
 	local u = span(t, 0, 0.5)
 	hoop(d, "hoop0", 0.2, 1 + 3.2 * k * outCubic(u), 2, u ^ 1.5, { r, g, b })
 	for i = 1, step + 1 do
-		chip(d, i, t, o.seed + step, 2.2, 3.5 + 1.2 * step, 0.42, 1, 0.97, 0.9)
+		local cr, cg, cb = shellTint(o)
+		chip(d, i, t, o.seed + step, 2.2, 3.5 + 1.2 * step, 0.5, cr, cg, cb)
 	end
 end
 
@@ -354,8 +362,9 @@ function MomentChoreo.burst(t: number, rarity: string, o: Frame, d: Draw)
 	end
 	-- chùm sáng bung theo vỏ rồi tan dần
 	beams(d, "burstbeam", 2.0, 5.6 + 0.3 * rank, 0.5 * q, smooth(q, 0.05, 0.9), c, if o.quality == "Light" then 1 else 2)
+	local cr, cg, cb = shellTint(o)
 	for i = 1, amount(o, 14, 9, 6) do
-		chip(d, i, q, o.seed, 2.0, 9, 0.75, if i % 3 == 0 then r else 1, if i % 3 == 0 then g else 0.97, if i % 3 == 0 then b else 0.9)
+		chip(d, i, q, o.seed, 2.0, 9, 0.8, if i % 3 == 0 then r else cr, if i % 3 == 0 then g else cg, if i % 3 == 0 then b else cb)
 	end
 	drum(d, q, 0, 0.32 + 0.05 * rank, 1.2, rank >= 3)
 	shock(d, o, q, 0, 0.26 + 0.03 * rank)
@@ -385,7 +394,9 @@ function MomentChoreo.pillar(t: number, rarity: string, o: Frame, d: Draw)
 		end
 		local wide = 0.4 + 0.5 * (i - 1) -- hẹp để vẫn thấy rồng con trong cột sáng
 		local base = 0.30 + 0.22 * (i - 1)
-		d.put(slot("pillar", i), "VfxPillar", 0, 0, 0, 0, 0, 0, (if i % 2 == 0 then -0.5 else 0.7) * t, wide, 1.25, wide, 1 - (1 - base) * rise * (1 - gone), r, g, b)
+		-- tới lúc hiện thẻ (giây 2,4-3,2 sau cú bung) cột sáng nhạt đi để khỏi đè màu lên mặt rồng con
+		local calm = 0.55 * smooth(t, 2.4, 3.2)
+		d.put(slot("pillar", i), "VfxPillar", 0, 0, 0, 0, 0, 0, (if i % 2 == 0 then -0.5 else 0.7) * t, wide, 1.25, wide, 1 - (1 - base - (1 - base) * calm) * rise * (1 - gone), r, g, b)
 	end
 	local up = outCubic(span(t, 0, 0.55))
 	for i = 0, amount(o, 5, 3, 2) - 1 do -- vòng sáng trôi lên dọc cột
@@ -551,7 +562,7 @@ function MomentChoreo.ascend(t: number, height: number, o: Frame, d: Draw, meta:
 end
 
 ----------------------------------------------------------------- mesh cần cho từng loại
-local SHOCK: { [string]: { string } } = { Fire = { "VfxLick", "VfxPetal" }, Wind = { "VfxCloudHoop", "VfxPetal" }, Ice = { "VfxSpikes", "VfxFlake" }, Storm = { "VfxBolt", "VfxOrb" } }
+local SHOCK: { [string]: { string } } = { Fire = { "VfxLick", "VfxPetal" }, Wind = { "VfxWindBand", "VfxPetal" }, Ice = { "VfxSpikes", "VfxFlake" }, Storm = { "VfxBolt", "VfxOrb" } }
 function MomentChoreo.meshes(what: string, element: string): { string }
 	local list = { "VfxHoop", "VfxDust" }
 	local function add(names: { string })
@@ -561,7 +572,7 @@ function MomentChoreo.meshes(what: string, element: string): { string }
 	end
 	add(SHOCK[element] or SHOCK.Fire)
 	if what == "Hatch" then
-		add({ "VfxBeamA", "VfxBeamB", "VfxBeamC", "VfxSmoke", "VfxChip", "VfxCrown", "VfxDrumBase", "VfxDrumCore", "VfxDrumDots", "VfxDrumLac", "VfxDrumDeer", "VfxDrumRim" })
+		add({ "VfxBeamA", "VfxBeamB", "VfxBeamC", "VfxSmoke", "VfxEggChipA", "VfxEggChipB", "VfxCrown", "VfxDrumBase", "VfxDrumCore", "VfxDrumDots", "VfxDrumLac", "VfxDrumDeer", "VfxDrumRim" })
 	elseif what == "Pillar" then
 		return { "VfxPillar", "VfxHoop", "VfxCrown" }
 	elseif what == "Ascend" then

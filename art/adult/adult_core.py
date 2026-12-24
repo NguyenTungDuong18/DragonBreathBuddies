@@ -41,7 +41,7 @@ def _prim(px, py, pz, h):
         k0 = np.sqrt((x/h[3])**2+(y/h[4])**2+(z/h[5])**2); k1 = np.sqrt((x/h[3]**2)**2+(y/h[4]**2)**2+(z/h[5]**2)**2); return k0*(k0-1)/max(k1, 1e-6)
     r = h[10]; f = 1+h[11]*y/h[4]; qx, qy, qz = abs(x)-(h[3]*f-r), abs(y)-(h[4]-r), abs(z)-(h[5]*(1+h[11]*.6*y/h[4])-r); return (np.sqrt(max(qx, 0.)**2+max(qy, 0.)**2+max(qz, 0.)**2)+min(max(qx, max(qy, qz)), 0.)-r)*.92
 @nb.njit(parallel=True, fastmath=True)
-def sdf_parts(P, sp, he, legs, feet, toes, dents, mus):
+def sdf_parts(P, sp, he, legs, feet, toes, dents, mus, hx, lm, rd):
     """-> (n,5): tổng, đầu, thân(ống xương sống), chân, s (vị trí theo xương sống)"""
     n = len(P); out = np.empty((n, 5))
     for i in nb.prange(n):
@@ -53,12 +53,23 @@ def sdf_parts(P, sp, he, legs, feet, toes, dents, mus):
         for j in range(len(mus)): dt = _smin(dt, _ell(x, y, z, mus[j, :3], mus[j, 3:6]), mus[j, 6])
         dh = _prim(x, y, z, he[0])
         for j in range(1, len(he)): dh = _smin(dh, _prim(x, y, z, he[j]), he[j, 6])
+        for j in range(len(hx)):                       # nét thêm ở đầu: gò má, gờ mày (kind 0), hõm trước mắt (kind 1)
+            e = _ell(x, y, z, hx[j, :3], hx[j, 3:6])
+            if hx[j, 7] < .5: dh = _smin(dh, e, hx[j, 6])
+            else: dh = -_smin(-dh, e, hx[j, 6])
+        if len(rd) > 0:                                # bo tròn tiết diện mõm: chỉ từ phía trước hõm mắt ra chóp mõm, chuyển mượt (rd = hc1, hc2, hs, zc, rz, rx0, taper, yA, yB theo hệ riêng của đầu)
+            yl = (y-rd[0])/rd[2]; t = min(max((yl-rd[7])/(rd[8]-rd[7]), 0.), 1.)
+            if t > 0:
+                w = t*t*(3-2*t); rx = max(rd[5]*(1+rd[6]*(yl+.86)/.74), .1); xl = x/rd[2]; zl = (z-rd[1])/rd[2]-rd[3]; k0 = np.sqrt((xl/rx)**2+(zl/rd[4])**2); de = (k0-1)*min(rx, rd[4])*rd[2]
+                dh = dh+(max(dh, de)-dh)*w
         dl = 1e9
         for q in range(len(legs)):
             d = 1e9
             for j in range(legs.shape[1]-1): d = _smin(d, _cone(x, y, z, legs[q, j], legs[q, j+1])[0], .10)
+            for j in range(len(lm)):                       # cơ chân: ellipsoid nối mượt vào chân q
+                if int(lm[j, 0]) == q: d = _smin(d, _ell(x, y, z, lm[j, 1:4], lm[j, 4:7]), lm[j, 7])
             d = _smin(d, _ell(x, y, z, feet[q, :3], feet[q, 3:6]), .10)
-            for j in range(toes.shape[1]): d = _smin(d, _ell(x, y, z, toes[q, j, :3], toes[q, j, 3:6]), .035)
+            for j in range(toes.shape[1]): d = _smin(d, _ell(x, y, z, toes[q, j, :3], toes[q, j, 3:6]), .02)
             dl = min(dl, d)
         d = _smin(dh, dt, .20); d = _smin(d, dl, .30)
         for j in range(len(dents)):   # lõm nhỏ: lỗ mũi
@@ -68,9 +79,9 @@ def sdf_parts(P, sp, he, legs, feet, toes, dents, mus):
     return out
 
 class Body:
-    def __init__(s, spine, head, legs, feet, toes, dents, mus):
+    def __init__(s, spine, head, legs, feet, toes, dents, mus, hx=None, lm=None, rd=None):
         c = curve([(0, y, z, r) for y, z, r in spine], 420); L = np.r_[0, np.cumsum(np.linalg.norm(np.diff(c[:, :3], axis=0), axis=1))]
-        s.sp = np.c_[c, L]; s.L = L[-1]; s.a = [np.asarray(q, float) for q in (head, legs, feet, toes, dents, mus)]
+        s.sp = np.c_[c, L]; s.L = L[-1]; s.a = [np.asarray(q, float) for q in (head, legs, feet, toes, dents, mus)]+[np.zeros((0, 8)) if q is None else np.asarray(q, float) for q in (hx, lm)]+[np.zeros(0) if rd is None else np.asarray(rd, float)]
     def parts(s, P): return sdf_parts(np.asarray(P, float).reshape(-1, 3), s.sp, *s.a)
     def d(s, P): return s.parts(P)[:, 0]
     def grad(s, P, e=.012):
