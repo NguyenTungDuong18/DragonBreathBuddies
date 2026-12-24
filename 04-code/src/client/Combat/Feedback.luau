@@ -28,7 +28,7 @@ local clock = 0
 type Floating = {
 	label: TextLabel,
 	scale: UIScale,
-	id: string,
+	slot: string,
 	world: Vector3,
 	jitter: number,
 	age: number,
@@ -36,10 +36,11 @@ type Floating = {
 	color: Color3,
 }
 local active: { Floating } = {}
-local byMob: { [string]: Floating } = {}
+local byMob: { [string]: Floating } = {} -- khóa = id quái + loại đòn, để số cháy không cắt ngang số phun
 local labelPool: { { label: TextLabel, scale: UIScale } } = {}
 local LIFE = 0.8
 local MERGE_WINDOW = 0.35
+local BURN_WINDOW = 0.75
 
 local function takeLabel(): (TextLabel, UIScale)
 	local item = table.remove(labelPool)
@@ -62,8 +63,8 @@ end
 local function putBack(f: Floating)
 	f.label.Visible = false
 	table.insert(labelPool, { label = f.label, scale = f.scale })
-	if byMob[f.id] == f then
-		byMob[f.id] = nil
+	if byMob[f.slot] == f then
+		byMob[f.slot] = nil
 	end
 end
 
@@ -84,8 +85,9 @@ local function showNumber(id: string, world: Vector3, amount: number, strong: bo
 		return
 	end
 	local now = os.clock()
-	local old = byMob[id]
-	local merged, did = Rules.mergeNumber(if old then old.number else nil, now, amount, strong, kind, MERGE_WINDOW)
+	local slot = id .. kind
+	local old = byMob[slot]
+	local merged, did = Rules.mergeNumber(if old then old.number else nil, now, amount, strong, kind, if kind == "Burn" then BURN_WINDOW else MERGE_WINDOW)
 	if old and did then
 		old.number = merged
 		old.age = math.min(old.age, 0.12) -- nảy lại một nhịp
@@ -110,9 +112,9 @@ local function showNumber(id: string, world: Vector3, amount: number, strong: bo
 	label.TextStrokeColor3 = stroke
 	label.TextTransparency = 0
 	label.TextStrokeTransparency = 0
-	local f: Floating = { label = label, scale = scale, id = id, world = world, jitter = (math.random() - 0.5) * 36, age = 0, number = merged, color = color }
+	local f: Floating = { label = label, scale = scale, slot = slot, world = world, jitter = (math.random() - 0.5) * 36, age = 0, number = merged, color = color }
 	table.insert(active, f)
-	byMob[id] = f
+	byMob[slot] = f
 end
 
 local function stepNumbers(dt: number)
@@ -188,7 +190,9 @@ local function hitstop(id: string?): number
 	end
 	local seconds = Rules.hitstop(stopState, os.clock(), Rules.HITSTOP)
 	if seconds > 0 then
-		DragonController.freeze(myKey, seconds)
+		if player:GetAttribute("Mounted") ~= true then
+			DragonController.freeze(myKey, seconds) -- đang bay nhanh mà đứng hình thì rồng tụt lại sau người
+		end
 		if id then
 			MobView.freeze(id, seconds)
 		end
@@ -294,7 +298,7 @@ end
 
 ---------------------------------------------------------------- sự kiện trúng đòn
 local lastCue: { [string]: number } = {}
-local hitHistory: { [string]: { number } } = {}
+local foreseen: { [string]: number } = {} -- khóa = id quái + loại đòn: tới giờ này thì phản hồi đã (hoặc sắp) chạy nhờ đoán trước
 
 local function cue(name: string, at: Vector3, gap: number)
 	local now = os.clock()
@@ -308,46 +312,50 @@ local function myElement(): string
 	return (player:GetAttribute("Element") :: string?) or "Fire"
 end
 
+-- Một nhịp trúng nhìn và nghe được: giật, chớp, tia theo hệ, tiếng; đòn nặng thêm khựng và rung.
+local function impact(info: MobView.Info, origin: Vector3, kind: string, strong: boolean)
+	local flat = Vector3.new(info.ground.X - origin.X, 0, info.ground.Z - origin.Z)
+	local dir = if flat.Magnitude > 1e-3 then flat.Unit else Vector3.new(0, 0, -1)
+	local heavy = strong or kind ~= "Breath"
+	MobView.hurt(info.id, dir, if heavy then 0.9 else 0.3)
+	if hitFx then
+		pcall(hitFx.hit, myElement(), info.position, -dir, kind, { quality = Net.quality(), reduced = Net.reduced(), strong = strong })
+	end
+	if heavy then
+		cue(if strong then "HitStrong" else "HitSkill", info.position, 0.08)
+		hitstop(info.id)
+		Feedback.shake(dir, if kind == "Fusion" then 0.5 else 0.3)
+		Feedback.rumble(0.5, 0.08)
+	else
+		cue("HitBreath", info.position, 0.12)
+		Feedback.rumble(0.12, 0.05)
+	end
+end
+
+-- Báo trước là sắp có nhịp đoán: Hits của server tới trong `seconds` giây chỉ hiện số, không giật lần hai
+function Feedback.foresee(id: string, kind: string, seconds: number)
+	foreseen[id .. kind] = os.clock() + seconds
+end
+
+-- Đoán trước: trúng đích thì phản hồi ngay, không đợi server. Số sát thương vẫn lấy từ server.
+function Feedback.predictHit(id: string, origin: Vector3, kind: string)
+	local info = MobView.get(id)
+	if info and info.alive then
+		impact(info, origin, kind, false)
+	end
+end
+
 -- Hit từ server (đã gộp mỗi 0,1 giây). origin: miệng rồng của mình, để tính hướng giật
 function Feedback.onHit(hit: Net.Hit, origin: Vector3)
 	local info = MobView.get(hit.id)
 	if not info then
 		return
 	end
-	local flat = Vector3.new(info.ground.X - origin.X, 0, info.ground.Z - origin.Z)
-	local dir = if flat.Magnitude > 1e-3 then flat.Unit else Vector3.new(0, 0, -1)
-	local heavy = hit.strong or hit.kind == "Skill" or hit.kind == "Fusion"
 	MobView.noteDamage(hit.id, hit.amount)
-	MobView.hurt(hit.id, dir, if heavy then 0.9 else 0.3)
-	local history = hitHistory[hit.id]
-	if not history then
-		history = {}
-		hitHistory[hit.id] = history
-	end
-	if Rules.rateAllowed(history, os.clock(), 6) and hitFx then
-		local kind = if hit.kind == "Burn" then "Breath" else hit.kind
-		pcall(hitFx.hit, myElement(), info.position, -dir, kind, { quality = Net.quality(), reduced = Net.reduced(), strong = hit.strong })
-	end
 	showNumber(hit.id, info.position + Vector3.new(0, info.height * 0.35, 0), hit.amount, hit.strong, hit.kind, myElement())
-	if heavy then
-		cue(if hit.strong then "HitStrong" else "HitSkill", info.position, 0.08)
-		hitstop(hit.id)
-		Feedback.shake(dir, if hit.kind == "Fusion" then 0.5 else 0.3)
-		Feedback.rumble(0.5, 0.08)
-	elseif hit.kind == "Breath" then
-		cue("HitBreath", info.position, 0.12)
-		Feedback.rumble(0.12, 0.05)
+	if hit.kind ~= "Burn" and (foreseen[hit.id .. hit.kind] or 0) < os.clock() then
+		impact(info, origin, hit.kind, hit.strong) -- cháy âm ỉ thì chỉ hiện số
 	end
-end
-
--- Đoán trước: trúng đích thì chớp và giật ngay, không đợi server. Số sát thương vẫn lấy từ server.
-function Feedback.predictHit(id: string, origin: Vector3, strength: number)
-	local info = MobView.get(id)
-	if not info or not info.alive then
-		return
-	end
-	local flat = Vector3.new(info.ground.X - origin.X, 0, info.ground.Z - origin.Z)
-	MobView.hurt(id, if flat.Magnitude > 1e-3 then flat.Unit else Vector3.new(0, 0, -1), strength)
 end
 
 -- Quái bị hạ (MobDown): tan thành đom đóm bay về người hạ
@@ -421,12 +429,12 @@ function Feedback.step(dt: number, hpRatio: number)
 	stepNumbers(dt)
 	stepEdges(dt, hpRatio)
 	stepRumble()
-end
-
--- Xóa trạng thái khi quái bị xóa (tránh bảng phình dần)
-function Feedback.forget(id: string)
-	hitHistory[id] = nil
-	byMob[id] = nil
+	local now = os.clock()
+	for slot, untilAt in foreseen do
+		if untilAt < now then
+			foreseen[slot] = nil
+		end
+	end
 end
 
 return Feedback

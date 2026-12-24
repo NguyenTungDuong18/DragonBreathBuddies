@@ -92,6 +92,14 @@ end
 -- Người chơi vào: rồng Thiếu niên hệ Lửa cấp 22 có rồng phụ Gió, để thử hết mọi nút
 Players.PlayerAdded:Connect(function(p)
 	player = p
+	local stats = Instance.new("Folder")
+	stats.Name = "leaderstats"
+	for _, name in { "Vàng", "Gold", "Level" } do
+		local value = Instance.new("IntValue")
+		value.Name = name
+		value.Parent = stats
+	end
+	stats.Parent = p
 	p:SetAttribute("Element", "Fire")
 	p:SetAttribute("Stage", "Youth")
 	p:SetAttribute("Level", 22)
@@ -114,7 +122,7 @@ end
 
 R("BreathStart").OnServerEvent:Connect(function(p, aim)
 	breathing = aim
-	R("BreathBegan"):FireAllClients({ key = "p" .. p.UserId, element = "Fire", aim = aim, at = now() })
+	R("BreathBegan"):FireAllClients({ key = "p" .. p.UserId, element = p:GetAttribute("Element"), aim = aim, at = now() })
 end)
 U("BreathAim").OnServerEvent:Connect(function(_, aim)
 	if breathing then
@@ -130,8 +138,12 @@ local COOLDOWN = { Skill1ReadyAt = 6, Skill2ReadyAt = 14 }
 R("SkillCast").OnServerEvent:Connect(function(p, slot, aim, targetId)
 	local attr = if slot == 1 then "Skill1ReadyAt" else "Skill2ReadyAt"
 	local mana = p:GetAttribute("Mana")
-	local skill = if slot == 1 then "FireBall" else "FireCoil"
-	local data = Skills[skill]
+	local skill, data
+	for id, row in Skills do
+		if row.element == p:GetAttribute("Element") and row.slot == slot then
+			skill, data = id, row
+		end
+	end
 	if (p:GetAttribute(attr) or 0) > now() then
 		R("SkillDenied"):FireClient(p, { slot = slot, reason = "Cooldown" })
 		return
@@ -142,13 +154,16 @@ R("SkillCast").OnServerEvent:Connect(function(p, slot, aim, targetId)
 	p:SetAttribute("Mana", mana - data.mana)
 	p:SetAttribute(attr, now() + COOLDOWN[attr])
 	local targets = {}
+	local from = mouthOf()
+	local center = if data.kind == "Burst" then from else aim
+	local travel = (data.windup or 0.12) + (data.delay or 0) + (if data.speed then (aim - from).Magnitude / data.speed else 0)
 	for id, mob in mobs do
-		if not mob.dead and (Vector3.new(mob.x, 0, mob.z) - Vector3.new(aim.X, 0, aim.Z)).Magnitude < (data.radius or 8) + 3 then
+		if not mob.dead and (Vector3.new(mob.x, 0, mob.z) - Vector3.new(center.X, 0, center.Z)).Magnitude < (data.radius or 8) + 3 then
 			table.insert(targets, id)
 		end
 	end
 	R("SkillFired"):FireAllClients({ key = "p" .. p.UserId, skill = skill, origin = mouthOf(), aim = aim, targets = targets, at = now(), seed = math.random(1, 99999) })
-	task.delay(0.25, function()
+	task.delay(travel, function()
 		for _, id in targets do
 			local mob = mobs[id]
 			if mob then

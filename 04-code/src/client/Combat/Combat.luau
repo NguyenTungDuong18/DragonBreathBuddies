@@ -30,7 +30,6 @@ local blockedUntil = 0 -- server vừa ngắt hơi thở của mình: chưa phun
 local canAct = false
 local wasDown = false
 local aims: { [string]: Vector3 } = {} -- hướng phun của người khác
-local fusionAt = -10
 local lastDenyCue = -10
 local boundSaved: { speed: number, jump: number }? = nil
 local noticeBound = -10
@@ -54,9 +53,8 @@ local function deny(reason: string, slot: number)
 	local now = os.clock()
 	if now - lastDenyCue > 0.25 then
 		lastDenyCue = now
-		AudioBridge.cue("Deny", DragonController.getMouth(myKey) or CFrame.identity)
+		Predict.onDenied({ slot = slot, reason = reason })
 	end
-	Predict.onDenied({ slot = slot, reason = reason })
 end
 
 local function tryFire(action: string)
@@ -309,14 +307,12 @@ local function connect()
 			toward = killerRoot.Position
 		end
 		Feedback.onKill(p.position, if info then info.height else 3, mine, toward)
-		Feedback.forget(p.id)
 	end)
 	Net.on("FusionStarted", function(p: Net.FusionStarted)
-		if p.userId == player.UserId and Net.now() - fusionAt < 6 and Predict.wasPredicted(3) then
+		if p.userId == player.UserId and Predict.wasPredicted(3) then
 			return
 		end
 		local key = Net.key(p.userId)
-		fusionAt = Net.now()
 		DragonController.cast(key, p.aim, 1.6, 0)
 		EffectsController.playFusion({
 			key = key,

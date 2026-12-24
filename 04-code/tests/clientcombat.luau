@@ -170,6 +170,46 @@ check("phun liên tục 3 giây: số tách mỗi 0,35 giây, không cộng mãi
 check("đòn nặng to hơn", Rules.numberSize(true, "Skill", 100) > Rules.numberSize(false, "Skill", 100))
 check("đốt nhỏ hơn phun hơi", Rules.numberSize(false, "Burn", 5) < Rules.numberSize(false, "Breath", 5))
 
+print("== Đoán trúng của chiêu ==")
+local SK = luau.load(luau.compile(fs.readFile("src/shared/Balance/Skills.luau")), { debugName = "Skills" })().skills
+local o = Vector3.new(0, 3, 0)
+local crowd = { cand("m1", 0, 2, -20), cand("m2", 5, 2, -22), cand("m3", 30, 2, -20), cand("m4", 0, 2, -40), cand("m5", 0, 2, 20) }
+local function ids(hits)
+	local seen = {}
+	for _, h in hits do
+		seen[h.id] = (seen[h.id] or 0) + 1
+	end
+	return seen
+end
+local aimAt = Vector3.new(0, 2, -20)
+local ball = Rules.skillHits(SK.FireBall, o, aimAt, crowd, "m1")
+check("Cầu Lửa: trúng con ngắm và con sát bên, không trúng con xa", ids(ball).m1 == 1 and ids(ball).m2 == 1 and not ids(ball).m3 and not ids(ball).m4)
+check("Cầu Lửa: trễ = tụ + quãng bay", near(ball[1].delay, (SK.FireBall.windup or 0) + 20 / SK.FireBall.speed), ball[1].delay)
+local lance = Rules.skillHits(SK.IceLance, o, aimAt, crowd, "m1")
+check("Thương Băng: xuyên thẳng, gần trước xa sau, không trúng phía sau lưng", lance[1].id == "m1" and lance[#lance].id == "m4" and not ids(lance).m5)
+local blade = ids(Rules.skillHits(SK.WindBlade, o, aimAt, crowd, "m1"))
+check("Phong Đao: mỗi con ăn đủ 3 nhát", blade.m1 == 3 and blade.m4 == 3, blade.m1)
+check("Vườn Băng: nổ quanh mình cả trước lẫn sau", (function()
+	local h = ids(Rules.skillHits(SK.IceGarden, o, aimAt, { cand("a", 0, 2, 10), cand("b", 0, 2, -10), cand("c", 0, 2, -40) }, nil))
+	return h.a and h.b and not h.c
+end)())
+check("Xích Sét: chỉ đoán con đang khóa", #Rules.skillHits(SK.StormChain, o, aimAt, crowd, "m1") == 1)
+check("không vượt số mục tiêu tối đa", (function()
+	local many = {}
+	for i = 1, 30 do
+		many[i] = cand("x" .. i, i * 0.1, 2, -20)
+	end
+	return #Rules.skillHits(SK.FireBall, o, aimAt, many, nil) == SK.FireBall.maxTargets
+end)())
+check("ngắm trùng chỗ đứng không ra số hỏng", (function()
+	for _, h in Rules.skillHits(SK.FireBall, o, o, crowd, "m1") do
+		if h.delay ~= h.delay then
+			return false
+		end
+	end
+	return true
+end)())
+
 print("== Viền đỏ ==")
 check("máu 30%: không viền", Rules.lowHealthAlpha(0.3, 0, false) == 0)
 check("máu 10%: có viền", Rules.lowHealthAlpha(0.1, 0, true) > 0.2)

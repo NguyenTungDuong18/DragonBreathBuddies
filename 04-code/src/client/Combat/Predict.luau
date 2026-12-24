@@ -11,6 +11,7 @@ local RideController = require(script.Parent.Parent.RideController)
 local Feedback = require(script.Parent.Feedback)
 local MobView = require(script.Parent.MobView)
 local Net = require(script.Parent.Net)
+local Rules = require(script.Parent.Rules)
 
 local Predict = {}
 
@@ -30,7 +31,6 @@ local PAIRS: { [string]: string } = {
 	StormWind = "ThunderSpout",
 }
 local DASH = { distance = 14, seconds = 0.28 }
-local BREATH_RANGE = 26 -- tầm phun (Balance.Skills.breath.range), dùng để đoán trúng
 
 type Cooldown = { readyAt: number, total: number, castAt: number }
 local cooldowns: { Cooldown } = {}
@@ -39,6 +39,7 @@ for i = 1, 4 do
 end
 local pendingHandle: { [number]: any } = {}
 local predictedAt: { [number]: number } = {} -- giờ server lúc mình đoán chiêu ở ô này
+local castId = { 0, 0 } -- tăng mỗi lần tung hoặc bị từ chối, để bỏ nhịp trúng đã hẹn của lần cũ
 local skillData: any = nil
 local dashing: { dir: Vector3, t: number, mover: LinearVelocity?, attachment: Attachment? }? = nil
 local lastDenied: { slot: number, reason: string, at: number }? = nil
@@ -160,6 +161,9 @@ end
 
 function Predict.onDenied(payload: Net.SkillDenied)
 	local slot = payload.slot
+	if castId[slot] then
+		castId[slot] += 1
+	end
 	local handle = pendingHandle[slot]
 	if handle then
 		pendingHandle[slot] = nil
@@ -189,7 +193,7 @@ function Predict.breathStart(getPoint: () -> Vector3, point: Vector3)
 		return
 	end
 	breathOn = true
-	breathTimer, flashTimer = 0, 0
+	breathTimer, flashTimer = 0, 0.12 -- nhịp trúng đầu tới sau 0,08 giây, bằng lúc hơi thở chạm quái
 	EffectsController.startBreath(myKey, element, getPoint)
 	Net.fire("BreathStart", point)
 end
@@ -201,6 +205,15 @@ function Predict.breathStop()
 	breathOn = false
 	EffectsController.stopBreath(myKey)
 	Net.fire("BreathStop")
+end
+
+local function breathRange(): number
+	local breath = skillData and skillData.breath
+	if not breath then
+		return 26
+	end
+	local info = breath.element[player:GetAttribute("Element") :: string]
+	return breath.range * (info and info.range or 1)
 end
 
 -- Mỗi khung khi đang phun: gửi hướng 10 lần mỗi giây, đoán trúng mỗi 0,2 giây
@@ -215,8 +228,9 @@ function Predict.breathStep(dt: number, point: Vector3, targetId: string?)
 		flashTimer = 0
 		local mouth = mouthCf()
 		local info = MobView.get(targetId)
-		if mouth and info and (info.position - mouth.Position).Magnitude <= BREATH_RANGE + info.radius then
-			Feedback.predictHit(targetId, mouth.Position, 0.2)
+		if mouth and info and (info.position - mouth.Position).Magnitude <= breathRange() + info.radius then
+			Feedback.foresee(targetId, "Breath", 0.35)
+			Feedback.predictHit(targetId, mouth.Position, "Breath")
 		end
 	end
 end
@@ -246,14 +260,18 @@ local function castSkill(slot: number, point: Vector3, targetId: string?)
 		})
 	end
 	Net.fire("SkillCast", slot, point, targetId)
-	-- Đoán trúng: bay tới nơi thì chớp và giật
-	local info = if targetId then MobView.get(targetId) else nil
-	if targetId and info then
-		local speed = if data and data.speed then data.speed else 120
-		local delay = if data and data.delay then data.delay elseif data and data.speed then (info.position - origin).Magnitude / speed else 0.1
-		task.delay(math.clamp(delay, 0.05, 0.6), function()
-			Feedback.predictHit(targetId, origin, 0.8)
-		end)
+	-- Đoán trúng: hình chạm quái thì phản hồi ngay lúc đó
+	castId[slot] += 1
+	local id = castId[slot]
+	if data then
+		for _, hit in Rules.skillHits(data, origin, point, MobView.candidates(origin, 80), targetId) do
+			Feedback.foresee(hit.id, "Skill", hit.delay + 0.45)
+			task.delay(hit.delay, function()
+				if castId[slot] == id then
+					Feedback.predictHit(hit.id, origin, "Skill")
+				end
+			end)
+		end
 	end
 end
 

@@ -200,6 +200,58 @@ function Rules.mergeNumber(old: Number?, now: number, amount: number, strong: bo
 	return { amount = amount, at = now, strong = strong, kind = kind }, false
 end
 
+-- Đoán trúng của một chiêu: quái nào trúng và sau bao nhiêu giây, để chớp, khựng, tiếng nổ đúng lúc hình chạm quái.
+-- data là một dòng của Balance/Skills. Server vẫn quyết định sát thương; đoán sai chỉ thừa một nhịp giật.
+export type SkillHit = { id: string, delay: number }
+
+function Rules.skillHits(data: any, origin: Vector3, point: Vector3, cands: { Cand }, targetId: string?): { SkillHit }
+	local list: { SkillHit } = {}
+	local windup = data.windup or 0
+	local flat = Vector3.new(point.X - origin.X, 0, point.Z - origin.Z)
+	local reach = math.min(flat.Magnitude, data.range)
+	local dir = if flat.Magnitude > 0.05 then flat.Unit else Vector3.new(0, 0, -1)
+	local limit = data.maxTargets or 1
+	local center, radius, delay = nil :: Vector3?, 0, 0
+	if data.kind == "Ball" then
+		center, radius, delay = origin + dir * reach, data.radius, windup + reach / data.speed
+	elseif data.kind == "Vortex" then
+		center, radius, delay = origin + dir * reach, data.radius, 0.1
+	elseif data.kind == "Burst" then
+		center, radius, delay = origin, data.radius, data.delay
+	elseif data.kind == "Step" then
+		center, radius, delay = origin + dir * reach, data.radius, data.delay
+	end
+	for _, c in cands do
+		local v = Vector3.new(c.position.X - origin.X, 0, c.position.Z - origin.Z)
+		if center then
+			local d = Vector3.new(c.position.X - center.X, 0, c.position.Z - center.Z).Magnitude
+			if d <= radius + c.radius then
+				table.insert(list, { id = c.id, delay = delay })
+			end
+		elseif data.kind == "Beam" then
+			local along = v:Dot(dir)
+			if along >= 0 and along <= data.range + c.radius and (v - dir * along).Magnitude <= data.width / 2 + c.radius then
+				table.insert(list, { id = c.id, delay = windup + along / data.speed })
+			end
+		elseif c.id == targetId then
+			table.insert(list, { id = c.id, delay = windup }) -- Chain: chỉ đoán con đầu, các bước nhảy chờ server
+		end
+	end
+	table.sort(list, function(a: SkillHit, b: SkillHit)
+		return a.delay < b.delay
+	end)
+	while #list > limit do
+		table.remove(list)
+	end
+	local first = #list
+	for pass = 1, (data.count or 1) - 1 do -- Phong Đao: ba nhát nối nhau
+		for i = 1, first do
+			table.insert(list, { id = list[i].id, delay = list[i].delay + pass * data.gap })
+		end
+	end
+	return list
+end
+
 -- Cỡ chữ số sát thương theo độ nặng
 function Rules.numberSize(strong: boolean, kind: string, amount: number): number
 	local size = if kind == "Burn" then 16 elseif kind == "Breath" then 20 else 24
