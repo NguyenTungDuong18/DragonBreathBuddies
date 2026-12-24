@@ -134,6 +134,15 @@ for _, kind in { "GocTreMa", "ReTroi" } do
 	m:SetState("Spawn")
 	local good = true
 	for i = 1, 240 do
+		if i == 90 and kind == "ReTroi" then
+			local near, far, top = 99, 0, 0
+			for b = 1, m.count do
+				local p = Boss._test.worldOf(m, b).Position
+				local r = math.sqrt(p.X ^ 2 + p.Z ^ 2)
+				near, far, top = math.min(near, r), math.max(far, r), math.max(top, p.Y)
+			end
+			check("rễ quấn vòng quanh người, không rối", near > 1.2 and far < 2.8 and top > 3 and top < 5.5, `{near} {far} {top}`)
+		end
 		if i == 100 then m:Hurt(V3.new(0, 0, -1), 1) m:Flash() end
 		if i == 150 then m:SetState("Purify") end
 		m:Update(H)

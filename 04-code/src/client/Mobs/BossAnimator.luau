@@ -879,7 +879,7 @@ function root.step(self: any, dt: number)
 	spring(self.coil, coilGoal, a, b, c, d)
 	spring(self.hurt.x, 0, a, b, c, d)
 	self.sinkS = sink
-	local coil = clamp(self.coil.x, 0, 1.2)
+	local coil = clamp(self.coil.x, 0, 1)
 	local pts: { Vector3 } = {}
 	local step = (self.rest[2] - self.rest[1]).Y
 	local shape = self.shape :: ((number, number, number, number) -> Vector3)?
@@ -890,13 +890,12 @@ function root.step(self: any, dt: number)
 		if shape then
 			pos = shape(i, self.count, t, s)
 		else
-			-- thả lỏng: uốn sóng lan lên ngọn; quấn: xoắn ốc quanh trục, bán kính nhỏ dần, nén bước
+			-- quấn (coil = 1): xoắn ốc vừa khít một người, mỗi đốt đi đúng một độ dài đốt để không rối; thả lỏng: dựng đứng, uốn sóng
 			local u = (i - 1) / (self.count - 1)
-			local sway = (1 - coil) * u * u * 2.2
-			local ang = s / 5.2 * 2 * pi * coil + (1 - coil) * 0.3
-			local rad = lerp(sway, 1.7 * (1 - 0.15 * u), coil)
-			local h = s * lerp(1, 0.42, coil)
-			pos = V3(rad * cos(ang + t * 0.6 * (1 - coil)) + (sin(t * 1.9 + s * 0.5 + self.seed) * 0.35 + tremble * 0.6 * sin(t * 31)) * u * (1 - coil * 0.7) + sin(t * 40 + s) * shakeA * 0.15, h, rad * sin(ang + t * 0.5 * (1 - coil)) + cos(t * 1.4 + s * 0.6 + self.seed) * 0.35 * u * (1 - coil) )
+			local turn = (i - 1) * 0.62 + sin(t * 7) * 0.04 + self.seed
+			local r = 1.85 + sin(t * 9 + i) * 0.04 + tremble * 0.5 * sin(t * 31 + i)
+			local loose = V3(sin(t * 1.9 + s * 0.5) * 0.6 * u + sin(t * 40 + s) * shakeA * 0.15, s, cos(t * 1.4 + s * 0.6) * 0.6 * u)
+			pos = loose:Lerp(V3(cos(turn) * r, s * 0.32 - 0.2, sin(turn) * r), coil)
 		end
 		pts[i] = pos
 	end

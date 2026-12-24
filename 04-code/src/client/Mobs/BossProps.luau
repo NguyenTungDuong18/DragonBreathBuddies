@@ -45,6 +45,8 @@ local function takeRoot(parent: Instance): any
 end
 local function giveRoot(mob: any)
 	mob:SetShape(nil)
+	mob:SetState("Purify")
+	mob:SetState("Idle") -- xóa dáng cũ
 	if #rootPool < ROOT_POOL then
 		mob.model.Parent = nil
 		table.insert(rootPool, mob)
@@ -158,15 +160,8 @@ end
 ---------------------------------------------------------------------- rễ quấn chân
 function BossProps.bind(getCFrame: () -> CFrame?, seconds: number, parent: Instance): Handle
 	local mob = takeRoot(parent)
+	mob:SetState("Spawn") -- dáng quấn sẵn của ReTroi: vụt lên rồi siết lại
 	local t = 0
-	local function coil(i: number, count: number, now: number, _s: number): Vector3
-		local u = (i - 1) / (count - 1)
-		local on = outq(t / 0.18) * (1 - smooth((t - seconds) / 0.3))
-		local a = u * 2.2 * 2 * pi * on + sin(now * 7) * 0.05
-		local r = 1.75 - 0.25 * u + sin(now * 11 + u * 6) * 0.05
-		return V3(cos(a) * r, -5.5 * (1 - on) + u * 4.6 * on - 0.3, sin(a) * r)
-	end
-	mob:SetShape(coil)
 	local self: any = { done = false }
 	function self.Stop()
 		if not self.done then
@@ -180,9 +175,12 @@ function BossProps.bind(getCFrame: () -> CFrame?, seconds: number, parent: Insta
 		end
 		t += dt
 		local cf = getCFrame()
-		if not cf or t > seconds + 0.3 then
+		if not cf or t > seconds + 0.8 then
 			self.Stop()
 			return
+		end
+		if t > seconds then
+			mob:SetState("Purify")
 		end
 		mob:SetPose(cf)
 		mob:Update(dt)
