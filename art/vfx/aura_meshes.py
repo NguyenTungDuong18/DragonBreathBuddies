@@ -263,10 +263,10 @@ def build(V):
     def flame(s, n):
         x = s * n; k = int(min(x, n - 1e-6)); q = x - k
         return (.50 + .85 * rnd(k, 3.3)) * np.interp(q, [0, .22, .6, .82, 1], [.18, .45, .85, 1, .0]) * env(s, .05, .2)
-    def e_silk(s): w = 1.9 * env(s, .14, .40) * (1 + .16 * math.sin(9 * s)); c = .16 * math.sin(7 * s + 1); return [c - w / 2, c - w * .17, c + w * .17, c + w / 2]
+    def e_silk(s): w = 2.7 * env(s, .14, .40) * (1 + .16 * math.sin(9 * s)); c = .16 * math.sin(7 * s + 1); return [c - w / 2, c - w * .17, c + w * .17, c + w / 2]
     def mist(n):
         def e(s):
-            v = env(s, .10, .22); b = abs(math.sin(math.pi * s * n)) ** .55 * (1 + .45 * rnd(int(min(s, .999) * n), 7)); h = (.35 + 1.9 * b) * v; return [0, h * .35, h * .7, h]
+            v = env(s, .10, .22); b = abs(math.sin(math.pi * s * n)) ** .55 * (1 + .45 * rnd(int(min(s, .999) * n), 7)); h = (.5 + 2.6 * b) * v; return [0, h * .35, h * .7, h]
         return e
     def zig(n, amp, wd):
         def e(s):
@@ -280,7 +280,7 @@ def build(V):
         ribbon('VfxAuSilk' + suf, e_silk, [W[2], W[0], W[2]], lambda s: [0, .62 * ev(s, .10, .35), .62 * ev(s, .10, .35), 0], c_(40), nb, Ln)
         ribbon('VfxAuMist' + suf, mist(max(2, int(9 * k))), [I[1], I[0], I[1]], lambda s: [.25 * ev(s, .1, .22), .7 * ev(s, .1, .22), .55 * ev(s, .1, .22), 0], c_(54), nb, Ln)
         ribbon('VfxAuZig' + suf, zig(max(6, int(26 * k)), 1.15, .22), [S[1], S[0], S[1]], lambda s: [0, .9 * ev(s, .08, .25), .9 * ev(s, .08, .25), 0], c_(36), nb, Ln)
-    ribbon('VfxAuArc', zig(8, 1.4, .30), [S[1], S[0], S[1]], lambda s: [0, 1.0 * ev(s, .1, .25), 1.0 * ev(s, .1, .25), 0], 24, 10, 10.0)
+    ribbon('VfxAuArc', zig(8, 1.4, .55), [S[1], S[0], S[1]], lambda s: [0, 1.0 * ev(s, .1, .25), 1.0 * ev(s, .1, .25), 0], 24, 10, 10.0)
     def e_tongue(s): w = .52 * math.sin(math.pi * min(1, s * .99) ** .45) ** .8 * (1 - .35 * s); c = .9 * s ** 2.2; return [c - w, c - w * .35, c + w * .35, c + w]
     ribbon('VfxAuTongue', e_tongue, [F[2], F[1], F[2]], lambda s: [0, .9 * (1 - s) ** .35, .9 * (1 - s) ** .35, 0], 14, 5, 4.2)
 
@@ -301,7 +301,7 @@ def build(V):
                 nrm = np.cross(tri_[1] - tri_[0], tri_[2] - tri_[0]); cen = sum(tri_) / 3 - c; m.poly(tri_ if np.dot(nrm, cen) > 0 else tri_[::-1], [(*col, .9)] * 3)
     fin(m, sb, lambda p, t: [(int(t), 1)])
     m = M('VfxAuBird'); m.tag = 'b'; GC, GL, GM = G[0], G[1], G[2]
-    def flat(pts, col, a=.95): P3 = [np.array(p, float) * 1.9 for p in pts]; m.poly(P3, [(*col, a)] * len(P3)); m.poly(P3[::-1], [(*col, a)] * len(P3))
+    def flat(pts, col, a=.95): P3 = [np.array(p, float) * 2.4 for p in pts]; m.poly(P3, [(*col, a)] * len(P3)); m.poly(P3[::-1], [(*col, a)] * len(P3))
     flat([(0, -1.05, 0), (.13, -.45, 0), (.16, .10, 0), (0, .60, 0), (-.16, .10, 0), (-.13, -.45, 0)], GC)
     flat([(-.10, .5, 0), (.10, .5, 0), (.34, 1.55, 0), (0, 1.25, 0), (-.34, 1.55, 0)], GM)
     for sd, tg in ((1, 'R'), (-1, 'L')):
@@ -309,12 +309,12 @@ def build(V):
         m.tag = 'o' + tg; flat([(1.0 * sd, -.05, .04), (.95 * sd, .62, .04), (1.85 * sd, 1.0, .10), (2.15 * sd, .15, .10)], GC if tg == 'R' else GL, .8)
     m.tag = 'b'
     def wf_bird(p, t): 
-        if t == 'iR': return [(1, 1 - sm(abs(p[0]), .23, 1.9)), (2, sm(abs(p[0]), .23, 1.9))]
+        if t == 'iR': return [(1, 1 - sm(abs(p[0]), .29, 2.4)), (2, sm(abs(p[0]), .23, 1.9))]
         if t == 'iL': return [(3, 1 - sm(abs(p[0]), .23, 1.9)), (4, sm(abs(p[0]), .23, 1.9))]
         if t == 'oR': return [(2, 1)]
         if t == 'oL': return [(4, 1)]
         return [(0, 1)]
-    fin(m, [(0, 0, 0), (.23, 0, 0), (1.9, .19, .076), (-.23, 0, 0), (-1.9, .19, .076)], wf_bird)
+    fin(m, [(0, 0, 0), (.29, 0, 0), (2.4, .24, .096), (-.29, 0, 0), (-2.4, .24, .096)], wf_bird)
     # bảy trống Thần Sét nhỏ, mỗi trống một xương; mặt trống nhìn về -Y, thành trống lùi ra sau
     m = M('VfxAuDrums'); dc = []
     ang = [math.pi / 2 + (i - 3) * .52 for i in range(7)]

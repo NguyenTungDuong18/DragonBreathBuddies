@@ -474,7 +474,7 @@ function AuraChoreo.new(element: string, body: Body, meta: Meta, ground: (number
 			local a = p * 7 - cyc
 			local k = cyc % 7 + 1
 			if k < 7 then
-				local v = vis * sin(pi * a) ^ 1.5
+				local v = vis * sin(pi * a) ^ 0.8
 				if v > 0.04 then
 					jump(slot("arc", j), j, k, 0.9 * v)
 				end
@@ -493,7 +493,7 @@ function AuraChoreo.new(element: string, body: Body, meta: Meta, ground: (number
 			local id = cyc * 3.7 + j * 9.1 + seed
 			local u1 = lerp(1.02, seat + 0.34, a)
 			local side = if hash(id, 1) > 0.5 then 1 else -1
-			sheet(skin, body, slot("crawl", j), "VfxAuArc", 10, side * (0.25 + 0.9 * hash(id, 2)), u1 - 0.24, u1, 0.7, 0.18, id, phase, swift, vis * sin(pi * a) ^ 1.5, dim)
+			sheet(skin, body, slot("crawl", j), "VfxAuArc", 10, side * (0.25 + 0.9 * hash(id, 2)), u1 - 0.24, u1, 0.7, 0.18, id, phase, swift, vis * sin(pi * a) ^ 0.8, dim)
 		end
 	end
 
@@ -583,7 +583,7 @@ function AuraChoreo.new(element: string, body: Body, meta: Meta, ground: (number
 		local a = (1.0 + 0.17 * i) * tt + i * 2.1
 		local c, v = cos(a), sin(a)
 		local sx = rad + 3.8 + 0.6 * sin(0.8 * tt + i * 1.3)
-		local sy = 6.6 + 2.0 * v
+		local sy = 8.2 + 2.0 * v
 		-- trả thêm trục dọc thân làm "hướng lên" của chim: luôn vuông góc hướng bay nên khung không bị lật
 		return x + rx * c * sx + ux * sy, y + ry * c * sx + uy * sy, z + rz * c * sx + uz * sy, fx, fy, fz
 	end
@@ -593,7 +593,7 @@ function AuraChoreo.new(element: string, body: Body, meta: Meta, ground: (number
 			local px, py, pz, ox, oy, oz = birdPos(i, t)
 			local qx, qy, qz = birdPos(i, t + 0.08)
 			aimBone(1, px, py, pz, qx - px, qy - py, qz - pz, ox, oy, oz)
-			local flap = 0.5 * sin(tau * 2.4 * t + i * 1.9)
+			local flap = 0.8 * sin(tau * 2.4 * t + i * 1.9)
 			for w = 0, 1 do
 				local inner, outer = 2 + w * 2, 3 + w * 2
 				local ix, iy, iz = bind[(inner - 1) * 3 + 1], bind[(inner - 1) * 3 + 2], bind[(inner - 1) * 3 + 3]
@@ -607,7 +607,7 @@ function AuraChoreo.new(element: string, body: Body, meta: Meta, ground: (number
 				local o2 = (inner - 1) * 12
 				local s0, s1, s2, s3, s4, s5, s6, s7, s8 = B[o2 + 4], B[o2 + 5], B[o2 + 6], B[o2 + 7], B[o2 + 8], B[o2 + 9], B[o2 + 10], B[o2 + 11], B[o2 + 12]
 				local ipx, ipy, ipz = B[o2 + 1], B[o2 + 2], B[o2 + 3]
-				rolled(inner, outer, ipx + s0 * ox2 + s1 * oy2 + s2 * oz2, ipy + s3 * ox2 + s4 * oy2 + s5 * oz2, ipz + s6 * ox2 + s7 * oy2 + s8 * oz2, 0.7 * flap * (if ix > 0 then 1 else -1))
+				rolled(inner, outer, ipx + s0 * ox2 + s1 * oy2 + s2 * oz2, ipy + s3 * ox2 + s4 * oy2 + s5 * oz2, ipz + s6 * ox2 + s7 * oy2 + s8 * oz2, 0.55 * flap * (if ix > 0 then 1 else -1))
 			end
 			skin(slot("bird", i), "VfxAuBird", px, py, pz, 1, 1 - vis * (0.8 + 0.2 * sin(1.1 * t + i)), dim, dim, dim, 5)
 		end
@@ -638,7 +638,7 @@ function AuraChoreo.new(element: string, body: Body, meta: Meta, ground: (number
 			fillRail(railGold, body, 0.35, tail0, tail1, 1.5, 1.7, seed + 9, phase * 1.1, swift, soft * 0.85)
 		end
 		if railRainbow then
-			fillRail(railRainbow, body, -0.5, tail0 + 0.02, tail1, 2.0, 2.2, seed + 4, phase * 0.9, swift, soft * 0.8)
+			fillRail(railRainbow, body, -0.5, tail0 + 0.02, tail1, 2.0, 3.2, seed + 4, phase * 0.9, swift, soft * 0.8)
 		end
 	end
 
@@ -663,7 +663,7 @@ function AuraChoreo.new(element: string, body: Body, meta: Meta, ground: (number
 		phase += dt * (0.75 + 0.75 * power + 0.8 * swift)
 		roll += dt * (0.16 + 0.26 * power) * (1 + 2.0 * burst())
 		beat += dt * (0.22 + 0.20 * power)
-		crawl += dt / (1.9 - 0.5 * power)
+		crawl += dt / (1.5 - 0.4 * power)
 		-- độ rực: nhẹ khi đứng yên, rực khi phun hơi / gầm / vọt nhanh
 		local goal = 0.50 + 0.32 * clamp01((power - 0.28) / 0.72) + 0.12 * fast + 0.50 * burst()
 		glow += (goal - glow) * (1 - exp(-(if goal > glow then 7 else 2.5) * dt))
@@ -689,6 +689,7 @@ function AuraChoreo.new(element: string, body: Body, meta: Meta, ground: (number
 		if far > 0.03 then
 			local vis = shown * far * (0.62 + 0.30 * power + 0.30 * burst())
 			vis = clamp01(vis)
+			vis = clamp01(vis * (if element == "Wind" or element == "Ice" then 1.4 elseif element == "Storm" then 1.25 else 1))
 			body_(vis, body.seat, 4 + 12 * swift + 3 * power, clamp01(shown * far * (0.80 + 0.20 * power + 0.35 * burst())))
 			if storm then
 				if q.arcs > 0 then

@@ -35,12 +35,12 @@ local FX: { [string]: Fx } = {
 	},
 	Wind = {
 		spark = { colors = { hex("F4FFFB"), hex("A9F5DC") }, life = 1.4, speed = 1.4, rise = 0.5, size = 0.28, spin = 60, rate = 0.6 },
-		haze = { color = hex("CFFFF0"), life = 2.4, speed = 1.2, rise = 0.3, size = 3.0, transparency = 0.86, rate = 0.5 },
+		haze = { color = hex("CFFFF0"), life = 2.4, speed = 1.2, rise = 0.3, size = 3.4, transparency = 0.8, rate = 0.5 },
 		light = hex("7FE8CC"),
 	},
 	Ice = {
-		spark = { colors = { hex("F7FEFF"), hex("BFEFFF"), hex("C9C2FF") }, life = 2.0, speed = 0.7, rise = -1.2, size = 0.3, spin = 90, rate = 1.1 },
-		haze = { color = hex("BFEFFF"), life = 2.6, speed = 0.4, rise = -0.8, size = 3.2, transparency = 0.86, rate = 0.45 },
+		spark = { colors = { hex("F7FEFF"), hex("BFEFFF"), hex("C9C2FF") }, life = 2.0, speed = 0.7, rise = -1.2, size = 0.42, spin = 90, rate = 1.1 },
+		haze = { color = hex("D8F4FF"), life = 2.8, speed = 0.4, rise = -2.2, size = 3.8, transparency = 0.78, rate = 0.45 }, -- sương lạnh chảy xuống chân
 		light = hex("9AD8FF"),
 	},
 	Storm = {
@@ -57,7 +57,16 @@ local RAINBOW = ColorSequence.new({
 	ColorSequenceKeypoint.new(1, hex("FF8CD2")),
 })
 -- độ trong nền của Beam từng loại (1 - độ đục tối đa)
-local BASE = { glow = 0.30, gold = 0.22, rainbow = 0.20 } :: { [string]: number }
+local BASE = { glow = 0.30, gold = 0.22, rainbow = 0.12 } :: { [string]: number }
+-- Độ hiện diện từng hệ (Lửa là chuẩn): bề rộng Beam, độ đục Beam, lượng hơi sáng, lượng tàn sáng. Gió/Băng nền nhạt nên cần mạnh hơn.
+local PRES = {
+	Fire = { w = 1, base = 1, haze = 1, spark = 1 },
+	Wind = { w = 1.75, base = 0.78, haze = 2.4, spark = 1.7 },
+	Ice = { w = 1.8, base = 0.74, haze = 2.8, spark = 2.4 },
+	Storm = { w = 1.25, base = 0.9, haze = 1.4, spark = 1.3 },
+} :: { [string]: { w: number, base: number, haze: number, spark: number } }
+-- LightEmission cao trên nền sáng làm màu bạc đi: dải bảy sắc và ray vàng để thấp hơn
+local EMIT = { glow = 0.9, gold = 0.5, rainbow = 0.18 } :: { [string]: number }
 
 -- Beam: dải sáng mềm (texture mây khói của Roblox) nối các điểm bám sống lưng; vòng sáng mờ sau đầu. Dựng một lần lúc attach.
 type Cord = { rail: AuraChoreo.Rail, atts: { Attachment }, beams: { Beam }, last: number, on: boolean }
@@ -126,6 +135,7 @@ function Aura.attach(dragon: any, element: string, opts: Options): Handle
 	Common.need(AuraChoreo.meshes(kind, opts.rarity, quality))
 	local stage = Common.newStage()
 	local fx = FX[kind]
+	local pres = PRES[kind]
 	local holder = Common.anchorPart("HaoQuangTia", Vector3.new(1, 1, 1))
 	holder.Parent = Common.getFolder()
 	local emission = if opts.reduced then 0.35 else 0.9
@@ -140,7 +150,7 @@ function Aura.attach(dragon: any, element: string, opts: Options): Handle
 		local color = if rail.kind == "gold" then ColorSequence.new(GOLD) elseif rail.kind == "rainbow" then RAINBOW else ColorSequence.new(fx.light)
 		local beams: { Beam } = {}
 		for i = 1, rail.n - 1 do
-			beams[i] = newBeam(holder, atts[i], atts[i + 1], Common.TEXTURE.smoke, color, emission)
+			beams[i] = newBeam(holder, atts[i], atts[i + 1], Common.TEXTURE.smoke, color, if opts.reduced then 0.1 else EMIT[rail.kind])
 		end
 		table.insert(cords, { rail = rail, atts = atts, beams = beams, last = 2, on = false })
 	end
@@ -247,10 +257,11 @@ function Aura.attach(dragon: any, element: string, opts: Options): Handle
 				for i = 1, rail.n do
 					cord.atts[i].WorldPosition = Vector3.new(rail.x[i], rail.y[i], rail.z[i])
 				end
-				local base = BASE[rail.kind]
+				local base = BASE[rail.kind] * (if rail.kind == "glow" then pres.base else 1)
 				local tr = base + (1 - base) * rail.tr
+				local wide = if rail.kind == "glow" then pres.w else 1
 				for i, beam in cord.beams do
-					beam.Width0, beam.Width1 = rail.w[i], rail.w[i + 1]
+					beam.Width0, beam.Width1 = rail.w[i] * wide, rail.w[i + 1] * wide
 					if math.abs(tr - cord.last) > 0.015 then
 						beam.Transparency = NumberSequence.new(tr)
 					end
@@ -286,12 +297,12 @@ function Aura.attach(dragon: any, element: string, opts: Options): Handle
 			end
 			if on then
 				local scale = level.particles / 84
-				local want = 84 * scale * fx.spark.rate / fx.spark.life * amount
+				local want = 84 * scale * fx.spark.rate * pres.spark / fx.spark.life * amount
 				if math.abs(want - sparkRate) > 2 then
 					sparkRate = want
 					made.spark.Rate = want
 				end
-				local wantHaze = 30 * scale * fx.haze.rate / fx.haze.life * amount
+				local wantHaze = 30 * scale * fx.haze.rate * pres.haze / fx.haze.life * amount
 				if math.abs(wantHaze - hazeRate) > 1 then
 					hazeRate = wantHaze
 					made.haze.Rate = wantHaze
