@@ -2,10 +2,7 @@
 -- Chạy: tools/lune run tests/run.luau
 local Config = require("../src/shared/Config")
 local FusionRules = require("../src/shared/FusionRules")
-local BreathSync = require("../src/shared/BreathSync")
-local BreathRules = require("../src/server/Rules/BreathRules")
 local RateLimiter = require("../src/server/Rules/RateLimiter")
-local FusionMatcher = require("../src/server/Rules/FusionMatcher")
 local RewardRules = require("../src/server/Rules/RewardRules")
 local GrowthRules = require("../src/shared/GrowthRules")
 local ZoneRules = require("../src/shared/ZoneRules")
@@ -18,107 +15,6 @@ local EggRules = require("../src/server/Rules/EggRules")
 local DragonRules = require("../src/server/Rules/DragonRules")
 local kit = require("./kit")
 local test, eq, near = kit.test, kit.eq, kit.near
-
-local rules = Config.Fusion
-local function breath(userId: number, element: string, at: number, x: number?, targetId: string?): FusionRules.Breath
-	return {
-		userId = userId,
-		element = element,
-		power = 10,
-		targetId = targetId or "c1",
-		position = { x = x or 0, y = 0, z = 0 },
-		at = at,
-	}
-end
-
-print("FusionRules")
-test("lửa + gió = Lốc Lửa, sức (10+10)x2 = 40", function()
-	local f = FusionRules.tryFuse(breath(1, "Fire", 10), breath(2, "Wind", 10.5), {}, rules)
-	assert(f)
-	eq(f.recipe, "FireTornado")
-	eq(f.power, 40)
-end)
-test("thứ tự nguyên tố không quan trọng, đủ 6 công thức", function()
-	local list, count = { "Fire", "Ice", "Storm", "Wind" }, 0
-	for i, a in list do
-		for j, b in list do
-			eq(FusionRules.recipeOf(a, b), FusionRules.recipeOf(b, a))
-			if i < j then
-				assert(FusionRules.recipeOf(a, b))
-				count += 1
-			end
-		end
-		eq(FusionRules.recipeOf(a, a), nil)
-	end
-	eq(count, 6)
-end)
-test("lệch đúng 1.0 giây còn được, 1.01 thì không", function()
-	assert(FusionRules.tryFuse(breath(1, "Fire", 10), breath(2, "Wind", 11), {}, rules))
-	local f, why = FusionRules.tryFuse(breath(1, "Fire", 10), breath(2, "Wind", 11.01), {}, rules)
-	eq(f, nil)
-	eq(why, "lệch nhịp")
-end)
-test("cách 30 stud còn được, 30.1 thì không, tính cả độ cao", function()
-	assert(FusionRules.tryFuse(breath(1, "Fire", 1), breath(2, "Wind", 1, 30), {}, rules))
-	eq(FusionRules.tryFuse(breath(1, "Fire", 1), breath(2, "Wind", 1, 30.1), {}, rules), nil)
-	local high = breath(2, "Wind", 1)
-	high.position.y = 31
-	eq(FusionRules.tryFuse(breath(1, "Fire", 1), high, {}, rules), nil)
-end)
-test("khác mục tiêu, không mục tiêu, cùng người, cùng hệ đều bị từ chối", function()
-	eq(FusionRules.tryFuse(breath(1, "Fire", 1), breath(2, "Wind", 1, 0, "c2"), {}, rules), nil)
-	eq(FusionRules.tryFuse(breath(1, "Fire", 1, 0, ""), breath(2, "Wind", 1, 0, ""), {}, rules), nil)
-	eq(FusionRules.tryFuse(breath(1, "Fire", 1), breath(1, "Wind", 1), {}, rules), nil)
-	eq(FusionRules.tryFuse(breath(1, "Fire", 1), breath(2, "Fire", 1), {}, rules), nil)
-end)
-test("hồi chiêu 6 giây cho cả hai; thất bại không ghi hồi chiêu", function()
-	local ready: { [number]: number } = {}
-	eq(FusionRules.tryFuse(breath(1, "Fire", 1), breath(2, "Fire", 1), ready, rules), nil)
-	eq(next(ready), nil)
-	assert(FusionRules.tryFuse(breath(1, "Fire", 10), breath(2, "Wind", 10), ready, rules))
-	eq(FusionRules.tryFuse(breath(1, "Fire", 15.9), breath(3, "Wind", 15.9), ready, rules), nil)
-	assert(FusionRules.tryFuse(breath(1, "Fire", 16), breath(3, "Wind", 16), ready, rules))
-end)
-
-print("BreathRules")
-test("đang thổi hoặc đang nghỉ thì không thổi thêm được", function()
-	local r = BreathRules.new(Config.Breath)
-	local b = r:TryStart(1, "c1", 100)
-	assert(b)
-	eq(b.endsAt, 102)
-	eq(r:TryStart(1, "c1", 101), nil)
-	eq(r:Stop(1, 102.1), 103) -- server tới trễ vẫn tính nghỉ từ lúc hết hơi
-	eq(r:TryStart(1, "c1", 102.9), nil)
-	assert(r:TryStart(1, "c1", 103))
-	assert(r:TryStart(2, "c1", 100), "người khác không bị ảnh hưởng")
-end)
-test("thả sớm vẫn phải nghỉ 1 giây", function()
-	local r = BreathRules.new(Config.Breath)
-	r:TryStart(1, "c1", 0)
-	eq(r:Stop(1, 0.5), 1.5)
-	eq(r:Stop(1, 0.6), nil)
-	eq(r:TryStart(1, "c1", 1.4), nil)
-	assert(r:TryStart(1, "c1", 1.5))
-end)
-test("một hơi đủ 2 giây luôn là 8 nhịp = 20 sát thương, kể cả khi server giật", function()
-	for _, step in { 1 / 60, 0.1, 0.7, 5 } do
-		local r = BreathRules.new(Config.Breath)
-		r:TryStart(1, "c1", 0)
-		local ticks, t = 0, 0
-		while t < 6 do
-			t += step
-			ticks += r:TakeTicks(1, t)
-		end
-		eq(ticks, 8)
-	end
-end)
-test("Remove xóa sạch trạng thái", function()
-	local r = BreathRules.new(Config.Breath)
-	r:TryStart(1, "c1", 0)
-	r:Remove(1)
-	eq(r:TakeTicks(1, 1), 0)
-	assert(r:TryStart(1, "c1", 0.1))
-end)
 
 print("RateLimiter")
 test("tối đa 5 yêu cầu mỗi giây mỗi người", function()
@@ -136,121 +32,98 @@ test("tối đa 5 yêu cầu mỗi giây mỗi người", function()
 	eq(l:Allow(1, 1.15), true)
 end)
 
-print("FusionMatcher")
-test("ghép với hơi hợp lệ sớm nhất", function()
-	local m = FusionMatcher.new(rules, FusionRules.tryFuse)
-	eq(m:Submit(breath(1, "Fire", 10.0)), nil)
-	eq(m:Submit(breath(2, "Fire", 10.2)), nil)
-	local match = m:Submit(breath(3, "Wind", 10.5))
-	assert(match)
-	eq(match.first.userId, 1)
-	eq(match.second.userId, 3)
-end)
-test("bỏ qua hơi quá xa hoặc quá hạn, lấy hơi hợp lệ kế tiếp", function()
-	local m = FusionMatcher.new(rules, FusionRules.tryFuse)
-	m:Submit(breath(1, "Fire", 9.0))
-	m:Submit(breath(2, "Fire", 9.8, 99))
-	m:Submit(breath(4, "Fire", 10.0))
-	local match = m:Submit(breath(3, "Wind", 10.5))
-	assert(match)
-	eq(match.first.userId, 4)
-end)
-test("mỗi hơi chỉ hợp một lần, người thứ tư ghép với người còn lại", function()
-	local m = FusionMatcher.new(rules, FusionRules.tryFuse)
-	m:Submit(breath(1, "Fire", 10.0))
-	m:Submit(breath(2, "Fire", 10.1))
-	assert(m:Submit(breath(3, "Wind", 10.2)))
-	local match = m:Submit(breath(4, "Wind", 10.3))
-	assert(match)
-	eq(match.first.userId, 2)
-	eq(m:Submit(breath(5, "Wind", 10.4)), nil)
-end)
-test("hơi mới thay hơi cũ của cùng người; rời server thì hơi biến mất", function()
-	local m = FusionMatcher.new(rules, FusionRules.tryFuse)
-	m:Submit(breath(1, "Fire", 10.0, 0, "c9"))
-	m:Submit(breath(1, "Fire", 10.4))
-	eq(#m.pending, 1)
-	m:Remove(1)
-	eq(m:Submit(breath(2, "Wind", 10.5)), nil)
-end)
-test("Bé Khói (id lẻ .5) hợp hơi được với chủ", function()
-	local m = FusionMatcher.new(rules, FusionRules.tryFuse)
-	m:Submit(breath(7, "Wind", 10))
-	assert(m:Submit(breath(FusionRules.helperId(7), "Fire", 10.35)))
-	eq(m:ReadyAt(7), 16.35)
-	eq(FusionRules.dragonKey(7), "p7")
-	eq(FusionRules.dragonKey(FusionRules.helperId(7)), "k7")
-	eq(FusionRules.dragonKey(-2), "p-2") -- id âm của người chơi thử trong Studio
-	eq(FusionRules.dragonKey(FusionRules.helperId(-2)), "k-2")
-	eq(FusionRules.isHelper(-2), false)
-	eq(FusionRules.dragonKey(FusionRules.helperId(8123456789)), "k8123456789")
-end)
-
 print("RewardRules")
-test("mọi người góp sức nhận đủ, không trùng, Bé Khói không nhận", function()
-	local g = RewardRules.eligible({ 1, 2, 2, 1.5 }, { [1] = 100, [2] = 90 }, 101, 60)
-	eq(#g, 2)
-	eq(g[1], 1)
-	eq(g[2], 2)
-end)
-test("đứng yên đủ 60 giây hoặc đã rời server thì không được thưởng", function()
-	eq(#RewardRules.eligible({ 1, 2, 3 }, { [1] = 0, [2] = 0.1 }, 60, 60), 1)
-end)
-
-print("BreathSync")
-test("hai người giữ nút lệch nhịp kiểu gì cũng hợp được sau tối đa một lần chờ", function()
-	local cycle = Config.Breath.Duration + Config.Breath.Cooldown
-	for i = 0, 300 do
-		local now = i / 100
-		local start = now + BreathSync.delay(now, 0, cycle, rules.Window)
-		local phase = start % cycle
-		assert(math.min(phase, cycle - phase) <= rules.Window * 0.7 + 1e-6, `lệch {phase}`)
-		assert(start - now <= cycle)
-	end
-	near(BreathSync.delay(10, 0, cycle, rules.Window), 0)
+test("XP và vàng tăng theo cấp quái, nhân hệ số chênh cấp; rớt đồ theo tỉ lệ", function()
+	eq(RewardRules.xp(20, 1, 1.05, 1), 20)
+	eq(RewardRules.xp(20, 11, 1.05, 1), 33) -- 32.58
+	eq(RewardRules.xp(20, 11, 1.05, 0.3), 10) -- 9.77
+	eq(RewardRules.gold(3, 11, 0.1), 6)
+	local drops = { { id = "a", chance = 0.5 }, { id = "b", chance = 1 } }
+	eq(#(RewardRules.items(drops, function()
+		return 0.7
+	end) :: any), 1)
+	eq(RewardRules.items(nil, math.random), nil)
 end)
 
 print("GrowthRules")
 local growth = Config.Growth
-test("XP cho cấp kế = 12 x cấp^1.45", function()
-	eq(GrowthRules.xpForNext(1, growth), 12)
-	eq(GrowthRules.xpForNext(2, growth), 33) -- 32.78
-	eq(GrowthRules.xpForNext(9, growth), 290) -- 290.3
-	for level = 1, 49 do
-		assert(GrowthRules.xpForNext(level + 1, growth) > GrowthRules.xpForNext(level, growth))
-	end
-end)
-test("một viên ngọc 30 máu = 18 XP, lên cấp 2 và dư 6", function()
-	local level, xp = GrowthRules.addXp(1, 0, Config.ZoneStats[1].crystalHealth * growth.XpPerHealth, growth)
-	eq(level, 2)
-	near(xp, 6)
-end)
-test("cộng một lần nhiều XP bằng cộng nhiều lần; không vượt cấp tối đa; XP âm bị bỏ qua", function()
-	local a, ax = GrowthRules.addXp(1, 0, 5000, growth)
-	local b, bx = 1, 0
+test("cộng một lần nhiều XP bằng cộng nhiều lần; XP âm bị bỏ qua", function()
+	local a, ax = GrowthRules.addXp(1, 0, 0, 5000, 1, growth)
+	local b, bx, bo = 1, 0, 0
 	for _ = 1, 500 do
-		b, bx = GrowthRules.addXp(b, bx, 10, growth)
+		b, bx, bo = GrowthRules.addXp(b, bx, bo, 10, 1, growth)
 	end
 	eq(a, b)
 	near(ax, bx)
-	eq(GrowthRules.addXp(1, 0, 1e9, growth), growth.MaxLevel)
-	local c, cx = GrowthRules.addXp(3, 5, -100, growth)
+	local c, cx = GrowthRules.addXp(3, 5, 0, -100, 1, growth)
 	eq(c, 3)
 	eq(cx, 5)
 end)
-test("giai đoạn: bé 1-9, thiếu niên từ 10, trưởng thành từ 25", function()
-	for level, name in { [1] = "Baby", [9] = "Baby", [10] = "Youth", [24] = "Youth", [25] = "Adult", [50] = "Adult" } do
-		eq(GrowthRules.stageOf(level, growth).name, name)
-	end
-	eq(GrowthRules.canRide("Baby"), false)
-	eq(GrowthRules.canRide("Youth"), true)
-	eq(GrowthRules.canRide("Adult"), true)
+test("chưa tiến hóa thì dừng ở cấp 20, dồn tối đa 2 cấp XP; tiến hóa xong nhận lại", function()
+	local level, xp, over = GrowthRules.addXp(19, 0, 0, 1e9, 1, growth)
+	eq(level, 20)
+	eq(xp, 0)
+	eq(over, 2 * GrowthRules.xpNeed(20, growth))
+	eq(GrowthRules.canEvolve(19, 1, growth), false)
+	local stage, newLevel, _, left = GrowthRules.evolve(level, xp, over, 1, growth)
+	eq(stage, 2)
+	eq(newLevel, 21)
+	eq(left, 0)
+	eq((GrowthRules.addXp(1, 0, 0, 1e12, 3, growth)), growth.MaxLevel)
+	eq(GrowthRules.canEvolve(50, 3, growth), false)
 end)
-test("sức hơi = 10 x (1 + 0.1 x (cấp - 1)) x hệ số giai đoạn", function()
-	near(GrowthRules.power(10, 1, growth), 10)
-	near(GrowthRules.power(10, 9, growth), 18)
-	near(GrowthRules.power(10, 10, growth), 28.5)
-	near(GrowthRules.power(10, 25, growth), 76.5)
+test("cưỡi được từ Thiếu niên, nhận cả số và tên cũ", function()
+	for stage, can in { [1] = false, [2] = true, [3] = true, Baby = false, Youth = true, Adult = true } :: any do
+		eq(GrowthRules.canRide(stage), can)
+	end
+end)
+
+print("StatRules")
+local StatRules = require("../src/shared/StatRules")
+test("3 điểm mỗi cấp, trần 100, tự cộng chia đều và hết điểm; cộng quá thì bị từ chối", function()
+	local s = Config.Stats
+	eq(StatRules.available(11, StatRules.empty(), s), 30)
+	local auto = StatRules.auto(StatRules.empty(), 11, s)
+	eq(StatRules.spent(auto), 30)
+	assert(math.abs(auto.hp - auto.mana) <= 1)
+	eq(StatRules.canAdd(StatRules.empty(), { hp = 30 }, 11, s), true)
+	for _, bad in { { hp = 31 }, { hp = -1, atk = 2 }, { atk = 1.5 }, { mana = 0 / 0 }, { hp = 0 } } do
+		eq(StatRules.canAdd(StatRules.empty(), bad, 11, s), false)
+	end
+	eq(StatRules.canAdd({ hp = 99, atk = 0, skill = 0, mana = 0 }, { hp = 2 }, 50, s), false)
+end)
+test("pha loãng: 40% đầu trọn, tới 80% còn nửa, sau đó một phần tư", function()
+	near(StatRules.dilute(0.3, Config.Stats), 0.3)
+	near(StatRules.dilute(0.6, Config.Stats), 0.5)
+	near(StatRules.dilute(1.2, Config.Stats), 0.7)
+end)
+
+print("CombatRules")
+local CombatRules = require("../src/shared/CombatRules")
+test("hình trúng đòn: nón, vạch, tròn, vòng có khe; mép tính cả bán kính mục tiêu", function()
+	eq(CombatRules.coneHit(0, 0, 0, -1, 26, 18, 0, -27, 2), true)
+	eq(CombatRules.coneHit(0, 0, 0, -1, 26, 18, 0, -29, 2), false)
+	eq(CombatRules.coneHit(0, 0, 0, -1, 26, 18, 0, 10, 2), false)
+	eq(CombatRules.lineHit(0, 0, 0, -1, 14, 4, 3.9, -10, 2), true)
+	eq(CombatRules.lineHit(0, 0, 0, -1, 14, 4, 4.1, -10, 2), false)
+	eq(CombatRules.circleHit(0, 0, 4, 5.9, 0, 2), true)
+	local gaps = { { angle = 60, width = 45 } }
+	local function ring(degrees: number, distance: number): boolean
+		local x, z = CombatRules.dirOfYaw(math.rad(-degrees)) -- góc dương quay sang phải
+		return CombatRules.ringHit(0, 0, 0, 10, 3, gaps, x * distance, z * distance, 1)
+	end
+	eq(ring(0, 9), true)
+	eq(ring(60, 9), false)
+	eq(ring(-60, 9), true)
+	eq(ring(0, 5), false)
+	eq(ring(0, 12), false)
+end)
+test("ngắm: số hỏng, quá xa, trùng gốc đều bị loại", function()
+	for _, bad in { { 0 / 0, 0, 0 }, { math.huge, 0, 0 }, { 0, 0, -401 }, { 0, 0, 0 } } do
+		eq(CombatRules.aimDirection(0, 0, 0, bad[1], bad[2], bad[3], 400), nil)
+	end
+	local _, _, z = CombatRules.aimDirection(0, 0, 0, 0, 0, -9, 400)
+	near(z :: number, -1)
 end)
 
 print("ZoneRules")
@@ -469,24 +342,27 @@ local function dragon(id: string, species: string, level: number, trained: boole
 end
 test("rồng chưa từng làm rồng chính bắt đầu bằng nửa cấp con cũ", function()
 	local new = dragon("b", "IceRare", 1)
-	DragonRules.promote(new, dragon("a", "FireCommon", 25, true))
+	DragonRules.promote(new, dragon("a", "FireCommon", 25, true), 50)
 	eq(new.level, 12)
 	eq(new.xp, 0)
 	eq(new.trained, true)
 end)
 test("đổi qua đổi lại không được lên cấp miễn phí", function()
 	local a, b = dragon("a", "FireCommon", 30, true), dragon("b", "IceRare", 1)
-	DragonRules.promote(b, a)
+	DragonRules.promote(b, a, 50)
 	eq(b.level, 15)
 	a.level = 50
-	DragonRules.promote(b, a)
+	DragonRules.promote(b, a, 50)
 	eq(b.level, 15)
-	DragonRules.promote(a, b)
+	DragonRules.promote(a, b, 50)
 	eq(a.level, 50)
 	local c = dragon("c", "IceRare", 1)
-	DragonRules.promote(c, dragon("d", "FireCommon", 1, true))
+	DragonRules.promote(c, dragon("d", "FireCommon", 1, true), 50)
 	eq(c.level, 1)
 	eq(c.xp, 5)
+	local d = dragon("d", "IceRare", 1)
+	DragonRules.promote(d, dragon("a", "FireCommon", 50, true), 20) -- chưa tiến hóa thì không vượt cấp trần
+	eq(d.level, 20)
 end)
 test("chỉ thả được rồng trùng, không khóa, không phải rồng chính", function()
 	local list = { dragon("a", "FireCommon", 5), dragon("b", "FireCommon", 1), dragon("c", "IceRare", 1), dragon("d", "IceRare", 1) }
@@ -506,23 +382,6 @@ end)
 test("XP khi thả tăng theo độ hiếm và vùng", function()
 	eq(DragonRules.releaseXp(40, 1, 5), 40)
 	eq(DragonRules.releaseXp(40, 2, 5), 200)
-end)
-test("Tim Rồng tối đa 60 mỗi ngày, sang ngày mới đếm lại", function()
-	local day, total, sum = 0, 0, 0
-	for _ = 1, 100 do
-		local given
-		given, day, total = RewardRules.capDaily(1, 5, day, total, 60)
-		sum += given
-	end
-	eq(sum, 60)
-	eq((RewardRules.capDaily(1, 6, day, total, 60)), 1)
-end)
-test("bảng sức hơi khớp catalog (28 / 76, 128 / 344)", function()
-	for rarity, expected in { Common = { 10, 28, 76 }, Rare = { 14, 40, 107 }, Epic = { 20, 57, 153 }, Legendary = { 30, 86, 230 }, Mythic = { 45, 128, 344 } } do
-		for i, level in { 1, 10, 25 } do
-			near(GrowthRules.power(Config.Rarity[rarity].power, level, growth), expected[i], 0.6)
-		end
-	end
 end)
 
 -- Lỗi 24/12: chơi càng lâu càng lag. Mỗi cỡ mới của MeshPart là một bản mesh mới, nên số cỡ phải có hạn.

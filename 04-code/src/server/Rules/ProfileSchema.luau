@@ -17,6 +17,8 @@ export type Dragon = {
 	stats: Stats,
 	autoStats: boolean,
 	overflowXp: number,
+	kills: number, -- đếm cho nhiệm vụ tiến hóa của riêng con này
+	elites: number,
 	sealId: string?,
 }
 export type Seal = { id: string, kind: string, tier: number }
@@ -277,6 +279,8 @@ function ProfileSchema.upgrade(raw: any): Profile?
 					stats = stats(d.stats),
 					autoStats = d.autoStats == true,
 					overflowXp = number(d.overflowXp, 0, 0),
+					kills = math.floor(number(d.kills, 0, 0)),
+					elites = math.floor(number(d.elites, 0, 0)),
 					sealId = if type(d.sealId) == "string" then d.sealId else nil,
 				})
 				if d.id == p.mainId then

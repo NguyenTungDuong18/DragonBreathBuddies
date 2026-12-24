@@ -92,7 +92,7 @@ end)
 test("bản 1 lên 2: giai đoạn theo cấp cũ, cài đặt cũ đổi sang khóa mới, giữ nguyên rồng và tiền", function()
 	local old = { schemaVersion = 1, gold = 700, mainId = "b", settings = { music = false, sound = true, reduced = true, quality = "Light" }, dragons = {} }
 	for id, level in { a = 9, b = 10, c = 24, d = 25 } do
-		table.insert(old.dragons, { id = id, species = "FireRare", level = level, xp = 7, nameKey = "Sam", locked = true, zone = 2, trained = true })
+		table.insert(old.dragons, { id = id, species = "FireRare", level = level, xp = 7, kills = 12, elites = 1, nameKey = "Sam", locked = true, zone = 2, trained = true })
 	end
 	local p: any = ProfileSchema.upgrade(old)
 	eq(p.gold, 700)
@@ -100,7 +100,7 @@ test("bản 1 lên 2: giai đoạn theo cấp cũ, cài đặt cũ đổi sang k
 	eq(#p.dragons, 4)
 	for _, d in p.dragons do
 		eq(d.stage, ({ a = 1, b = 2, c = 2, d = 3 } :: any)[d.id])
-		assert(d.xp == 7 and d.nameKey == "Sam" and d.locked and d.zone == 2 and d.trained)
+		assert(d.xp == 7 and d.nameKey == "Sam" and d.locked and d.zone == 2 and d.trained and d.kills == 12 and d.elites == 1)
 	end
 	eq(p.settings.volMusic, 0)
 	eq(p.settings.volSfx, 1)
