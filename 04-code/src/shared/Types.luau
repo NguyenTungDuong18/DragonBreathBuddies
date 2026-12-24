@@ -20,7 +20,7 @@ export type FusionFired = {
 	scale: number, -- 1 = đầy đủ, 0.6 = làm cùng Bé Khói
 }
 
-export type Reward = { gold: number, hearts: number, xp: number, position: Vector3? }
+export type Reward = { gold: number, xp: number, items: { { id: string, count: number } }?, position: Vector3?, source: string }
 
 export type Evolved = { userId: number, stage: string }
 
@@ -111,7 +111,6 @@ export type MobAct = {
 export type PlayerHit = { amount: number, from: Vector3, kind: string, hp: number }
 export type PlayerDown = { userId: number, by: string?, untilAt: number }
 export type MobDown = { id: string, kind: string, position: Vector3, by: { number } }
-export type RewardV2 = { gold: number, xp: number, items: { { id: string, count: number } }?, position: Vector3?, source: string }
 export type LevelUp = { userId: number, level: number, points: number }
 export type FusionStarted = {
 	userId: number,

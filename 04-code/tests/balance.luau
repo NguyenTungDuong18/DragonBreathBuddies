@@ -91,7 +91,7 @@ local function fight(d: Dragon, hps: { number }, seconds: number, breathHits: nu
 		return list
 	end
 	while t < seconds and #living() > 0 do
-		mana = math.min(Config.Stats.BaseMana, mana + STAT_RULES.ManaRegen * DT)
+		mana = math.min(Config.Stats.BaseMana, mana + Config.Combat.ManaRegen * DT)
 		for slot = 1, if breathOnly then 0 elseif d.stage >= 2 then 2 else 1 do
 			local skill = SKILLS[SKILL_OF[d.element][slot]]
 			if t >= cooldown[slot] and mana >= skill.mana then

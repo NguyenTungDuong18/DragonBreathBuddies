@@ -1,31 +1,25 @@
 --!strict
--- RewardRules: ai được thưởng và được bao nhiêu. Mỗi người góp sức đều nhận ĐỦ phần, không chia.
+-- RewardRules: thưởng của một con quái cho một người nhận. Đủ ngưỡng sát thương thì nhận TRỌN phần, không chia.
 local RewardRules = {}
 
--- lastActive[userId] = lần cuối người chơi có thao tác thật; nil = đã rời server hoặc là Bé Khói
-function RewardRules.isEligible(userId: number, lastActive: { [number]: number }, now: number, idleSeconds: number): boolean
-	local last = lastActive[userId]
-	return last ~= nil and now - last < idleSeconds
+-- XP của quái ở cấp bất kỳ (giống đường cong XP: nhân growth mỗi cấp), nhân hệ số chênh cấp
+function RewardRules.xp(base: number, mobLevel: number, growth: number, levelFactor: number): number
+	return math.floor(base * growth ^ (mobLevel - 1) * levelFactor + 0.5)
 end
 
--- Danh sách người được thưởng, đã bỏ người trùng, người đứng yên quá lâu và Bé Khói
-function RewardRules.eligible(userIds: { number }, lastActive: { [number]: number }, now: number, idleSeconds: number): { number }
-	local result: { number } = {}
-	for _, userId in userIds do
-		if not table.find(result, userId) and RewardRules.isEligible(userId, lastActive, now, idleSeconds) then
-			table.insert(result, userId)
+function RewardRules.gold(base: number, mobLevel: number, perLevel: number): number
+	return math.floor(base * (1 + perLevel * (mobLevel - 1)) + 0.5)
+end
+
+-- Rớt vật phẩm: drops là { {id, chance} }, rolls là số ngẫu nhiên 0..1 cho từng mục
+function RewardRules.items(drops: { { id: string, chance: number } }?, roll: () -> number): { { id: string, count: number } }?
+	local result = {}
+	for _, drop in drops or {} do
+		if roll() < drop.chance then
+			table.insert(result, { id = drop.id, count = 1 })
 		end
 	end
-	return result
-end
-
--- Giới hạn mỗi ngày. Trả về số thật sự được cộng, ngày đang đếm và tổng trong ngày.
-function RewardRules.capDaily(gain: number, day: number, countedDay: number, counted: number, max: number): (number, number, number)
-	if day ~= countedDay then
-		counted = 0
-	end
-	local given = math.clamp(max - counted, 0, gain)
-	return given, day, counted + given
+	return if #result > 0 then result else nil
 end
 
 return RewardRules
