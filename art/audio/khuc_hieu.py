@@ -1,8 +1,9 @@
-"""5. Khúc hiệu: lên Trưởng thành (nổ đúng giây 3,1 như hiệu ứng Ascend), trứng nở năm độ hiếm, lên cấp, Hợp Hơi. Rê Bắc."""
+"""5. Khúc hiệu: lên Trưởng thành (nổ đúng giây 3,1 như hiệu ứng Ascend), trứng lộ diện năm độ hiếm (HatchReveal_*), lên cấp, Hợp Hơi. Rê Bắc.
+Mọi khúc đều chứa động cơ chủ đề của game (5-6-7: Rê Mi Sol) ở dạng nào đó."""
 import sys
 from phoi import *
 
-S = BAC_D
+S = Mode(2, BAC).pcs  # Rê Bắc
 
 
 class Sting(Song):
@@ -45,7 +46,7 @@ def finish(s, levels, sends, room, loud):
     out *= np.clip((s.length - t) / min(1.2, s.length * 0.35), 0, 1)[:, None] ** 1.5
     for _ in range(3):
         out = out * db(loud - lufs(out))
-        out = limit(out, -1.5)
+        out = limit(out, -2.3)
     return fade(out, 0.001, 0.05)
 
 
@@ -160,7 +161,7 @@ def fusion():
 
 MAKE = {"StingAscend": ascend, "StingLevelUp": level_up, "StingFusion": fusion}
 for _i, _n in enumerate(["Common", "Rare", "Epic", "Legendary", "Mythic"], start=1):
-    MAKE["StingHatch" + _n] = (lambda k: lambda: hatch(k))(_i)
+    MAKE["HatchReveal_" + _n] = (lambda k: lambda: hatch(k))(_i)
 
 if __name__ == "__main__":
     for name in sys.argv[1:] or MAKE:

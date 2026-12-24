@@ -38,7 +38,11 @@ function AudioBridge.ui(name: "Click" | "Open" | "Close" | "Error" | "Buy")
 	call("ui", name)
 end
 
--- Tiếng nhảy, đáp, gầm của màn leo lên, gọi đúng khung hình
+-- Tiếng của khoảnh khắc, gọi đúng khung hình (ở đây chỉ chuyển tiếp, AudioController lo phát):
+--   Cưỡi rồng: MountRunStep, MountLeap, MountFlip, MountLand, DismountLand
+--   Trứng nở: EggShake, EggCrack1, EggCrack2, EggCrack3, EggHold, EggBurst, BabyPeek, BabyShake,
+--             HatchReveal_Common, HatchReveal_Rare, HatchReveal_Epic, HatchReveal_Legendary, HatchReveal_Mythic
+--   Tên cũ vẫn dùng được: YouthHop, YouthSit, AdultLeap, AdultLand, AdultRoar, Dismount
 function AudioBridge.cue(kind: string, at: CFrame)
 	call("cue", kind, at)
 end
