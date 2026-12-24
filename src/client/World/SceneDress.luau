@@ -5,6 +5,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local WorldLayout = require(ReplicatedStorage.DBB.WorldLayout)
+local CliffSpots = require(ReplicatedStorage.DBB.CliffSpots)
 
 local SceneDress = {}
 
@@ -52,7 +53,7 @@ local FAR: { [string]: { number } } = { -- { tầm mesh chi tiết, tầm bản 
 	WorldStoneBridge = { 300, 1300 },
 	WorldChamTower = { 600, 2000 },
 	WorldDragonStatue = { 400, 2000 },
-	WorldDrumMonument = { 300, 1000 },
+	WorldDrumMonument = { 140, 1000 },
 	WorldWaterPavilion = { 450, 1000 },
 }
 local BIG = { WorldPagodaTower = true, WorldTemple = true, WorldLighthouse = true, WorldDragonStatue = true, WorldGateGrand = true, WorldChamTower = true, WorldCommunalHouse = true }
@@ -91,24 +92,16 @@ function SceneDress.add(add: Add)
 		end
 	end
 
-	-- 2. Cây trên đỉnh các trụ đá vôi và palm trên bãi cát
+	-- 2. Cây bám vách và cây trên đỉnh trụ đá: vị trí dò theo mặt đá thật (CliffSpots, tự sinh), palm trên bãi cát
+	for _, c in CliffSpots.cliff do
+		add("WorldRockCliffTree", CFrame.new(c[1], c[2], c[3]) * CFrame.Angles(0, c[4], 0), 320, c[5], { light = false })
+	end
+	for _, c in CliffSpots.top do
+		add(if c[6] == 0 then "WorldTreeA" else "WorldTreeB", CFrame.new(c[1], c[2], c[3]) * CFrame.Angles(0, c[4], 0), 380, c[5], { light = if c[7] == 1 then false else nil })
+	end
 	for _, isle in WorldLayout.Islets do
 		local rand = rng(floor(isle.seed * 100))
-		if isle.kind == nil then
-			for _, c in isle.columns do
-				if c.height >= 30 then
-					local up = c.height - 1.5
-					local count = if c.radius > 18 then 4 else 2
-					for k = 1, count do
-						local a, d = rand() * math.pi * 2, (0.05 + rand() * 0.2) * c.radius
-						local x = isle.x + c.x + cos(a) * d + (c.leanX or 0) * up
-						local z = isle.z + c.z + sin(a) * d + (c.leanZ or 0) * up
-						local big = k == 1 and c.radius > 20
-						add(if (k + isle.x) % 2 == 0 then "WorldTreeA" else "WorldTreeB", CFrame.new(x, SEA + up - 1, z) * CFrame.Angles(0, rand() * 6.28, 0), 380, (0.8 + rand() * 0.5) * (if big then 1.25 else 1), { light = if k > 2 then false else nil })
-					end
-				end
-			end
-		elseif isle.kind == "Dome" then
+		if isle.kind == "Dome" then
 			local c = isle.columns[1]
 			for k = 1, 3 do
 				local a = k * 2.1 + rand()
@@ -153,7 +146,7 @@ function SceneDress.add(add: Add)
 			if owner and g > SEA + 1.5 and not crowded(x, z) and WorldLayout.trailDistance(x, z) > 6 and slopeAt(x, z, g) < maxSlope then
 				local r = rand()
 				if theme == "pine" then
-					tree(x, g, z, if r < 0.45 then "WorldPineTree" else "WorldTreeB", 0.8 + r * 0.7, 440)
+					tree(x, g, z, if r < 0.12 then "WorldPineTree" else "WorldTreeB", 0.8 + r * 0.7, 440)
 				elseif theme == "palm" then
 					tree(x, g, z, "WorldPalm", 0.85 + r * 0.45, 420)
 				elseif theme == "shrub" then
@@ -264,42 +257,64 @@ function SceneDress.add(add: Add)
 
 	-- Rừng tre quanh bản nhà sàn
 	for _, h in { { 580, 880, 250 }, { 410, 1030, 170 }, { 800, 1030, 190 }, { 540, 700, 90 } } do
-		sweep(h[1] - h[3], h[1] + h[3], h[2] - h[3], h[2] + h[3], 22, function(x, z, g, owner, r)
+		sweep(h[1] - h[3], h[1] + h[3], h[2] - h[3], h[2] + h[3], 28, function(x, z, g, owner, r)
 			if owner.kind == "Hill" or owner.kind == "Plain" then
-				if (x - h[1]) ^ 2 + (z - h[2]) ^ 2 < h[3] * h[3] and r < 0.5 and not crowded(x, z) and WorldLayout.trailDistance(x, z) > 6 and slopeAt(x, z, g) < 0.6 then
+				if (x - h[1]) ^ 2 + (z - h[2]) ^ 2 < h[3] * h[3] and r < 0.42 and not crowded(x, z) and WorldLayout.trailDistance(x, z) > 6 and slopeAt(x, z, g) < 0.6 then
 					add("WorldBamboo", CFrame.new(x, g - 0.3, z) * CFrame.Angles(0, r * 40, 0), 230, 0.9 + r * 0.6, { light = if r < 0.25 then false else nil })
 				end
 			end
 		end)
 	end
 
-	-- Ruộng bậc thang: lúa trên mặt bậc, vài cây cọ và con trâu
-	local terrace = WorldLayout.Comps[1]
-	for _, c in WorldLayout.Comps do
-		if c.kind == "Terrace" then
-			terrace = c
-		end
-	end
-	local buffalos = 0
-	sweep(terrace.x - terrace.r, terrace.x + terrace.r, terrace.z - terrace.r, terrace.z + terrace.r, 15, function(x, z, g, owner, r)
-		if owner.kind == "Terrace" and WorldLayout.trailDistance(x, z) > 5 and g < SEA + 160 then
-			local slope = slopeAt(x, z, g)
-			if slope < 0.2 then
-				local level = floor((g - SEA) / terrace.step + 0.5)
-				if r < 0.5 then
-					add("WorldRice", CFrame.new(x, g - 0.2, z) * CFrame.Angles(0, r * 60, 0), 230, 1, {
-						light = if r < 0.25 then false else nil,
-						tint = if level % 3 == 0 then Color3.fromRGB(255, 226, 120) else nil,
-					})
-				elseif r > 0.985 and level < 18 then
-					add("WorldPalm", CFrame.new(x, g - 0.4, z) * CFrame.Angles(0, r * 99, 0), 420, 0.8)
-				elseif r > 0.965 and buffalos < 8 and level % 2 == 1 then
-					buffalos += 1
-					add("WorldBuffalo", CFrame.new(x, g, z) * CFrame.Angles(0, r * 99, 0), 240, 1.1)
+	-- Ruộng bậc thang Mù Cang Chải: mặt ruộng và bờ là khối của TerraceDress; ở đây chỉ thêm khóm lúa (mesh thưa), trâu ở ruộng nước
+	for _, p in WorldLayout.TerracePieces do
+		local base = CFrame.new(p.x, p.level - 0.12, p.z) * CFrame.Angles(0, p.yaw, 0)
+		if p.kind == "water" then
+			if (p.tread + p.u) % 3 < 1 then
+				add("WorldBuffalo", base * CFrame.new(0, -0.1, 0.75) * CFrame.Angles(0, (p.tread + p.v) * 1.3, 0), 240, 1.0)
+			end
+		else
+			for k = -1, 1, 2 do
+				local c = base * CFrame.new(k * p.len * 0.25, 0, 0.75) * CFrame.Angles(0, floor((p.tread + k) * 3) * math.pi / 2, 0)
+				if p.kind == "green" then
+					add("WorldRiceField", c, 150, 1, { light = false })
+				else
+					add("WorldRiceGold", c, 110, 1, { light = false })
 				end
 			end
 		end
+	end
+	-- phần đồi còn lại (ngoài sườn ruộng): cỏ và rừng thưa
+	local hill = WorldLayout.Comps[1]
+	for _, c in WorldLayout.Comps do
+		if c.kind == "Terrace" then
+			hill = c
+		end
+	end
+	sweep(hill.x - hill.r, hill.x + hill.r, hill.z - hill.r, hill.z + hill.r, 26, function(x, z, g, owner, r)
+		if owner.kind == "Terrace" and g > SEA + 6 and r < 0.55 and WorldLayout.onTerraceSlope(x, z) == 0 and WorldLayout.trailDistance(x, z) > 6 and not crowded(x, z) and slopeAt(x, z, g) < 0.6 then
+			tree(x, g, z, if r < 0.07 then "WorldPineTree" elseif r < 0.3 then "WorldTreeB" else "WorldTreeA", 1.5 + r * 1.2, 380)
+		end
 	end)
+
+	-- Rừng già: cổ thụ dày; đồng hoa: bông màu rải sát nhau
+	for _, f in WorldLayout.Forests do
+		if f.r > 0 then
+			sweep(f.x - f.r, f.x + f.r, f.z - f.r, f.z + f.r, 30, function(x, z, g, owner, r)
+				if (x - f.x) ^ 2 + (z - f.z) ^ 2 < f.r * f.r and g > SEA + 3 and not crowded(x, z) and WorldLayout.trailDistance(x, z) > 6 and slopeAt(x, z, g) < 0.6 and r < 0.9 then
+					tree(x, g, z, if r < 0.08 then "WorldPineTree" elseif r < 0.55 then "WorldTreeB" else "WorldTreeA", 1.5 + r * 1.2, 400)
+				end
+			end)
+		end
+	end
+	local petals = { Color3.fromRGB(255, 150, 190), Color3.fromRGB(196, 150, 255), Color3.fromRGB(255, 232, 120), Color3.fromRGB(255, 255, 255), Color3.fromRGB(255, 160, 90) }
+	for _, m in WorldLayout.Meadows do
+		sweep(m.x - m.r, m.x + m.r, m.z - m.r, m.z + m.r, 8, function(x, z, g, owner, r)
+			if (x - m.x) ^ 2 + (z - m.z) ^ 2 < m.r * m.r and g > SEA + 3 and slopeAt(x, z, g) < 0.4 and WorldLayout.trailDistance(x, z) > 5 and r < 0.6 then
+				add("WorldRice", CFrame.new(x, g - 0.2, z) * CFrame.Angles(0, r * 99, 0), 150, 0.7, { tint = petals[1 + floor(r * 1000) % #petals], light = false })
+			end
+		end)
+	end
 
 	-- 4. Đèn đá dọc đường mòn
 	for _, t in WorldLayout.Trails do
@@ -341,18 +356,28 @@ function SceneDress.add(add: Add)
 		local r = 240 + (i * 97 % 1100)
 		add("WorldCloud", CFrame.new(cos(a) * r, 150 + (i * 37 % 170), sin(a) * r) * CFrame.Angles(0, a, 0), math.huge, 1.6 + (i % 4) * 0.7, { motion = "Cloud", light = if i > 7 then false else nil })
 	end
-	-- Núi xa: ba lớp nhạt dần theo sương, khác dáng, cỡ, góc xoay; chân chìm xuống biển
-	local TINT = { Color3.fromRGB(226, 238, 250), Color3.fromRGB(206, 224, 245), Color3.fromRGB(190, 212, 240) }
+	-- Núi xa: ba lớp màu ĐẶC, càng xa càng nhạt về màu trời; nhiều dáng (cột, đồi lệch đỉnh, khối, đá nhọn), cỡ và góc khác nhau;
+	-- chân chìm dưới biển và quấn dải sương (mây thấp) nên không thấy đường chân
+	local TINT = { Color3.fromRGB(205, 222, 242), Color3.fromRGB(226, 238, 250), Color3.fromRGB(255, 255, 255) }
+	local SHAPES = { "WorldFarA", "WorldFarB", "WorldFarC", "WorldFarD" }
 	local farRand = rng(777)
-	for layer, spec in { { 14, 1560, 1700, 1.2, 2, 14 }, { 18, 1800, 2000, 2, 3.2, 30 }, { 16, 2150, 2450, 3, 4.6, 55 } } do
+	for layer, spec in { { 12, 1560, 1700, 1.0, 1.8, 18 }, { 14, 1820, 2050, 1.8, 3, 40 }, { 12, 2200, 2500, 2.8, 4.4, 70 } } do
 		local n, r0, r1, s0, s1, sink = spec[1], spec[2], spec[3], spec[4], spec[5], spec[6]
+		local a0 = farRand() * 6.28
 		for i = 1, n do
-			local a = (i + (farRand() - 0.5) * 0.9) / n * math.pi * 2
+			-- góc không đều: có chỗ dày có chỗ thưa
+			local a = a0 + (i - 1 + (farRand() - 0.5) * 1.5) / n * math.pi * 2
 			local r = r0 + farRand() * (r1 - r0)
 			local s = s0 + farRand() * (s1 - s0)
-			local stretch = Vector3.new(s * (0.75 + farRand() * 0.9), s * (0.65 + farRand() * 0.9), s * (0.75 + farRand() * 0.9))
-			add(if farRand() < 0.5 then "WorldFarA" else "WorldFarB", CFrame.new(cos(a) * r, SEA - sink * (0.4 + farRand() * 0.6), sin(a) * r) * CFrame.Angles(0, farRand() * 6.28, 0), math.huge, stretch, { tint = TINT[layer], fade = ({ 0.06, 0.2, 0.34 })[layer], light = false })
+			local shape = SHAPES[1 + floor(farRand() * #SHAPES)]
+			local stretch = Vector3.new(s * (0.7 + farRand() * 1.1), s * (0.6 + farRand() * 1), s * (0.7 + farRand() * 1.1))
+			add(shape, CFrame.new(cos(a) * r, SEA - sink * (0.3 + farRand() * 0.6), sin(a) * r) * CFrame.Angles(0, farRand() * 6.28, 0), math.huge, stretch, { tint = TINT[layer], light = false })
 		end
+	end
+	for i = 1, 10 do
+		local a = i / 10 * math.pi * 2 + sin(i * 3) * 0.1
+		local r = 1450 + (i * 61) % 380
+		add("WorldCloud", CFrame.new(cos(a) * r, SEA + 8, sin(a) * r) * CFrame.Angles(0, a * 3, 0), math.huge, Vector3.new(7 + i % 4, 0.9, 7 + (i * 3) % 4), { light = false })
 	end
 end
 

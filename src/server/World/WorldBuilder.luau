@@ -54,7 +54,8 @@ local function setupTerrain()
 	local terrain = Workspace.Terrain
 	terrain:SetMaterialColor(Enum.Material.Limestone, Color3.fromRGB(186, 196, 200))
 	terrain:SetMaterialColor(Enum.Material.LeafyGrass, Color3.fromRGB(116, 188, 92))
-	terrain:SetMaterialColor(Enum.Material.Grass, Color3.fromRGB(150, 200, 96))
+	terrain:SetMaterialColor(Enum.Material.Grass, Color3.fromRGB(238, 208, 64)) -- lúa chín
+	terrain:SetMaterialColor(Enum.Material.Glacier, Color3.fromRGB(110, 188, 228)) -- ruộng nước phản chiếu trời
 	terrain:SetMaterialColor(Enum.Material.Sand, Color3.fromRGB(250, 228, 178))
 	terrain:SetMaterialColor(Enum.Material.Sandstone, Color3.fromRGB(190, 132, 90)) -- đất đỏ bậc thang, vách đồi và cát đá
 	terrain:SetMaterialColor(Enum.Material.Slate, Color3.fromRGB(130, 142, 198)) -- vách động xanh tím
@@ -81,6 +82,7 @@ local MATERIAL: { [string]: Enum.Material } = {
 	Mud = Enum.Material.Mud,
 	Rock = Enum.Material.Rock,
 	Cobblestone = Enum.Material.Cobblestone,
+	Glacier = Enum.Material.Glacier,
 }
 
 -- Tính một ô đá rồi ghi vào Terrain bằng một lần WriteVoxels. Tự nghỉ khi quá hạn mức thời gian.
@@ -146,6 +148,7 @@ local function writeLand(islet: KarstShape.Islet)
 		end
 	end
 	local tunnels = KarstShape.tunnelsNear(islet)
+	local karsts = (islet :: any).karsts
 	local materials: { any } = table.create(n)
 	local occupancy: { any } = table.create(n)
 	for i = 1, n do
@@ -164,9 +167,22 @@ local function writeLand(islet: KarstShape.Islet)
 				if #tunnels > 0 and y < g + 2 then
 					depth = math.min(depth, -KarstShape.tunnelAir(tunnels, x, y, z))
 				end
+				-- cột đá vôi nhô lên từ đất: lấy bên nào đặc hơn
+				local kd, karst = -100, nil
+				if karsts then
+					kd, karst = KarstShape.karstDepth(karsts, x, y, z)
+				end
+				local rock = karst ~= nil and kd > depth
+				if rock then
+					depth = kd
+				end
 				local fill = math.clamp(depth / VOXEL + 0.5, 0, 1)
 				if fill > 0.02 then
-					my[k] = MATERIAL[KarstShape.landMaterial(x, y, z, g, owners[i][k], slope, trails[i][k])]
+					if rock then
+						my[k] = MATERIAL[KarstShape.material(karst, x, y, z, kd)]
+					else
+						my[k] = MATERIAL[KarstShape.landMaterial(x, y, z, g, owners[i][k], slope, trails[i][k])]
+					end
 					oy[k] = fill
 				else
 					my[k] = if y < SEA then Enum.Material.Water else Enum.Material.Air
@@ -347,6 +363,20 @@ end
 
 -- Dựng phần khối ngay, phần đá Terrain ghi dần ở nền (gần quảng trường trước).
 -- Trả về: ngọc ngoài sân, 16 chỗ đứng trong tổ, chỗ đứng mua trứng, chỗ đứng xem Sổ Tay.
+-- Ruộng bậc thang: chỉ khối va chạm thô vô hình (mỗi mảnh một khối đặc từ mặt bậc xuống sâu quá chân dốc);
+-- tường bờ, mặt ruộng nước và lúa do client dựng (TerraceDress)
+local function buildTerraces(parent: Instance)
+	local folder = Instance.new("Folder")
+	folder.Name = "RuongBacThang"
+	for _, p in WorldLayout.TerracePieces do
+		local top = p.level - 0.1
+		local block = part(folder, "Bac" .. p.tread, Vector3.new(p.len, 6, p.depth), CFrame.new(p.x, top - 3, p.z) * CFrame.Angles(0, p.yaw, 0), C.WoodDark)
+		block.CanQuery = true
+		solid(block)
+	end
+	folder.Parent = parent
+end
+
 function WorldBuilder.build(yard: Model): Result
 	setupTerrain()
 	local world = Instance.new("Folder")
@@ -362,6 +392,7 @@ function WorldBuilder.build(yard: Model): Result
 	StructureKit.viewpoints(world)
 	buildMother(world)
 	buildPools(world)
+	buildTerraces(world)
 	local crystals = crystalSpots(yard)
 
 	task.spawn(function()
