@@ -224,9 +224,11 @@ local function compHeight(c: Comp, x: number, z: number): number
 	local u = clamp((t - c.tp) / (1 - c.tp), 0, 1)
 	local ang = math.atan2(z - c.z, x - c.x)
 	local ca, sa = math.cos(ang), math.sin(ang)
-	local flute = 0.07 * noise(ca * 2.6 + c.seed, sa * 2.6, 1.3) + 0.04 * noise(ca * 6.5, sa * 6.5 + c.seed, 5.5)
+	-- rãnh dọc lớn và nhỏ, cộng thêm gờ ngang theo độ cao để vách có tầng lớp như đá vôi thật
+	local flute = 0.15 * noise(ca * 3.2 + c.seed, sa * 3.2, 1.3) + 0.08 * noise(ca * 8 + 3, sa * 8 + c.seed, 5.5)
 	u = clamp(u + flute * u, 0, 1)
-	return c.h * (1 - u ^ c.q) ^ c.p
+	local height = c.h * (1 - u ^ c.q) ^ c.p
+	return height * (1 + 0.05 * noise(ca * 5 + c.seed, sa * 5, height * 0.045)) - 3 * u * math.abs(noise(x * 0.05, z * 0.05, height * 0.09))
 end
 
 -- Cao độ mặt đất (y thật) tại (x, z); trả thêm thành phần cao nhất để chọn chất liệu. Dưới đáy thì là Floor.

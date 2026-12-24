@@ -258,7 +258,7 @@ end
 
 -- Biển chỉ đường cạnh chỗ xuất phát: mỗi thanh gỗ chỉ đúng hướng một cảnh đẹp
 local function signpost(yard: Instance)
-	local foot = Vector3.new(27, 0, 31)
+	local foot = Vector3.new(24, 0, 92) -- sát mép sân phía Nam: không che tầm nhìn xuống mặt trống
 	local model = Instance.new("Model")
 	model.Name = "BienChiDuong"
 	disc(model, "ChanBien", 1.5, 0.7, 1, C.StoneDark, foot)

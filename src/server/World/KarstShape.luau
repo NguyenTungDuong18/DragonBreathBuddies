@@ -275,7 +275,12 @@ function KarstShape.landMaterial(x: number, y: number, z: number, g: number, own
 		if kind == "Dune" then
 			return if slope > 0.9 then "Sandstone" else "Sand"
 		elseif kind == "Spire" then
-			return if slope > 0.55 + n * 0.15 then "Limestone" else if y > SEA + 12 then "LeafyGrass" else "Rock"
+			-- rêu bám thành mảng trên vách, đỉnh phủ cỏ
+			local moss = noise(x * 0.06 + 3.3, z * 0.06, y * 0.04)
+			if slope < 0.5 + n * 0.12 and y > SEA + 12 then
+				return "LeafyGrass"
+			end
+			return if moss > 0.12 and slope < 2.2 and y > SEA + 6 then "LeafyGrass" else "Limestone"
 		elseif kind == "Terrace" then
 			if slope > 0.55 then
 				return "Earth"
