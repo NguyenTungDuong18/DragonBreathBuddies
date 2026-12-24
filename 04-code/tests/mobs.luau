@@ -413,7 +413,7 @@ do
 	end
 	local ms = (os.clock() - t0) / frames * 1000
 	-- CFrame của lune chậm hơn Roblox nhiều lần và máy có lúc nghẽn: đo giá một phép nhân ngay lúc này rồi quy ra.
-	-- Mốc quy đổi: 1,5 ms với phép nhân 0,15 us. Số thật đo trong Studio ghi ở báo cáo Mốc 7.
+	-- Mốc quy đổi: 1,5 ms với phép nhân 0,15 us. Đo thật trong Studio (25/12): trung bình 0,65-1,0 ms, xấu nhất 2,3 ms.
 	local a = CF.Angles(0.1, 0.2, 0.3)
 	local t1 = os.clock()
 	for _ = 1, 100000 do local _ = a * a end
