@@ -1,257 +1,78 @@
 --!strict
--- Strings: mọi chữ trên màn hình. Thiếu bản tiếng Việt thì dùng tiếng Anh.
+-- Strings: nơi DUY NHẤT chứa chữ hiện trên màn hình. Bảng nằm ở Ui/Lang (En, Vi), thiếu bản Việt thì dùng Anh.
+-- Đổi ngôn ngữ ở runtime: Strings.setLanguage("en"); nhãn tạo bằng Strings.bind tự cập nhật.
 local LocalizationService = game:GetService("LocalizationService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local Config = require(ReplicatedStorage.DBB.Config)
+local En = require(script.Parent.Ui.Lang.En) :: { [string]: string }
+local Vi = require(script.Parent.Ui.Lang.Vi) :: { [string]: string }
 
-local TABLES: { [string]: { [string]: string } } = {
-	en = {
-		PickTitle = "Choose your first egg",
-		PickSubtitle = "It is free! You can hatch more later",
-		Fire = "Fire",
-		Ice = "Ice",
-		Storm = "Storm",
-		Wind = "Wind",
-		IceInfo = "Calm and clever",
-		StormInfo = "Quick and cheeky",
-		FireInfo = "Warm and brave",
-		WindInfo = "Light and playful",
-		Breathe = "Breathe",
-		HoldKeyboard = "Hold E or left mouse to breathe",
-		HoldGamepad = "Hold R2 to breathe",
-		GoToCrystal = "Walk up to a dragon pearl",
-		TogetherWith = "Breathe together with %s!",
-		Now = "Now! Breathe!",
-		Helper = "Smoky",
-		HelperHere = "Smoky is here to help!",
-		FireTornado = "FIRE TORNADO!",
-		SteamBurst = "STEAM BURST!",
-		PlasmaCannon = "PLASMA CANNON!",
-		CrystalRain = "CRYSTAL RAIN!",
-		AuroraBlizzard = "AURORA BLIZZARD!",
-		ThunderTwister = "THUNDER TWISTER!",
-		Level = "Level %d",
-		Ride = "Ride",
-		GetOff = "Get off",
-		Down = "Down",
-		RideHint = "F: ride your dragon",
-		RidingKeyboard = "Space: up   C: down   E: breathe   F: get off",
-		RidingGamepad = "A: up   B: down   R2: breathe   Y: get off",
-		Evolved = "Your dragon has grown up! Press F to ride",
-		EvolvedTouch = "Your dragon has grown up! Tap Ride",
-		EvolvedAdult = "Your dragon is all grown up and stronger!",
-		NeedYouth = "Your dragon must reach level 10 before you can ride it",
-		Shore = "Your dragon carried you back to shore",
-		ZoneLocked = "This land is still locked",
-		ZonePrice = "%s: %d Golden Scales to open",
-		Zone_DongNgoc = "Pearl Grotto",
-		Unlock = "Open",
-		NotEnoughGold = "You need more Golden Scales",
-		ZoneOpened = "A new land is open!",
-		RingsDone = "All rings cleared! Great flying!",
-		RingsAgain = "All rings cleared! Rest a moment for the next prize",
-		RingsTimeout = "Ring run over. Start again from the first ring!",
-		Settings = "Settings",
-		Quality = "Effects quality",
-		High = "High",
-		Medium = "Medium",
-		Light = "Light",
-		Reduced = "Reduce effects",
-		On = "On",
-		Off = "Off",
-		Close = "Close",
-		Gold = "Golden Scales",
-		Hearts = "Dragon Hearts",
-		IdleNotice = "Your dragon fell asleep. Move around to wake it up!",
-		Loading = "Opening your dragon book...",
-		TempProfile = "Playing without saving",
-		TempProfileStudio = "Studio: DataStore is off, progress is not saved",
-		MenuEggs = "Eggs",
-		MenuDragons = "Dragons",
-		MenuBook = "Book",
-		MenuNest = "Nest",
-		OpenStand = "Open",
-		EggTitle = "Hatch an egg",
-		EggChoose = "Choose an element",
-		EggOdds = "Chances",
-		EggPity = "Legendary or better for sure within %d eggs",
-		EggPityNow = "This egg is Legendary or better for sure!",
-		EggZone1 = "Bay egg",
-		EggZone2 = "Grotto egg",
-		EggZone2Info = "Starts x%s stronger",
-		EggZone2Locked = "Open the Pearl Grotto first",
-		EggBuy = "Hatch",
-		HatchOnGround = "Stand on dry ground to hatch an egg",
-		GetOffFirst = "Get off your dragon first",
-		DragonsFull = "Your collection is full. Release a few twins first",
-		Common = "Common",
-		Rare = "Rare",
-		Epic = "Epic",
-		Legendary = "Legendary",
-		Mythic = "Mythic",
-		New = "NEW!",
-		MakeMain = "Make it my main dragon",
-		IsMain = "Your main dragon",
-		Later = "Later",
-		FirstGo = "Let's go!",
-		Skip = "Skip",
-		DragonsTitle = "My dragons",
-		Power = "Breath power %d",
-		Rename = "Name",
-		NameTitle = "Pick a name",
-		Lock = "Lock",
-		Unlocked = "Unlock",
-		Release = "Release",
-		ReleaseAsk = "Let %s fly back to the wild? Your main dragon gets %d XP. This cannot be undone.",
-		Yes = "Yes",
-		No = "No",
-		Released = "It flew home happy. Your main dragon gained XP!",
-		Release_main = "Your main dragon stays with you",
-		Release_locked = "Unlock this dragon first",
-		Release_last = "You can only release twins",
-		HalfLevel = "Starts at level %d as your main dragon",
-		BookTitle = "Dragon Book",
-		BookProgress = "%d of %d found",
-		BookUnknown = "Not found yet",
-		BookHint = "Hatch %s eggs to find it",
-		Music = "Music",
-		Sound = "Sounds",
-		WelcomeNest = "Welcome home!",
-		StudioKeys = "Studio: T tornado, Y Smoky, G next stage, H +5000 gold, J Legendary egg, K Mythic egg",
-	},
-	vi = {
-		PickTitle = "Chọn quả trứng đầu tiên",
-		PickSubtitle = "Miễn phí! Sau này bạn ấp thêm được nhiều con nữa",
-		Fire = "Lửa",
-		Ice = "Băng",
-		Storm = "Sét",
-		Wind = "Gió",
-		IceInfo = "Điềm tĩnh và thông minh",
-		StormInfo = "Nhanh nhẹn và lém lỉnh",
-		FireInfo = "Ấm áp và dũng cảm",
-		WindInfo = "Nhẹ nhàng và tinh nghịch",
-		Breathe = "Thổi",
-		HoldKeyboard = "Giữ E hoặc chuột trái để thổi",
-		HoldGamepad = "Giữ R2 để thổi",
-		GoToCrystal = "Lại gần một viên châu ngọc nhé",
-		TogetherWith = "Thổi cùng %s nào!",
-		Now = "Thổi ngay!",
-		Helper = "Bé Khói",
-		HelperHere = "Bé Khói tới giúp bạn!",
-		FireTornado = "LỐC LỬA!",
-		SteamBurst = "BÙNG NỔ HƠI NƯỚC!",
-		PlasmaCannon = "PHÁO PLASMA!",
-		CrystalRain = "MƯA PHA LÊ!",
-		AuroraBlizzard = "BÃO CỰC QUANG!",
-		ThunderTwister = "LỐC SẤM!",
-		Level = "Cấp %d",
-		Ride = "Cưỡi",
-		GetOff = "Rời rồng",
-		Down = "Xuống",
-		RideHint = "F: cưỡi rồng",
-		RidingKeyboard = "Space: bay lên   C: hạ xuống   E: thổi   F: rời rồng",
-		RidingGamepad = "A: bay lên   B: hạ xuống   R2: thổi   Y: rời rồng",
-		Evolved = "Rồng của bạn đã lớn! Nhấn F để cưỡi",
-		EvolvedTouch = "Rồng của bạn đã lớn! Bấm Cưỡi để bay",
-		EvolvedAdult = "Rồng của bạn đã trưởng thành và mạnh hơn!",
-		NeedYouth = "Rồng phải đạt cấp 10 mới cưỡi được nhé",
-		Shore = "Rồng đã đưa bạn vào bờ",
-		ZoneLocked = "Vùng này còn khóa nhé",
-		ZonePrice = "%s: cần %d Vảy Vàng để mở",
-		Zone_DongNgoc = "Động Ngọc",
-		Unlock = "Mở khóa",
-		NotEnoughGold = "Bạn chưa đủ Vảy Vàng",
-		ZoneOpened = "Vùng đất mới đã mở!",
-		RingsDone = "Bay qua hết vòng sáng rồi, giỏi quá!",
-		RingsAgain = "Qua hết vòng rồi! Nghỉ một chút để có thưởng tiếp",
-		RingsTimeout = "Hết giờ rồi. Bay lại từ vòng đầu nhé!",
-		Settings = "Cài đặt",
-		Quality = "Chất lượng hiệu ứng",
-		High = "Cao",
-		Medium = "Vừa",
-		Light = "Nhẹ",
-		Reduced = "Giảm hiệu ứng",
-		On = "Bật",
-		Off = "Tắt",
-		Close = "Đóng",
-		Gold = "Vảy Vàng",
-		Hearts = "Tim Rồng",
-		IdleNotice = "Rồng ngủ quên rồi. Đi lại một chút để đánh thức nhé!",
-		Loading = "Đang mở sổ rồng của bạn...",
-		TempProfile = "Đang chơi mà không lưu",
-		TempProfileStudio = "Studio: chưa có DataStore nên tiến trình không được lưu",
-		MenuEggs = "Trứng",
-		MenuDragons = "Rồng",
-		MenuBook = "Sổ Tay",
-		MenuNest = "Về tổ",
-		OpenStand = "Mở",
-		EggTitle = "Ấp trứng",
-		EggChoose = "Chọn nguyên tố",
-		EggOdds = "Tỉ lệ nở",
-		EggPity = "Chắc chắn có Huyền thoại trở lên trong %d quả nữa",
-		EggPityNow = "Quả này chắc chắn từ Huyền thoại trở lên!",
-		EggZone1 = "Trứng Vịnh",
-		EggZone2 = "Trứng Động",
-		EggZone2Info = "Sức ban đầu mạnh gấp %s lần",
-		EggZone2Locked = "Cần mở Động Ngọc trước",
-		EggBuy = "Ấp",
-		HatchOnGround = "Đứng trên đất khô mới ấp trứng được nhé",
-		GetOffFirst = "Bạn rời rồng trước nhé",
-		DragonsFull = "Bộ sưu tập đầy rồi. Thả bớt rồng trùng nhé",
-		Common = "Thường",
-		Rare = "Hiếm",
-		Epic = "Sử thi",
-		Legendary = "Huyền thoại",
-		Mythic = "Thần thoại",
-		New = "MỚI!",
-		MakeMain = "Chọn làm rồng chính",
-		IsMain = "Đang là rồng chính",
-		Later = "Để sau",
-		FirstGo = "Đi thôi!",
-		Skip = "Bỏ qua",
-		DragonsTitle = "Rồng của tôi",
-		Power = "Sức hơi %d",
-		Rename = "Đặt tên",
-		NameTitle = "Chọn một cái tên",
-		Lock = "Khóa",
-		Unlocked = "Mở khóa",
-		Release = "Thả",
-		ReleaseAsk = "Thả %s về tự nhiên? Rồng chính nhận %d XP. Không lấy lại được đâu nhé.",
-		Yes = "Đồng ý",
-		No = "Không",
-		Released = "Bé rồng bay về nhà rồi. Rồng chính được thêm XP!",
-		Release_main = "Rồng chính luôn ở bên bạn",
-		Release_locked = "Mở khóa con rồng này trước nhé",
-		Release_last = "Chỉ thả được rồng trùng loài",
-		HalfLevel = "Làm rồng chính sẽ bắt đầu ở cấp %d",
-		BookTitle = "Sổ Tay Rồng",
-		BookProgress = "Đã gặp %d trên %d loài",
-		BookUnknown = "Chưa gặp",
-		BookHint = "Ấp trứng %s để tìm nhé",
-		Music = "Nhạc",
-		Sound = "Âm thanh",
-		WelcomeNest = "Mừng bạn về tổ!",
-		StudioKeys = "Studio: T Lốc Lửa, Y Bé Khói, G lớn thêm một bậc, H +5000 vàng, J trứng Huyền thoại, K trứng Thần thoại, U vào Động Ngọc",
-	},
-}
+local TABLES: { [string]: { [string]: string } } = { en = En, vi = Vi }
 
-local locale = if RunService:IsStudio() and Config.Client.StudioLocale
-	then Config.Client.StudioLocale
-	else LocalizationService.RobloxLocaleId
-local language = string.sub(string.lower(locale), 1, 2)
-local current = TABLES[language] or TABLES.en
+local function detect(): string
+	local locale = if RunService:IsStudio() and Config.Client.StudioLocale then Config.Client.StudioLocale else LocalizationService.RobloxLocaleId
+	return string.sub(string.lower(locale), 1, 2)
+end
+
+local language = detect()
+local current = TABLES[language] or En
+local listeners: { () -> () } = {}
+-- Nhãn gắn khóa chữ: đổi ngôn ngữ là đọc lại ngay. Khóa yếu để nhãn bị hủy thì tự rơi.
+local bound: { [TextLabel | TextButton]: { key: string, args: { any } } } = setmetatable({}, { __mode = "k" }) :: any
 
 local Strings = {}
 
 function Strings.get(key: string): string
-	return current[key] or TABLES.en[key] or key
+	return current[key] or En[key] or key
+end
+
+-- Khóa có %s, %d: Strings.format("Level", 5)
+function Strings.format(key: string, ...: any): string
+	if select("#", ...) == 0 then
+		return Strings.get(key) -- khóa có dấu % thật (ví dụ "3%") không đi qua string.format
+	end
+	return string.format(Strings.get(key), ...)
 end
 
 -- Chọn chữ từ bảng có sẵn hai thứ tiếng (tên loài, tên rồng)
 function Strings.pick(text: { vi: string, en: string }): string
 	return if language == "vi" then text.vi else text.en
+end
+
+function Strings.language(): string
+	return if TABLES[language] then language else "en"
+end
+
+function Strings.setLanguage(code: string)
+	if not TABLES[code] or code == language then
+		return
+	end
+	language = code
+	current = TABLES[code]
+	for label, item in bound do
+		label.Text = Strings.format(item.key, table.unpack(item.args))
+	end
+	for _, listener in listeners do
+		task.spawn(listener)
+	end
+end
+
+-- Gắn nhãn vào khóa chữ (kèm số liệu nếu có)
+function Strings.bind(label: TextLabel | TextButton, key: string, ...: any)
+	local args = { ... }
+	bound[label] = { key = key, args = args }
+	label.Text = Strings.format(key, table.unpack(args))
+end
+
+function Strings.unbind(label: TextLabel | TextButton)
+	bound[label] = nil
+end
+
+-- Gọi khi đổi ngôn ngữ, cho bảng tự dựng lại phần chữ động
+function Strings.onChanged(listener: () -> ())
+	table.insert(listeners, listener)
 end
 
 return Strings
