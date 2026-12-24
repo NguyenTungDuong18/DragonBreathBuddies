@@ -257,7 +257,14 @@ local function groundAt(x, y, z, depth)
 	end
 	return if yard >= y - depth then yard else nil
 end
+local raycastHook = nil -- bài kiểm tra có thể dựng "bức tường" tạm để thử camera tránh vật che
 method("Workspace", "Raycast", function(_, origin, direction)
+	if raycastHook then
+		local hit = raycastHook(origin, direction)
+		if hit then
+			return hit
+		end
+	end
 	local y = groundAt(origin.X, origin.Y, origin.Z, -direction.Y)
 	return if y then { Position = Vector3.new(origin.X, y, origin.Z), Normal = Vector3.yAxis, Instance = Workspace.Terrain } else nil
 end)
@@ -666,6 +673,7 @@ Workspace.CurrentCamera = camera
 if useFakes then
 	local calls = effects
 	calls.egg = {}
+	calls.cues = {}
 	calls.modules = {
 		DragonAnimator = { new = function(element, _parent, quality)
 			assert(element and quality)
@@ -786,6 +794,10 @@ if useFakes then
 				calls.music = on
 			end,
 			setSound = function() end,
+			cue = function(kind, at)
+				assert(typeof(at) == "CFrame")
+				table.insert(calls.cues, { name = kind, at = clock })
+			end,
 		},
 		FireTornado = { play = function(position, opts)
 			assert(#opts.from == 2)
@@ -824,6 +836,9 @@ task.spawn(runScript, client.Main)
 assert(#errors == 0, errors[1])
 advance(0.5)
 local gui = me.PlayerGui:FindFirstChild("DBBGui")
+-- Cảnh nở có giao diện riêng (thanh đen, nút Bỏ qua, thẻ tên) nằm trong DBBHatchUi
+local function hatchUi() return me.PlayerGui:FindFirstChild("DBBHatchUi") :: any end
+local function hatchCard() local ui = hatchUi() return if ui then ui:FindFirstChild("TheNoTrung") else nil end
 check("giao diện hiện và bảng chọn rồng mở", gui and gui.ChonRong.Visible, "không có gui")
 check("nhân vật có sẵn được đưa về chỗ xuất phát", (myRoot.Position - Vector3.new(0, 4, 20)).Magnitude < 1, myRoot.Position)
 key("E", true)
@@ -872,7 +887,7 @@ if soak then
 	local humanoid = character:FindFirstChildOfClass("Humanoid")
 	tap(gui.ChonRong:FindFirstChild("The_Fire", true) or gui.ChonRong:FindFirstChildWhichIsA("TextButton", true))
 	advance(12)
-	local go = gui:FindFirstChild("DiThoi", true)
+	local go = me.PlayerGui:FindFirstChild("DiThoi", true)
 	if go then
 		tap(go)
 	end
@@ -920,7 +935,7 @@ if soak then
 		press("E", 2)
 		press(if i % 2 == 0 then "J" else "K")
 		advance(9)
-		local later = gui:FindFirstChild("DeSau", true)
+		local later = me.PlayerGui:FindFirstChild("DeSau", true)
 		if later then
 			tap(later)
 		end
@@ -1022,7 +1037,7 @@ tap(gui.ChonRong:FindFirstChild("Fire", true))
 advance(1)
 check("chạm trứng Lửa: miễn phí, màn chọn đóng, trứng đang rung", #hatched == 1 and hatched[1].isFirst and hatched[1].isNew and not gui.ChonRong.Visible, #hatched)
 check("rồng chưa đi theo trước khi trứng nở xong", me:GetAttribute("Element") == nil, "lộ sớm")
-check("lần đầu không có nút bỏ qua", not gui.NutBoQua.Visible, "có nút")
+check("lần đầu không có nút bỏ qua", not hatchUi().NutBoQua.Visible, "có nút")
 -- Lỗi 24/12: cảnh nở quay từ sau lưng nên nhân vật che mất quả trứng
 advance(1)
 do
@@ -1032,12 +1047,12 @@ do
 	local angle = math.deg(math.acos(math.clamp(toEye.Unit:Dot(toMan.Unit), -1, 1)))
 	check("cảnh nở: camera đứng khác phía với nhân vật, không bị che", angle > 60 and toEye.Magnitude < 20, `{angle} độ, cách {toEye.Magnitude}`)
 end
-advance(5)
-check("hiện thẻ tên rồng mới", gui:FindFirstChild("TheNoTrung") ~= nil, "không có thẻ")
+advance(7) -- phim dài ~9 giây, thẻ hiện ở giây thứ 8,2
+check("hiện thẻ tên rồng mới", hatchCard() ~= nil, "không có thẻ")
 check("rồng con của cảnh nở có mặt", #Workspace.DBBHatch:GetChildren() >= 1 or useFakes or useReal, "không thấy")
-tap(gui.TheNoTrung.DiThoi)
+tap(hatchCard().DiThoi)
 advance(2.5)
-check("xong cảnh thì dọn sạch", gui:FindFirstChild("TheNoTrung") == nil and #Workspace.DBBHatch:GetChildren() == 0, #Workspace.DBBHatch:GetChildren())
+check("xong cảnh thì dọn sạch", hatchCard() == nil and #Workspace.DBBHatch:GetChildren() == 0, #Workspace.DBBHatch:GetChildren())
 check("chọn Lửa, bảng chọn đóng", me:GetAttribute("Element") == "Fire" and not gui.ChonRong.Visible, "chưa đóng")
 myRoot.CFrame = CFrame.new(-21, 3, 10)
 local stats = me.leaderstats
@@ -1509,12 +1524,162 @@ remote("HatchEgg"):FireServer("Ice") -- bấm hai lần liền
 advance(0.2)
 owned = #view.dragons
 check("ấp trừ đúng 60, bấm đúp chỉ tính một lần", #hatched == count + 1 and gold.Value == 40, gold.Value)
-check("quả sau có nút bỏ qua", gui.NutBoQua.Visible, "không có")
-tap(gui.NutBoQua)
+check("quả sau có nút bỏ qua", hatchUi().NutBoQua.Visible, "không có")
+tap(hatchUi().NutBoQua)
 advance(0.2)
-check("bỏ qua thì hiện thẻ ngay", gui:FindFirstChild("TheNoTrung") ~= nil, "chưa hiện")
-tap(gui.TheNoTrung.DeSau)
+check("bỏ qua thì hiện thẻ ngay", hatchCard() ~= nil, "chưa hiện")
+tap(hatchCard().DeSau)
 advance(0.5)
+-- ===== Phim nở trứng (24/12): mượt, đúng giờ, độc lập FPS, và LUÔN trả camera, giao diện, nhân vật =====
+do
+	local CameraType = roblox.Enum.CameraType
+	local humanoid = me.Character:FindFirstChildOfClass("Humanoid")
+	local function restored()
+		return camera.CameraType ~= CameraType.Scriptable and gui.Enabled and hatchUi():FindFirstChild("ThanhTren") == nil and humanoid.WalkSpeed > 0 and math.abs(camera.FieldOfView - 70) < 0.5
+	end
+	local function hatchOne(element)
+		advance(1.7) -- server giữ nhịp giữa hai lần ấp
+		gold.Value = 5000
+		local n = #hatched
+		remote("HatchEgg"):FireServer(element)
+		advance(0.15)
+		return hatched[n + 1]
+	end
+	local function reset()
+		advance(0.5)
+		if hatchCard() then tap(hatchCard().DeSau) end
+		advance(0.5)
+		myRoot.CFrame = CFrame.new(0, 4, 20)
+		advance(0.2)
+	end
+	camera.CameraType = CameraType.Custom
+	camera.FieldOfView = 70
+	-- (a) một cú nở trọn vẹn: mốc giờ, độ mượt, khoảng cách tới trứng, trả mọi thứ
+	local payload = hatchOne("Fire")
+	local start = clock - 0.15 -- mốc 0 của phim = lúc client nhận sự kiện Hatched
+	local egg = payload.position + Vector3.new(0, 2.1, 0)
+	local last, lastStep, maxStep, maxJerk, closest, scriptable, cardAt, freedAt = camera.CFrame.Position, nil, 0, 0, math.huge, 0, nil, nil
+	local speedDuring, barsSeen, hiddenSeen = nil, false, false
+	advance(11, function()
+		local at = camera.CFrame.Position
+		local step = at - last
+		if lastStep then maxJerk = math.max(maxJerk, (step - lastStep).Magnitude) end
+		maxStep, lastStep, last = math.max(maxStep, step.Magnitude), step, at
+		if camera.CameraType == CameraType.Scriptable then
+			scriptable += 1
+			closest = math.min(closest, (at - egg).Magnitude)
+			speedDuring = math.min(speedDuring or 99, humanoid.WalkSpeed)
+			barsSeen = barsSeen or hatchUi():FindFirstChild("ThanhTren") ~= nil
+			hiddenSeen = hiddenSeen or not gui.Enabled
+		elseif not freedAt and scriptable > 30 then
+			freedAt = clock - start
+		end
+		if not cardAt and hatchCard() then cardAt = clock - start end
+	end)
+	print(string.format("       phim nở: camera chiếm %.1f giây, thẻ ở giây %.1f, nhả camera ở giây %.1f; bước lớn nhất %.2f stud/khung, giật nhất %.2f; gần trứng nhất %.1f", scriptable / 30, cardAt or -1, freedAt or -1, maxStep, maxJerk, closest))
+	check("phim: camera chiếm 8-10 giây rồi nhả", scriptable / 30 >= 8 and scriptable / 30 <= 10.2 and freedAt ~= nil, scriptable / 30)
+	check("phim: thẻ tên hiện ở giây 8,2", cardAt ~= nil and math.abs(cardAt - 8.35) < 0.35, cardAt)
+	check("phim: camera đi mượt, không nhảy cóc", maxStep < 2.2 and maxJerk < 0.9, `bước {maxStep}, giật {maxJerk}`)
+	check("phim: camera không chui vào trứng", closest > 3.2, closest)
+	check("phim: thanh đen hiện, giao diện chính ẩn, nhân vật đứng yên", barsSeen and hiddenSeen and speedDuring == 0, `{barsSeen} {hiddenSeen} {speedDuring}`)
+	check("phim xong: camera, giao diện, nhân vật được trả", restored(), `{camera.CameraType} {gui.Enabled} {humanoid.WalkSpeed}`)
+	reset()
+	-- (b) độc lập FPS: cùng thời điểm phim thì camera đứng đúng một chỗ dù 20 hay 120 khung/giây
+	local function cameraAt(seconds, rate)
+		local p = hatchOne("Ice")
+		local eye
+		advance(seconds - 0.15, nil, rate)
+		eye = camera.CFrame.Position - p.position
+		advance(1, nil, rate)
+		reset()
+		return eye
+	end
+	local slow, fast = cameraAt(3.5, 20), cameraAt(3.5, 120)
+	check("phim: camera cùng chỗ ở 20 và 120 khung/giây", (slow - fast).Magnitude < 0.25, (slow - fast).Magnitude)
+	-- (c) ngắt giữa chừng: chết, đi xa, đổi rồng, bỏ qua
+	local function interrupted(label, act, expectCard)
+		hatchOne("Wind")
+		advance(3)
+		check(`phim {label}: đang chiếu`, camera.CameraType == CameraType.Scriptable and not gui.Enabled, camera.CameraType)
+		act()
+		advance(1.4)
+		check(`phim {label}: camera, giao diện, nhân vật được trả`, restored(), `{camera.CameraType} {gui.Enabled} {humanoid.WalkSpeed}`)
+		if expectCard then check(`phim {label}: hiện thẻ ngay`, hatchCard() ~= nil, "chưa") end
+		humanoid.Health = 100
+		reset()
+	end
+	interrupted("khi người chơi đi xa", function() myRoot.CFrame = CFrame.new(90, 4, 20) end)
+	interrupted("khi đổi rồng", function() me:SetAttribute("Stage", "Youth") end)
+	me:SetAttribute("Stage", "Baby")
+	interrupted("khi bấm Bỏ qua", function() tap(hatchUi().NutBoQua) end, true)
+	do -- chết giữa chừng: cảnh bị hủy, nhân vật hồi sinh vẫn chạy được
+		hatchOne("Storm")
+		advance(3)
+		humanoid.Health = 0
+		advance(1)
+		check("phim khi chết: camera, giao diện, nhân vật được trả", restored() and #Workspace.DBBHatch:GetChildren() == 0, `{camera.CameraType} {gui.Enabled}`)
+		humanoid.Health = 100
+		reset()
+	end
+	-- (d) ấp liên tiếp: quả sau nhường chỗ, vẫn trả đủ khi xong
+	hatchOne("Fire") advance(2) hatchOne("Ice") advance(11)
+	check("phim ấp liên tiếp: trả đủ", restored(), `{camera.CameraType} {gui.Enabled}`)
+	reset()
+	-- (d2) người chơi khác nở trứng: thấy cảnh nở nhưng camera, giao diện, nhân vật của mình không bị đụng
+	do
+		local before = camera.CFrame
+		remote("Hatched"):FireClient(me, { userId = 424242, dragonId = "x1", species = "FireCommon", rarity = "Common", element = "Fire", isNew = true, isFirst = false, position = myRoot.Position + Vector3.new(6, -3, 0) })
+		advance(3)
+		check("người khác nở trứng: không chiếm camera, không ẩn giao diện, không giữ nhân vật", camera.CameraType ~= CameraType.Scriptable and gui.Enabled and humanoid.WalkSpeed > 0 and hatchUi():FindFirstChild("ThanhTren") == nil and hatchUi().NutBoQua.Visible == false, `{camera.CameraType} {gui.Enabled} {humanoid.WalkSpeed}`)
+		check("người khác nở trứng: trứng của họ có mặt, không hiện thẻ", (#Workspace.DBBHatch:GetChildren() >= 1 or useFakes) and hatchCard() == nil, #Workspace.DBBHatch:GetChildren())
+		advance(14)
+		check("người khác nở trứng: xong thì dọn sạch", #Workspace.DBBHatch:GetChildren() == 0, #Workspace.DBBHatch:GetChildren())
+	end
+	-- (d3) có tường chắn phía sau trứng (phía xa chủ nhân): camera chọn bên trống và không bao giờ nằm sau tường
+	do
+		local owner = myRoot.Position
+		local p3 = hatchOne("Ice")
+		local away = Vector3.new(p3.position.X - owner.X, 0, p3.position.Z - owner.Z).Unit
+		raycastHook = function(origin, direction)
+			local flat = Vector3.new(direction.X, 0, direction.Z)
+			if direction.Magnitude > 2 and flat.Magnitude > 0.5 and flat.Unit:Dot(away) > 0.85 and origin.Y > p3.position.Y + 0.5 then
+				return { Position = origin + direction.Unit * 3.5, Instance = Workspace.Terrain, Normal = -direction.Unit }
+			end
+			return nil
+		end
+		local focus = p3.position + Vector3.new(0, 2.1, 0)
+		local behind, closest = 0, math.huge
+		advance(9, function()
+			local rel = camera.CFrame.Position - focus
+			local flat = Vector3.new(rel.X, 0, rel.Z)
+			if flat.Magnitude > 0.1 and flat.Unit:Dot(away) > 0.85 and rel.Magnitude > 3.7 then behind += 1 end
+			closest = math.min(closest, rel.Magnitude)
+		end)
+		raycastHook = nil
+		check("phim: có tường chắn thì camera không bao giờ nằm sau tường", behind == 0, `{behind} khung`)
+		check("phim: bị chắn thì kéo vào gần chứ không chui vào trứng", closest > 1.4, closest)
+		reset()
+	end
+	-- (e) giảm hiệu ứng: camera đứng yên, không thanh đen, bản ngắn
+	me:SetAttribute("ReducedEffects", true)
+	local p2 = hatchOne("Fire")
+	advance(1.5)
+	local a = camera.CFrame.Position
+	advance(1)
+	local b = camera.CFrame.Position
+	check("giảm hiệu ứng: camera đứng yên, không thanh đen, giao diện không ẩn", (a - b).Magnitude < 0.05 and hatchUi():FindFirstChild("ThanhTren") == nil and gui.Enabled, (a - b).Magnitude)
+	advance(4)
+	check("giảm hiệu ứng: bản ngắn, thẻ hiện trước giây 5", hatchCard() ~= nil, "chưa")
+	me:SetAttribute("ReducedEffects", false)
+	reset()
+	check("sau mọi trường hợp ngắt, camera và nhân vật vẫn bình thường", restored(), `{camera.CameraType} {gui.Enabled} {humanoid.WalkSpeed}`)
+	if useFakes then
+		local order = {}
+		for _, c in effects.cues do order[#order + 1] = c.name end
+		local text = table.concat(order, ",")
+		check("phim gọi đủ tên tiếng theo nhịp", text:find("EggShake,EggCrack1", 1, true) and text:find("EggCrack2", 1, true) and text:find("EggCrack3", 1, true) and text:find("EggHold,EggBurst,HatchReveal_Common,BabyPeek,BabyShake", 1, true) ~= nil, text:sub(1, 200))
+	end
+end
 gold.Value = 5000
 remote("HatchEgg"):FireServer("Fire", 9)
 remote("HatchEgg"):FireServer("Fire", 0 / 0)
@@ -1557,8 +1722,8 @@ remote("ReleaseDragon"):FireServer(twin)
 advance(0.3)
 check("thả rồng trùng: bớt một con, rồng chính thêm XP", #view.dragons == before2 - 1 and me:GetAttribute("Level") * 1e6 + me:GetAttribute("Xp") > xpBefore, #view.dragons)
 advance(6)
-if gui:FindFirstChild("TheNoTrung") then
-	tap(gui.TheNoTrung.DeSau)
+if hatchCard() then
+	tap(hatchCard().DeSau)
 end
 
 -- Mở từng bảng bằng nút thật
@@ -1592,8 +1757,8 @@ tap(gui.BangTrung:FindFirstChild("TrungIce", true))
 tap(gui.BangTrung:FindFirstChild("Ap", true))
 advance(0.2)
 check("ấp qua bảng Trứng, bảng tự đóng", #hatched == count + 1 and hatched[#hatched].element == "Ice" and not gui.BangTrung.Visible, #hatched - count)
-advance(7)
-tap(gui.TheNoTrung.DeSau)
+advance(8.8) -- thẻ hiện ở giây 8,2 của phim
+tap(hatchCard().DeSau)
 tap(gui.ThanhMenu.NutCaiDat)
 tap(gui.BangCaiDat:FindFirstChild("Nhac", true))
 advance(0.2)
