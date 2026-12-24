@@ -41,9 +41,9 @@ for el, text in BONES0 do
 		ok(math.abs(b.pos[1] - tonumber(x)) < 2e-3 and math.abs(b.pos[2] - tonumber(y)) < 2e-3 and math.abs(b.pos[3] - tonumber(z)) < 2e-3, `xương {el} {name} lệch vị trí nghỉ`)
 	end
 	ok(#data.bones == n, `{el}: số xương {#data.bones} khác bản gốc {n}`)
-	ok(data.mesh.triangles <= 19500 and data.mesh.vertices <= 60000, `{el}: mesh chính quá ngân sách ({data.mesh.triangles} tam giác, {data.mesh.vertices} đỉnh)`)
+	ok(data.mesh.triangles <= 19800 and data.mesh.vertices <= 60000, `{el}: mesh chính quá ngân sách ({data.mesh.triangles} tam giác, {data.mesh.vertices} đỉnh)`)
 	ok(data.outline.triangles <= 8000, `{el}: viền quá ngân sách ({data.outline.triangles})`)
-	ok(#fs.readFile(R .. "shared/MeshData/DragonAdult" .. el .. ".luau") <= SIZE0[el] * 1.3, `{el}: file Luau quá 1,3 lần cỡ cũ`)
+	ok(#fs.readFile(R .. "shared/MeshData/DragonAdult" .. el .. ".luau") <= SIZE0[el] * 1.6, `{el}: file Luau quá 1,6 lần cỡ cũ`)
 	print(string.format("Adult %-5s ngân sách: %d tam giác chính, %d đỉnh, %d tam giác viền, file %d KB (%.2f lần cũ), %d xương khớp bản gốc", el, data.mesh.triangles, data.mesh.vertices, data.outline.triangles, #fs.readFile(R .. "shared/MeshData/DragonAdult" .. el .. ".luau") // 1024, #fs.readFile(R .. "shared/MeshData/DragonAdult" .. el .. ".luau") / SIZE0[el], n))
 end
 

@@ -9,7 +9,7 @@ class Kit(Base):
         e1 = unit(e1); e2 = np.asarray(e2, float); e2 = unit(e2-(e2@e1)*e1); nr = np.cross(e1, e2) if nr is None else np.asarray(nr, float); cols = cols or s.k['mane']
         ph = np.linspace(-np.pi/2, -np.pi/2+turns*2*np.pi, 60); f = np.linspace(0, 1, 60); r = R*(1-.80*f**.85); sp = np.c_[L+r*np.cos(ph), R+r*np.sin(ph)]; q0 = np.linspace(0, 1, 10); st = np.c_[L*.97*q0, -sag*np.sin(np.pi*q0)+R*.12*np.sin(2*np.pi*q0)]
         q = np.r_[st, sp]; l = np.r_[0, np.cumsum(np.linalg.norm(np.diff(q, axis=0), axis=1))]; g = np.linspace(0, 1, n)**.86*l[-1]; q = np.stack([np.interp(g, l, q[:, i]) for i in (0, 1)], 1); t = np.linspace(0, 1, n); P = p0+np.outer(q[:, 0], e1)+np.outer(q[:, 1], e2)
-        wd = w*np.interp(t, [0, .25, .55, .85, 1], [.70, 1.10, 1., .74, .50]); T = th*np.interp(t, [0, .3, .8, 1], [.8, 1, 1.05, .8]); V, F, C = loft(P, nr, wd, T, IJ(4), 4, 1.); bd = band(cols, cuts, n); i = np.round(C[:, 0, 0]).astype(int); j = np.round(C[:, 0, 1]).astype(int); C = np.array([bd(a)[(0, 1, 1, 0)[b % 4]] for a, b in zip(i, j)]); (s.pair if pair else s.put)(V, F, C, W, tag)
+        wd = w*np.interp(t, [0, .25, .55, .85, 1], [.70, 1.10, 1., .80, .62]); T = th*np.interp(t, [0, .3, .8, 1], [.8, 1, 1.05, .8]); V, F, C = loft(P, nr, wd, T, IJ(4), 4, 1.); bd = band(cols, cuts, n); i = np.round(C[:, 0, 0]).astype(int); j = np.round(C[:, 0, 1]).astype(int); C = np.array([bd(a)[(0, 1, 1, 0)[b % 4]] for a, b in zip(i, j)]); (s.pair if pair else s.put)(V, F, C, W, tag)
     BOLT = [(-.14, 0, .16, 0), (-.21, .36, .04, .29), (-.03, .41, .21, .32), (-.18, .71, .02, .62), (-.03, .75, .15, .65), (-.10, 1, -.10, 1)]
     def bolt(s, ctrl, nr, w, th, cols, cuts, W, shape=None, flip=1, tag='mane', pair=True):
         """tia chớp phồng: mỗi vòng là cặp điểm trái/phải lệch nhau nên hai mép gấp khúc sắc"""
@@ -22,6 +22,14 @@ class Kit(Base):
         V, F, C = weld(V, np.array(F), np.array(C, float)); c0 = V.mean(0)
         if np.einsum('ij,ij->i', V[F[:, 0]]-c0, np.cross(V[F[:, 1]]-c0, V[F[:, 2]]-c0)).sum() < 0: F = F[:, ::-1]; C = C[:, ::-1]
         y = [(a[1]+a[3]+b_[1]+b_[3])/4 for a, b_ in zip(sh[:-1], sh[1:])]; (s.pair if pair else s.put)(V, F, cel(V, F, C, lambda i: cols[int(np.searchsorted(cuts, y[i]))]), W, tag)
+        if sh is s.BOLT and tag in ('mane', 'nape', 'crest'):      # gai nhọn ở các góc gấp khúc ngoài của tia
+            tc = np.asarray(cols[-1][0] if len(np.shape(cols[-1])) == 2 else cols[-1], float); Vs, Fs, Cs = [], [], []
+            for i, side in ((1, 0), (3, 0), (4, 1)):
+                lx, ly, rx, ry = sh[i]; yy, xx = (ry, rx) if side else (ly, lx); Tn = unit(f(min(yy+.05, 1))-f(max(yy-.05, 0))); sd = unit(np.cross(Tn, nr)); a = f(yy)+sd*xx*w*flip; o_ = sd*(1 if side else -1)*flip; n0 = 4*len(Vs)
+                P4 = np.array([a-Tn*.07*w+nr*th*.3, a+Tn*.07*w+nr*th*.3, a-nr*th*.3, a+o_*.12*w+Tn*.09*w]); F4 = np.array([(0, 1, 3), (1, 2, 3), (2, 0, 3)])
+                if (np.cross(P4[F4[:, 1]]-P4[F4[:, 0]], P4[F4[:, 2]]-P4[F4[:, 0]]).sum(0)@(P4[3]-P4[:3].mean(0))) < 0: F4 = F4[:, ::-1]      # mặt quay ra ngoài
+                tc = np.asarray(cols[int(np.searchsorted(cuts, yy))][1], float); Vs.append(P4); Fs += [tuple(n0+j for j in t_) for t_ in F4]; Cs += [(tc, tc, tc)]*3
+            (s.pair if pair else s.put)(np.concatenate(Vs), np.array(Fs), np.array(Cs), W, tag)
     def swirl(s, p, n, R, w, turns, a0, W, m, c0, c1):
         """xoáy mây chạm nổi, ôm theo mặt da"""
         t = np.linspace(0, 1, m); ph = a0+t*turns*np.pi; r = R*(1-.86*t); n = unit(n); U = unit(np.cross([0, 0, 1.], n)); Vv = np.cross(n, U); P = s.b.march(p+n*.6+np.outer(r*np.cos(ph), U)+np.outer(r*np.sin(ph), Vv), -n)+n*.012; w = w*np.interp(t, [0, .3, .85, 1], [.25, 1, 1, .7])
@@ -93,7 +101,7 @@ class Wind(Kit):
     def tress(s, p, e, f, L, w, W, tag, pr, lay):
         m = s.k['mane']; g = unit(np.cross(np.cross(f, e), f)) if abs(f@e) < .98 else up
         if lay or tag == 'nape': s.blade([p, p+f*L*.3+g*L*.10, p+f*L*.68+g*L*.05, p+f*L*1.15+g*L*.16], e if pr else X, w*1.05, w*.36, [m[1], m[2], m[3]], (.34, .72), W, tag, 5, ([0, .2, .5, 1], [.7, 1, .7, 0]), pr); return
-        R = L*.150; s.scroll(p, f, g+up*.25, L*.98, R, w*.86, w*.34, W, nr=None if pr else X, turns=1.08, n=8, tag=tag, pair=pr, cols=[m[0], m[1], m[2], m[3]], cuts=(.12, .38, .66), sag=L*.07)
+        R = L*.150; s.scroll(p, f, g+up*.25, L*.98, R*1.12, w*.86, w*.36, W, nr=None if pr else X, turns=1.62, n=11, tag=tag, pair=pr, cols=[m[0], m[1], m[2], m[3]], cuts=(.12, .38, .66), sag=L*.07)
     def head_bits(s):
         k, m = s.k, s.k['mane']
         s.antler([(0, 0, 0), (.10, .42, .26), (.24, 1.06, .40), (.40, 1.78, .52), (.52, 2.42, .86), (.50, 2.86, 1.40)], [(.16, [(.05, -.02, .24), (.10, .12, .56)], .085), (.36, [(.10, .14, .20), (.18, .42, .52)], .08), (.56, [(.12, .22, .16), (.22, .58, .40)], .072), (.76, [(-.02, .22, .24), (-.02, .50, .46)], .06)], .135)
@@ -117,7 +125,7 @@ class Wind(Kit):
 class Ice(Kit):
     """giáp pha lê, gạc lưỡi gươm, râu thạch nhũ"""
     STAR = 12; FAT = 1.0; FSTEP = .50
-    def cry(s, p, d, nr, L, w, th, cols, cuts, W, tag, pr=True, seg=6): d = unit(d); q = np.linspace(0, 1, 4)[:, None]*np.array([1.])*1.; t = np.array(CR[0])[:, None]; s.blade(p+t*L*d, nr, w, th, cols, cuts, W, tag, 4, ([0, 1/3, 2/3, 1], CR[1]), pr, seg, 'face', True)
+    def cry(s, p, d, nr, L, w, th, cols, cuts, W, tag, pr=True, seg=6): d = unit(d); big = tag in ('mane', 'nape', 'crest'); nn = 5 if big else 4; t = np.linspace(0, 1, nn)[:, None]; s.blade(p+t*L*d, nr, w, th, cols, cuts, W, tag, nn, ([0, .25, .5, .75, 1], [.88, 1, 1, .66, 0]) if big else ([0, .33, .67, 1], [.88, 1, .7, 0]), pr, seg if not big else 6, 'strip', True)      # lăng trụ lục giác mài vát đầu, chuyển sáng dần về ngọn
     def tress(s, p, e, f, L, w, W, tag, pr, lay):
         m = s.k['mane']; g = unit(np.cross(np.cross(f, e), f)) if abs(f@e) < .98 else up; d = unit(f+g*(.20 if lay == 0 else .42)); s.cry(p, d, unit(e-(e@d)*d) if pr else X, L*(.98 if tag == 'mane' else .92), w*(1.02 if tag == 'mane' else 1.25), w*.46, m if lay == 0 else [m[1], m[2], m[3]], (.2, .5, .8) if lay == 0 else (.3, .66), W, tag, pr)
     def head_bits(s):

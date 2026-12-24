@@ -37,9 +37,14 @@ HEAD = [(0, .10, .10, .42, .56, .37, 0, E_, 0, 0, 0, 0), (.27, .02, -.12, .19, .
         (0, -1.50, .05, .20, .17, .135, .10, E_, 0, 0, 0, 0), (.155, -1.45, .085, .095, .16, .085, .06, E_, 0, 0, 0, 0), (0, -1.63, -.05, .13, .08, .11, .07, E_, 0, 0, 0, 0), (.31, -.38, .335, .10, .36, .07, .09, B_, .20, -.545, .035, 0),
         (0, -.72, -.345, .21, .72, .085, .10, B_, -.02, 0, .045, .30), (0, -1.36, -.33, .135, .14, .115, .07, E_, 0, 0, 0, 0), (.28, -.02, -.33, .10, .32, .15, .14, E_, 0, 0, 0, 0)]
 DENTS = [(.165, -1.605, .105, .036, .06, .030), (.41, -.40, .165, .10, .24, .10)]
-LEGS = [[(.60, -1.72, 2.72, .56), (1.06, -1.08, 1.66, .375), (.98, -1.86, .74, .255), (.98, -1.92, .28, .24)], [(.58, 2.62, 2.74, .64), (1.10, 1.98, 1.70, .43), (1.02, 3.16, .92, .255), (1.02, 2.98, .30, .24)]]
+# vòng 2: nét thêm cho đầu (hệ riêng của đầu): gò má, gờ mày cong vuốt ra sau, cánh mũi phồng, hõm trước mắt. Mắt và mí vẫn tính trên đầu cũ (b0) nên xương mí không lệch
+HX = [(.40, -.36, -.13, .12, .22, .085, .10, 0), (.30, -.56, .365, .115, .26, .062, .08, 0), (.45, -.14, .415, .105, .30, .060, .08, 0), (.205, -1.40, .035, .085, .15, .085, .07, 0), (.30, -.86, .13, .10, .13, .075, .07, 1)]
+RD = (-.80, -1.02, -.10, .36, .305, .18)      # bo tròn tiết diện mõm: yA, yB, tâm z, bán kính z, bán kính x, độ thon
+LEGS = [[(.60, -1.72, 2.72, .56), (1.06, -1.08, 1.66, .375), (.98, -1.86, .74, .215), (.98, -1.92, .28, .21)], [(.58, 2.62, 2.74, .64), (1.10, 1.98, 1.70, .43), (1.02, 3.16, .92, .215), (1.02, 2.98, .30, .21)]]
 FEET = [(.98, -2.10, .20, .34, .44, .21), (1.02, 2.78, .20, .34, .44, .21)]
-TOES = [(-.30, -.30, .12), (-.105, -.46, .13), (.105, -.46, .13), (.30, -.30, .12)]
+LM = [(0, .84, -1.38, 2.30, .50, .60, .52, .20), (0, 1.04, -1.50, 1.24, .32, .40, .40, .14), (0, 1.12, -.98, 1.70, .17, .19, .17, .06),      # chân trước: cơ cánh tay, cơ cẳng, mũi khuỷu
+      (1, .86, 2.50, 2.28, .56, .74, .68, .22), (1, 1.04, 2.74, 1.36, .32, .46, .40, .14), (1, 1.04, 3.30, .88, .20, .19, .20, .07), (1, .80, 2.10, 2.50, .36, .44, .40, .18)]      # chân sau: đùi (cơ tứ đầu, cơ gân), bắp chân, gót
+TOES = [(-.31, -.28, .105), (-.105, -.46, .115), (.105, -.46, .115), (.31, -.28, .105)]
 ANKLE = [(.98, -1.89, .56), (1.02, 3.10, .62)]
 MUS = [(0, -1.95, 2.78, .86, .92, 1.02, .5), (.66, -1.42, 2.86, .40, .66, .66, .35), (.60, 2.36, 2.84, .42, .80, .66, .35)]      # ức sâu, vai, hông
 
@@ -97,8 +102,8 @@ class Base:
     def __init__(s, el):
         s.el = el; s.k = k = SPEC[el]; f = s.FAT; hd = []
         for q in HEAD: hd.append((*hp(*q[:3]), *(HS*np.array(q[3:6])), q[6]*HS, *q[7:10], q[10]*HS, q[11]))
-        W = lambda q: (*hp(*q[:3]), *(HS*np.array(q[3:6]))); toes = [[(f_[0]+t[0], f_[1]+t[1], .135, t[2]+.01, .19, .13) for t in TOES] for f_ in FEET]; s.toes = np.array(toes)
-        s.sdf = ([(y, z, r*(1+(f-1)*min(1, max(0, (6.9-z)/2)))) for y, z, r in SPINE], hd, LEGS, FEET, toes, [W(q) for q in DENTS], [(*m[:3], *(np.array(m[3:6])*f), m[6]) for m in MUS]); s.b = Body(*s.sdf); s.g = Geo(BN); s.k['out3'] = k['out']
+        W = lambda q: (*hp(*q[:3]), *(HS*np.array(q[3:6]))); toes = [[(f_[0]+t[0], f_[1]+t[1], .135, t[2]+.01, .215, .125) for t in TOES] for f_ in FEET]; s.toes = np.array(toes)
+        s.sdf = ([(y, z, r*(1+(f-1)*min(1, max(0, (6.9-z)/2)))) for y, z, r in SPINE], hd, LEGS, FEET, toes, [W(q) for q in DENTS], [(*m[:3], *(np.array(m[3:6])*f), m[6]) for m in MUS]); s.b0 = Body(*s.sdf); s.sdf2 = s.sdf+([(*W(q), q[6]*HS, q[7]) for q in HX], [(m[0], *m[1:4], *m[4:7], m[7]) for m in LM], [HC[1], HC[2], HS, RD[2], RD[3], RD[4], RD[5], RD[0], RD[1]]); s.b = Body(*s.sdf2); s.g = Geo(BN); s.k['out3'] = k['out']
         s.tip = dict(Head=(0, -1.6, .1), Jaw=(0, -1.4, -.1), Beard=(0, .2, -.8), TailTip=(0, .3, .9), EyelidL=(.05, -.1, 0), EyelidR=(-.05, -.1, 0), LegFL3=(0, -.6, -.35), LegFR3=(0, -.6, -.35), LegBL3=(0, -.6, -.35), LegBR3=(0, -.6, -.35), ManeL2=(.2, 1, 0), ManeR2=(-.2, 1, 0), ManeC2=(0, 1, .2), ManeN2=(0, .8, -.2), ManeM2=(0, .8, -.3), WhiskerL2=(.4, 1, 0), WhiskerR2=(-.4, 1, 0))
         s.bones(); s.skin(); s.eyes(); s.mouth_parts(); s.claws(); s.face(); s.head_bits(); s.mane(); s.belly(); s.fins(); s.scales(); s.armor(); s.tail_tip(); s.marks(); s.harness()
     # ------------------------------------------------------------ xương + trọng số
@@ -167,7 +172,7 @@ class Base:
             h = np.where(q[:, 3] < np.minimum(q[:, 1], q[:, 2])-.03, .18, h); h = np.where(V[:, 2] < .46, .135, h); m = np.linalg.norm((V-hp(0, -.85, -.12))/[.48, 1.25, .42], axis=1); return np.where(m < 1, .075, h)
         return base_mesh(b, size, (-1.55, -6.25, -.1), (1.55, 14.35, 8.6))
     def skin(s):
-        b, k = s.b, s.k; src = ''.join(inspect.getsource(f) for f in (Base.cut_skin, Base.surface, Base.zlip)); key = hashlib.md5(repr((s.sdf, open(os.path.join(HERE, 'adult_core.py')).read(), src, s.SOCKZ, s.YC, s.LIPT, s.LIPZ)).encode()).hexdigest(); fn_ = os.path.join(tempfile.gettempdir(), f'adult_skin_{key}.pkl')
+        b, k = s.b, s.k; src = ''.join(inspect.getsource(f) for f in (Base.cut_skin, Base.surface, Base.zlip)); key = hashlib.md5(repr((s.sdf2, open(os.path.join(HERE, 'adult_core.py')).read(), src, s.SOCKZ, s.YC, s.LIPT, s.LIPZ)).encode()).hexdigest(); fn_ = os.path.join(tempfile.gettempdir(), f'adult_skin_{key}.pkl')
         if os.path.exists(fn_): S_ = pickle.load(open(fn_, 'rb')); S_.b = b
         else: S_ = s.cut_skin(); S_.b = S_.hull.b = None; pickle.dump(S_, open(fn_, 'wb')); S_.b = b
         s.build_skin(S_, True); H = S_.hull; H.b = b; s.build_skin(H, False)
@@ -213,7 +218,7 @@ class Base:
     # ------------------------------------------------------------ mắt: hẹp, xếch, con ngươi dọc, mống mắt phát sáng trong hốc tối
     EYE = dict(p=(.40, -.44, .165), az=44, el=2, tilt=17, A=.300, B=.135)
     def eyes(s):
-        b, k, E = s.b, s.k, s.EYE; az, el = math.radians(E['az']), math.radians(E['el']); n = np.array([math.sin(az)*math.cos(el), -math.cos(az)*math.cos(el), math.sin(el)]); U = unit(np.cross([0, 0, 1.], n)); Vv = np.cross(n, U); U = U if U[0] > 0 else -U; Vv = Vv if Vv[2] > 0 else -Vv
+        b, k, E = s.b0, s.k, s.EYE; az, el = math.radians(E['az']), math.radians(E['el']); n = np.array([math.sin(az)*math.cos(el), -math.cos(az)*math.cos(el), math.sin(el)]); U = unit(np.cross([0, 0, 1.], n)); Vv = np.cross(n, U); U = U if U[0] > 0 else -U; Vv = Vv if Vv[2] > 0 else -Vv
         c, sn = math.cos(math.radians(E['tilt'])), math.sin(math.radians(E['tilt'])); U, Vv = U*c+Vv*sn, Vv*c-U*sn; A, B = E['A'], E['B']; ce = hp(*E['p']); ce = b.march((ce+n*.9)[None], -n)[0]; s.eye = (ce, n, U, Vv)
         u0 = np.linspace(-1, 1, 9); gu, gv = np.meshgrid(u0*A, u0*B); gu, gv = gu.ravel(), gv.ravel(); dp = (b.march(ce+np.outer(gu, U)+np.outer(gv, Vv)+n*.5, -n)-ce)@n; M = np.c_[np.ones(81), gu, gv, gu**2]; q = np.linalg.lstsq(M, dp, rcond=None)[0]; lift = (dp-M@q).max()*.75
         depth = lambda u, v: q[0]+q[1]*u+q[2]*v+q[3]*u*u+lift+.035*(1-np.clip((u/A)**2+(v/B)**2, 0, 1))+.008; pt = lambda u, v, o=0.: ce+np.outer(u, U)+np.outer(v, Vv)+n*(depth(u, v)+o)[:, None]
@@ -227,7 +232,7 @@ class Base:
         for sd in (1, -1):
             a = np.arange(5)*2*np.pi/5; P = pt(cu-.030*sd+.026*np.cos(a), cv+.052+.022*np.sin(a), .017); V, F, C = s.fix(P, np.array([(0, 1, 2), (0, 2, 3), (0, 3, 4)]), np.ones((3, 3, 3)), n); (V, F, C) = (V, F, C) if sd > 0 else mirror(V, F, C); s.g.add(V, F, C, 'Head', tag='eye')
         # hốc mắt tối, kéo dài thành vệt nhọn ra sau và xuống sống mũi
-        d = unit(np.c_[EU/A**2, EV/B**2]); wd = .040+.150*np.exp(-((EU/A-1)/.22)**2)+.085*np.exp(-((EU/A+1)/.20)**2); hd = lambda e, o: b.march(pt(EU+d[:, 0]*e, EV+d[:, 1]*e*.62, .5), -n)+n*o; R = [pt(EU, EV, .006), pt(EU+d[:, 0]*wd*.45, EV+d[:, 1]*wd*.40, .016), hd(wd, .004)]
+        d = unit(np.c_[EU/A**2, EV/B**2]); wd = .040+.150*np.exp(-((EU/A-1)/.22)**2)+.085*np.exp(-((EU/A+1)/.20)**2); hd = lambda e, o: s.b.march(pt(EU+d[:, 0]*e, EV+d[:, 1]*e*.62, .5), -n)+n*o; R = [pt(EU, EV, .006), pt(EU+d[:, 0]*wd*.45, EV+d[:, 1]*wd*.40, .016), hd(wd, .004)]
         V, F, C = patch(R, lambda i, j: ink if i == 0 else k['ink']*.8); s.pair(*s.fix(V, F, C, n), 'Head', 'eye')
         # mí mắt: nằm chìm dưới da lúc mở; chớp = đẩy ra theo n
         HID = .17; pl = lambda u, v, o: ce+np.outer(u, U)+np.outer(v, Vv)+n*(depth(u, v)+o-HID)[:, None]; sk = k['body']; R = [pl(EU*1.02, EV*1.05, .014+0*EU)[::2], pl(EU*1.08, EV*1.12, -.05+0*EU)[::2]]; V, F, C = patch(R, lambda i, j: mix(sk[1], sk[2], .5), center=pl(np.zeros(1), np.zeros(1), .022)[0]); s.pair(*s.fix(V, F, C, n), 'EyelidL', 'lid')
@@ -250,13 +255,16 @@ class Base:
             z = s.zlip(np.array([.2]), np.array([y]))[0]; p = s.b.march(np.array([[1.6, hp(0, y, 0)[1], hp(0, 0, z+(-.09 if low else .10))[2]]]), [-1, 0, 0])[0]; t = np.linspace(0, 1, 3); sg = 1 if low else -1
             ln = ln+.08; P = p+np.outer(t, [-.03, lean, sg*ln])+np.outer(np.sin(t*np.pi), [.022, -.02, 0])+np.array([sink-.045, 0, -sg*.02]); r = rd*(1-t**1.4*.97); V, F, C = loft(P, [1, 0, 0], r*1.15, r*.8, lambda i, a: iv if math.sin(a) > -.2 else iv2, 4, 1.); s.pair(V, F, C, 'Jaw' if low else 'Head', 'fang')
         for q in ((-1.42, .30, .068, 0, .05), (-1.12, .135, .042, 0), (-.90, .115, .036, 0), (-1.27, .205, .052, 1, .02), (-1.00, .10, .034, 1)): tooth(*q)
-        def tiny(y, ln, rd, low):
-            """răng nhỏ xếp hàng dọc môi: chóp ba mặt"""
-            z = s.zlip(np.array([.2]), np.array([y]))[0]; p = s.b.march(np.array([[1.6, hp(0, y, 0)[1], hp(0, 0, z+(-.07 if low else .08))[2]]]), [-1, 0, 0])[0]+np.array([-.02, 0, 0]); sg = 1 if low else -1; a_ = 2*np.pi*np.arange(3)/3+.5
-            V = np.r_[p+np.outer(np.cos(a_)*rd, [1, 0, 0])+np.outer(np.sin(a_)*rd, [0, 1, 0]), (p+np.array([-.015, .02, sg*ln]))[None]]; F = np.array([(0, 1, 3), (1, 2, 3), (2, 0, 3)]); C = np.array([[iv, iv2, iv2], [iv2, iv2, iv2], [iv, iv, iv2]]) if low else np.array([[iv, iv, iv2], [iv2, iv2, iv2], [iv, iv2, iv2]])
-            V, F, C = s.fix(V, F, C, np.array([1, 0, 0])); s.pair(V, F, C, 'Jaw' if low else 'Head', 'fang', False)
-        for y, ln in ((-1.33, .075), (-1.20, .06), (-1.04, .07), (-.82, .065), (-.66, .06), (-.52, .055), (-.40, .05)): tiny(y, ln, .020, False)
-        for y, ln in ((-1.14, .06), (-.90, .06), (-.76, .065), (-.62, .055), (-.50, .05)): tiny(y, ln, .019, True)
+        def teeth(lip, low, n, skip):
+            """hàng răng nhỏ đều nhau dọc cung môi (lấy thẳng đường môi trên da), chóp ba mặt, tránh chỗ nanh lớn"""
+            P = V0[lip[:-1]]; Ls = np.r_[0, np.cumsum(np.linalg.norm(np.diff(P, axis=0), axis=1))]; sg = 1 if low else -1; fy = [HC[1]+HS*y for y in skip]
+            for t in np.linspace(.10, .92, n)*Ls[-1]:
+                p = np.array([np.interp(t, Ls, P[:, i]) for i in range(3)]); T = unit(np.array([np.interp(t+.04, Ls, P[:, i])-np.interp(max(t-.04, 0), Ls, P[:, i]) for i in range(3)]))
+                if min(abs(p[1]-y) for y in fy) < .16: continue
+                inw = unit(np.array([-p[0]*2, 0, 0])+np.array([0, .6, 0])*(abs(p[0]) < .12)); lat = unit(np.cross(T, [0, 0, 1.])); c = p+inw*.025+np.array([0, 0, sg*.01]); a_ = 2*np.pi*np.arange(3)/3
+                V = np.r_[c+np.outer(np.cos(a_)*.021, T)+np.outer(np.sin(a_)*.021, lat), (c+np.array([0, 0, sg*.078])+inw*.012)[None]]; F = np.array([(0, 1, 3), (1, 2, 3), (2, 0, 3)]); C = np.array([[iv, iv2, iv2], [iv2, iv2, iv2], [iv, iv, iv2]])
+                V, F, C = s.fix(V, F, C, -inw); s.pair(V, F, C, 'Jaw' if low else 'Head', 'fang', False)
+        teeth(s.lipU, False, 9, (-1.42, -1.12, -.90)); teeth(s.lipL, True, 8, (-1.27, -1.00))
     # ------------------------------------------------------------ năm vuốt mỗi chân
     def claws(s):
         k = s.k['claw']
@@ -340,7 +348,7 @@ class Base:
     def face(s):
         k, b = s.k, s.b; H = 'Head'; P_, R_ = k['plate'], k['rim']
         # gờ mày: tấm giáp dày đè lên mắt, vuốt nhọn vượt ra sau đầu
-        s.blade([hp(.115, -.80, .235), hp(.215, -.62, .325), hp(.36, -.40, .375), hp(.50, -.12, .43), hp(.62, .28, .62)], unit([.42, -.40, .82]), .165, .10, [P_, P_, R_], (.40, .70), H, 'brow', 8, ([0, .15, .45, .75, 1], [.50, .95, 1, .62, 0]))
+        s.blade([hp(.115, -.80, .235), hp(.215, -.62, .325), hp(.36, -.40, .375), hp(.50, -.12, .43), hp(.62, .28, .62)], unit([.42, -.40, .82]), .105, .075, [P_, P_, R_], (.40, .70), H, 'brow', 8, ([0, .15, .45, .75, 1], [.50, .95, 1, .62, 0]))
         s.blade([hp(.40, -.26, .30), hp(.53, -.02, .32), hp(.66, .34, .42)], unit([.75, -.2, .55]), .10, .06, [k['body'][:], R_], (.55,), H, 'brow', 5)
         # vảy sống mũi xếp lớp, nhọn dần lên trán
         for y, z, w, L in ((-1.36, .17, .105, .36), (-1.08, .215, .115, .40), (-.78, .262, .125, .46), (-.46, .33, .135, .56)): s.blade([hp(0, y-.05, z-.05), hp(0, y+.08, z+.035), hp(0, y+L*.75, z+.085+.10*L)], up, w*HS, .055, [P_, R_], (.5,), H, 'bridge', 4, ([0, .35, 1], [.8, 1, 0]), pr=False)
@@ -362,12 +370,17 @@ class Base:
             p0 = P[int(round(f*(n-1)))]; Q = np.array([p0]+[p0+HS*np.array(c) for c in ct]) if sharp else curve([p0]+[p0+HS*np.array(c) for c in ct], 4); r2 = rr*np.interp(np.linspace(0, 1, len(Q)), [0, .3, .7, 1], [1, .95, .6, .04]); s.antler_seg(Q, r2, [k['horn'], tip], (.62,), 4, flat, nr)
         tt = np.linspace(0, 1, len(P)); at = lambda f, a_: np.array([np.interp(f, tt, a_[:, i]) for i in range(3)])      # đốt sừng: vòng nổi dọc thân gạc chính
         for f in (.20, .36, .52, .68, .82):
-            c = at(f, P); T = unit(at(min(f+.03, 1), P)-at(max(f-.03, 0), P)); rr = np.interp(f, tt, r)*np.array([1.08, 1.34, 1.08]); Q = np.array([c-T*.05, c, c+T*.05]); V, F, C = loft(Q, nr, rr, rr*flat, lambda i, a_: k['horn'][1] if math.sin(a_) > -.2 else k['horn'][2], seg, 1., cap=False); s.pair(V, F, C, 'Head', 'horn')
-    def antler_seg(s, P, r, cols, cuts, seg, flat, nr): V, F, C = lock(P, nr, r, r*flat, band(cols, cuts, len(P)), seg, 1.); s.pair(V, F, C, 'Head', 'horn')
-    def whisker(s, ctrl, n=13, r0=.062, prof=None, sharp=False):
-        """ria dài uốn sóng"""
-        k = s.k; p0 = hp(.235, -1.30, .01); t = np.linspace(0, 1, n); Q = [p0+[-.10, .03, 0]]+[p0+HS*np.array(c) for c in ctrl]; P = np.array([np.interp(np.linspace(0, len(Q)-1, n), range(len(Q)), np.array(Q)[:, i]) for i in range(3)]).T if sharp else curve(Q, n); r = r0*np.interp(t, *(prof or ([0, .1, .6, .93, 1], [1, .92, .62, .30, .05])))
-        V, F, C = loft(P, [0, 0, 1], r, r, IJ(4), 4, 1.); s.pair(V, F, cel(V, F, C, lambda i: k['whisk']), s.flow('Head', 'WhiskerL1', 'WhiskerL2', p0, np.linalg.norm(P[-1]-P[0]), (.02, .30), (.30, .75)), 'whisker')
+            c = at(f, P); T = unit(at(min(f+.03, 1), P)-at(max(f-.03, 0), P)); rr = np.interp(f, tt, r)*np.array([1.10, 1.52, 1.10]); Q = np.array([c-T*.055, c, c+T*.055]); V, F, C = loft(Q, nr, rr, rr*flat, lambda i, a_: k['horn'][2] if math.sin(a_) > -.2 else k['horn'][2]*.75, seg, 1., cap=False); s.pair(V, F, C, 'Head', 'horn')
+    def antler_seg(s, P, r, cols, cuts, seg, flat, nr):
+        k = s.k; h = k['horn']; ht = k['horntip']; tp = [mix(h[0], ht, .5), mix(h[1], ht, .6), mix(h[2], ht, .8)]      # gốc -> thân -> ngọn: màu đổi dần, không còn chóp đen cắt ngang
+        V, F, C = s.grad_loft(P, nr, r, r*flat, [h, h, tp], (.45, .90), seg); s.pair(V, F, C, 'Head', 'horn')
+    def whisker(s, ctrl, n=17, r0=.062, prof=None, sharp=False):
+        """ria dài uốn sóng: tiết diện tròn, thon dần, chuyển sắc gốc -> ngọn"""
+        k = s.k; p0 = hp(.235, -1.30, .01); t = np.linspace(0, 1, n); Q = [p0+[-.10, .03, 0]]+[p0+HS*np.array(c) for c in ctrl]; P = np.array([np.interp(np.linspace(0, len(Q)-1, n), range(len(Q)), np.array(Q)[:, i]) for i in range(3)]).T if sharp else curve(Q, n); r = r0*np.interp(t, *(prof or ([0, .1, .6, .93, 1], [1, .92, .62, .30, .05]))); w_ = k['whisk']
+        W = s.flow('Head', 'WhiskerL1', 'WhiskerL2', p0, np.linalg.norm(P[-1]-P[0]), (.02, .30), (.30, .75))
+        if sharp: V, F, C = loft(P, [0, 0, 1], r, r, IJ(4), 4, 1.); s.pair(V, F, cel(V, F, C, lambda i: w_), W, 'whisker'); return
+        def col(i, a): f0, f1 = (i/(n-1))**1.4*.75, ((i+1)/(n-1))**1.4*.75; b = w_[0] if math.sin(a) > -.15 else w_[1]; return np.stack([mix(b, w_[2], f0), mix(b, w_[2], f1)])
+        V, F, C = loft(P, [0, 0, 1], r, r, col, 6, 1.); s.pair(V, F, C, W, 'whisker')
     def decal(s, p, n, a, c_, rings, m, W, rot=0., pr=True, off=.016, shape=None, tag='mark'):
         """dán hình phẳng lên da: rings=[(r0,r1,màu)]"""
         n = unit(n); U = unit(np.cross([0, 0, 1.], n)); Vv = np.cross(n, U); c, sn = math.cos(rot), math.sin(rot); U, Vv = U*c+Vv*sn, Vv*c-U*sn; th = 2*np.pi*np.arange(m)/m; f = np.ones(m) if shape is None else shape(th); put = lambda r: s.b.march(p+n*.6+np.outer(a*r*np.cos(th), U)+np.outer(c_*r*np.sin(th), Vv), -n)+n*off
@@ -376,7 +389,9 @@ class Base:
     def belly(s):
         """giáp bụng: từng tấm cong như mai, mép trước chìm, mặt nổi có gờ sáng, mép sau nâng lên đè tấm kế, khe tối giữa hai tấm"""
         b, k = s.b, s.k; u = s.u_of(-3.17, 6.95); u1 = b.L*.90; bl, dk = k['belly'], k['line']
+        uc = s.u_of(-2.95, 3.95)      # chỗ trống ngực: bỏ tấm giáp bụng ở đây để mặt trống nằm áp trên da
         while u < u1:
+            if abs(u+(.20+.60*b.at(u)[3])*.55-uc) < .42: u += .20+.60*b.at(u)[3]; continue
             r = b.at(u)[3]; st = .20+.60*r; am = np.interp(u/b.L, [0, .25, .6, 1], [.90, .84, .84, .80]); an = np.linspace(-am, am, 5); rows = []; ca = np.cos(an/am*np.pi/2)
             for f, lf in ((0, .0), (.30, .045+.02*r), (.74, .09+.05*r), (1.10, .085+.07*r)):
                 p, t, d, r_ = b.at(min(u+st*f, b.L-.01)); D = np.outer(np.cos(an), -d)+np.outer(np.sin(an), X); q = s.out(p, D); sag = t*(.16*r_*ca*min(1, .4+f))[:, None]; rows.append(q+D*(lf*ca**.5+.035)[:, None]+sag)
@@ -392,10 +407,10 @@ class Base:
         return o
     FSTEP = .56
     # ------------------------------------------------------------ vảy lưng xếp lớp chạy tới gần chóp đuôi
-    def dscale(s, u, ang, L, w, h, cols, tag='scale'):
+    def dscale(s, u, ang, L, w, h, cols, tag='scale', avoid=()):
         """viên ngói tròn mép sau: 6 đỉnh viền + gờ giữa, 2 vách sau; chuyển sắc trước tối, sau sáng"""
         b = s.b; p, t, d, r = b.at(u); o = d*math.cos(ang)+X*math.sin(ang); q = s.out(p, o)[0]
-        if b.d(q[None])[0] < -.05: return
+        if b.d(q[None])[0] < -.05 or any(np.linalg.norm(q-c_) < r_ for c_, r_ in avoid): return      # bỏ viên nằm dưới giáp hoặc yên: không ai thấy
         N = unit(b.grad(q[None])[0]*.5+o*.5); T = unit(t-(t@N)*N); Sd = np.cross(N, T); w = w*1.30; L = L*.88; h = h*.80; g = lambda a, c, z: q+T*c*L+Sd*a*w+N*z
         V = np.array([g(0, -.55, -.03), g(.95, -.06, h*.30), g(.70, .38, h*.62), g(0, .62, h), g(-.70, .38, h*.62), g(-.95, -.06, h*.30), g(0, .04, h*.92+.015), g(.70, .38, -.05), g(0, .62, -.05), g(-.70, .38, -.05)])
         F = np.array([(0, 1, 6), (1, 2, 6), (2, 3, 6), (3, 4, 6), (4, 5, 6), (5, 0, 6), (2, 7, 8), (2, 8, 3), (3, 8, 9), (3, 9, 4)]); C = np.zeros((10, 3, 3)); V, F, C = s.fix(V, F, C, N); n = fn(V, F); tn = tone(n, .55, .0)
@@ -407,11 +422,18 @@ class Base:
         s.pair(V, F, C, s.one(q), tag)
     def scales(s):
         b, k = s.b, s.k; c = k['scale']; u0 = s.u_of(-2.75, 3.75); u1 = b.L*.86; ua, ub = s.u_of(s.SEAT[0], 3.1), s.u_of(s.SEAT[1], 3.2)
+        out_ = lambda y, z, n: b.march([np.array([0, y, z])+unit(n)*2.6], -unit(n))[0]; av = [(out_(y, z, n), .62*sz) for y, z, n, sz in ((-1.50, 2.12, (1, -.25, -.05), .62), (-1.62, 2.62, (1, -.25, .15), .80), (-1.62, 3.14, (1, -.15, .50), .90), (2.22, 2.08, (1, -.10, -.05), .68), (2.40, 2.64, (1, 0, .15), .86), (2.50, 3.16, (1, 0, .52), .96))]
+        un0, un1 = s.u_of(-3.16, 6.55), u0                      # sườn cổ: ngói nhỏ dần về phía đầu, hàng dưới chuyển sắc sang màu bụng
+        for row, (a, fw, bm) in enumerate(((1.28, .190, .35), (1.70, .205, .45), (2.06, .215, .55))):
+            u = un0+row*.10
+            while u < un1:
+                r = b.at(u)[3]; sz_ = .45+.55*(u-un0)/(un1-un0); w = fw*sz_*(r/.62)**.75; L = w*2.42; bl = (0, 0, .30)[row]
+                s.dscale(u+(row % 2)*L*.45, a, L, w*.92, .06*(r/.6)**.5+.012, [*(mix(mix(c[q], k['body'][q], bm), k['belly'][q], bl) for q in range(3)), mix(k['body'][1], k['body'][2], .35)], avoid=av); u += L*.94
         for row, a in enumerate((.34, .72, 1.08, 1.40, 1.66)):          # năm hàng ngói so le, nhỏ dần từ lưng xuống sườn
             u = u0+row*.16; fw = (.34, .31, .27, .235, .20)[row]; end = (u1, u1, s.U['Tail5'], s.U['Tail3'], s.U['Tail2'])[row]
             while u < end:
                 r = b.at(u)[3]; w = fw*(r/.62)**.75; L = w*2.42
-                if not (ua-.05 < u < ub+.05): s.dscale(u+(row % 2)*L*.45, a, L, w*.92, .085*(r/.6)**.5+.02, [*(mix(c[q], k['body'][q], (0, 0, .2, .45, .6)[row]) for q in range(3)), mix(k['body'][1], k['body'][2], .35)])
+                if not (ua-.05 < u < ub+.05): s.dscale(u+(row % 2)*L*.45, a, L, w*.92, .085*(r/.6)**.5+.02, [*(mix(c[q], k['body'][q], (0, 0, .2, .45, .6)[row]) for q in range(3)), mix(k['body'][1], k['body'][2], .35)], avoid=av)
                 u += L*.94
         # đường vảy phát sáng chạy dọc sườn
         u = s.u_of(-3.2, 5.2)
@@ -466,7 +488,8 @@ class Base:
         pts = []
         for x in np.linspace(0, 1, 9):
             u = ua+.05+(s.u_of(-2.95, 3.95)-ua-.05)*x**.9; p, t, d, r = b.at(u); a = np.interp(x, [0, .3, .7, 1], [1.05, 1.45, 2.25, math.pi]); D = d*math.cos(a)+X*math.sin(a); q = b.march((p+D*2.2)[None], -D)[0]; pts.append(q+D*.05)
-        s.strap(pts, .15, .055, [c['hem2'], c['hem2']*.85, k['rim'][1]], pr=True); p, t, d, r = b.at(s.u_of(-2.95, 3.95)); q = s.out(p, -d)[0]; s.disc(q-d*.085, -d, .48, s.one(q), pr=False, m=12, star=s.STAR, h=.06)
+        s.strap(pts, .15, .055, [c['hem2'], c['hem2']*.85, k['rim'][1]], pr=True); p, t, d, r = b.at(s.u_of(-2.95, 3.95)); q = s.out(p, -d)[0]; s.disc(q-d*.04, -d, .42, s.one(q), pr=False, m=12, star=s.STAR, h=.05)
+        pf = np.array(pts)+b.grad(np.array(pts))*.035; s.strap(pf, .085, .04, [k['rim'][0], k['rim'][1], k['rim'][2]], pr=True)      # khung đồng chạy dọc đai chữ V
         for i, pt in enumerate(pts[2:7:2]): s.stud(pt, k['rim'], .075)
         u = (ua+ub)/2-.05; p, t, d, r = b.at(u); an = np.linspace(1.55, math.pi, 7); D = np.outer(np.cos(an), d)+np.outer(np.sin(an), X); s.strap(s.out(p, D)+D*.05, .13, .05, [L_[0], L_[1], L_[2]], pr=True)
     def stud(s, q, cols, r, h=.05):
