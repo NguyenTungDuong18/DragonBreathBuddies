@@ -33,9 +33,9 @@ function GrowthService.OnChange(self: GrowthService, listener: (number) -> ())
 end
 
 -- Sức phun hơi và sức chiêu của rồng chính (chưa tính trang bị: Mốc 8)
-local function powers(dragon: Types.Dragon, base: number): (number, number)
-	local rules = Config.Stats
-	return StatRules.power(base, dragon.level, "atk", dragon.stats, 0, rules), StatRules.power(base, dragon.level, "skill", dragon.stats, 0, rules)
+local function powers(session: PlayerService.Session, dragon: Types.Dragon, base: number): (number, number)
+	local rules, level, bonus = Config.Stats, math.min(dragon.level, session.levelCap or dragon.level), session.bonus
+	return StatRules.power(base, level, "atk", dragon.stats, bonus.atk, rules), StatRules.power(base, level, "skill", dragon.stats, bonus.skill, rules)
 end
 
 -- Tính lại giai đoạn, sức và đẩy attribute. announce = false khi chỉ đổi rồng, không phải tiến hóa.
@@ -49,7 +49,7 @@ local function publish(self: GrowthService, session: PlayerService.Session, anno
 	local stage = STAGE_NAMES[dragon.stage] or "Baby"
 	session.stage = stage
 	session.element = info.element
-	session.power, session.skillPower = powers(dragon, info.basePower)
+	session.power, session.skillPower = powers(session, dragon, info.basePower)
 	local player = session.player
 	player:SetAttribute("Level", dragon.level)
 	player:SetAttribute("Xp", dragon.xp)

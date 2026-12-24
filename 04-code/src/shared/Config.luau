@@ -22,6 +22,71 @@ end
 local skillData = balance("Skills")
 local LEVEL_GROWTH = 1.05 -- sức tăng 5% mỗi cấp, cộng dồn; rồng, quái và đường cong XP dùng chung
 
+export type Skill = {
+	element: string,
+	slot: number, -- 1 hoặc 2
+	mana: number,
+	cooldown: number,
+	kind: "Ball" | "Beam" | "Vortex" | "Burst" | "Chain" | "Step",
+	coef: number, -- sát thương mỗi lần trúng một mục tiêu
+	maxTargets: number,
+	range: number,
+	speed: number?, -- stud/giây, đạn bay
+	width: number?, -- bề rộng đường đạn
+	radius: number?, -- bán kính nổ hoặc vùng
+	duration: number?, -- giây tồn tại
+	count: number?, -- số nhát
+	gap: number?, -- giây giữa các nhát
+	delay: number?, -- trễ trước khi nổ
+	hops: number?, -- số mục tiêu xích sét
+	jump: number?, -- tầm nhảy xích
+	step: number?, -- giây mỗi bước xích
+	ticks: number?, -- số nhịp gây sát thương
+	burnRadius: number?,
+	burnTime: number?,
+	burnCoef: number?, -- đốt: hệ số mỗi giây
+	slowPct: number?,
+	slowTime: number?,
+	freezeTime: number?, -- boss chỉ bị làm chậm
+	pull: number?, -- Bão Cuốn: tốc độ hút (stud/giây)
+}
+
+export type Shape = "Circle" | "Cone" | "Line" | "Ring"
+
+-- Quái: số ở cấp 1; cấp L nhân LevelGrowth^(L-1). Xem Balance/Mobs.luau.
+export type Attack = {
+	range: number, -- bắt đầu gồng khi mục tiêu trong tầm này (stud)
+	windup: number, -- giây báo trước, vệt đỏ vẽ trong khoảng này
+	cooldown: number, -- nghỉ giữa hai đòn (giây)
+	shape: Shape,
+	radius: number?, -- Circle, Ring: bán kính ngoài
+	angle: number?, -- Cone: góc cả nón (độ)
+	width: number?, -- Line: bề rộng; Ring: bề dày vòng
+	speed: number?, -- Ring: tốc độ lan (stud/giây)
+	gaps: { { angle: number, width: number } }?, -- Ring: khe hở (độ so với hướng quái)
+	dive: boolean?, -- lao tới cuối vạch rồi mới trúng (Cú Mộc)
+}
+export type MobDef = {
+	level: { min: number, max: number },
+	tier: "normal" | "elite" | "boss" | "object",
+	hp: number,
+	damage: number,
+	speed: number, -- tốc độ đi (stud/giây); đuổi nhanh gấp 1.4
+	radius: number,
+	height: number,
+	aggro: number, -- thấy người trong tầm này thì đuổi
+	leash: number, -- đi quá chừng này khỏi chỗ sinh thì về
+	fly: number?, -- bay lơ lửng cách đất chừng này
+	attack: Attack?,
+	xp: number,
+	gold: number,
+	threshold: number, -- phần máu phải gây để nhận thưởng
+	maxRewarded: number, -- tối đa số người nhận
+	respawn: { number }?, -- { thấp, cao } giây
+	vi: string,
+	en: string,
+}
+
 export type Zone = { id: string, price: number, minX: number, maxX: number, minZ: number, maxZ: number }
 
 local Config = {
@@ -143,15 +208,16 @@ local Config = {
 		PerPoint = { hp = 0.01, atk = 0.005, skill = 0.005, mana = 0.01 } :: { [string]: number },
 		BaseHp = 100,
 		BaseMana = 100,
-		ManaRegen = 5, -- mỗi giây
-		HpRegenOutOfCombat = 0.08, -- phần máu tối đa hồi mỗi giây sau 5 giây không đánh
-		HpRegenIdleAfter = 5,
 		-- pha loãng phần cộng từ trang bị: tới 40% trọn vẹn, 40-80% một nửa, trên 80% một phần tư
 		Dilute = { { 0.4, 1 }, { 0.8, 0.5 }, { math.huge, 0.25 } } :: { { number } },
 	},
 
 	Combat = {
+		GoldPerLevel = 0.1, -- vàng quái tăng 10% (cấp 1) mỗi cấp
 		DownSeconds = 8,
+		ManaRegen = 5, -- mỗi giây
+		HpRegenOutOfCombat = 0.08, -- phần máu tối đa hồi mỗi giây sau HpRegenIdleAfter giây không đánh
+		HpRegenIdleAfter = 5,
 		LevelDealt = 0.92, -- quái cao hơn mình 1 cấp: gây ra x0.92 và nhận vào x1.08
 		LevelTaken = 1.08,
 		ElementAdvantage = 1.25,
@@ -170,14 +236,13 @@ local Config = {
 		MobSeparation = 1.1, -- khoảng cách tách nhau tính theo tổng bán kính
 		Respawn = { 6, 10 },
 		StunBind = 2,
-		FastRegenAfter = 5,
 		MaxMobs = 120,
 		Purify = 1.2, -- giây ở trạng thái Purify trước khi xóa
 		TravelBlock = 5, -- vừa đánh trong chừng này giây thì không dùng Travel
 	},
 
-	Mobs = balance("Mobs"),
-	Skills = skillData.skills,
+	Mobs = balance("Mobs") :: { [string]: MobDef },
+	Skills = skillData.skills :: { [string]: Skill },
 	Fusion2 = skillData.fusion,
 	Boss = balance("Boss"),
 	Items = balance("Items"),
