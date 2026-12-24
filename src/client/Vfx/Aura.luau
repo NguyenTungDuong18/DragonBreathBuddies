@@ -35,12 +35,12 @@ local FX: { [string]: Fx } = {
 	},
 	Wind = {
 		spark = { colors = { hex("F4FFFB"), hex("A9F5DC") }, life = 1.4, speed = 1.4, rise = 0.5, size = 0.28, spin = 60, rate = 0.6 },
-		haze = { color = hex("CFFFF0"), life = 2.4, speed = 1.2, rise = 0.3, size = 3.0, transparency = 0.86, rate = 0.5 },
+		haze = { color = hex("CFFFF0"), life = 2.4, speed = 1.2, rise = 0.3, size = 3.4, transparency = 0.8, rate = 0.5 },
 		light = hex("7FE8CC"),
 	},
 	Ice = {
-		spark = { colors = { hex("F7FEFF"), hex("BFEFFF"), hex("C9C2FF") }, life = 2.0, speed = 0.7, rise = -1.2, size = 0.3, spin = 90, rate = 1.1 },
-		haze = { color = hex("BFEFFF"), life = 2.6, speed = 0.4, rise = -0.8, size = 3.2, transparency = 0.86, rate = 0.45 },
+		spark = { colors = { hex("F7FEFF"), hex("BFEFFF"), hex("C9C2FF") }, life = 2.0, speed = 0.7, rise = -1.2, size = 0.42, spin = 90, rate = 1.1 },
+		haze = { color = hex("D8F4FF"), life = 2.8, speed = 0.4, rise = -2.2, size = 3.8, transparency = 0.78, rate = 0.45 }, -- sương lạnh chảy xuống chân
 		light = hex("9AD8FF"),
 	},
 	Storm = {
@@ -51,13 +51,19 @@ local FX: { [string]: Fx } = {
 }
 local GOLD = hex("FFD95A")
 local RING = "rbxasset://textures/particles/explosion01_shockwave_main.dds"
-local RAINBOW = ColorSequence.new({
-	ColorSequenceKeypoint.new(0, hex("FF7A6B")), ColorSequenceKeypoint.new(0.17, hex("FFC247")), ColorSequenceKeypoint.new(0.34, hex("8EE07A")),
-	ColorSequenceKeypoint.new(0.5, hex("5CC8F5")), ColorSequenceKeypoint.new(0.67, hex("6C8CFF")), ColorSequenceKeypoint.new(0.84, hex("B48CFF")),
-	ColorSequenceKeypoint.new(1, hex("FF8CD2")),
-})
+-- Bảy sắc đậm (nền sáng làm màu nhạt đi nên chọn màu bão hoà)
+local RAINBOW_STOPS = { hex("FF3B30"), hex("FF9500"), hex("FFE000"), hex("30D158"), hex("00B4FF"), hex("5B5BFF"), hex("C040FF") }
 -- độ trong nền của Beam từng loại (1 - độ đục tối đa)
-local BASE = { glow = 0.30, gold = 0.22, rainbow = 0.20 } :: { [string]: number }
+local BASE = { glow = 0.30, gold = 0.22, rainbow = 0.05 } :: { [string]: number }
+-- Độ hiện diện từng hệ (Lửa là chuẩn): bề rộng Beam, độ đục Beam, lượng hơi sáng, lượng tàn sáng. Gió/Băng nền nhạt nên cần mạnh hơn.
+local PRES = {
+	Fire = { w = 1, base = 1, haze = 1, spark = 1 },
+	Wind = { w = 1.75, base = 0.78, haze = 2.4, spark = 1.7 },
+	Ice = { w = 1.8, base = 0.74, haze = 2.8, spark = 2.4 },
+	Storm = { w = 1.25, base = 0.9, haze = 1.4, spark = 1.3 },
+} :: { [string]: { w: number, base: number, haze: number, spark: number } }
+-- LightEmission cao trên nền sáng làm màu bạc đi: dải bảy sắc và ray vàng để thấp hơn
+local EMIT = { glow = 0.9, gold = 0.5, rainbow = 0 } :: { [string]: number }
 
 -- Beam: dải sáng mềm (texture mây khói của Roblox) nối các điểm bám sống lưng; vòng sáng mờ sau đầu. Dựng một lần lúc attach.
 type Cord = { rail: AuraChoreo.Rail, atts: { Attachment }, beams: { Beam }, last: number, on: boolean }
@@ -126,6 +132,7 @@ function Aura.attach(dragon: any, element: string, opts: Options): Handle
 	Common.need(AuraChoreo.meshes(kind, opts.rarity, quality))
 	local stage = Common.newStage()
 	local fx = FX[kind]
+	local pres = PRES[kind]
 	local holder = Common.anchorPart("HaoQuangTia", Vector3.new(1, 1, 1))
 	holder.Parent = Common.getFolder()
 	local emission = if opts.reduced then 0.35 else 0.9
@@ -137,12 +144,36 @@ function Aura.attach(dragon: any, element: string, opts: Options): Handle
 			a.Parent = holder
 			atts[i] = a
 		end
-		local color = if rail.kind == "gold" then ColorSequence.new(GOLD) elseif rail.kind == "rainbow" then RAINBOW else ColorSequence.new(fx.light)
+		local color = if rail.kind == "gold" then ColorSequence.new(GOLD) else ColorSequence.new(fx.light)
 		local beams: { Beam } = {}
 		for i = 1, rail.n - 1 do
-			beams[i] = newBeam(holder, atts[i], atts[i + 1], Common.TEXTURE.smoke, color, emission)
+			local c = if rail.kind == "rainbow" then ColorSequence.new(RAINBOW_STOPS[rail.hue + 1]) else color
+			beams[i] = newBeam(holder, atts[i], atts[i + 1], Common.TEXTURE.smoke, c, if opts.reduced then 0.1 else EMIT[rail.kind])
+			if rail.kind == "rainbow" then
+				beams[i].Brightness = 2.5 -- màu đậm trên nền sáng (đã thử trong Studio: Brightness 1 + LightEmission 0,18 bị nhạt)
+			end
 		end
 		table.insert(cords, { rail = rail, atts = atts, beams = beams, last = 2, on = false })
+	end
+	-- chim Lạc: mỗi con kéo một vệt sáng mỏng (Trail) mờ dần
+	type Streak = { a0: Attachment, a1: Attachment, trail: Trail, on: boolean }
+	local streaks: { Streak } = {}
+	for _ = 1, #choreo.birds do
+		local a0, a1 = Instance.new("Attachment"), Instance.new("Attachment")
+		a0.Parent, a1.Parent = holder, holder
+		local trail = Instance.new("Trail")
+		trail.Attachment0, trail.Attachment1 = a0, a1
+		trail.Lifetime = 0.7
+		trail.MinLength = 0.05
+		trail.FaceCamera = true
+		trail.LightEmission = 0.6
+		trail.LightInfluence = 0
+		trail.Color = ColorSequence.new(hex("FFE98A"), hex("F2A81D"))
+		trail.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.35), NumberSequenceKeypoint.new(1, 1) })
+		trail.WidthScale = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(1, 0.15) })
+		trail.Enabled = false
+		trail.Parent = holder
+		table.insert(streaks, { a0 = a0, a1 = a1, trail = trail, on = false })
 	end
 	local ringA, ringB = Instance.new("Attachment"), Instance.new("Attachment")
 	ringA.Parent, ringB.Parent = holder, holder
@@ -247,10 +278,12 @@ function Aura.attach(dragon: any, element: string, opts: Options): Handle
 				for i = 1, rail.n do
 					cord.atts[i].WorldPosition = Vector3.new(rail.x[i], rail.y[i], rail.z[i])
 				end
-				local base = BASE[rail.kind]
-				local tr = base + (1 - base) * rail.tr
+				local base = BASE[rail.kind] * (if rail.kind == "glow" then pres.base else 1)
+				-- dải bảy sắc gần như đặc để đọc ra màu trên nền sáng
+				local tr = if rail.kind == "rainbow" then 0.3 * rail.tr else base + (1 - base) * rail.tr
+				local wide = if rail.kind == "glow" then pres.w else 1
 				for i, beam in cord.beams do
-					beam.Width0, beam.Width1 = rail.w[i], rail.w[i + 1]
+					beam.Width0, beam.Width1 = rail.w[i] * wide, rail.w[i + 1] * wide
 					if math.abs(tr - cord.last) > 0.015 then
 						beam.Transparency = NumberSequence.new(tr)
 					end
@@ -258,6 +291,21 @@ function Aura.attach(dragon: any, element: string, opts: Options): Handle
 				if math.abs(tr - cord.last) > 0.015 then
 					cord.last = tr
 				end
+			end
+		end
+		for i, streak in streaks do
+			local bird = choreo.birds[i]
+			local on = bird.vis > 0.08
+			if on ~= streak.on then
+				streak.on = on
+				if on then
+					streak.trail:Clear()
+				end
+				streak.trail.Enabled = on
+			end
+			if on then
+				streak.a0.WorldPosition = Vector3.new(bird.x, bird.y + 0.4, bird.z)
+				streak.a1.WorldPosition = Vector3.new(bird.x, bird.y - 0.4, bird.z)
 			end
 		end
 		local halo = choreo.halo
@@ -286,12 +334,12 @@ function Aura.attach(dragon: any, element: string, opts: Options): Handle
 			end
 			if on then
 				local scale = level.particles / 84
-				local want = 84 * scale * fx.spark.rate / fx.spark.life * amount
+				local want = 84 * scale * fx.spark.rate * pres.spark / fx.spark.life * amount
 				if math.abs(want - sparkRate) > 2 then
 					sparkRate = want
 					made.spark.Rate = want
 				end
-				local wantHaze = 30 * scale * fx.haze.rate / fx.haze.life * amount
+				local wantHaze = 30 * scale * fx.haze.rate * pres.haze / fx.haze.life * amount
 				if math.abs(wantHaze - hazeRate) > 1 then
 					hazeRate = wantHaze
 					made.haze.Rate = wantHaze
