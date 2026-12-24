@@ -1,36 +1,9 @@
 --!strict
 -- Skills: số của 8 chiêu, phun hơi và Hợp Hơi. Mọi sát thương = hệ số (coef) x sức của rồng, tính bằng "giây phun hơi":
 -- coef 3 nghĩa là bằng 3 giây phun hơi trúng một mục tiêu. CHIEU (hiệu ứng) đọc cùng bảng này, không chép số.
-export type Skill = {
-	element: string,
-	slot: number, -- 1 hoặc 2
-	mana: number,
-	cooldown: number,
-	kind: "Ball" | "Beam" | "Vortex" | "Burst" | "Chain" | "Step",
-	coef: number, -- sát thương mỗi lần trúng một mục tiêu
-	maxTargets: number,
-	range: number,
-	speed: number?, -- stud/giây, đạn bay
-	width: number?, -- bề rộng đường đạn
-	radius: number?, -- bán kính nổ hoặc vùng
-	duration: number?, -- giây tồn tại
-	count: number?, -- số nhát
-	gap: number?, -- giây giữa các nhát
-	delay: number?, -- trễ trước khi nổ
-	hops: number?, -- số mục tiêu xích sét
-	jump: number?, -- tầm nhảy xích
-	step: number?, -- giây mỗi bước xích
-	ticks: number?, -- số nhịp gây sát thương
-	burnRadius: number?,
-	burnTime: number?,
-	burnCoef: number?, -- đốt: hệ số mỗi giây
-	slowPct: number?,
-	slowTime: number?,
-	freezeTime: number?, -- boss chỉ bị làm chậm
-	pull: number?, -- Bão Cuốn: tốc độ hút (stud/giây)
-}
 
-local skills: { [string]: Skill } = {
+-- Kiểu dữ liệu: Config.Skill
+local skills = {
 	FireBall = {
 		element = "Fire", slot = 1, mana = 20, cooldown = 6, kind = "Ball",
 		coef = 2.9, maxTargets = 6, range = 60, speed = 90, radius = 8,
