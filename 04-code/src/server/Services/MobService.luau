@@ -127,7 +127,7 @@ local function newEnv(self: MobService): MobBrain.Env
 			local ox, oz = if circle then strike.tx else mob.x, if circle then strike.tz else mob.z
 			local act: Types.MobAct = {
 				id = mob.id,
-				act = "Attack",
+				act = if circle then "Shoot" else "Attack", -- bắn trả người bay cao thì phóng tại chỗ
 				at = workspace:GetServerTimeNow(),
 				hitAt = hitAt,
 				shape = a.shape :: any,
