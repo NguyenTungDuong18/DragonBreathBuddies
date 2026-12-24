@@ -174,7 +174,7 @@ BAM.baseY = SEA + 9.5 -- mặt trảng ở đất thấp
 BAM.depth = 3.4 -- lòng suối thấp hơn mặt nước 3,4 (Terrain thật cao hơn 2): nước sâu khoảng 1,4 stud
 BAM.deepY = SEA + 22 -- mặt trảng và sân trên cao nguyên
 BAM.clearings = {
-	{ area = "BiaRung", x = 592, z = 800, r = 22 },
+	{ area = "BiaRung", x = 602, z = 817, r = 22 },
 	{ area = "BiaRung", x = 640, z = 835, r = 22 },
 	{ area = "BiaRung", x = 575, z = 852, r = 22 },
 	{ area = "BiaRung", x = 680, z = 805, r = 22 },
@@ -1125,7 +1125,7 @@ WorldLayout.Trails = {
 	{ id = "NamDong", width = 8, pts = { { 0, 850 }, { 250, 840 }, { 440, 780 }, { 540, 700 } } },
 	{ id = "DenMuiRong", width = 9, pts = { { -640, 535 }, { -820, 570 }, { -960, 520 }, { -1085, 430 } } },
 	-- đường mòn trong rừng tre: bản làng -> Bìa Rừng -> Suối (qua cầu tre) -> Rừng Sâu -> sân Mộc Tinh
-	{ id = "BiaRung", width = 6, pts = { { 540, 700 }, { 565, 765 }, { 592, 800 }, { 575, 852 }, { 618, 885 }, { 640, 835 }, { 680, 805 } } },
+	{ id = "BiaRung", width = 6, pts = { { 540, 700 }, { 566, 776 }, { 602, 817 }, { 575, 852 }, { 618, 885 }, { 640, 835 }, { 680, 805 } } },
 	{ id = "BiaSuoi", width = 6, pts = { { 680, 805 }, { 725, 830 }, { 765, 850 }, { 775, 905 }, { 812, 882 } } },
 	{ id = "BenSuoi", width = 6, pts = { { 848, 880 }, { 890, 860 }, { 893, 915 }, { 940, 890 } } },
 	{ id = "LenRungSau", width = 6, pts = { { 775, 905 }, { 785, 960 }, { 795, 1015 }, { 750, 1050 }, { 765, 1105 }, { 815, 1070 } } },
