@@ -398,6 +398,28 @@ test("đòn báo trước khớp lúc trúng: đứng yên thì trúng đúng hi
 		end
 	end
 end)
+test("bay cao hơn 25 stud: mọi loại quái bắn trả (Shoot, vệt tròn dưới chân), trúng đúng hitAt; bay thấp thì đánh thường", function()
+	for _, kind in { "MangTinh", "CuMoc", "TreGay", "TreTramDot" } do
+		for _, height in { 40, 10 } do
+			local s, _, _, spot, mobs = world("Fire", 20)
+			s.at(s.players[1], spot + Vector3.new(0, height, 0))
+			mobs:Spawn(kind, spot + Vector3.new(0, -3, -9), 1)
+			local seen
+			s.run(6, function()
+				seen = seen or (s.count("PlayerHit") > 0 and s.clock or nil)
+			end)
+			local n, act = s.count("MobAct")
+			assert(n > 0, kind .. " không đánh")
+			eq(act.act, if height == 40 then "Shoot" else "Attack")
+			if height == 40 then
+				eq(act.shape, "Circle")
+				near(act.origin.X, spot.X, 0.01)
+				assert(seen, kind .. " bắn không trúng người đứng yên trên cao")
+			end
+			finish(s)
+		end
+	end
+end)
 test("quái sinh đủ theo BambooLayout, chết thì sinh lại, đi xa chỗ thì về, không ra chỗ cấm", function()
 	local s = lib.start()
 	local mobs, total = s.services.mobs, 0
