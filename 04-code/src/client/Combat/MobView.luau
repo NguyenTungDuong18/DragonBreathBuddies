@@ -98,28 +98,6 @@ local function sizeOf(kind: string): (number, number)
 	return d[1], d[2]
 end
 
-local function loadModules(root: Instance)
-	local shared = ReplicatedStorage:FindFirstChild("DBB")
-	local function opt(name: string, parent: Instance?): any
-		local item = parent and parent:FindFirstChild(name)
-		if item and item:IsA("ModuleScript") then
-			local ok, result = pcall(require, item)
-			return if ok then result else nil
-		end
-		return nil
-	end
-	local balance = shared and shared:FindFirstChild("Balance")
-	sizes = opt("Mobs", balance)
-	codec = opt("MobCodec", shared)
-	local layout = opt("BambooLayout", shared)
-	if layout and type(layout.groundAt) == "function" then
-		groundAt = layout.groundAt
-	end
-	local mobs = root:FindFirstChild("Mobs")
-	animators.Mob = OptionalModules.load(mobs, "MobAnimator", "new")
-	animators.Boss = OptionalModules.load(mobs, "BossAnimator", "new")
-end
-
 ------------------------------------------------------------ dựng và trả mô hình
 -- Biến thể màu của quái thường (0..2), để bầy cùng loại không giống hệt nhau
 local function variantOf(entry: Entry): number
@@ -157,6 +135,33 @@ local function release(kind: string, variant: number, mob: any)
 		table.insert(list, mob)
 	else
 		pcall(mob.Destroy, mob)
+	end
+end
+
+local function loadModules(root: Instance)
+	local shared = ReplicatedStorage:FindFirstChild("DBB")
+	local function opt(name: string, parent: Instance?): any
+		local item = parent and parent:FindFirstChild(name)
+		if item and item:IsA("ModuleScript") then
+			local ok, result = pcall(require, item)
+			return if ok then result else nil
+		end
+		return nil
+	end
+	local balance = shared and shared:FindFirstChild("Balance")
+	sizes = opt("Mobs", balance)
+	codec = opt("MobCodec", shared)
+	local layout = opt("BambooLayout", shared)
+	if layout and type(layout.groundAt) == "function" then
+		groundAt = layout.groundAt
+	end
+	local mobs = root:FindFirstChild("Mobs")
+	animators.Mob = OptionalModules.load(mobs, "MobAnimator", "new")
+	animators.Boss = OptionalModules.load(mobs, "BossAnimator", "new")
+	-- Dựng sẵn mỗi loài một con: lần đầu phải nặn mesh, để lúc gặp quái mới dựng thì khựng hình
+	for _, kind in { "MangTinh", "CuMoc", "TreGay", "TreTramDot" } do
+		release(kind, 0, acquire(kind, false, 0))
+		task.wait()
 	end
 end
 
