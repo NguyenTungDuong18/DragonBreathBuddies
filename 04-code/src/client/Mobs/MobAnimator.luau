@@ -234,7 +234,7 @@ local function poseTreGay(self: Mob)
 	local _, st2, af2 = envelope(D, aa + 0.045)
 	local wob = stg * sin(t * 8 + self.p0)
 	local sway = sin(t * 1.3 + self.p0)
-	T[I.Root] = CF(lx * 0.4, -0.55 * ch - 0.15 * w * abs(sin(ph)) + sq * 0.3 + 0.1 * st, lz * 0.4 + 0.4 * ch - 1.1 * st)
+	T[I.Root] = CF(lx * 0.4, -0.12 * ch - 0.15 * w * abs(sin(ph)) + sq * 0.3 + 0.1 * st, lz * 0.4 + 0.4 * ch - 1.1 * st)
 		* euler(0.05 * w + 0.12 * ch - 0.1 * st, 0.18 * sin(ph) * w, 0.1 * sin(ph) * w + wob * 0.2)
 	T[I.Spine] = lean(self, 0.25) * euler(-0.08 * w + 0.25 * ch - 0.15 * st + 0.03 * sway, 0.25 * ch - 0.2 * st - 0.12 * sin(ph) * w, 0)
 	T[I.Chest] = CF(0, sq * 0.2, 0) * lean(self, 0.35) * euler(-0.05 * w + 0.2 * ch - 0.2 * st + 0.04 * sway, 0.45 * ch - 0.7 * st + 0.15 * af - 0.1 * sin(ph) * w, 0.04 * sway + wob * 0.15)
@@ -486,6 +486,12 @@ local function advance(self: Mob, dt: number)
 		if k >= 1 then
 			self.from = nil
 		end
+	end
+	-- lông mày: cau khi gồng, nhíu lo khi choáng, giãn ra thành mặt hiền khi được thanh tẩy
+	local calm = if self.purifyT >= 0 then smooth(0.15, 0.4, self.purifyT) else 0.7 * self.stg
+	for _, name in { "BrowL", "BrowR" } do
+		local i = self.I[name]
+		self.T[i] = CF(0, self.height * (0.045 * calm - 0.012 * ch), 0) * euler(0, 0, self.sgn[i] * (0.15 * ch - 1.05 * calm))
 	end
 	-- thanh tẩy: nhún mừng hai nhịp
 	if self.purifyT >= 0 then

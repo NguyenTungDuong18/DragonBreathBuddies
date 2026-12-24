@@ -40,9 +40,12 @@ def tipped(p, base, tip, at, dark=NIGHT):
     """tô mảnh theo pal p, phần ngọn (từ tỉ lệ at tới đầu tip) nhuốm tím ác mộng: dấu hiệu chung của cả bầy"""
     base, tip = np.asarray(base, float), np.asarray(tip, float); d = tip - base; L = d @ d
     return paint([(lambda c: (c - base) @ d / L > at, dark)], p)
-def brow(M, sx, inner, outer, w, bone, p=NIGHT, thick=.12):
+def brows(c):
+    """hai xương lông mày: cau lại khi gồng, giãn ra thành mặt hiền khi được thanh tẩy"""
+    return [('BrowL', 'Head', (-c[0], c[1], c[2])), ('BrowR', 'Head', c)]
+def brow(M, sx, inner, outer, w, p=NIGHT, thick=.12):
     """lông mày xếch: gốc ở giữa thấp, ngọn ra ngoài cao, che bớt nửa trên con mắt nên nhìn là thấy hung"""
-    f = lambda q: (sx * q[0], q[1], q[2]); M.leaf(f(inner), f(outer), w, thick, bone, p, u=6, n=5, up=(0, 0, 1), ink_ok=False)
+    f = lambda q: (sx * q[0], q[1], q[2]); M.leaf(f(inner), f(outer), w, thick, 'Brow' + 'LR'[sx > 0], p, u=6, n=5, up=(0, 0, 1), ink_ok=False)
 
 # ---------------------------------------------------------------------------------------------- Măng Tinh
 BAMBOO = pal('EEF2AC', 'BFD468', '6F9040'); SHOOT = pal('FBF1C4', 'E0CB86', '9A8447'); TIP = pal('9CCB58', '5E9A3C', '2F5F2F')
@@ -50,7 +53,7 @@ SHEATH = pal('D9A05A', 'A86C36', '633D25'); ROOT = pal('C99A63', '93663B', '5839
 MT_BONES = [('Root', None, (0, 0, .55)), ('Belly', 'Root', (0, 0, .85)), ('Chest', 'Belly', (0, 0, 1.35)), ('Head', 'Chest', (0, 0, 1.8)), ('Tip', 'Head', (0, -.02, 2.65)),
             ('Sheath1', 'Belly', (0, 0, .9)), ('Sheath2', 'Chest', (0, 0, 1.4)), ('Sheath3', 'Head', (0, 0, 2.0)),
             ('LegFL', 'Root', (-.55, -.45, .62)), ('LegFR', 'Root', (.55, -.45, .62)), ('LegBL', 'Root', (-.5, .5, .62)), ('LegBR', 'Root', (.5, .5, .62)),
-            ('ArmL', 'Chest', (-1.0, -.35, 1.3)), ('ArmR', 'Chest', (1.0, -.35, 1.3))]
+            ('ArmL', 'Chest', (-1.0, -.35, 1.3)), ('ArmR', 'Chest', (1.0, -.35, 1.3))] + brows((.46, -.95, 2.07))
 
 def mangtinh(M):
     zs = np.array([.42, .58, .85, 1.2, 1.6, 2.0, 2.4, 2.75, 3.05, 3.3]); rs = np.array([.5, .86, 1.12, 1.2, 1.13, .97, .74, .5, .27, 0])
@@ -66,7 +69,7 @@ def mangtinh(M):
     # mặt to: mắt xếch, miệng cười toe nhe nanh lệch
     for sx in (-1, 1):
         M.ellipsoid((sx * .42, face(.42, 1.8) + .06, 1.8), (.32, .16, .28), 'Head', SOCKET, u=10, v=6, ink_ok=False)
-        brow(M, sx, (.06, face(.1, 1.9) - .1, 1.84), (.86, face(.8, 2.2) - .06, 2.3), .15, 'Head')
+        brow(M, sx, (.06, face(.1, 1.9) - .1, 1.84), (.86, face(.8, 2.2) - .06, 2.3), .15)
     mx = np.linspace(-.46, .46, 7); mz = 1.3 + .7 * mx ** 2
     M.tube([(x, face(x, z) - .0, z) for x, z in zip(mx, mz)], [0, .09, .13, .15, .13, .09, 0], 'Head', SOCKET, u=6, ink_ok=False, flat=(1, .8))
     for x, ln in ((-.24, .2), (.27, .13)): M.tube([(x, face(x, 1.4) - .08, 1.44), (x, face(x, 1.3) - .14, 1.44 - ln)], [.085, 0], 'Head', CREAM, u=5, ink_ok=False)
@@ -90,7 +93,7 @@ BEAK = pal('FFCF62', 'E0952F', '8C5418'); CLAW = pal('F0DCA8', 'CDB076', '8B7544
 CM_BONES = [('Root', None, (0, 0, 2.0)), ('Body', 'Root', (0, 0, 2.0)), ('Head', 'Body', (0, -.25, 2.6)), ('EarL', 'Head', (-.6, -.4, 3.5)), ('EarR', 'Head', (.6, -.4, 3.5)), ('Beak', 'Head', (0, -1.25, 2.85)),
             ('WingL1', 'Body', (-.6, .1, 2.35)), ('WingL2', 'WingL1', (-1.6, .15, 2.55)), ('WingL3', 'WingL2', (-2.4, .2, 2.6)),
             ('WingR1', 'Body', (.6, .1, 2.35)), ('WingR2', 'WingR1', (1.6, .15, 2.55)), ('WingR3', 'WingR2', (2.4, .2, 2.6)),
-            ('Tail1', 'Body', (0, .7, 1.75)), ('Tail2', 'Tail1', (0, 1.4, 1.6)), ('FootL', 'Body', (-.38, -.1, 1.35)), ('FootR', 'Body', (.38, -.1, 1.35))]
+            ('Tail1', 'Body', (0, .7, 1.75)), ('Tail2', 'Tail1', (0, 1.4, 1.6)), ('FootL', 'Body', (-.38, -.1, 1.35)), ('FootR', 'Body', (.38, -.1, 1.35))] + brows((.57, -1.29, 3.37))
 
 def cumoc(M):
     grain = stripes((0, 0, 1), .42, .3, WOOD2, WOOD)
@@ -106,7 +109,7 @@ def cumoc(M):
     M.tube([(0, -1.13, 3.0), (0, -1.18, 3.0), (0, -1.2, 3.0), (0, -1.21, 3.0)], [.82, .56, .42, 0], 'Head', DRUM[0], u=18, colorfn=drum, caps=(False, False), ink_ok=False)
     for sx in (-1, 1):
         M.ellipsoid((sx * .38, -1.2, 3.0), (.33, .1, .33), 'Head', SOCKET, u=10, v=6, ink_ok=False)
-        brow(M, sx, (.02, -1.42, 3.02), (1.12, -1.16, 3.72), .2, 'Head', DRUM[1], .16)
+        brow(M, sx, (.02, -1.42, 3.02), (1.12, -1.16, 3.72), .2, DRUM[1], .16)
         ear = [(sx * .55, -.45, 3.5), (sx * 1.05, -.3, 4.35)]; M.leaf(*ear, .27, .1, 'Ear' + 'LR'[sx > 0], LEAF, bend=(sx * .22, .1, -.1), u=6, n=5, up=(1, 0, 0), colorfn=tipped(LEAF, *ear, .7))
     M.tube([(0, -1.18, 2.95), (0, -1.5, 2.86), (0, -1.6, 2.52)], [.21, .16, 0], 'Beak', BEAK, u=7, caps=(False, False))
     # cánh: ống gỗ thon + lông ván xòe dần ra ngoài như ngón tay, ngọn lông tím; lá phủ mép trước
@@ -160,7 +163,7 @@ def stalk(M, pts, rad, bone, p, u=7, period=.9, nodepal=NODE, tip=None, n=None, 
 # ---------------------------------------------------------------------------------------------- Tre Gãy
 def _tg(sx, L): return [('Arm' + L + '1', 'Chest', (sx * .92, -.15, 5.65)), ('Arm' + L + '2', 'Arm' + L + '1', (sx * 1.55, .4, 4.0)), ('Arm' + L + '3', 'Arm' + L + '2', (sx * 1.75, -.35, 2.25))]
 TG_BONES = [('Root', None, (0, .35, 3.6)), ('Spine', 'Root', (0, .35, 4.05)), ('Chest', 'Spine', (0, .15, 4.75)), ('Neck', 'Chest', (0, -.45, 5.75)), ('Head', 'Neck', (0, -.8, 6.05)), ('Crest', 'Head', (0, -.55, 7.0))] + _tg(-1, 'L') + _tg(1, 'R') + \
-           [('LegL1', 'Root', (-.36, .35, 3.6)), ('LegL2', 'LegL1', (-.85, -.4, 1.95)), ('LegR1', 'Root', (.36, .35, 3.6)), ('LegR2', 'LegR1', (.85, -.4, 1.95))]
+           [('LegL1', 'Root', (-.36, .35, 3.6)), ('LegL2', 'LegL1', (-.85, -.4, 1.95)), ('LegR1', 'Root', (.36, .35, 3.6)), ('LegR2', 'LegR1', (.85, -.4, 1.95))] + brows((.38, -1.5, 6.69))
 
 def tregay(M):
     G = pal('D3E07A', '93B548', '4E6F2E'); N = pal('F0DFA0', 'C9A85C', '86683A'); at = {b[0]: np.array(b[2], float) for b in TG_BONES}
@@ -182,7 +185,7 @@ def tregay(M):
     for k in range(7):
         a = 2 * math.pi * k / 7 + .2; q = ht + [math.cos(a) * .58, math.sin(a) * .56, -.05]; M.tube([q, q + [math.cos(a) * .12, math.sin(a) * .12, .28 + .5 * (.5 + .5 * math.sin(a))]], [.2, 0], 'Head', SPLINT, u=5, ink_ok=k % 2 == 0)
     for sx in (-1, 1):
-        M.ellipsoid((sx * .32, fy(6.45) + .08, 6.45), (.26, .12, .23), 'Head', SOCKET, u=10, v=6, ink_ok=False); brow(M, sx, (.03, fy(6.5) - .1, 6.46), (.72, fy(6.8) + .16, 6.92), .13, 'Head')
+        M.ellipsoid((sx * .32, fy(6.45) + .08, 6.45), (.26, .12, .23), 'Head', SOCKET, u=10, v=6, ink_ok=False); brow(M, sx, (.03, fy(6.5) - .1, 6.46), (.72, fy(6.8) + .16, 6.92), .13)
     zig = [(-.42, 6.12), (-.28, 6.0), (-.14, 6.14), (0, 6.0), (.14, 6.14), (.28, 6.0), (.42, 6.12)]
     M.tube([(x, fy(z) + .34 * x * x + .0, z) for x, z in zig], [.03, .075, .075, .075, .075, .075, .03], 'Head', SOCKET, u=5, ink_ok=False)
     for x, z, dx in ((-.25, .5, -.55), (.1, .55, .1), (.35, .35, .7)):
@@ -218,6 +221,7 @@ TTD_COL, TTD_TAIL = ttd_layout()
 TTD_BONES = [('Root', None, tuple(TTD_COL[0]))] + [(f'Tail{k + 1}', 'Root' if k == 0 else f'Tail{k}', tuple(TTD_TAIL[k])) for k in range(10)] + \
     [(n, 'Root' if i == 0 else prev, tuple(TTD_COL[i + 1])) for i, (n, prev) in enumerate(zip(['Spine1', 'Spine2', 'Spine3', 'Spine4', 'Spine5', 'Spine6', 'Neck'], ['Root', 'Spine1', 'Spine2', 'Spine3', 'Spine4', 'Spine5', 'Spine6']))] + \
     [('Head', 'Neck', (0, -.45, 11.25)), ('Mane1', 'Spine6', (0, 1.0, 9.3)), ('Mane2', 'Spine6', (0, 1.1, 9.3))]
+TTD_BONES += brows((.83, -1.5, 12.6))
 for sx, L in ((-1, 'L'), (1, 'R')):
     TTD_BONES += [('Arm' + L + '1', 'Spine6', (sx * 1.7, -.1, 9.0)), ('Arm' + L + '2', 'Arm' + L + '1', (sx * 2.5, -.7, 7.3)), ('Arm' + L + '3', 'Arm' + L + '2', (sx * 2.8, -1.5, 5.7))]
 
@@ -259,7 +263,7 @@ def treTramDot(M):
     for x, ln in ((-.55, .52), (-.2, .3), (.2, .3), (.55, .52)): M.tube([h + [x, -1.52 + abs(x) * .5, .0], h + [x * 1.02, -1.62 + abs(x) * .5, -ln]], [.14, 0], 'Head', CREAM, u=5, ink_ok=False)
     for sx in (-1, 1):
         M.ellipsoid(h + [sx * .66, -1.0, .98], (.44, .22, .36), 'Head', SOCKET, u=10, v=6, rotation=(0, 0, sx * 22), ink_ok=False)
-        brow(M, sx, (.12, h[1] - 1.42, h[2] + .95), (1.55, h[1] - .72, h[2] + 1.75), .3, 'Head', NODE2, .26)
+        brow(M, sx, (.12, h[1] - 1.42, h[2] + .95), (1.55, h[1] - .72, h[2] + 1.75), .3, NODE2, .26)
         stalk(M, [(sx * .7, -.4, 12.6), (sx * 1.7, -.3, 13.0), (sx * 2.35, -.35, 14.5)], [.32, .16], 'Head', NODE2, u=6, tip=True, period=.7, nodepal=STALK2)
         stalk(M, [(sx * 1.6, -.3, 12.95), (sx * 2.5, -.5, 13.05), (sx * 3.0, -.6, 13.6)], [.2, .1], 'Head', NODE2, u=5, tip=True, period=.6, nodepal=STALK2)
     # chóp đuôi: ngọn giáo tre

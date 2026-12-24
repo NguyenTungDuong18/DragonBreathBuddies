@@ -195,6 +195,15 @@ do
 	local other = best("TreGay", "ArmL3", function(p) return -p.Z end)
 	check("TreGay: tay quất vươn trước ít nhất 5 stud", math.max(whip, other) > 5, math.max(whip, other))
 	local tail = best("TreTramDot", "Tail10", function(p) return math.sqrt(p.X * p.X + p.Z * p.Z) end)
+	-- bàn chân (tính từ xương đầu gối) không được chìm xuống đất lúc gồng
+	local sink = 0
+	local g = T.newState("TreGay", data.TreGay.bones, data.TreGay.meta)
+	g:Act("Attack", 0.9)
+	for _ = 1, 110 do
+		T.advance(g, H)
+		for _, leg in { "LegL2", "LegR2" } do sink = math.min(sink, (T.world(g, g.I[leg]) * V3.new(0, -1.75, 0.6)).Y) end
+	end
+	check("TreGay: chân không chìm xuống đất khi ra đòn", sink > -0.1, sink)
 	check("TreTramDot: chóp đuôi quét ra ngoài 8 stud", tail > 8, tail)
 end
 
