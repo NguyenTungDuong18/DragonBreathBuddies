@@ -51,13 +51,28 @@ local FX: { [string]: Fx } = {
 }
 local GOLD = hex("FFD95A")
 local RING = "rbxasset://textures/particles/explosion01_shockwave_main.dds"
-local RAINBOW = ColorSequence.new({
-	ColorSequenceKeypoint.new(0, hex("FF7A6B")), ColorSequenceKeypoint.new(0.17, hex("FFC247")), ColorSequenceKeypoint.new(0.34, hex("8EE07A")),
-	ColorSequenceKeypoint.new(0.5, hex("5CC8F5")), ColorSequenceKeypoint.new(0.67, hex("6C8CFF")), ColorSequenceKeypoint.new(0.84, hex("B48CFF")),
-	ColorSequenceKeypoint.new(1, hex("FF8CD2")),
-})
+-- Bảy sắc đậm (nền sáng làm màu nhạt đi nên chọn màu bão hoà)
+local RAINBOW_STOPS = { hex("FF3B30"), hex("FF9500"), hex("FFE000"), hex("30D158"), hex("00B4FF"), hex("5B5BFF"), hex("C040FF") }
+-- Cắt một đoạn [t0, t1] của dải cầu vồng cho từng Beam: cả ray đọc ra đủ bảy sắc chạy dọc lưng
+local function rainbowSlice(t0: number, t1: number): ColorSequence
+	local n = #RAINBOW_STOPS - 1
+	local function at(t: number): Color3
+		local x = math.clamp(t, 0, 1) * n
+		local i = math.min(n - 1, math.floor(x))
+		return RAINBOW_STOPS[i + 1]:Lerp(RAINBOW_STOPS[i + 2], x - i)
+	end
+	local keys = { ColorSequenceKeypoint.new(0, at(t0)) }
+	for i = 0, n do
+		local t = i / n
+		if t > t0 + 1e-3 and t < t1 - 1e-3 then
+			table.insert(keys, ColorSequenceKeypoint.new((t - t0) / (t1 - t0), RAINBOW_STOPS[i + 1]))
+		end
+	end
+	table.insert(keys, ColorSequenceKeypoint.new(1, at(t1)))
+	return ColorSequence.new(keys)
+end
 -- độ trong nền của Beam từng loại (1 - độ đục tối đa)
-local BASE = { glow = 0.30, gold = 0.22, rainbow = 0.12 } :: { [string]: number }
+local BASE = { glow = 0.30, gold = 0.22, rainbow = 0.05 } :: { [string]: number }
 -- Độ hiện diện từng hệ (Lửa là chuẩn): bề rộng Beam, độ đục Beam, lượng hơi sáng, lượng tàn sáng. Gió/Băng nền nhạt nên cần mạnh hơn.
 local PRES = {
 	Fire = { w = 1, base = 1, haze = 1, spark = 1 },
@@ -147,10 +162,11 @@ function Aura.attach(dragon: any, element: string, opts: Options): Handle
 			a.Parent = holder
 			atts[i] = a
 		end
-		local color = if rail.kind == "gold" then ColorSequence.new(GOLD) elseif rail.kind == "rainbow" then RAINBOW else ColorSequence.new(fx.light)
+		local color = if rail.kind == "gold" then ColorSequence.new(GOLD) else ColorSequence.new(fx.light)
 		local beams: { Beam } = {}
 		for i = 1, rail.n - 1 do
-			beams[i] = newBeam(holder, atts[i], atts[i + 1], Common.TEXTURE.smoke, color, if opts.reduced then 0.1 else EMIT[rail.kind])
+			local c = if rail.kind == "rainbow" then rainbowSlice((i - 1) / (rail.n - 1), i / (rail.n - 1)) else color
+			beams[i] = newBeam(holder, atts[i], atts[i + 1], Common.TEXTURE.smoke, c, if opts.reduced then 0.1 else EMIT[rail.kind])
 		end
 		table.insert(cords, { rail = rail, atts = atts, beams = beams, last = 2, on = false })
 	end
