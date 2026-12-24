@@ -130,8 +130,8 @@ export type Level = {
 	particles: number, max: number,
 }
 AuraChoreo.QUALITY = {
-	High = { samples = 20, nape = 2, flanks = 2, extras = 3, arcs = 3, birds = 4, rainbow = true, particles = 84, max = 16 },
-	Medium = { samples = 14, nape = 1, flanks = 1, extras = 1, arcs = 2, birds = 3, rainbow = true, particles = 40, max = 9 },
+	High = { samples = 20, nape = 2, flanks = 2, extras = 3, arcs = 3, birds = 3, rainbow = true, particles = 84, max = 16 },
+	Medium = { samples = 14, nape = 1, flanks = 1, extras = 1, arcs = 2, birds = 2, rainbow = true, particles = 40, max = 9 },
 	Light = { samples = 10, nape = 0, flanks = 0, extras = 0, arcs = 0, birds = 0, rainbow = false, particles = 0, max = 4 },
 } :: { [string]: Level }
 
@@ -248,12 +248,13 @@ AuraChoreo.sheet = sheet
 ----------------------------------------------------------------- ray khí (Beam do Aura.luau dựng)
 -- Mỗi ray là một dãy điểm bám sống lưng/sườn kèm bề rộng thon hai đầu; Aura.luau nối bằng Beam (texture mây khói của Roblox).
 -- tr = độ trong chung (1 = tắt). Bảng số cấp một lần, ghi đè mỗi khung, không tạo bảng mới.
-export type Rail = { kind: string, n: number, x: { number }, y: { number }, z: { number }, w: { number }, tr: number }
-local function newRail(kind: string, n: number): Rail
-	return { kind = kind, n = n, x = table.create(n, 0), y = table.create(n, 0), z = table.create(n, 0), w = table.create(n, 0), tr = 1 }
+export type Rail = { kind: string, hue: number, n: number, x: { number }, y: { number }, z: { number }, w: { number }, tr: number }
+local function newRail(kind: string, n: number, hue: number?): Rail
+	return { kind = kind, hue = hue or 0, n = n, x = table.create(n, 0), y = table.create(n, 0), z = table.create(n, 0), w = table.create(n, 0), tr = 1 }
 end
 -- ang: góc quanh mặt cắt (0 sống lưng, + sườn phải); u0..u1: đoạn thân; wmax: bề rộng lớn nhất (stud)
-local function fillRail(r: Rail, body: Body, ang: number, u0: number, u1: number, gap: number, wmax: number, id: number, phase: number, swift: number, vis: number)
+local function fillRail(r: Rail, body: Body, ang: number, u0: number, u1: number, gap: number, wmax: number, id: number, phase: number, swift: number, vis: number, off: number?, wave: number?)
+	local o, wv = off or 0, wave or 1
 	local ca, sa = cos(ang), sin(ang)
 	local near = 1e9
 	for i = 1, r.n do
@@ -261,9 +262,10 @@ local function fillRail(r: Rail, body: Body, ang: number, u0: number, u1: number
 		local x, y, z, rx, ry, rz, ux, uy, uz, _, _, _, rad = at(body, u0 + (u1 - u0) * s)
 		local nx, ny, nz = rx * sa + ux * ca, ry * sa + uy * ca, rz * sa + uz * ca
 		local tx, ty, tz = rx * ca - ux * sa, ry * ca - uy * sa, rz * ca - uz * sa
-		local out = rad + gap + 0.35 * sin(3.1 * phase - 6 * s + id)
-		local side = 0.5 * s * sin(4.2 * phase - 7.5 * s + id) * (1 - 0.35 * swift)
-		local px, py, pz = x + nx * out + tx * side, y + ny * out + ty * side, z + nz * out + tz * side
+		local out = rad + gap + 0.35 * wv * sin(3.1 * phase - 6 * s + id)
+		local side = 0.5 * wv * s * sin(4.2 * phase - 7.5 * s + id) * (1 - 0.35 * swift)
+		-- o: các vệt song song xếp theo đường chéo (lên + sang bên) để thấy rõ cả từ bên lẫn từ sau
+		local px, py, pz = x + nx * out + tx * side + (nx + tx) * 0.7071 * o, y + ny * out + ty * side + (ny + ty) * 0.7071 * o, z + nz * out + tz * side + (nz + tz) * 0.7071 * o
 		r.x[i], r.y[i], r.z[i] = px, py, pz
 		r.w[i] = wmax * sin(pi * s) ^ 0.7 * (0.85 + 0.15 * sin(2.3 * phase + i + id))
 		local dx, dy, dz = px - CAMX, py - CAMY, pz - CAMZ
@@ -299,9 +301,10 @@ end
 
 ----------------------------------------------------------------- hào quang
 export type Halo = { x: number, y: number, z: number, ux: number, uy: number, uz: number, size: number, tr: number }
+export type Bird = { x: number, y: number, z: number, ux: number, uy: number, uz: number, vis: number }
 export type Aura = {
 	step: (dt: number, info: Info, camX: number, camY: number, camZ: number, draw: Draw) -> number, pulse: () -> (), show: (on: boolean) -> (), power: () -> number,
-	rails: { Rail }, halo: Halo,
+	rails: { Rail }, halo: Halo, birds: { Bird },
 }
 
 function AuraChoreo.new(element: string, body: Body, meta: Meta, ground: (number, number, number) -> number, o: Opts): Aura
@@ -345,12 +348,22 @@ function AuraChoreo.new(element: string, body: Body, meta: Meta, ground: (number
 		table.insert(rails, r)
 	end
 	local railGold = if legendary and o.quality ~= "Light" then newRail("gold", 5) else nil
-	local railRainbow = if mythic and q.rainbow then newRail("rainbow", 6) else nil
+	-- bảy vệt song song: mỗi vệt một Beam mảnh một màu, xếp cạnh nhau thành dải lụa bảy sắc
+	local railRainbow: { Rail } = {}
+	if mythic and q.rainbow then
+		for h = 0, 6 do
+			railRainbow[h + 1] = newRail("rainbow", 7, h)
+		end
+	end
 	if railGold then
 		table.insert(rails, railGold)
 	end
-	if railRainbow then
-		table.insert(rails, railRainbow)
+	for _, r in railRainbow do
+		table.insert(rails, r)
+	end
+	local birdInfo: { Bird } = {}
+	for i = 1, if legendary then q.birds else 0 do
+		birdInfo[i] = { x = 0, y = 0, z = 0, ux = 0, uy = 1, uz = 0, vis = 0 }
 	end
 	local ringInfo: Halo = { x = 0, y = 0, z = 0, ux = 0, uy = 1, uz = 0, size = 10, tr = 1 }
 
@@ -474,7 +487,7 @@ function AuraChoreo.new(element: string, body: Body, meta: Meta, ground: (number
 			local a = p * 7 - cyc
 			local k = cyc % 7 + 1
 			if k < 7 then
-				local v = vis * sin(pi * a) ^ 1.5
+				local v = vis * sin(pi * a) ^ 0.8
 				if v > 0.04 then
 					jump(slot("arc", j), j, k, 0.9 * v)
 				end
@@ -493,7 +506,7 @@ function AuraChoreo.new(element: string, body: Body, meta: Meta, ground: (number
 			local id = cyc * 3.7 + j * 9.1 + seed
 			local u1 = lerp(1.02, seat + 0.34, a)
 			local side = if hash(id, 1) > 0.5 then 1 else -1
-			sheet(skin, body, slot("crawl", j), "VfxAuArc", 10, side * (0.25 + 0.9 * hash(id, 2)), u1 - 0.24, u1, 0.7, 0.18, id, phase, swift, vis * sin(pi * a) ^ 1.5, dim)
+			sheet(skin, body, slot("crawl", j), "VfxAuArc", 10, side * (0.25 + 0.9 * hash(id, 2)), u1 - 0.24, u1, 0.7, 0.18, id, phase, swift, vis * sin(pi * a) ^ 0.8, dim)
 		end
 	end
 
@@ -583,17 +596,47 @@ function AuraChoreo.new(element: string, body: Body, meta: Meta, ground: (number
 		local a = (1.0 + 0.17 * i) * tt + i * 2.1
 		local c, v = cos(a), sin(a)
 		local sx = rad + 3.8 + 0.6 * sin(0.8 * tt + i * 1.3)
-		local sy = 6.6 + 2.0 * v
-		-- trả thêm trục dọc thân làm "hướng lên" của chim: luôn vuông góc hướng bay nên khung không bị lật
-		return x + rx * c * sx + ux * sy, y + ry * c * sx + uy * sy, z + rz * c * sx + uz * sy, fx, fy, fz
+		local sy = 9.0 + 1.8 * v
+		-- "hướng lên" của chim = pháp tuyến mặt cánh: nghiêng ra ngoài và luôn có thành phần lên (không bao giờ về 0 nên khung không lật), cánh quay mặt ra phía người xem
+		return x + rx * c * sx + ux * sy, y + ry * c * sx + uy * sy, z + rz * c * sx + uz * sy, rx * c + ux * 0.9 + fx * 0.9, ry * c + uy * 0.9 + fy * 0.9, rz * c + uz * 0.9 + fz * 0.9 -- + trục thân: không bao giờ song song hướng bay
 	end
-	local function birds(vis: number)
+	local roll_: { { number } } = {}
+	local function birds(vis: number, dt: number)
 		local bind = bindOf(meta, "VfxAuBird")
 		for i = 0, q.birds - 1 do
-			local px, py, pz, ox, oy, oz = birdPos(i, t)
+			local px, py, pz = birdPos(i, t)
 			local qx, qy, qz = birdPos(i, t + 0.08)
-			aimBone(1, px, py, pz, qx - px, qy - py, qz - pz, ox, oy, oz)
-			local flap = 0.5 * sin(tau * 2.4 * t + i * 1.9)
+			-- mặt cánh luôn quay về phía camera để thấy trọn dáng chim (vẫn vuông góc hướng bay)
+			local ox, oy, oz = CAMX - px, CAMY - py, CAMZ - pz
+			-- Pháp tuyến cánh `st` luôn vuông góc hướng bay và quay liên tục (không bao giờ lật): mỗi khung chiếu lại
+			-- lên mặt phẳng vuông góc hướng bay rồi nghiêng dần về hướng mong muốn; hướng mong muốn gần song song thì giữ nguyên
+			local hx, hy, hz = qx - px, qy - py, qz - pz
+			local hl = max(1e-4, sqrt(hx * hx + hy * hy + hz * hz))
+			hx, hy, hz = hx / hl, hy / hl, hz / hl
+			local st = roll_[i + 1]
+			if not st then
+				st = { ox, oy, oz }
+				roll_[i + 1] = st
+			end
+			local a1, a2, a3 = st[1] :: number, st[2] :: number, st[3] :: number
+			local ds = a1 * hx + a2 * hy + a3 * hz
+			local sx0, sy0, sz0 = a1 - ds * hx, a2 - ds * hy, a3 - ds * hz
+			local sl: number = sqrt(sx0 * sx0 + sy0 * sy0 + sz0 * sz0)
+			if sl < 1e-3 then
+				local ol: number = max(1e-3, sqrt(ox * ox + oy * oy + oz * oz))
+				sx0, sy0, sz0, sl = ox, oy, oz, ol
+			end
+			sx0, sy0, sz0 = sx0 / sl, sy0 / sl, sz0 / sl
+			local dw = ox * hx + oy * hy + oz * hz
+			local wx, wy, wz = ox - dw * hx, oy - dw * hy, oz - dw * hz
+			local wl = sqrt(wx * wx + wy * wy + wz * wz)
+			if wl > 0.3 then
+				local k = 1 - exp(-4 * dt)
+				sx0, sy0, sz0 = sx0 + (wx / wl - sx0) * k, sy0 + (wy / wl - sy0) * k, sz0 + (wz / wl - sz0) * k
+			end
+			st[1], st[2], st[3] = sx0, sy0, sz0
+			aimBone(1, px, py, pz, hx, hy, hz, sx0, sy0, sz0)
+			local flap = 0.8 * sin(tau * 2.4 * t + i * 1.9)
 			for w = 0, 1 do
 				local inner, outer = 2 + w * 2, 3 + w * 2
 				local ix, iy, iz = bind[(inner - 1) * 3 + 1], bind[(inner - 1) * 3 + 2], bind[(inner - 1) * 3 + 3]
@@ -607,9 +650,13 @@ function AuraChoreo.new(element: string, body: Body, meta: Meta, ground: (number
 				local o2 = (inner - 1) * 12
 				local s0, s1, s2, s3, s4, s5, s6, s7, s8 = B[o2 + 4], B[o2 + 5], B[o2 + 6], B[o2 + 7], B[o2 + 8], B[o2 + 9], B[o2 + 10], B[o2 + 11], B[o2 + 12]
 				local ipx, ipy, ipz = B[o2 + 1], B[o2 + 2], B[o2 + 3]
-				rolled(inner, outer, ipx + s0 * ox2 + s1 * oy2 + s2 * oz2, ipy + s3 * ox2 + s4 * oy2 + s5 * oz2, ipz + s6 * ox2 + s7 * oy2 + s8 * oz2, 0.7 * flap * (if ix > 0 then 1 else -1))
+				rolled(inner, outer, ipx + s0 * ox2 + s1 * oy2 + s2 * oz2, ipy + s3 * ox2 + s4 * oy2 + s5 * oz2, ipz + s6 * ox2 + s7 * oy2 + s8 * oz2, 0.55 * flap * (if ix > 0 then 1 else -1))
 			end
-			skin(slot("bird", i), "VfxAuBird", px, py, pz, 1, 1 - vis * (0.8 + 0.2 * sin(1.1 * t + i)), dim, dim, dim, 5)
+			-- mờ vừa phải (độ trong 0,35-0,5): nhận ra chim nhờ dáng và nhịp vỗ, không nhờ khối đặc
+			local see = clamp01(vis) * (0.9 + 0.1 * sin(1.1 * t + i))
+			skin(slot("bird", i), "VfxAuBird", px, py, pz, 1, 1 - 0.75 * see, dim, dim, dim, 5)
+			local info = birdInfo[i + 1]
+			info.x, info.y, info.z, info.ux, info.uy, info.uz, info.vis = px, py, pz, ox, oy, oz, see
 		end
 	end
 
@@ -637,8 +684,9 @@ function AuraChoreo.new(element: string, body: Body, meta: Meta, ground: (number
 		if railGold then
 			fillRail(railGold, body, 0.35, tail0, tail1, 1.5, 1.7, seed + 9, phase * 1.1, swift, soft * 0.85)
 		end
-		if railRainbow then
-			fillRail(railRainbow, body, -0.5, tail0 + 0.02, tail1, 2.0, 2.2, seed + 4, phase * 0.9, swift, soft * 0.8)
+		for h, r in railRainbow do
+			-- từ gáy qua vai phải tới quá đuôi, uốn sóng mềm; mỗi vệt lệch 0,26 stud
+			fillRail(r, body, 0.35, 0.07, tail1, 3.0, 1.0, seed + 4, phase * 0.9, swift, soft, (h - 4) * 0.25, 2.4)
 		end
 	end
 
@@ -663,7 +711,7 @@ function AuraChoreo.new(element: string, body: Body, meta: Meta, ground: (number
 		phase += dt * (0.75 + 0.75 * power + 0.8 * swift)
 		roll += dt * (0.16 + 0.26 * power) * (1 + 2.0 * burst())
 		beat += dt * (0.22 + 0.20 * power)
-		crawl += dt / (1.9 - 0.5 * power)
+		crawl += dt / (1.5 - 0.4 * power)
 		-- độ rực: nhẹ khi đứng yên, rực khi phun hơi / gầm / vọt nhanh
 		local goal = 0.50 + 0.32 * clamp01((power - 0.28) / 0.72) + 0.12 * fast + 0.50 * burst()
 		glow += (goal - glow) * (1 - exp(-(if goal > glow then 7 else 2.5) * dt))
@@ -674,6 +722,9 @@ function AuraChoreo.new(element: string, body: Body, meta: Meta, ground: (number
 			ringInfo.tr = 1
 			for _, r in rails do
 				r.tr = 1
+			end
+			for _, b in birdInfo do
+				b.vis = 0
 			end
 			return 0
 		end
@@ -689,6 +740,7 @@ function AuraChoreo.new(element: string, body: Body, meta: Meta, ground: (number
 		if far > 0.03 then
 			local vis = shown * far * (0.62 + 0.30 * power + 0.30 * burst())
 			vis = clamp01(vis)
+			vis = clamp01(vis * (if element == "Wind" or element == "Ice" then 1.4 elseif element == "Storm" then 1.25 else 1))
 			body_(vis, body.seat, 4 + 12 * swift + 3 * power, clamp01(shown * far * (0.80 + 0.20 * power + 0.35 * burst())))
 			if storm then
 				if q.arcs > 0 then
@@ -705,11 +757,14 @@ function AuraChoreo.new(element: string, body: Body, meta: Meta, ground: (number
 				end
 			end
 			if legendary and q.birds > 0 then
-				birds(shown * far * 0.95)
+				birds(shown * far * 0.95, dt)
 			end
 		else
 			for _, r in rails do
 				r.tr = 1
+			end
+			for _, b in birdInfo do
+				b.vis = 0
 			end
 		end
 		shown = keep
@@ -724,7 +779,7 @@ function AuraChoreo.new(element: string, body: Body, meta: Meta, ground: (number
 	function self.power(): number
 		return power
 	end
-	self.rails, self.halo = rails, ringInfo
+	self.rails, self.halo, self.birds = rails, ringInfo, birdInfo
 	return self
 end
 
