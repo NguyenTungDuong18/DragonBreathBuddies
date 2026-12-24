@@ -8,31 +8,30 @@ local UserInputService = game:GetService("UserInputService")
 local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("DBB")
-local Config = require(Shared.Config)
-local FusionRules = require(Shared.FusionRules)
 local Remotes = require(Shared.Remotes)
 local Types = require(Shared.Types)
 
 local Root = script.Parent
+local Net = require(Root.Combat.Net)
 local AudioBridge = require(Root.AudioBridge)
 local BookPanel = require(Root.BookPanel)
-local BreathInput = require(Root.BreathInput)
-local CrystalView = require(Root.CrystalView)
+local Combat = require(Root.Combat.Combat)
 local DragonController = require(Root.DragonController)
 local DragonFactory = require(Root.DragonFactory)
 local DragonsPanel = require(Root.DragonsPanel)
 local EffectsController = require(Root.EffectsController)
 local EggPanel = require(Root.EggPanel)
 local ElementPicker = require(Root.ElementPicker)
-local FusionFallback = require(Root.FusionFallback)
 local HatchScene = require(Root.HatchScene)
+local Aim = require(Root.Combat.Aim)
 local HintRing = require(Root.HintRing)
 local Hud = require(Root.Hud)
+local MobView = require(Root.Combat.MobView)
+local Feedback = require(Root.Combat.Feedback)
 local MenuBar = require(Root.MenuBar)
 local OptionalModules = require(Root.OptionalModules)
 local PanelKit = require(Root.PanelKit)
 local Perf = require(Root.Perf)
-local Partner = require(Root.Partner)
 local ProfileStore = require(Root.ProfileStore)
 local RideCamera = require(Root.RideCamera)
 local RideController = require(Root.RideController)
@@ -43,7 +42,7 @@ local Strings = require(Root.Strings)
 local WorldView = require(Root.WorldView)
 
 local player = Players.LocalPlayer
-local myKey = FusionRules.dragonKey(player.UserId)
+local myKey = "p" .. player.UserId
 
 local function serverNow(): number
 	return Workspace:GetServerTimeNow()
@@ -67,13 +66,31 @@ HatchScene.init(gui)
 ElementPicker.init(gui)
 StandPrompts.init({ Egg = EggPanel.toggle, Book = BookPanel.toggle })
 DragonController.init()
-CrystalView.init()
 HintRing.init()
-BreathInput.init(serverNow)
+Combat.init(Root)
 RideController.init()
 RideCamera.init()
 DragonController.setRideInfo(RideController.info)
 ProfileStore.init()
+-- Màn hình chiến đấu và bảng của GIAODIEN: thiếu hoặc lỗi thì bỏ qua, game vẫn chạy
+local uiParts: { any } = {}
+for _, name in { "CombatHud", "BossBar", "Notices", "QuestTracker", "DownScreen", "StatPanel", "EvolvePanel", "SealPanel", "MapPanel", "AdminPanel", "Guide" } do
+	local item = Root.Ui and Root.Ui:FindFirstChild(name)
+	if item and item:IsA("ModuleScript") then
+		local ok, module = pcall(require, item)
+		if ok and type(module) == "table" and type(module.init) == "function" then
+			local started, err = pcall(module.init, gui)
+			if started then
+				uiParts[name] = module
+			else
+				warn(`[DBB] Ui {name} lỗi khi init: {err}`)
+			end
+		else
+			warn(`[DBB] Ui {name} không dùng được: {module}`)
+		end
+	end
+end
+local combatHud: any = uiParts.CombatHud
 local savingShown: boolean? = nil
 ProfileStore.onChanged(function(view)
 	Settings.restore(view.settings)
@@ -98,45 +115,9 @@ task.spawn(function()
 end)
 task.spawn(AudioBridge.load, Root)
 task.spawn(HatchScene.load, Root)
-task.spawn(function()
-	local vfx = Root:FindFirstChild("Vfx")
-	local breath = OptionalModules.load(vfx, "Breath", "start")
-	local tornado = OptionalModules.load(vfx, "FireTornado", "play")
-	EffectsController.setModules(breath, tornado)
-	-- Dựng sẵn mesh trong lúc người chơi còn đang chọn rồng, để Lốc Lửa đầu tiên không bị khựng
-	local common = vfx and vfx:FindFirstChild("Common")
-	if common and (breath or tornado) then
-		local ok, err = pcall(function()
-			(require :: any)(common).preload(Settings.quality())
-		end)
-		if not ok then
-			warn("[DBB] Không dựng trước được hiệu ứng: " .. tostring(err))
-		end
-	end
-end)
+task.spawn(EffectsController.load, Root)
 
 -- 3. Sự kiện từ server
-Remotes.get("BreathBegan").OnClientEvent:Connect(function(payload: Types.BreathBegan)
-	if payload.key == myKey then
-		BreathInput.onBegan(payload) -- hiệu ứng của mình đã chạy ngay lúc nhấn
-	else
-		DragonController.refresh()
-		EffectsController.startBreath(payload.key, payload.element, payload.targetId, payload.at, payload.endsAt)
-	end
-end)
-Remotes.get("BreathEnded").OnClientEvent:Connect(function(payload: Types.BreathEnded)
-	if payload.key == myKey then
-		BreathInput.onEnded(payload)
-	else
-		EffectsController.stopBreath(payload.key)
-	end
-end)
-Remotes.get("FusionFired").OnClientEvent:Connect(function(payload: Types.FusionFired)
-	EffectsController.playFusion(payload)
-	if table.find(payload.keys, myKey) then
-		Hud.toast(Strings.get(payload.recipe), 2)
-	end
-end)
 Remotes.get("Reward").OnClientEvent:Connect(function(reward: Types.Reward)
 	Hud.popReward(reward)
 	DragonController.cheer(myKey, 1.2)
@@ -148,7 +129,7 @@ Remotes.get("Hatched").OnClientEvent:Connect(function(payload: Types.Hatched)
 	HatchScene.play(payload)
 end)
 Remotes.get("Evolved").OnClientEvent:Connect(function(payload: Types.Evolved)
-	local key = FusionRules.dragonKey(payload.userId)
+	local key = "p" .. payload.userId
 	local mine = key == myKey
 	local shown = DragonController.evolve(key, payload.stage)
 	if not mine then
@@ -167,23 +148,28 @@ Remotes.get("Evolved").OnClientEvent:Connect(function(payload: Types.Evolved)
 		Hud.toast(Strings.get("EvolvedAdult"), 5)
 	end
 end)
-Remotes.get("Notice").OnClientEvent:Connect(function(key: string)
-	Hud.toast(Strings.get(key), 3)
+Remotes.get("Notice").OnClientEvent:Connect(function(key: string, args: any?)
+	Hud.toast((Strings :: any).get(key, args), 3)
+end)
+-- Ngất: mở màn "Bị hạ" của GIAODIEN (nó tự đếm ngược tới DownUntil)
+Net.on("PlayerDown", function(payload: { userId: number, by: string?, untilAt: number })
+	local screen: any = uiParts.DownScreen
+	if payload.userId == player.UserId and screen and type(screen.show) == "function" then
+		pcall(screen.show, payload)
+	end
+end)
+Net.on("PlayerUp", function(payload: { userId: number })
+	local screen: any = uiParts.DownScreen
+	if payload.userId == player.UserId and screen and type(screen.hide) == "function" then
+		pcall(screen.hide)
+	end
 end)
 Players.PlayerRemoving:Connect(function(leaving)
-	EffectsController.forget(FusionRules.dragonKey(leaving.UserId))
-	EffectsController.forget(FusionRules.dragonKey(FusionRules.helperId(leaving.UserId)))
-end)
-player:GetAttributeChangedSignal("HelperElement"):Connect(function()
-	if player:GetAttribute("HelperElement") then
-		Hud.toast(Strings.get("HelperHere"))
-	end
+	EffectsController.forget("p" .. leaving.UserId)
 end)
 
 -- 4. Phím thử, chỉ có trong Studio (server cũng tự kiểm tra lại)
 local DEBUG_KEYS: { [Enum.KeyCode]: string } = {
-	[Enum.KeyCode.T] = "Tornado",
-	[Enum.KeyCode.Y] = "Buddy",
 	[Enum.KeyCode.G] = "Grow",
 	[Enum.KeyCode.H] = "Gold",
 	[Enum.KeyCode.J] = "Legendary",
@@ -210,8 +196,6 @@ local function aliveRoot(): BasePart?
 	return nil
 end
 
-local lockedTarget: string? = nil
-
 local function step(dt: number)
 	local now = serverNow()
 	local root = aliveRoot()
@@ -219,34 +203,17 @@ local function step(dt: number)
 	local riding = RideController.isRiding()
 	local active = root ~= nil and element ~= nil and not ElementPicker.isOpen()
 
-	local partner: Partner.Info? = nil
-	local urgent = false
-	if root and active then
-		partner = Partner.find(root.Position, now)
-		local last = if partner then EffectsController.lastBreathOf(partner.key) else nil
-		if not BreathInput.isBreathing() then
-			local preferred = if last and now - last.at < 4 then last.targetId else nil
-			lockedTarget = CrystalView.pick(
-				root.Position,
-				preferred,
-				if riding then Config.Breath.RidingRange else Config.Breath.Range,
-				if riding then root.CFrame.LookVector else nil
-			)
-		end
-		urgent = last ~= nil and now - last.at < Config.Fusion.Window * 0.85 and last.targetId == lockedTarget
-	else
-		lockedTarget = nil
-	end
-
 	Perf.frame()
 	local lap = Perf.start()
-	BreathInput.step(now, active, lockedTarget, partner)
+	local camera = Workspace.CurrentCamera
+	MobView.step(dt, if camera then camera.CFrame.Position else Vector3.zero)
+	Combat.step(dt, root, riding, active)
+	lap = Perf.lap("đánh", lap)
 	RideController.step(dt)
 	lap = Perf.lap("cưỡi", lap)
 	DragonController.step(dt)
 	lap = Perf.lap("rồng-tổng", lap)
-	EffectsController.step(now)
-	FusionFallback.step(dt)
+	EffectsController.step()
 	HatchScene.step(dt)
 	DragonsPanel.step(dt)
 	BookPanel.step(dt)
@@ -255,23 +222,28 @@ local function step(dt: number)
 	lap = Perf.lap("âm", lap)
 	WorldView.step(dt, riding, RideController.zoneNearby(), if root then root.Position else nil)
 	lap = Perf.lap("cảnh", lap)
-	local targetPosition = if lockedTarget then CrystalView.positionOf(lockedTarget) else nil
-	HintRing.step(dt, myKey, element, targetPosition, partner, urgent)
+	local focus, radius = Aim.focus()
+	HintRing.step(dt, element, focus, radius)
+	local hp, hpMax = player:GetAttribute("Hp"), player:GetAttribute("HpMax")
+	Feedback.step(dt, if type(hp) == "number" and type(hpMax) == "number" and hpMax > 0 then hp / hpMax else 1)
+	local mounting = DragonController.isMounting(myKey)
 	Hud.step({
 		now = now,
 		element = element,
 		active = active,
-		hasTarget = lockedTarget ~= nil,
-		partnerName = if partner then partner.name or Strings.get("Helper") else nil,
-		partnerElement = if partner then partner.element else nil,
-		urgent = urgent,
+		hasTarget = Aim.target() ~= nil,
 		idle = player:GetAttribute("Idle") == true,
 		riding = riding,
-		mounting = DragonController.isMounting(myKey),
+		mounting = mounting,
 		dt = dt,
 		canRide = RideController.canRide(),
 		zone = RideController.zoneNearby(),
 	})
+	if combatHud then
+		local view = Combat.view()
+		view.active, view.riding, view.mounting = active, riding, mounting
+		pcall(combatHud.step, dt, view)
+	end
 	Perf.lap("hud", lap)
 end
 

@@ -7,7 +7,6 @@ local UserInputService = game:GetService("UserInputService")
 local Workspace = game:GetService("Workspace")
 
 local Config = require(ReplicatedStorage.DBB.Config)
-local FusionRules = require(ReplicatedStorage.DBB.FusionRules)
 local GrowthRules = require(ReplicatedStorage.DBB.GrowthRules)
 local Remotes = require(ReplicatedStorage.DBB.Remotes)
 local ZoneRules = require(ReplicatedStorage.DBB.ZoneRules)
@@ -34,7 +33,7 @@ type Ride = {
 }
 
 local player = Players.LocalPlayer
-local myKey = FusionRules.dragonKey(player.UserId)
+local myKey = "p" .. player.UserId
 local ride: Ride? = nil
 -- Cú bật khỏi lưng rồng trên mặt đất: ta tự tính đường bay (đúng theo thời gian, không phụ thuộc số hình/giây) và đặt nhân vật mỗi khung
 type Hop = { root: BasePart, humanoid: Humanoid, mover: LinearVelocity, turner: AlignOrientation, attachment: Attachment, position: Vector3, velocity: Vector3, fall: number, lift: number, yaw: number, time: number }
@@ -51,6 +50,7 @@ local jumpAsked = -1 -- lần cuối có yêu cầu nhảy (nút cảm ứng)
 local touchDown = false
 local lastAsk = -1
 local nearZone: ZoneRules.Zone? = nil
+local override: Vector3? = nil -- lướt: ghi đè vận tốc bay vài phần giây
 
 local function unlocked(zoneId: string): boolean
 	return player:GetAttribute("Zone_" .. zoneId) == true
@@ -85,6 +85,11 @@ function RideController.toggle()
 	end
 	lastAsk = now
 	Remotes.get("Mount"):FireServer(ride == nil)
+end
+
+-- Predict.step đặt khi đang lướt lúc cưỡi, nil để trả quyền lái
+function RideController.setOverride(velocity: Vector3?)
+	override = velocity
 end
 
 function RideController.setTouchDown(on: boolean)
@@ -317,7 +322,7 @@ local function readInput(current: Ride, now: number): FlightModel.Input
 		move = current.humanoid.MoveDirection,
 		look = if camera then camera.CFrame.LookVector else current.root.CFrame.LookVector,
 		climb = climb,
-		descend = touchDown or key(Enum.KeyCode.C) or pad(Enum.KeyCode.ButtonB),
+		descend = touchDown or key(Enum.KeyCode.C) or pad(Enum.KeyCode.ButtonL2), -- ButtonB giờ là lướt
 		jump = jump,
 	}
 end
@@ -408,7 +413,7 @@ function RideController.init()
 		jumpAsked = os.clock()
 	end)
 	UserInputService.InputBegan:Connect(function(input, processed)
-		if not processed and (input.KeyCode == Enum.KeyCode.F or input.KeyCode == Enum.KeyCode.ButtonY) then
+		if not processed and (input.KeyCode == Enum.KeyCode.F or input.KeyCode == Enum.KeyCode.ButtonL3) then
 			RideController.toggle()
 		end
 	end)
@@ -424,7 +429,9 @@ function RideController.step(dt: number)
 	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
 	local root = character and character:FindFirstChild("HumanoidRootPart")
 	local alive = humanoid ~= nil and humanoid.Health > 0 and root ~= nil
-	local wanted = player:GetAttribute("Mounted") == true and alive
+	local downUntil = player:GetAttribute("DownUntil")
+	local downed = type(downUntil) == "number" and downUntil > Workspace:GetServerTimeNow()
+	local wanted = player:GetAttribute("Mounted") == true and alive and not downed
 	local current = ride
 	if current and (not wanted or current.character ~= character) then
 		stop()
@@ -465,7 +472,7 @@ function RideController.step(dt: number)
 		current.model = FlightModel.new(math.atan2(-look.X, -look.Z), Vector3.zero)
 	end
 	FlightModel.step(current.model, readInput(current, os.clock()), readEnv(current), dt)
-	current.mover.VectorVelocity = current.model.velocity
+	current.mover.VectorVelocity = override or current.model.velocity
 	current.turner.CFrame = FlightModel.rotation(current.model)
 end
 
