@@ -274,7 +274,8 @@ function Aura.attach(dragon: any, element: string, opts: Options): Handle
 					cord.atts[i].WorldPosition = Vector3.new(rail.x[i], rail.y[i], rail.z[i])
 				end
 				local base = BASE[rail.kind] * (if rail.kind == "glow" then pres.base else 1)
-				local tr = base + (1 - base) * rail.tr
+				-- dải bảy sắc gần như đặc để đọc ra màu trên nền sáng
+				local tr = if rail.kind == "rainbow" then 0.04 + 0.4 * rail.tr else base + (1 - base) * rail.tr
 				local wide = if rail.kind == "glow" then pres.w else 1
 				for i, beam in cord.beams do
 					beam.Width0, beam.Width1 = rail.w[i] * wide, rail.w[i + 1] * wide

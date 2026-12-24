@@ -638,7 +638,7 @@ function AuraChoreo.new(element: string, body: Body, meta: Meta, ground: (number
 			fillRail(railGold, body, 0.35, tail0, tail1, 1.5, 1.7, seed + 9, phase * 1.1, swift, soft * 0.85)
 		end
 		if railRainbow then
-			fillRail(railRainbow, body, -0.5, tail0 + 0.02, tail1, 2.0, 3.2, seed + 4, phase * 0.9, swift, soft * 0.8)
+			fillRail(railRainbow, body, -0.15, tail0 + 0.02, tail1, 3.4, 3.6, seed + 4, phase * 0.9, swift, soft)
 		end
 	end
 
