@@ -12,7 +12,7 @@ local FireTornado = {}
 export type Options = { quality: string, reduced: boolean, from: { Vector3 }?, scale: number? }
 
 local TIME = Choreo.TIME
-local LOWER: { [string]: string } = { High = "Medium", Medium = "Light", Light = "Light" }
+local LOWER: { [string]: string } = { High = "Medium", Medium = "Light", Light = "Light", Potato = "Potato" }
 local CORE, LIGHT, MID, DARK, INK =
 	Color3.fromHex("FFF1B8"), Color3.fromHex("FFC23D"), Color3.fromHex("FF7A2F"), Color3.fromHex("D93A2B"), Color3.fromHex("4A1420")
 

@@ -1,9 +1,8 @@
 --!strict
--- WorldResult: đọc kết quả dựng thế giới của đội World. Bản cũ chỉ trả danh sách vị trí ngọc nên vẫn phải hiểu được.
+-- WorldResult: đọc kết quả dựng thế giới của đội World.
 local WorldResult = {}
 
-export type Spot = { position: Vector3, zone: number }
-export type World = { crystals: { Spot }, nests: { CFrame }, stands: { [string]: CFrame } }
+export type World = { nests: { CFrame }, stands: { [string]: CFrame } }
 
 local NEST_COUNT = 16
 
@@ -18,26 +17,14 @@ local function spareNests(): { CFrame }
 	return poses
 end
 
-function WorldResult.read(yard: { Vector3 }, built: any): World
-	local crystals: { Spot } = {}
-	for _, position in yard do
-		table.insert(crystals, { position = position, zone = 1 })
-	end
-	local list = if type(built) == "table" then built.crystals or built else {}
-	for _, item in list do
-		if typeof(item) == "Vector3" then
-			table.insert(crystals, { position = item, zone = 1 })
-		else
-			table.insert(crystals, { position = item.position, zone = item.zone or 1 })
-		end
-	end
+function WorldResult.read(built: any): World
 	local nests = if type(built) == "table" and type(built.nests) == "table" and #built.nests > 0 then built.nests else spareNests()
 	local stands: { [string]: CFrame } = {}
 	if type(built) == "table" then
 		stands.Egg = if typeof(built.eggStand) == "CFrame" then built.eggStand else nil :: any
 		stands.Book = if typeof(built.handbook) == "CFrame" then built.handbook else nil :: any
 	end
-	return { crystals = crystals, nests = nests, stands = stands }
+	return { nests = nests, stands = stands }
 end
 
 -- Đánh dấu bệ trứng và bục Sổ Tay bằng khối vô hình; client tự gắn lời nhắc theo ngôn ngữ của mình (StandPrompts)

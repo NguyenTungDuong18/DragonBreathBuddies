@@ -1,6 +1,7 @@
 --!strict
 -- Breath: hơi thở thường của rồng, luôn là một dòng chảy liền uốn theo miệng.
--- Lửa = cụm lửa mập nối đuôi; Gió = dải cong bện + mây cuộn; Băng = dải sương, tinh thể sáu cánh, mảnh băng;
+-- Giữ bao lâu cũng được: mảnh dùng xoay vòng, không mảnh nào đổi Size, vệt nhớ có hạn.
+-- Lửa = lõi nhọn và lưỡi lửa bung ngọn ra ngoài; Gió = dải lụa xoắn quanh một dòng; Băng = dải sương, mảnh băng, hoa tuyết;
 -- Sét = tia gấp khúc chạy dọc dòng, cầu điện (độ sáng giữ đều, không chớp).
 -- Bám theo getMouth/getTarget mỗi khung hình. Stop() ngừng phun, phần đang bay chạy nốt rồi tự dọn.
 local Choreo = require(script.Parent.Choreo)
@@ -49,7 +50,7 @@ function Breath.start(element: string, getMouth: () -> CFrame, getTarget: () -> 
 	local rig = table.remove(rigs) or newRig()
 	local life = Choreo.BREATH[kind]
 	rig.sparks.Color = Common.steps(COLORS[kind])
-	rig.sparks.Size = if kind == "Fire" then Common.sequence({ { 0, 0.5 }, { 0.4, 1.1, 0.4 }, { 1, 0 } }) else Common.sequence({ { 0, 0.3 }, { 0.5, 0.7, 0.3 }, { 1, 0 } })
+	rig.sparks.Size = if kind == "Fire" then Common.sequence({ { 0, 0.4 }, { 0.4, 0.7, 0.3 }, { 1, 0 } }) else Common.sequence({ { 0, 0.2 }, { 0.5, 0.45, 0.2 }, { 1, 0 } })
 	rig.sparks.LightEmission = if reduced then 0 else 0.3
 	rig.sparks.Lifetime = NumberRange.new(life * 0.8, life * 1.1)
 	rig.sparks.Rate = level.breathSparks * (if reduced then 0.5 else 1) / life
@@ -59,7 +60,7 @@ function Breath.start(element: string, getMouth: () -> CFrame, getTarget: () -> 
 	local mouth, target = Vector3.zero, Vector3.new(0, 0, -10)
 	local known = false
 	local aimed = -1
-	task.spawn(Common.preload, name)
+	Common.need(Choreo.BREATH_MESHES[kind])
 
 	Common.run(function(dt: number): boolean
 		t += dt

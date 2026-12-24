@@ -355,49 +355,8 @@ do
 	check("mặt trống cao hơn sàn gạch quanh nó (không bị sàn nuốt)", tops[1] > -0.5 + 0.08 - 0.001 or tops[1] >= -0.36, tops[1])
 end
 
-print("Châu ngọc, nơi có tên")
-local spotClash
-local one = 0
-for a, s in L.CrystalSpots do
-	for b = a + 1, #L.CrystalSpots do
-		if flat(s, L.CrystalSpots[b]) < 12 then
-			spotClash = `{a} - {b}`
-		end
-	end
-	for _, r in L.Rings do
-		if flat(s, r) < 10 and s.y and r.y < s.y + 16 then
-			spotClash = "vòng"
-		end
-	end
-	if math.sqrt(s.x ^ 2 + s.z ^ 2) + 12 > L.Radius then
-		spotClash = `ngọc {a} sát biên`
-	end
-	if s.zone == 2 then
-		for _, p in L.Cave.pools do
-			if flat(s, p) < p.radius + 4.5 then
-				spotClash = `ngọc {a} trong hồ`
-			end
-		end
-		for _, p in L.Cave.pillars do
-			if flat(s, p) < p.radius + 5 then
-				spotClash = `ngọc {a} trong cột đá`
-			end
-		end
-	else
-		one += 1
-	end
-end
-check("các cụm ngọc không chồng nhau, không sát biên, không nằm trong hồ hay cột đá", spotClash == nil, spotClash)
-print(string.format("       ngọc vùng 1: %d viên (cũ 10): thưởng mỗi viên giữ nguyên, tests/economy không đổi", one))
-check("vùng 1 có 25-35 chỗ ngọc", one >= 25 and one <= 35, one)
-local z2 = 0
-local zone = L.Zones[1]
-for _, s in L.CrystalSpots do
-	local inside = s.x > zone.minX and s.x < zone.maxX and s.z > zone.minZ and s.z < zone.maxZ
-	assert(inside == (s.zone == 2), "ngọc nằm sai vùng")
-	z2 += if s.zone == 2 then 1 else 0
-end
-check("vùng 2 có ít nhất 10 cụm ngọc, đúng vùng", z2 >= 10, z2)
+print("Nơi có tên (châu ngọc và giá vùng đã bỏ ở Mốc 6)")
+check("không còn chỗ châu ngọc, màn sương, giá vùng Động Ngọc", #L.CrystalSpots == 0 and #L.MistGates == 0 and L.Zones[1].price == 0, `${#L.CrystalSpots} ${#L.MistGates} ${L.Zones[1].price}`)
 local places = {}
 local badPlace
 for _, p in L.Places do
@@ -604,17 +563,12 @@ do
 			inside = `vòng ({r.x}, {r.z})`
 		end
 	end
-	for _, c in L.CrystalSpots do
-		if inPatch(c.x, c.z) then
-			inside = `ngọc ({c.x}, {c.z})`
-		end
-	end
 	for _, st in L.Structures do
 		if st.on == "land" and inPatch(st.x, st.z) then
 			inside = `{st.mesh} ({st.x}, {st.z})`
 		end
 	end
-	check("sườn ruộng bậc thang không có vòng, ngọc hay công trình đứng trên đất", inside == nil, inside)
+	check("sườn ruộng bậc thang không có vòng hay công trình đứng trên đất", inside == nil, inside)
 	-- sườn không đối xứng: độ cao ở bốn hướng cách đỉnh 150 stud khác nhau rõ
 	local hs = {}
 	for _, deg in { 0, 90, 180, 270 } do
@@ -677,29 +631,10 @@ end
 print("Dựng thật")
 local scene = newScene()
 local W = scene.server.World
-local yard, spawnLocation, yardCrystals = scene.require(W.YardBuilder).build()
+local yard, spawnLocation = scene.require(W.YardBuilder).build()
 local result = scene.require(W.WorldBuilder).build(yard)
-check("giá trị trả về đúng CONTRACT", #yardCrystals == 6 and #result.nests == 16 and #result.crystals == #L.CrystalSpots and result.eggStand and result.handbook, "thiếu")
+check("giá trị trả về đúng CONTRACT: ngọc rỗng, 16 tổ, bệ trứng, Sổ Tay", #result.crystals == 0 and #result.nests == 16 and result.eggStand and result.handbook, "thiếu")
 local bad
-for i, spot in result.crystals do
-	local p = spot.position
-	if p.Y < 1 and not (spot.zone == 1 and L.CrystalSpots[i].y and L.CrystalSpots[i].y < 1) then
-		bad = `{i}: {p}`
-	end
-	if spot.zone == 2 and (p.Y > 14 or K.hollow(p.X, p.Y + 5, p.Z) < 3) then
-		bad = `{i}: {p}`
-	end
-	if spot.zone == 1 and K.depthAt(p.X, p.Y + 5, p.Z) > 0 then
-		bad = `{i}: {p} chìm trong đá`
-	end
-	-- đứng trên mặt đất (không lơ lửng quá 3 stud)
-	if spot.zone == 1 and L.CrystalSpots[i].y == nil or (spot.zone == 1 and L.CrystalSpots[i].islet == nil and L.CrystalSpots[i].y and L.CrystalSpots[i].y > 1 and math.abs(L.landHeight(p.X, p.Z) + 0.8 - p.Y) > 0.5 and L.landHeight(p.X, p.Z) > SEA) then
-		if K.depthAt(p.X, p.Y - 3, p.Z) < 0 and K.depthAt(p.X, p.Y - 0.5, p.Z) < 0 and L.landHeight(p.X, p.Z) < SEA then
-			bad = `{i}: {p} lơ lửng trên biển`
-		end
-	end
-end
-check("ngọc đứng trên mặt đất, có chỗ trống phía trên", bad == nil, bad)
 local kit = scene.require(W.NestKit)
 bad = nil
 for i, pose in result.nests do
@@ -730,8 +665,8 @@ for _, name in { "DBBYard", "DBBWorld" } do
 		end
 	end
 end
-print("       số khối phía server (chưa kể ngọc): " .. count .. ", ngọc thêm " .. (#L.CrystalSpots + 6) * 18)
-check("khối tĩnh không quá 6500", count + (#L.CrystalSpots + 6) * 18 <= 6500, count)
+print("       số khối phía server: " .. count)
+check("tổng khối toàn thế giới dưới 5.000 (hợp đồng mục 1)", count < 5000, count)
 local V = require("@lune/roblox").Vector3
 local function hits(x, y, z, r, list)
 	for _, p in list or boxes do

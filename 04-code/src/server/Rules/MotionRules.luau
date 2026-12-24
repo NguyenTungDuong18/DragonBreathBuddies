@@ -1,5 +1,5 @@
 --!strict
--- MotionRules: phát hiện di chuyển quá nhanh, quá cao, ra ngoài hoặc vào vùng khóa.
+-- MotionRules: phát hiện di chuyển quá nhanh, quá cao hoặc ra ngoài.
 -- So quãng đường trong cả một cửa sổ 1 giây nên mạng giật từng đợt không bị tính là gian lận.
 local MotionRules = {}
 MotionRules.__index = MotionRules
@@ -15,7 +15,7 @@ export type Rules = {
 	BorderTolerance: number,
 }
 export type World = { Ceiling: number, Radius: number }
-type Track = { points: { { p: Point, at: number } }, rideUntil: number }
+type Track = { points: { { p: Point, at: number } }, rideUntil: number, extra: number?, extraUntil: number? }
 type State = { rules: Rules, world: World, tracks: { [number]: Track } }
 export type MotionRules = typeof(setmetatable({} :: State, MotionRules))
 
@@ -28,6 +28,14 @@ end
 function MotionRules.Reset(self: MotionRules, userId: number)
 	local old = self.tracks[userId]
 	self.tracks[userId] = { points = {}, rideUntil = if old then old.rideUntil else 0 }
+end
+
+-- Chiêu lướt: cho đi thêm `studs` trong một cửa sổ. Không tắt kiểm tra, nên lướt xong cũng không nhảy xa được.
+function MotionRules.Allow(self: MotionRules, userId: number, studs: number, now: number)
+	local track = self.tracks[userId]
+	if track then
+		track.extra, track.extraUntil = studs, now + self.rules.Window + 0.5
+	end
 end
 
 function MotionRules.Remove(self: MotionRules, userId: number)
@@ -66,7 +74,8 @@ function MotionRules.Check(self: MotionRules, userId: number, p: Point, mounted:
 		local dx, dz = p.x - old.p.x, p.z - old.p.z
 		local dy = math.max(0, p.y - old.p.y) -- rơi xuống nhanh là bình thường
 		local limit = if now < track.rideUntil then self.rules.MaxRide else self.rules.MaxWalk
-		if math.sqrt(dx * dx + dy * dy + dz * dz) > limit * (now - old.at) then
+		local extra = if track.extraUntil and now < track.extraUntil then track.extra :: number else 0
+		if math.sqrt(dx * dx + dy * dy + dz * dz) > limit * (now - old.at) + extra then
 			self:Reset(userId)
 			return "speed", old.p
 		end
