@@ -127,7 +127,12 @@ end
 
 -- Ấn: bậc 1..3 (Đồng, Bạc, Vàng). Thiếu Balance/Seals thì dùng bảng 06 mục 7.
 local SEAL_FALLBACK: { [string]: { stat: string, pct: { number } } } = {
-	RoThieng = { stat = "hp", pct = { 4, 8, 12 } },
+	RenThieng = { stat = "hp", pct = { 4, 8, 12 } },
+	SongNgam = { stat = "mana", pct = { 4, 8, 12 } },
+	TrauDa = { stat = "hp", pct = { 4, 8, 12 } },
+	KhienDong = { stat = "atk", pct = { 3, 6, 9 } },
+	LuaHo = { stat = "skill", pct = { 3, 6, 9 } },
+	LongTroi = { stat = "atk", pct = { 2, 4, 6 } },
 }
 export type SealStat = { stat: string, pct: number }
 function Data.sealKinds(): { string }
@@ -135,7 +140,7 @@ function Data.sealKinds(): { string }
 	if seals and type(seals.KINDS) == "table" then
 		return seals.KINDS
 	end
-	return { "RoThieng" }
+	return { "RenThieng", "SongNgam", "TrauDa", "KhienDong", "LuaHo", "LongTroi" }
 end
 function Data.sealStat(kind: string, tier: number): SealStat
 	local seals = optional({ "Balance", "Seals" })
@@ -145,7 +150,7 @@ function Data.sealStat(kind: string, tier: number): SealStat
 			return result :: any
 		end
 	end
-	local info = SEAL_FALLBACK[kind] or SEAL_FALLBACK.RoThieng
+	local info = SEAL_FALLBACK[kind] or SEAL_FALLBACK.RenThieng
 	return { stat = info.stat, pct = info.pct[tier] or 0 }
 end
 function Data.shardCost(): number

@@ -73,6 +73,14 @@ function UiKit.button(parent: Instance, text: string, textSize: number, size: UD
 	return button
 end
 
+-- Nút tắt: mờ đi và không bấm được
+function UiKit.enable(button: TextButton, on: boolean)
+	button.Active = on
+	button.AutoButtonColor = on
+	button.TextTransparency = if on then 0 else 0.55
+	button.BackgroundTransparency = if on then 0 else 0.5
+end
+
 -- Nút lún xuống ngay lúc chạm (dưới 0,1 giây), nhả ra là về cỡ cũ
 function UiKit.pressFeedback(button: GuiButton)
 	local scale = Instance.new("UIScale")
