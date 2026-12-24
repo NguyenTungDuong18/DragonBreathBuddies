@@ -209,6 +209,6 @@ def export(name, bones, body, ink, meta, out_dir=None):
     eyes = ','.join('{bone="%s",pos=%s,size=%.3f}' % (b, pos(b, q), sz) for b, q, sz in meta['eyes'])
     anchors = ','.join('%s={bone="%s",pos=%s}' % (k, b, pos(b, q)) for k, (b, q) in meta['anchors'].items())
     m = 'meta={kind="%s",height=%.2f,radius=%.2f,eyes={%s},anchors={%s}}' % (meta['kind'], meta['height'], meta['radius'], eyes, anchors)
-    s = s.rstrip().rstrip('}').rstrip() + ',\n' + m + '}\n'
+    s = s.rstrip()[:-1] + ',\n' + m + '}\n'
     open(p, 'w', encoding='utf-8').write(s)
     print('MOB', name, 'tris', len(body.data.polygons), 'ink', len(ink.data.polygons), 'bones', len(order), 'KB', len(s) // 1024); return p
