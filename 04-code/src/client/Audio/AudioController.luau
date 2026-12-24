@@ -389,16 +389,15 @@ local function onMobAct(payload: any)
 		table.insert(dodges, { at = clock + hitIn, origin = at, reach = reach })
 	end
 	if prefix == "Boss" then
-		local act = string.lower(tostring(payload.act or ""))
-		if payload.shape == "Ring" or string.find(act, "thorn") or string.find(act, "gai") then
+		-- Tên đòn do BossService đặt. Appear (BossEvent lo) và Dazed (State "Stagger" lo) không có tiếng ở đây
+		local act = payload.act
+		if act == "Ring" then
 			later(startIn, "BossThorns", at, 1, nil, nil, id)
-		elseif string.find(act, "root") then
+		elseif act == "Root" or act == "Roots" then
 			later(math.max(startIn, hitIn - 0.9), "BossRoots", at, 1, nil, nil, id) -- trong tiếng: ì ầm 0,9 giây rồi trồi
-		elseif act == "rage" then
+		elseif act == "Rage" then
 			later(startIn, "BossRoar", at, 0.8)
-		elseif act == "dazed" then
-			return -- choáng: stepCombat nghe State "Stagger"
-		else
+		elseif act == "Sweep" then
 			later(math.max(0, hitIn - 0.18), "BossSlam", at, 1, nil, nil, id) -- trong tiếng: vút 0,18 giây rồi nện
 		end
 	else
