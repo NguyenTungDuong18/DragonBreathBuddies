@@ -596,7 +596,7 @@ function AuraChoreo.new(element: string, body: Body, meta: Meta, ground: (number
 		local a = (1.0 + 0.17 * i) * tt + i * 2.1
 		local c, v = cos(a), sin(a)
 		local sx = rad + 3.8 + 0.6 * sin(0.8 * tt + i * 1.3)
-		local sy = 6.6 + 1.8 * v
+		local sy = 9.0 + 1.8 * v
 		-- "hướng lên" của chim = pháp tuyến mặt cánh: nghiêng ra ngoài và luôn có thành phần lên (không bao giờ về 0 nên khung không lật), cánh quay mặt ra phía người xem
 		return x + rx * c * sx + ux * sy, y + ry * c * sx + uy * sy, z + rz * c * sx + uz * sy, rx * c + ux * 0.9 + fx * 0.9, ry * c + uy * 0.9 + fy * 0.9, rz * c + uz * 0.9 + fz * 0.9 -- + trục thân: không bao giờ song song hướng bay
 	end
@@ -654,7 +654,7 @@ function AuraChoreo.new(element: string, body: Body, meta: Meta, ground: (number
 			end
 			-- mờ vừa phải (độ trong 0,35-0,5): nhận ra chim nhờ dáng và nhịp vỗ, không nhờ khối đặc
 			local see = clamp01(vis) * (0.9 + 0.1 * sin(1.1 * t + i))
-			skin(slot("bird", i), "VfxAuBird", px, py, pz, 1, 1 - 0.65 * see, dim, dim, dim, 5)
+			skin(slot("bird", i), "VfxAuBird", px, py, pz, 1, 1 - 0.75 * see, dim, dim, dim, 5)
 			local info = birdInfo[i + 1]
 			info.x, info.y, info.z, info.ux, info.uy, info.uz, info.vis = px, py, pz, ox, oy, oz, see
 		end

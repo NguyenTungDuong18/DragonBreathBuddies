@@ -301,8 +301,8 @@ def build(V):
                 nrm = np.cross(tri_[1] - tri_[0], tri_[2] - tri_[0]); cen = sum(tri_) / 3 - c; m.poly(tri_ if np.dot(nrm, cen) > 0 else tri_[::-1], [(*col, .9)] * 3)
     fin(m, sb, lambda p, t: [(int(t), 1)])
     # chim Lạc Đông Sơn thanh mảnh: mỏ dài, mào, đuôi dài xoè 5 lông, mỗi cánh 5 lông tách; sải ~4,8 stud, mũi bay về -Y
-    m = M('VfxAuBird'); m.tag = 'b'; GC, GL, GM = G[0], G[1], G[2]
-    def flat(pts, col, a=1.0): P3 = [np.array(p, float) for p in pts]; m.poly(P3, [(*col, a)] * len(P3)); m.poly(P3[::-1], [(*col, a)] * len(P3))
+    m = M('VfxAuBird'); m.tag = 'b'; GC, GL, GM = (1.0, .78, .22), (1.0, .88, .42), (.95, .60, .08)   # vàng ấm đậm, không trắng để khỏi lẫn vào nền sáng
+    def flat(pts, col, a=1.0): P3 = [np.array(p, float) * 1.07 for p in pts]; m.poly(P3, [(*col, a)] * len(P3)); m.poly(P3[::-1], [(*col, a)] * len(P3))
     flat([(0, -1.55, 0), (.05, -1.0, 0), (-.05, -1.0, 0)], GM)                                   # mỏ dài
     flat([(.05, -1.0, 0), (.13, -.8, 0), (.17, -.2, 0), (.12, .5, 0), (.07, .8, 0), (-.07, .8, 0), (-.12, .5, 0), (-.17, -.2, 0), (-.13, -.8, 0), (-.05, -1.0, 0)], GC)
     for dx in (-.16, 0, .16): flat([(dx * .3 - .035, -.85, 0), (dx * .3 + .035, -.85, 0), (dx, -.25, .55)], GL)   # mào ba lông
