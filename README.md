@@ -1,39 +1,35 @@
 # Dragon Breath Buddies
 
-## Chơi thử (Mốc 3 + 4)
-1. Mở `01-game/Moc4-DragonBreathBuddies.rbxlx` bằng Roblox Studio, bấm nút Play.
-2. Chọn quả trứng đầu tiên: Lửa, Băng, Sét, Gió.
-3. Giữ **E** hoặc chuột trái để thổi. Cấp 10 rồng thành Thiếu niên, cấp 25 thành Trưởng thành.
-4. **F** leo lên hoặc rời rồng. **Space** cất cánh và bay lên, **C** hạ xuống, WASD bay theo hướng camera.
-5. **N** về tổ, **B** mở Sổ Tay Rồng.
+Game Roblox nhập vai hành động nuôi rồng Việt, nhiều người, thế giới bán mở.
 
-Phím thử, chỉ có trong Studio:
+**Cửa sổ Claude mới: đọc `06-tai-lieu/00-BAT-DAU-TAI-DAY.md` trước.** Cơ chế game: `06-tai-lieu/06-CO-CHE-GAME-V2.md`.
+
+## Chơi thử (Mốc 5)
+Mở `01-game/Moc5-DragonBreathBuddies.rbxlx` bằng Roblox Studio, bấm F5. Bấm vào cửa sổ game để có tiếng.
 
 | Phím | Việc |
 | --- | --- |
-| G | rồng lớn thêm một bậc |
-| H | thêm 5000 Vảy Vàng |
-| J / K | trứng Huyền thoại / Thần thoại |
-| T | bắn Lốc Lửa |
-| Y | gọi Bé Khói |
-| U | mở khóa và vào Động Ngọc |
+| Giữ E hoặc chuột trái | Phun hơi |
+| F | Lên, xuống rồng |
+| Space / C / WASD | Bay lên, hạ xuống, bay theo hướng nhìn |
+| N / B | Về tổ, mở Sổ Tay Rồng |
+| G | *(thử)* Rồng lớn thêm một bậc |
+| H | *(thử)* Thêm 5.000 Vảy Vàng |
+| J / K | *(thử)* Trứng Huyền thoại, Thần thoại |
+| T / Y / U | *(thử)* Lốc Lửa, gọi Bé Khói, vào Động Ngọc |
 
-`Moc1-` và `Moc2-` là bản các mốc trước, giữ lại để so sánh.
+Phím thử chỉ chạy trong Studio. Bản này vẫn theo cơ chế cũ; máu, mana, chiêu, quái bắt đầu ở Mốc 6.
 
 ## Thư mục
-- `01-game`: file mở bằng Roblox Studio
-- `02-model-rong`: file Blender, FBX và script dựng rồng (`be`: rồng bé, `thieu-nien`: Thiếu niên, `truong-thanh`: Trưởng thành, `loai`: 20 loài và trứng, `the-gioi`: đảo, tổ, động)
-- `03-vfx`: file Blender và script dựng hiệu ứng
-- `04-code`: mã Luau (server, client, shared), bài kiểm tra, cấu hình Rojo
-- `05-hinh-duyet`: ảnh để duyệt
-- `06-tai-lieu`: tài liệu, bắt đầu từ `00-BAT-DAU-TAI-DAY.md`
-- `07-am-thanh`: nhạc và tiếng động. Nghe thử: `nghe-thu-nhac.mp3`, `nghe-thu-tieng-dong.mp3`
+- `01-game`: file mở bằng Roblox Studio, mỗi mốc một file
+- `02-model-rong`, `03-vfx`: bản xuất cũ để xem. Bản gốc nằm ở `04-code/art`
+- `04-code`: mã Luau (`src`), script dựng hình và âm thanh (`art`), bài kiểm tra (`tests`)
+- `05-hinh-duyet`: ảnh, video để duyệt. Mới nhất ở `moc5`
+- `06-tai-lieu`: tài liệu
+- `07-am-thanh`: nhạc, tiếng động. Bản đang dùng ở `nang-cap`
 
-## Code đọc theo thứ tự nào (so với ASP.NET Core)
-- `src/server/RemoteHandlers.luau` ~ Controller
-- `src/server/Services/` ~ Service
-- `src/server/Rules/` ~ luật thuần, có bài kiểm tra trong `tests/`
-- `src/shared/Config.luau` ~ appsettings.json, mọi con số cân bằng nằm ở đây
+## Đọc mã theo thứ tự (so với ASP.NET Core)
+`src/server/RemoteHandlers.luau` ~ Controller · `src/server/Services/` ~ Service · `src/server/Rules/` ~ luật thuần, có kiểm tra · `src/shared/Config.luau` ~ appsettings.json
 
 ## Trước khi phát hành
-Bật "Allow Mesh / Image APIs" trong Experience Settings > Security, vì mesh được dựng bằng code.
+Bật "Allow Mesh / Image APIs" trong Experience Settings > Security, vì mesh được dựng bằng mã.

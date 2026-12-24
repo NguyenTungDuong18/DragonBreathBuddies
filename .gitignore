@@ -1,7 +1,14 @@
-tools/*.exe
-build*.rbxlx
-sourcemap.json
+# cong cu, file dung tam
+04-code/tools/*.exe
+04-code/build*.rbxlx
+04-code/sourcemap.json
+04-code/tests/tmp/
+*.rbxlx.lock
 __pycache__/
 *.blend1
-nguon-day-du.zip
 renders/
+_to_delete/
+.claude/
+# file am thanh lon chi de nghe thu
+07-am-thanh/nghe-thu-*.mp3
+07-am-thanh/nang-cap/nghe-thu-*.mp3
