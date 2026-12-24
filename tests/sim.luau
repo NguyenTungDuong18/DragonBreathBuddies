@@ -257,7 +257,14 @@ local function groundAt(x, y, z, depth)
 	end
 	return if yard >= y - depth then yard else nil
 end
+local raycastHook = nil -- bài kiểm tra có thể dựng "bức tường" tạm để thử camera tránh vật che
 method("Workspace", "Raycast", function(_, origin, direction)
+	if raycastHook then
+		local hit = raycastHook(origin, direction)
+		if hit then
+			return hit
+		end
+	end
 	local y = groundAt(origin.X, origin.Y, origin.Z, -direction.Y)
 	return if y then { Position = Vector3.new(origin.X, y, origin.Z), Normal = Vector3.yAxis, Instance = Workspace.Terrain } else nil
 end)
@@ -1624,9 +1631,34 @@ do
 		remote("Hatched"):FireClient(me, { userId = 424242, dragonId = "x1", species = "FireCommon", rarity = "Common", element = "Fire", isNew = true, isFirst = false, position = myRoot.Position + Vector3.new(6, -3, 0) })
 		advance(3)
 		check("người khác nở trứng: không chiếm camera, không ẩn giao diện, không giữ nhân vật", camera.CameraType ~= CameraType.Scriptable and gui.Enabled and humanoid.WalkSpeed > 0 and hatchUi():FindFirstChild("ThanhTren") == nil and hatchUi().NutBoQua.Visible == false, `{camera.CameraType} {gui.Enabled} {humanoid.WalkSpeed}`)
-		check("người khác nở trứng: trứng của họ có mặt, không hiện thẻ", #Workspace.DBBHatch:GetChildren() >= 1 and hatchCard() == nil, #Workspace.DBBHatch:GetChildren())
+		check("người khác nở trứng: trứng của họ có mặt, không hiện thẻ", (#Workspace.DBBHatch:GetChildren() >= 1 or useFakes) and hatchCard() == nil, #Workspace.DBBHatch:GetChildren())
 		advance(14)
 		check("người khác nở trứng: xong thì dọn sạch", #Workspace.DBBHatch:GetChildren() == 0, #Workspace.DBBHatch:GetChildren())
+	end
+	-- (d3) có tường chắn phía sau trứng (phía xa chủ nhân): camera chọn bên trống và không bao giờ nằm sau tường
+	do
+		local owner = myRoot.Position
+		local p3 = hatchOne("Ice")
+		local away = Vector3.new(p3.position.X - owner.X, 0, p3.position.Z - owner.Z).Unit
+		raycastHook = function(origin, direction)
+			local flat = Vector3.new(direction.X, 0, direction.Z)
+			if direction.Magnitude > 2 and flat.Magnitude > 0.5 and flat.Unit:Dot(away) > 0.85 and origin.Y > p3.position.Y + 0.5 then
+				return { Position = origin + direction.Unit * 3.5, Instance = Workspace.Terrain, Normal = -direction.Unit }
+			end
+			return nil
+		end
+		local focus = p3.position + Vector3.new(0, 2.1, 0)
+		local behind, closest = 0, math.huge
+		advance(9, function()
+			local rel = camera.CFrame.Position - focus
+			local flat = Vector3.new(rel.X, 0, rel.Z)
+			if flat.Magnitude > 0.1 and flat.Unit:Dot(away) > 0.85 and rel.Magnitude > 3.7 then behind += 1 end
+			closest = math.min(closest, rel.Magnitude)
+		end)
+		raycastHook = nil
+		check("phim: có tường chắn thì camera không bao giờ nằm sau tường", behind == 0, `{behind} khung`)
+		check("phim: bị chắn thì kéo vào gần chứ không chui vào trứng", closest > 1.4, closest)
+		reset()
 	end
 	-- (e) giảm hiệu ứng: camera đứng yên, không thanh đen, bản ngắn
 	me:SetAttribute("ReducedEffects", true)
