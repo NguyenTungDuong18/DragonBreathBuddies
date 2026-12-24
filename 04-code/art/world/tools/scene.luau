@@ -3,7 +3,9 @@ local fs = require("@lune/fs")
 local luau = require("@lune/luau")
 local roblox = require("@lune/roblox")
 
-return function()
+-- options (tùy chọn): { services = { [tên] = dịch vụ giả }, env = { [tên] = giá trị ghi đè môi trường }, cho bài kiểm tra cần thêm dịch vụ
+return function(options)
+	options = options or {}
 	local game = roblox.Instance.new("DataModel")
 	local Workspace = game:GetService("Workspace")
 	local scene = { game = game, Workspace = Workspace, voxels = {}, waits = 0, clock = 0 }
@@ -87,6 +89,9 @@ return function()
 	end }
 	env = {
 		game = { GetService = function(_, name)
+			if options.services and options.services[name] then
+				return options.services[name]
+			end
 			if name == "Players" then
 				return { LocalPlayer = { GetAttribute = function() end } }
 			end
@@ -134,6 +139,9 @@ return function()
 	}
 	for k, v in roblox do
 		env[k] = env[k] or v
+	end
+	for k, v in options.env or {} do
+		env[k] = v
 	end
 	-- nhân bản phải kèm thuộc tính phụ mặc định; Clone của lune đủ dùng
 	local shared = mount("src/shared", game:GetService("ReplicatedStorage"), "DBB")
