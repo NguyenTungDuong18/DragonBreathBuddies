@@ -5,8 +5,8 @@ HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE)
 import adult_blend as D, build_adult as B, bpy, numpy as np
 from mathutils import Matrix, Vector
 from PIL import Image, ImageDraw, ImageFont
-OUT = os.path.join(B.ROOT, 'renders'); NAME = dict(Fire='lua', Wind='gio', Ice='bang', Storm='set'); BG = (.93, .95, .97)
-FONT = next((p for p in ('/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf', '/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf') if os.path.exists(p)), None)
+OUT = os.environ.get('RENDER_OUT') or os.path.join(B.ROOT, 'renders'); os.makedirs(OUT, exist_ok=True); NAME = dict(Fire='lua', Wind='gio', Ice='bang', Storm='set'); BG = (.93, .95, .97)
+FONT = next((p for p in ('C:/Windows/Fonts/arialbd.ttf', '/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf', '/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf') if os.path.exists(p)), None)
 C = Matrix(((-1, 0, 0), (0, 0, 1), (0, 1, 0)))
 def conv(c): t = Vector(c[:3]); R = Matrix((c[3:6], c[6:9], c[9:12])); return C.transposed()@R@C, C.transposed()@t
 def mat4(c): R, t = conv(c); M = R.to_4x4(); M.translation = t; return M
