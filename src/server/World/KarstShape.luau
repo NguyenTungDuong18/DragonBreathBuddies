@@ -10,6 +10,7 @@ local KarstShape = {}
 
 export type Column = { x: number, z: number, radius: number, height: number, stretch: number?, angle: number?, leanX: number?, leanZ: number? }
 export type Hole = { angle: number, y: number, halfWidth: number, halfHeight: number }
+type Comp = { kind: string, step: number }
 export type Islet = {
 	name: string,
 	kind: string?,
@@ -142,8 +143,43 @@ local function domeDepth(c: Column, islet: Islet, x: number, y: number, z: numbe
 	return SEA + c.height * (1 - t * t) - y
 end
 
+-- ===== Đất liền: bản đồ cao độ trong WorldLayout, trừ các hang xuyên núi =====
+local function tunnelAir(list: { any }, x: number, y: number, z: number): number
+	local air = -100
+	for _, t in list do
+		local dx, dy, dz = t.bx - t.ax, t.by - t.ay, t.bz - t.az
+		local u = math.clamp(((x - t.ax) * dx + (y - t.ay) * dy + (z - t.az) * dz) / (dx * dx + dy * dy + dz * dz), 0, 1)
+		local px, py, pz = x - t.ax - dx * u, y - t.ay - dy * u, z - t.az - dz * u
+		air = math.max(air, t.r - math.sqrt(px * px + py * py + pz * pz) + 1.5 * noise(x * 0.09, y * 0.09, z * 0.09))
+	end
+	return air
+end
+
+KarstShape.tunnelAir = tunnelAir
+-- Các hang chạm vào ô này (thường là rỗng)
+function KarstShape.tunnelsNear(islet: Islet): { any }
+	local list = {}
+	for _, t in WorldLayout.Tunnels do
+		local r = t.r + 6
+		if math.max(t.ax, t.bx) + r > islet.x - islet.reach and math.min(t.ax, t.bx) - r < islet.x + islet.reach and math.max(t.az, t.bz) + r > islet.z - islet.reach and math.min(t.az, t.bz) - r < islet.z + islet.reach then
+			table.insert(list, t)
+		end
+	end
+	return list
+end
+
+local function landDepth(x: number, y: number, z: number): number
+	local g = WorldLayout.landHeight(x, z)
+	if y > g + 2 then
+		return g - y
+	end
+	return math.min(g - y, -tunnelAir(WorldLayout.Tunnels, x, y, z))
+end
+
 function KarstShape.depth(islet: Islet, x: number, y: number, z: number): number
-	if islet.kind == "Massif" then
+	if islet.kind == "Land" then
+		return landDepth(x, y, z)
+	elseif islet.kind == "Massif" then
 		return massifDepth(x, y, z, islet.seed)
 	elseif islet.kind == "Dome" then
 		return domeDepth(islet.columns[1], islet, x, y, z)
@@ -164,12 +200,35 @@ function KarstShape.depth(islet: Islet, x: number, y: number, z: number): number
 	return best
 end
 
+-- Chỉ mục lưới 128 stud: mỗi ô lưới giữ các đảo chạm vào nó, để hỏi một điểm không phải duyệt hàng trăm đảo
+local CELL = 128
+local grid: { [number]: { Islet } } = {}
+local function cellKey(cx: number, cz: number): number
+	return cx * 4096 + cz
+end
+for _, islet in KarstShape.ISLETS do
+	for cx = math.floor((islet.x - islet.reach) / CELL), math.floor((islet.x + islet.reach) / CELL) do
+		for cz = math.floor((islet.z - islet.reach) / CELL), math.floor((islet.z + islet.reach) / CELL) do
+			local key = cellKey(cx, cz)
+			local list = grid[key]
+			if not list then
+				list = {}
+				grid[key] = list
+			end
+			table.insert(list, islet)
+		end
+	end
+end
+
 -- Độ sâu tại một điểm bất kỳ, tính mọi đảo. -100 = biển trời trống.
 function KarstShape.depthAt(x: number, y: number, z: number): number
 	local best = -100
-	for _, islet in KarstShape.ISLETS do
-		if math.abs(x - islet.x) <= islet.reach and math.abs(z - islet.z) <= islet.reach and y < islet.top then
-			best = math.max(best, KarstShape.depth(islet, x, y, z))
+	local list = grid[cellKey(math.floor(x / CELL), math.floor(z / CELL))]
+	if list then
+		for _, islet in list do
+			if math.abs(x - islet.x) <= islet.reach and math.abs(z - islet.z) <= islet.reach and y < islet.top then
+				best = math.max(best, KarstShape.depth(islet, x, y, z))
+			end
 		end
 	end
 	return best
@@ -185,6 +244,56 @@ function KarstShape.surface(islet: Islet, x: number, z: number, from: number?): 
 		y -= 1
 	end
 	return nil
+end
+
+-- Một cột đất liền: cao độ, thành phần chính, khoảng cách tới đường mòn
+function KarstShape.landColumn(x: number, z: number): (number, Comp?, number)
+	local g, owner = WorldLayout.landHeight(x, z)
+	return g, owner, WorldLayout.trailDistance(x, z)
+end
+
+-- Chất liệu một ô đất liền. d: sâu dưới mặt (stud), slope: độ dốc (cao/ngang), trail: khoảng cách tới đường mòn.
+function KarstShape.landMaterial(x: number, y: number, z: number, g: number, owner: Comp?, slope: number, trail: number): string
+	local d = g - y
+	local kind = if owner then owner.kind else "Plain"
+	if d >= 9 and g >= SEA + 4 then
+		return if kind == "Dune" then "Sandstone" elseif kind == "Spire" then "Limestone" elseif slope > 0.8 then "Rock" else "Earth"
+	end
+	local n = noise(x * 0.045, z * 0.045, 2.7)
+	if g < SEA + 3 + n * 1.5 then
+		return "Sand" -- bãi cạn và bờ
+	end
+	if d < 5 then
+		if trail < 0 and slope < 0.7 then
+			return if kind == "Dune" then "Sandstone" else "Cobblestone"
+		elseif trail < 3 and slope < 0.7 and n > 0 then
+			return "Earth"
+		end
+		if kind == "Dune" then
+			return if slope > 0.9 then "Sandstone" else "Sand"
+		elseif kind == "Spire" then
+			return if slope > 0.55 + n * 0.15 then "Limestone" else if y > SEA + 12 then "LeafyGrass" else "Rock"
+		elseif kind == "Terrace" then
+			if slope > 0.55 then
+				return "Earth"
+			end
+			local level = math.floor((g - SEA) / (owner :: Comp).step + 0.5)
+			return if level % 2 == 0 then "LeafyGrass" else if level % 4 == 1 then "Mud" else "Grass"
+		elseif slope > 1.1 then
+			return "Rock"
+		elseif slope > 0.65 then
+			return "Earth"
+		end
+		return if n > 0.55 and kind == "Hill" then "Grass" else "LeafyGrass"
+	end
+	if kind == "Dune" then
+		return "Sandstone"
+	elseif kind == "Spire" then
+		return "Limestone"
+	elseif d < 9 then
+		return "Earth"
+	end
+	return if slope > 0.8 then "Rock" else "Earth"
 end
 
 -- Tên chất liệu Terrain cho một điểm trong đá

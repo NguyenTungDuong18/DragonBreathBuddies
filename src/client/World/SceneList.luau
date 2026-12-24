@@ -4,6 +4,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local WorldLayout = require(ReplicatedStorage.DBB.WorldLayout)
+local SceneDress = require(script.Parent.SceneDress)
 
 local SceneList = {}
 
@@ -133,22 +134,22 @@ function SceneList.build(): { Item }
 	add("WorldCaveMouth", mouth, math.huge, 1, { outline = true, shadow = true })
 	add("WorldCaveEyes", mouth, math.huge, 1, { glow = 0 })
 
-	-- 5. Cây, dây leo, tháp, đá biển, thạch nhũ đã rải sẵn
-	local range = { WorldTreeA = 460, WorldTreeB = 440, WorldVine = 340, WorldPalm = 360, WorldStack = 560, WorldTower = math.huge, WorldStalactite = 260, WorldStalagmite = 210, WorldCluster = 230, WorldShroom = 170 }
+	-- 5. Thạch nhũ, nấm ngọc trong động (đã rải sẵn); cây và đá ngoài trời rải theo bản đồ mới
+	local range = { WorldStalactite = 260, WorldStalagmite = 210, WorldCluster = 230, WorldShroom = 170 }
 	local shared = ReplicatedStorage.DBB:FindFirstChild("MeshData")
 	local data = shared and shared:FindFirstChild("WorldScatter")
 	local scatter: { [string]: { number } } = if data then (require :: any)(data) else {}
-	for _, name in { "WorldTreeA", "WorldTreeB", "WorldVine", "WorldPalm", "WorldTower", "WorldStack", "WorldStalactite", "WorldCluster", "WorldStalagmite", "WorldShroom" } do
+	for _, name in { "WorldStalactite", "WorldCluster", "WorldStalagmite", "WorldShroom" } do
 		local v = scatter[name] or {}
 		for i = 1, #v, 5 do
 			local glows = name == "WorldCluster" or name == "WorldShroom"
 			add(name, CFrame.new(v[i], v[i + 1], v[i + 2]) * CFrame.Angles(0, v[i + 3], 0), range[name], v[i + 4], {
 				glow = if glows then 0 else nil,
-				light = if name == "WorldShroom" or (name == "WorldVine" and i % 2 == 0) then false else nil,
-				shadow = name == "WorldTower",
+				light = if name == "WorldShroom" then false else nil,
 			})
 		end
 	end
+	SceneDress.add(add)
 
 	-- 6. Trong động: tia nắng giếng trời, sen trên hồ ngọc
 	for _, sky in WorldLayout.Cave.skylights do
@@ -182,47 +183,6 @@ function SceneList.build(): { Item }
 		lantern((base * CFrame.new(9, 7.9, 11)).Position, i + 2, 1, 200)
 	end
 
-	-- Ruộng bậc thang: khóm lúa ven bờ, cây, chòi, con trâu
-	local discs = WorldLayout.terraceDiscs()
-	local function covered(x: number, z: number, level: number): boolean
-		for _, d in discs do
-			if d.level >= level and (d.x - x) ^ 2 + (d.z - z) ^ 2 < (d.radius + (if d.level > level then 1.5 else -4)) ^ 2 and d.level > level then
-				return true
-			end
-		end
-		return false
-	end
-	local hut = WorldLayout.Terraces.hut
-	for i, d in discs do
-		for n = 1, 9 do
-			local a = n / 9 * math.pi * 2 + i
-			local x, z = d.x + math.cos(a) * (d.radius - 4), d.z + math.sin(a) * (d.radius - 4)
-			if not covered(x, z, d.level) and (hut.x - x) ^ 2 + (hut.z - z) ^ 2 > 90 then
-				if n % 9 == 0 and d.level < 6 then
-					add(if i % 2 == 0 then "WorldTreeA" else "WorldPalm", CFrame.new(x, d.top, z) * CFrame.Angles(0, a, 0), 420, 0.8)
-				elseif d.level % 3 ~= 2 then
-					add("WorldRice", CFrame.new(x, d.top + 0.3, z) * CFrame.Angles(0, -a, 0), 260, 1, { light = if n % 2 == 0 then false else nil, tint = if d.level % 3 == 0 then Color3.fromRGB(255, 226, 120) else nil })
-				end
-			end
-		end
-	end
-	local hutAt = CFrame.new(hut.x, hut.y, hut.z) * CFrame.Angles(0, hut.yaw, 0)
-	add("WorldRaftRoof", hutAt * CFrame.new(0, 5.6, 0), 420, Vector3.new(0.78, 0.62, 0.72))
-	for i, b in WorldLayout.Terraces.buffalo do
-		add("WorldBuffalo", CFrame.new(b.x, b.y, b.z) * CFrame.Angles(0, b.yaw, 0), 200, 1.15 - i * 0.12)
-	end
-
-	-- 8. Mây trôi và bóng núi cuối chân trời
-	for i = 1, 9 do
-		local a = i * 2.4
-		local r = 210 + (i * 67 % 330)
-		add("WorldCloud", CFrame.new(math.cos(a) * r, 128 + (i * 29 % 70), math.sin(a) * r) * CFrame.Angles(0, a, 0), math.huge, 1.5 + (i % 3) * 0.6, { motion = "Cloud", light = if i > 5 then false else nil })
-	end
-	for i = 1, 14 do
-		local a = (i + 0.35 * math.sin(i * 5)) / 14 * math.pi * 2
-		local r = 740 + (i * 53 % 160)
-		add(if i % 2 == 0 then "WorldFarA" else "WorldFarB", CFrame.new(math.cos(a) * r, SEA, math.sin(a) * r) * CFrame.Angles(0, -a + math.pi / 2, 0), math.huge, 1 + (i * 7 % 5) * 0.12)
-	end
 	return list
 end
 
