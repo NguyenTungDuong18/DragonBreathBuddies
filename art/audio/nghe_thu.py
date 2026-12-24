@@ -32,7 +32,7 @@ def build(path, txt, items):
         at += len(y) / SR + SILENCE
     write_ogg(path, np.concatenate(parts), 160)
     lines.append(f"Tổng {int(at // 60)}:{at % 60:04.1f}")
-    txt.write_text("\n".join(lines), encoding="utf-8")
+    txt.write_text("\n".join(lines), encoding="utf-8", newline="\n")
     print("\n".join(lines))
 
 

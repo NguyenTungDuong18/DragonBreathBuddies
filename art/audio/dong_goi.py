@@ -75,7 +75,7 @@ def main():
     for rows, tag in ((rows_s, "Sfx"), (rows_l, "Loop")):
         lua += "".join(f'\t{n} = {{ {a:.4f}, {b:.4f}, "{tag}" }},\n' for n, a, b, _, _ in rows)
     lua += "} :: { [string]: { any } }\n"
-    (LUA / "AudioPack.luau").write_text(lua, encoding="utf-8")
+    (LUA / "AudioPack.luau").write_text(lua, encoding="utf-8", newline="\n")
     # Danh sách tải lên
     items = [
         {"key": "SfxPack", "file": "goi-tieng-dong.ogg", "seconds": round(sec_s, 2), "displayName": "SFX Pack", "description": f"{len(rows_s)} short sound effects joined into one file: dragon voices, footsteps, mount moves, eggs, crystals, UI, stingers."},
@@ -90,7 +90,7 @@ def main():
         p = OUT / it["file"]
         info = sf.info(str(p))
         assert p.stat().st_size < 20e6 and info.duration < 420 and info.samplerate <= 48000, it
-    (OUT / "DANH-SACH-TAI.json").write_text(json.dumps(items, indent=2, ensure_ascii=False), encoding="utf-8")
+    (OUT / "DANH-SACH-TAI.json").write_text(json.dumps(items, indent=2, ensure_ascii=False), encoding="utf-8", newline="\n")
     ids = "--!strict\n-- AudioIds: nơi DUY NHẤT cần dán mã âm thanh sau khi tải file lên Roblox (do art/audio/dong_goi.py sinh khung, dán xong thì giữ nguyên).\n"
     ids += "-- Dán mỗi con số hoặc cả chuỗi rbxassetid://... đều được. Để trống \"\" thì game tự dùng tiếng có sẵn của Roblox (Fallback.luau), không báo lỗi.\n"
     ids += "-- Mã riêng của một tiếng lẻ (ví dụ AdultRoar1 = \"...\") luôn được ưu tiên hơn gói. Đổi file gói thì phải đổi cả AudioPack.luau đi cùng.\n"
@@ -98,7 +98,7 @@ def main():
     for it in items:
         ids += f'\t{it["key"]} = "", -- {it["file"]}\n'
     ids += "}\n\nreturn AudioIds\n"
-    (LUA / "AudioIds.luau").write_text(ids, encoding="utf-8")
+    (LUA / "AudioIds.luau").write_text(ids, encoding="utf-8", newline="\n")
     print(f"{len(items)} file cần tải. Xong.")
 
 

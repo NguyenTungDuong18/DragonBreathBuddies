@@ -171,7 +171,7 @@ def main():
     sfx()
     uploads(items)
     say(f"\nTổng: {len(FAILS)} mục lỗi" + (": " + "; ".join(FAILS) if FAILS else ""))
-    (OUT / "bao-cao-kiem-tra.txt").write_text("\n".join(LINES), encoding="utf-8")
+    (OUT / "bao-cao-kiem-tra.txt").write_text("\n".join(LINES), encoding="utf-8", newline="\n")
     if "--hinh" in args:
         plot(args[args.index("--hinh") + 1], items)
     sys.exit(1 if FAILS else 0)
