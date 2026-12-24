@@ -576,20 +576,24 @@ function AuraChoreo.new(element: string, body: Body, meta: Meta, ground: (number
 
 	-- chim Lạc ánh vàng bay thật quanh thân, vỗ cánh
 	local function birdPos(i: number, tt: number): (number, number, number, number, number, number)
-		local u = 0.22 + 0.70 * (0.5 - 0.5 * cos(0.26 * tt + i * 2.1 + seed))
-		local x, y, z, rx, ry, rz, ux, uy, uz, _, _, _, rad = at(body, u)
-		local a = (1.15 + 0.2 * i) * tt + i * 2.1
-		local r = rad + 3.0 + 0.9 * sin(0.8 * tt + i * 1.3)
+		local u0 = min(0.7, body.seat + 0.12) -- sau yên, thân thẳng, không lượn vào cổ/ngực
+		local u = u0 + (0.84 - u0) * (0.5 - 0.5 * cos(0.26 * tt + i * 2.1 + seed))
+		local x, y, z, rx, ry, rz, ux, uy, uz, fx, fy, fz, rad = at(body, u)
+		-- vòng elip nằm trên lưng và hai sườn (đáy vòng vẫn cao hơn da), nên không chui xuống đất hay xuyên thân
+		local a = (1.0 + 0.17 * i) * tt + i * 2.1
 		local c, v = cos(a), sin(a)
-		return x + (rx * c + ux * v) * r, y + (ry * c + uy * v) * r, z + (rz * c + uz * v) * r, rx * c + ux * v, ry * c + uy * v, rz * c + uz * v
+		local sx = rad + 3.8 + 0.6 * sin(0.8 * tt + i * 1.3)
+		local sy = 6.6 + 2.0 * v
+		-- trả thêm trục dọc thân làm "hướng lên" của chim: luôn vuông góc hướng bay nên khung không bị lật
+		return x + rx * c * sx + ux * sy, y + ry * c * sx + uy * sy, z + rz * c * sx + uz * sy, fx, fy, fz
 	end
 	local function birds(vis: number)
 		local bind = bindOf(meta, "VfxAuBird")
 		for i = 0, q.birds - 1 do
 			local px, py, pz, ox, oy, oz = birdPos(i, t)
 			local qx, qy, qz = birdPos(i, t + 0.08)
-			aimBone(1, px, py, pz, qx - px, qy - py, qz - pz, ox, oy + 0.3, oz)
-			local flap = 0.65 * sin(tau * 2.4 * t + i * 1.9)
+			aimBone(1, px, py, pz, qx - px, qy - py, qz - pz, ox, oy, oz)
+			local flap = 0.5 * sin(tau * 2.4 * t + i * 1.9)
 			for w = 0, 1 do
 				local inner, outer = 2 + w * 2, 3 + w * 2
 				local ix, iy, iz = bind[(inner - 1) * 3 + 1], bind[(inner - 1) * 3 + 2], bind[(inner - 1) * 3 + 3]
