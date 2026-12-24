@@ -60,8 +60,11 @@ end
 
 function Prefs.reduced(): boolean
 	local module = load()
-	if module and type(module.reduced) == "function" then
-		return module.reduced() == true
+	if module then
+		local ok, value = pcall(module.reduced)
+		if ok then
+			return value == true
+		end
 	end
 	return Prefs.get("reducedEffects") == true
 end

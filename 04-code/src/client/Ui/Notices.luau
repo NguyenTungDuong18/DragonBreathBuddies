@@ -82,6 +82,7 @@ function Notices.show(message: Message)
 		TweenService:Create(box, TweenInfo.new(0.15, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Position = UDim2.fromOffset(item.x, item.y) }):Play()
 	end
 	AudioBridge.ui("Open")
+	local countdownTo: number = message.countdownTo or 0
 	task.spawn(function()
 		while currentId == id do
 			local left = expiresAt - Workspace:GetServerTimeNow()
@@ -89,8 +90,8 @@ function Notices.show(message: Message)
 				hide(id)
 				return
 			end
-			if message.countdownTo then
-				subLabel.Text = clock(message.countdownTo - Workspace:GetServerTimeNow())
+			if countdownTo > 0 then
+				subLabel.Text = clock(countdownTo - Workspace:GetServerTimeNow())
 			end
 			task.wait(0.25)
 		end

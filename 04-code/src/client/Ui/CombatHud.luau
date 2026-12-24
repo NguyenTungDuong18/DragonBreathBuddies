@@ -15,6 +15,7 @@ local Palette = require(script.Parent.Parent.Palette)
 local Strings = require(script.Parent.Parent.Strings)
 local UiKit = require(script.Parent.Parent.UiKit)
 local Assign = require(script.Parent.Assign)
+local Data = require(script.Parent.Data)
 local Prefs = require(script.Parent.Prefs)
 local Screen = require(script.Parent.Screen)
 local SkillIcons = require(script.Parent.SkillIcons)
@@ -26,8 +27,6 @@ export type View = { hp: number?, hpMax: number?, mana: number?, manaMax: number
 local player = Players.LocalPlayer
 local set = Assign.set
 
--- Tốn mana khởi điểm (06 mục 3); chiêu thật nằm ở Balance/Skills, HUD chỉ cần biết đủ mana hay chưa
-local COST: { [string]: number } = { Skill1 = 20, Skill2 = 35, Fusion = 0, Dash = 0 }
 local SLOT_OF: { [string]: number } = { Skill1 = 1, Skill2 = 2, Fusion = 3, Dash = 4 }
 local READY_ATTR: { [string]: string } = { Skill1 = "Skill1ReadyAt", Skill2 = "Skill2ReadyAt", Fusion = "FusionReadyAt", Dash = "DashReadyAt" }
 local ACTIONS = { "Skill1", "Skill2", "Fusion", "Dash" }
@@ -66,7 +65,6 @@ local hpText: TextLabel
 local manaMeter: UiKit.Meter
 local partnerBox: Frame
 local partnerLevel: TextLabel
-local partnerFace: Frame?
 local xpBar: Frame
 local xpFill: Frame
 local combatModule: any = nil
@@ -78,8 +76,14 @@ local shownElement, shownSpecies, shownPartner = "", "", ""
 local xpShown = -1
 local holdingBreath = false
 
-local function combat(): any
-	return combatModule
+-- Gọi hàm của Combat; Combat chưa có hoặc lỗi thì trả nil, HUD vẫn chạy
+local function combatCall(name: string, ...: any): any
+	local module = combatModule
+	if module == nil then
+		return nil
+	end
+	local ok, result = pcall(module[name], ...)
+	return if ok then result else nil
 end
 
 local function loadCombat()
@@ -96,17 +100,11 @@ local function loadCombat()
 end
 
 local function press(action: string)
-	local module = combat()
-	if module then
-		module.press(action)
-	end
+	combatCall("press", action)
 end
 
 local function release(action: string)
-	local module = combat()
-	if module then
-		module.release(action)
-	end
+	combatCall("release", action)
 end
 
 local function attr(name: string, default: number): number
@@ -379,9 +377,9 @@ local function updateSlot(slot: Slot, now: number, mana: number, element: string
 	local readyAt = attr(READY_ATTR[name], 0)
 	local remaining = math.max(0, readyAt - now)
 	local progress = 1
-	local module = combat()
-	if module and type(module.cooldown) == "function" then
-		progress = math.clamp(module.cooldown(SLOT_OF[name]), 0, 1)
+	local fromCombat = combatCall("cooldown", SLOT_OF[name])
+	if type(fromCombat) == "number" then
+		progress = math.clamp(fromCombat, 0, 1)
 	elseif remaining > 0 then
 		if readyAt ~= slot.lastReadyAt then
 			slot.lastReadyAt = readyAt
@@ -392,7 +390,7 @@ local function updateSlot(slot: Slot, now: number, mana: number, element: string
 	local cooling = progress < 1 or remaining > 0
 	slot.sweep(progress)
 	set(slot.seconds, "Text", if remaining > 3 then tostring(math.ceil(remaining)) elseif remaining > 0 then string.format("%.1f", remaining) else "")
-	local lacking = not cooling and mana < COST[name]
+	local lacking = not cooling and mana < Data.skillMana(skillFor(name, element))
 	set(slot.manaBadge, "Visible", lacking)
 	local colors = Palette.of(element)
 	set(slot.button, "BackgroundColor3", if lacking then Palette.Sand elseif cooling then colors.mid else colors.light)
@@ -469,8 +467,7 @@ function CombatHud.step(dt: number, view: View?)
 	end
 
 	-- Nút phun: sáng và dày viền khi đang giữ
-	local module = combat()
-	local holding = if module and type(module.isHolding) == "function" then module.isHolding() == true else false
+	local holding = combatCall("isHolding") == true
 	if holding ~= holdingBreath then
 		holdingBreath = holding
 		set(fireStroke, "Color", if holding then colors.dark else Palette.Brown)

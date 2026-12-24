@@ -3,6 +3,12 @@
 -- Mọi thứ qua pcall(require) và có số tạm theo tài liệu 06, nên module bên kia chưa có thì giao diện vẫn chạy.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local Boss = require(ReplicatedStorage.DBB.Balance.Boss)
+local Config = require(ReplicatedStorage.DBB.Config)
+local Items = require(ReplicatedStorage.DBB.Balance.Items)
+local Skills = require(ReplicatedStorage.DBB.Balance.Skills)
+local Species = require(ReplicatedStorage.DBB.Species)
+local StatRules = require(ReplicatedStorage.DBB.StatRules)
 local ProfileStore = require(script.Parent.Parent.ProfileStore)
 
 local Data = {}
@@ -62,8 +68,8 @@ function Data.areaPosition(id: string): Vector3?
 	local layout = optional({ "BambooLayout" })
 	for _, area in Data.areas() do
 		if area.id == id and area.x and area.z then
-			local y = if layout and type(layout.groundAt) == "function" then layout.groundAt(area.x, area.z) else 0
-			return Vector3.new(area.x, y, area.z)
+			local ok, y = pcall(layout.groundAt, area.x, area.z)
+			return Vector3.new(area.x, if ok then y else 0, area.z)
 		end
 	end
 	return nil
@@ -71,31 +77,30 @@ end
 
 function Data.quest(id: string): { goal: number?, area: string? }?
 	local quests = optional({ "Balance", "Quests" })
-	if quests and type(quests.get) == "function" then
-		return quests.get(id)
+	if quests then
+		local ok, result = pcall(quests.get, id)
+		if ok then
+			return result
+		end
 	end
 	return nil
 end
 
--- Số sau khi cộng điểm: StatRules.preview của LOI, thiếu thì tính theo 06 mục 3 (máu và mana +1%, tấn công +0,5% mỗi điểm)
+-- Số sau khi cộng điểm, tính bằng đúng StatRules mà server dùng
 export type Preview = { hp: number, mana: number, atk: number, skill: number, power: number }
 function Data.preview(dragon: any, add: { hp: number, atk: number, skill: number, mana: number }): Preview
-	local rules = optional({ "StatRules" })
-	if rules and type(rules.preview) == "function" then
-		local ok, result = pcall(rules.preview, dragon, add)
-		if ok and type(result) == "table" then
-			return result :: any
-		end
-	end
-	local stats = dragon.stats or { hp = 0, atk = 0, skill = 0, mana = 0 }
-	local power = ProfileStore.powerOf(dragon)
-	local base = power / (1 + 0.01 * stats.hp + 0.005 * stats.atk + 0.005 * stats.skill + 0.01 * stats.mana)
+	local stats = StatRules.add(dragon.stats or StatRules.empty(), add)
+	local level = ProfileStore.levelOf(dragon)
+	local rules = Config.Stats
+	local info = Species.get(dragon.species)
+	local zone = Config.ZoneStats[dragon.zone] or Config.ZoneStats[1]
+	local base = (if info then info.basePower else 10) * zone.eggPower
 	return {
-		hp = math.floor(base * 10 * (1 + 0.01 * (stats.hp + add.hp)) + 0.5),
-		mana = math.floor(base * (1 + 0.01 * (stats.mana + add.mana)) + 0.5),
-		atk = math.floor(base * (1 + 0.005 * (stats.atk + add.atk)) + 0.5),
-		skill = math.floor(base * (1 + 0.005 * (stats.skill + add.skill)) + 0.5),
-		power = math.floor(power + 0.5),
+		hp = StatRules.hpMax(level, stats, 0, rules),
+		mana = StatRules.manaMax(stats, 0, rules),
+		atk = math.floor(StatRules.power(base, level, "atk", stats, 0, rules) + 0.5),
+		skill = math.floor(StatRules.power(base, level, "skill", stats, 0, rules) + 0.5),
+		power = math.floor(ProfileStore.powerOf(dragon) + 0.5),
 	}
 end
 
@@ -125,37 +130,25 @@ function Data.evolution(dragon: any): { ok: boolean, rows: { Row } }
 	return { ok = done, rows = rows }
 end
 
--- Ấn: bậc 1..3 (Đồng, Bạc, Vàng). Thiếu Balance/Seals thì dùng bảng 06 mục 7.
-local SEAL_FALLBACK: { [string]: { stat: string, pct: { number } } } = {
-	RenThieng = { stat = "hp", pct = { 4, 8, 12 } },
-	SongNgam = { stat = "mana", pct = { 4, 8, 12 } },
-	TrauDa = { stat = "hp", pct = { 4, 8, 12 } },
-	KhienDong = { stat = "atk", pct = { 3, 6, 9 } },
-	LuaHo = { stat = "skill", pct = { 3, 6, 9 } },
-	LongTroi = { stat = "atk", pct = { 2, 4, 6 } },
-}
-export type SealStat = { stat: string, pct: number }
+-- Ấn: Balance/Items.seals { boss, stat ("hp" | "mana" | "atk" | "skill" | "both"), pct = {Đồng, Bạc, Vàng} theo phần trăm 0..1 }
+local SEAL_ORDER = { "RenThieng", "SongNgam", "TrauDa", "KhienDong", "LuaHo", "LongTroi" }
 function Data.sealKinds(): { string }
-	local seals = optional({ "Balance", "Seals" })
-	if seals and type(seals.KINDS) == "table" then
-		return seals.KINDS
-	end
-	return { "RenThieng", "SongNgam", "TrauDa", "KhienDong", "LuaHo", "LongTroi" }
+	return SEAL_ORDER
 end
-function Data.sealStat(kind: string, tier: number): SealStat
-	local seals = optional({ "Balance", "Seals" })
-	if seals and type(seals.stat) == "function" then
-		local ok, result = pcall(seals.stat, kind, tier)
-		if ok and type(result) == "table" then
-			return result :: any
-		end
-	end
-	local info = SEAL_FALLBACK[kind] or SEAL_FALLBACK.RenThieng
-	return { stat = info.stat, pct = info.pct[tier] or 0 }
+function Data.sealInfo(kind: string): { boss: string, stat: string, pct: { number } }
+	return Items.seals[kind] or Items.seals.RenThieng
 end
 function Data.shardCost(): number
-	local seals = optional({ "Balance", "Seals" })
-	return if seals and type(seals.SHARDS_COST) == "number" then seals.SHARDS_COST else 60
+	return Boss.rewards.shardsToExchange
+end
+function Data.mergeCount(): number
+	return Items.mergeCount
+end
+
+-- Mana của chiêu (Balance/Skills), để HUD biết đủ mana hay chưa
+function Data.skillMana(skill: string): number
+	local info = Skills.skills[skill]
+	return if info then info.mana else 0
 end
 
 return Data

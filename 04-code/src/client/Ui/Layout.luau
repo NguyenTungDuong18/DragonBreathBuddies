@@ -45,7 +45,7 @@ function Layout.overlap(a: Item, b: Item, gap: number?): boolean
 end
 
 -- Góc (độ, ngược chiều kim đồng hồ, 0 = sang phải) của bốn nút quanh nút phun
-local ANGLES = { Skill1 = 180, Skill2 = 136, Fusion = 92, Dash = 48 }
+local ANGLES: { [string]: number } = { Skill1 = 180, Skill2 = 136, Fusion = 92, Dash = 48 }
 
 function Layout.compute(o: Options): { [string]: Item }
 	local w, h = o.w, o.h
@@ -123,15 +123,24 @@ function Layout.compute(o: Options): { [string]: Item }
 		end
 	end
 	-- Kéo cụm về trong màn hình nếu người chơi dời quá tay
-	local minX, minY, maxX = math.huge, math.huge, -math.huge
+	local minX, minY, maxX = math.huge, math.huge, 0
 	for _, name in { "fire", "Skill1", "Skill2", "Fusion", "Dash", "ride", "down" } do
-		local item = out[name]
-		minX, minY, maxX = math.min(minX, item.x), math.min(minY, item.y), math.max(maxX, item.x + item.w)
+		local item: Item = out[name]
+		minX = math.min(minX, item.x)
+		minY = math.min(minY, item.y)
+		maxX = math.max(maxX, item.x + item.w)
 	end
 	local shiftX = if minX < L then L - minX elseif maxX > w - R then w - R - maxX else 0
 	local shiftY = if minY < T then T - minY else 0
 	if shiftX ~= 0 or shiftY ~= 0 then
 		cluster(fx + dx + shiftX, fy + dy + shiftY)
+	end
+	-- Băng rôn hẹp lại nếu chạm cụm nút (chỉ xảy ra ở màn hình rất ngắn như 667x375)
+	for _, name in { "fire", "Skill1", "Skill2", "Fusion", "Dash", "ride", "down" } do
+		local item: Item = out[name]
+		if Layout.overlap(out.banner, item, 6) then
+			out.banner.w = math.max(200, item.x - 8 - out.banner.x)
+		end
 	end
 	out.jump = jump
 	return out

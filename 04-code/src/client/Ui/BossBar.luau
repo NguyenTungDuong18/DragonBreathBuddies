@@ -128,7 +128,10 @@ local function poll()
 		end
 		if found then
 			attach(found)
-		elseif boss and (not boss.Parent or not visibleFor(boss)) then
+		elseif boss ~= nil and not (boss :: Instance).Parent then
+			boss = nil
+			clearWatchers()
+		elseif boss ~= nil and not visibleFor(boss :: Instance) then
 			boss = nil
 			clearWatchers()
 		end
