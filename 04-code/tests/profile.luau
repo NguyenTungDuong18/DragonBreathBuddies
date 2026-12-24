@@ -66,7 +66,8 @@ print("ProfileSchema")
 test("bản 0 (một con rồng) lên bản mới không mất gì", function()
 	local p = ProfileSchema.upgrade({ gold = 123, hearts = 4, element = "Ice", level = 12, xp = 55, zones = { DongNgoc = true } })
 	assert(p)
-	eq(p.schemaVersion, 1)
+	eq(p.schemaVersion, ProfileSchema.VERSION)
+	eq(p.dragons[1].stage, 2)
 	eq(p.gold, 123)
 	eq(#p.dragons, 1)
 	eq(p.dragons[1].species, "IceCommon")
@@ -86,7 +87,45 @@ test("hồ sơ mới, hồ sơ của bản game mới hơn, dữ liệu rác", f
 	eq(p.hearts, 0)
 	eq(#p.dragons, 1)
 	eq(p.mainId, "d3")
-	eq(p.settings.music, true)
+	eq(next(p.settings), nil) -- từ bản 2, khóa thiếu nghĩa là client dùng mặc định
+end)
+test("bản 1 lên 2: giai đoạn theo cấp cũ, cài đặt cũ đổi sang khóa mới, giữ nguyên rồng và tiền", function()
+	local old = { schemaVersion = 1, gold = 700, mainId = "b", settings = { music = false, sound = true, reduced = true, quality = "Light" }, dragons = {} }
+	for id, level in { a = 9, b = 10, c = 24, d = 25 } do
+		table.insert(old.dragons, { id = id, species = "FireRare", level = level, xp = 7, nameKey = "Sam", locked = true, zone = 2, trained = true })
+	end
+	local p: any = ProfileSchema.upgrade(old)
+	eq(p.gold, 700)
+	eq(p.mainId, "b")
+	eq(#p.dragons, 4)
+	for _, d in p.dragons do
+		eq(d.stage, ({ a = 1, b = 2, c = 2, d = 3 } :: any)[d.id])
+		assert(d.xp == 7 and d.nameKey == "Sam" and d.locked and d.zone == 2 and d.trained)
+	end
+	eq(p.settings.volMusic, 0)
+	eq(p.settings.volSfx, 1)
+	eq(p.settings.reducedEffects, true)
+	eq(p.settings.quality, "Light")
+end)
+test("hồ sơ hỏng kiểu gì cũng không nổ, và ra hồ sơ lưu lại được", function()
+	local JUNK: { any } = { 5, "x", true, 0 / 0, math.huge, -3, 1.5, {}, { 5 }, { { 1 } }, { a = "b" }, { { id = "d", species = 3 } } }
+	local keys = { "schemaVersion", "seals", "quests", "items", "titles", "bossShards", "companionId", "whistleAt", "pity", "nextId", "element", "level" }
+	for key in ProfileSchema.new() :: any do
+		table.insert(keys, key)
+	end
+	for _, key in keys do
+		for _, value in JUNK do
+			for version = 0, ProfileSchema.VERSION do
+				local raw: any = { schemaVersion = version, gold = 5, dragons = { { id = "d1", species = "FireRare", level = 12 } } }
+				raw[key] = value
+				local ok, p: any = pcall(ProfileSchema.upgrade, raw)
+				assert(ok, `{key} = {value}, bản {version}: {p}`)
+				if p then
+					assert(ProfileSchema.upgrade(p), "không đọc lại được")
+				end
+			end
+		end
+	end
 end)
 test("nâng cấp hai lần vẫn ra cùng kết quả", function()
 	local once: any = ProfileSchema.upgrade({ gold = 9, element = "Fire", level = 3 })
@@ -324,4 +363,5 @@ test("việc quan trọng được lưu sớm nhưng không dồn dập", functi
 	eq(#s.errors, 0)
 end)
 
+kit.finish("hồ sơ") -- có lỗi thì mã thoát khác 0, kể cả khi run.luau gọi
 return true
