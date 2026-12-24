@@ -1369,6 +1369,10 @@ advance(6, function()
 	crashed = crashed or rockAt(p.X, p.Y, p.Z) > 0
 end)
 check("vách đá cản êm, không chui vào đá", not crashed, "chui vào đá")
+-- Vật lý giả không trượt dọc vách được như Roblox, nên lùi ra khỏi mỏm đá rồi mới bay lên
+advance(1.5, function()
+	steer(flat(myRoot.CFrame.Position - core))
+end)
 
 -- Thổi và hợp hơi khi đang bay
 travel(Vector3.new(-21, 22, 6))
