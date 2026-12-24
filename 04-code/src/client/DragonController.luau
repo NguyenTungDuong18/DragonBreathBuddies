@@ -29,7 +29,6 @@ type Evolution = { startedAt: number, dragon: any, seconds: number, ascend: bool
 type Slot = {
 	key: string,
 	player: Player,
-	isHelper: boolean,
 	element: string,
 	look: DragonFactory.Look, -- hình dáng cần có
 	shownLook: DragonFactory.Look?, -- hình dáng đang hiện
@@ -195,7 +194,7 @@ end
 local function attachExtras(slot: Slot)
 	local dragon = slot.dragon
 	slot.auraReduced = Settings.reduced()
-	if not dragon or DragonFactory.modelOf(dragon) == nil or type(dragon.GetSpine) ~= "function" or slot.isHelper then
+	if not dragon or DragonFactory.modelOf(dragon) == nil or type(dragon.GetSpine) ~= "function" then
 		return
 	end
 	slot.dress = DragonFactory.dress(dragon, slot.look, slot.species)
@@ -349,11 +348,13 @@ local function removeSlot(slot: Slot)
 	slot.dragon = nil
 end
 
-local function ensure(key: string, player: Player, isHelper: boolean, element: string)
+local function ensure(key: string, player: Player, element: string)
 	local slot = slots[key]
 	local quality = qualityFor(player)
-	local look: DragonFactory.Look = if isHelper then "Baby" else DragonFactory.lookOf(player:GetAttribute("Stage") :: string?)
-	local species = if isHelper then nil else player:GetAttribute("Species")
+	-- Còi Rồng Cổ: đang mượn thì cưỡi một con Trưởng thành cùng hệ, dù rồng của mình còn Bé
+	local borrowed = player:GetAttribute("BorrowedDragon") ~= nil
+	local look: DragonFactory.Look = if borrowed then "Adult" else DragonFactory.lookOf(player:GetAttribute("Stage") :: string?)
+	local species = if borrowed then element .. "Common" else player:GetAttribute("Species")
 	if type(species) ~= "string" or string.sub(species, 1, #element) ~= element then
 		species = nil -- attribute loài tới sau hệ: chờ, đừng tô nhầm màu
 	end
@@ -361,7 +362,6 @@ local function ensure(key: string, player: Player, isHelper: boolean, element: s
 		local new: Slot = {
 			key = key,
 			player = player,
-			isHelper = isHelper,
 			element = element,
 			look = look,
 			quality = quality,
@@ -379,7 +379,7 @@ local function ensure(key: string, player: Player, isHelper: boolean, element: s
 			farTime = 0,
 			groundTimer = 0,
 			movedAt = -10,
-			happyUntil = if isHelper then clock + 1.5 else 0,
+			happyUntil = 0,
 			airborne = false,
 			mounted = false,
 			blend = 0,
@@ -419,12 +419,12 @@ local function reconcile()
 		if type(element) == "string" and rootOf(player) then
 			local key = "p" .. player.UserId
 			wanted[key] = true
-			ensure(key, player, false, element)
+			ensure(key, player, element)
 		end
 	end
 	for key, slot in slots do
 		-- Chủ đang chờ hồi sinh thì giữ rồng lại
-		if not wanted[key] and not (slot.player.Parent and slot.player:GetAttribute("Element") and not slot.isHelper) then
+		if not wanted[key] and not (slot.player.Parent and slot.player:GetAttribute("Element")) then
 			removeSlot(slot)
 		end
 	end
@@ -451,7 +451,7 @@ local function place(slot: Slot, root: BasePart, dt: number)
 	local forward = flat(rootCf.LookVector, slot.facing)
 	local right = forward:Cross(Vector3.yAxis)
 	local follow = FOLLOW[slot.look]
-	local side = if slot.isHelper then -4.8 else follow.side
+	local side = follow.side
 	local anchor = rootCf.Position + right * side - forward * follow.back
 	local breathTarget = slot.breathTarget
 	local castPoint = if slot.castUntil and clock < slot.castUntil then slot.castPoint else nil
@@ -534,7 +534,7 @@ local function followState(slot: Slot): string
 		return slot.extraState
 	elseif clock < slot.happyUntil then
 		return "Happy"
-	elseif slot.player:GetAttribute("Idle") == true and not slot.isHelper then
+	elseif slot.player:GetAttribute("Idle") == true then
 		return "Sleep"
 	elseif slot.look == "Adult" and clock - slot.movedAt > 5 then
 		-- nằm cuộn mắt mở (nếu animator có dáng này)
@@ -1050,7 +1050,7 @@ local function stepSlot(slot: Slot, dt: number)
 		return -- khựng đòn nặng: đứng hình, không cập nhật gì
 	end
 	local root = rootOf(slot.player)
-	local mounted = root ~= nil and not slot.isHelper and slot.look ~= "Baby" and slot.player:GetAttribute("Mounted") == true
+	local mounted = root ~= nil and slot.look ~= "Baby" and slot.player:GetAttribute("Mounted") == true
 	mounted = mounted and not isDown(slot.player)
 	if mounted ~= slot.mounted then
 		setMounted(slot, mounted, root)

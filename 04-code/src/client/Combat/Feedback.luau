@@ -368,7 +368,7 @@ function Feedback.onHit(hit: Net.Hit, origin: Vector3)
 end
 
 -- Quái bị hạ (MobDown): tan thành đom đóm bay về người hạ
-function Feedback.onKill(position: Vector3, height: number, byMe: boolean, toward: Vector3?)
+function Feedback.onKill(position: Vector3, height: number, byMe: boolean, toward: (() -> Vector3)?)
 	if hitFx then
 		pcall(hitFx.purify, position, height, { quality = Net.quality(), reduced = Net.reduced(), toward = toward })
 	end

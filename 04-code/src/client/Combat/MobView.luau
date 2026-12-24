@@ -1,6 +1,7 @@
 --!strict
 -- MobView: phần nhìn của quái trên client. Server chỉ giữ số và vị trí (ReplicatedStorage.DBBMobs + remote MobMove),
 -- ở đây dựng hình, nội suy chuyển động trễ 0,12 giây, thanh máu, và cắt bớt theo khoảng cách.
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 
@@ -54,6 +55,7 @@ type Entry = {
 	fill: Frame?,
 	mark: TextLabel?,
 	bar: BillboardGui?,
+	hitbox: CylinderHandleAdornment?, -- chỉ khi admin bật ShowHitboxes
 }
 
 -- Số mặc định theo loại; Balance/Mobs của LOI (nếu đã có) ghi đè
@@ -166,7 +168,7 @@ local function dropVisual(entry: Entry)
 	end
 	if entry.barPart then
 		entry.barPart:Destroy()
-		entry.barPart, entry.bar, entry.fill, entry.mark = nil, nil, nil, nil
+		entry.barPart, entry.bar, entry.fill, entry.mark, entry.hitbox = nil, nil, nil, nil, nil
 	end
 end
 
@@ -451,10 +453,31 @@ local function showBar(entry: Entry, now: number)
 	end
 end
 
+-- Admin bật ShowHitboxes: vẽ vùng trúng thật của quái
+local function showHitbox(entry: Entry, on: boolean)
+	local box = entry.hitbox
+	if on and not box and entry.barPart then
+		box = Instance.new("CylinderHandleAdornment")
+		box.Color3 = Color3.new(1, 0.2, 0.2)
+		box.Transparency = 0.6
+		box.Height = 0.2
+		box.Radius = entry.info.radius
+		box.AlwaysOnTop = true
+		box.Adornee = entry.barPart
+		box.Parent = entry.barPart
+		entry.hitbox = box
+	end
+	if box and entry.barPart then
+		box.Visible = on
+		box.CFrame = entry.barPart.CFrame:ToObjectSpace(CFrame.new(entry.info.ground + Vector3.new(0, 0.3, 0)) * CFrame.Angles(math.pi / 2, 0, 0))
+	end
+end
+
 function MobView.step(dt: number, camPos: Vector3)
 	local now = os.clock()
 	local serverNow = Net.now()
 	local renderT = now - Rules.INTERP_DELAY
+	local hitboxes = Players.LocalPlayer:GetAttribute("ShowHitboxes") == true
 	local cap = CAP[Net.quality()] or 20
 	if Net.potato() then
 		cap = 8
@@ -503,6 +526,9 @@ function MobView.step(dt: number, camPos: Vector3)
 			mob.Update(mob, step)
 			info.position = (mob.GetAnchor(mob, "Center") :: CFrame).Position
 			showBar(entry, now)
+			if hitboxes or entry.hitbox then
+				showHitbox(entry, hitboxes)
+			end
 		end
 	end
 	-- Hết chỗ mà quái gần chưa có hình thì nhường chỗ của quái xa nhất

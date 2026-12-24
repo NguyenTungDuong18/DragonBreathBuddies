@@ -313,7 +313,7 @@ local function connect()
 	Net.on("MobDown", function(p: Net.MobDown)
 		local info = MobView.get(p.id)
 		local mine = false
-		local toward: Vector3? = nil
+		local toward: (() -> Vector3)? = nil
 		for _, userId in p.by do
 			if userId == player.UserId then
 				mine = true
@@ -323,7 +323,9 @@ local function connect()
 		local killer = if first then Players:GetPlayerByUserId(first) else nil
 		local killerRoot = killer and killer.Character and killer.Character:FindFirstChild("HumanoidRootPart")
 		if killerRoot and killerRoot:IsA("BasePart") then
-			toward = killerRoot.Position
+			toward = function(): Vector3 -- đom đóm bay theo người đang chạy
+				return killerRoot.Position
+			end
 		end
 		Feedback.onKill(p.position, if info then info.height else 3, mine, toward)
 	end)
