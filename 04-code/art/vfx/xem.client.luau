@@ -45,6 +45,7 @@ local function dummy(pos, h)
 end
 
 local handlers = {}
+local held
 function handlers.catalog(c)
 	local x, z = 0, 0
 	for i, name in c.names do
@@ -64,7 +65,6 @@ function handlers.cam(c)
 end
 function handlers.clear() clear() end
 local Common = require(Vfx.Common)
-local held
 RunService:BindToRenderStep("XemCam", Enum.RenderPriority.Camera.Value + 5, function()
 	if held then
 		camera.CameraType = Enum.CameraType.Scriptable
@@ -84,6 +84,7 @@ function handlers.skill(c)
 	local Skills = require(Vfx.Skills)
 	local Kit = require(Vfx.Skill.Kit)
 	Kit.timeScale = c.slow or 1
+	Kit.pauseAt = c.pauseAt
 	local origin = v3(c.origin or { 0, 5, 0 })
 	local targets = {}
 	for i, p in c.targets or {} do
@@ -96,6 +97,7 @@ function handlers.skill(c)
 		getMouth = function() return CFrame.new(origin) end, getTargets = function() return targets end }
 	table.insert(live, Skills.play(c.id, ctx))
 end
+function handlers.pause(c) require(Vfx.Skill.Kit).pauseAt = c.at end
 function handlers.stopAll() for _, h in live do h:Stop() end table.clear(live) end
 function handlers.dummy(c) for _, p in c.at do dummy(v3(p), c.h) end end
 function handlers.run(c) -- chạy hàm trong module Xem phụ (Xem/<tên>)

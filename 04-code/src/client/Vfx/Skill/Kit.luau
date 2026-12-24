@@ -11,11 +11,12 @@ local Common = require(script.Parent.Parent.Common)
 
 local Kit = {}
 
-local sin, cos, sqrt, max, min, floor, pi = math.sin, math.cos, math.sqrt, math.max, math.min, math.floor, math.pi
+local sin, cos, max, min, floor, pi = math.sin, math.cos, math.max, math.min, math.floor, math.pi
 local hex = Color3.fromHex
 
 Kit.smooth, Kit.span, Kit.hash, Kit.spring, Kit.outCubic = Choreo.smooth, Choreo.span, Choreo.hash, Choreo.spring, Choreo.outCubic
 Kit.timeScale = 1 -- quay chậm để duyệt hình trong Studio, bình thường luôn là 1
+Kit.pauseAt = nil :: number? -- đóng băng khi chiêu chạy tới giây này (chỉ để chụp hình duyệt)
 
 -- Số vật thể tối đa của một chiêu (MeshPart + Part hạt), hạt, đèn
 local LEVEL = {
@@ -142,6 +143,7 @@ export type Scene = {
 	reduced: boolean, mine: boolean, rng: Random, seed: number,
 	palette: { Color3 }, tint: { number },
 	put: Choreo.Put, skin: Choreo.Skin,
+	solid: (slot: string, mesh: string, pos: Vector3, fwd: Vector3, upHint: Vector3, roll: number, sx: number, sy: number, sz: number, tr: number, tint: { number }?, longX: boolean?) -> (),
 	strand: (slot: string, mesh: string, n: number, tr: number, tint: { number }?) -> (),
 	disc: (slot: string, mesh: string, c: Vector3, a: Vector3, b: Vector3, radius: number, turn: number, tr: number, tint: { number }?) -> (),
 	spark: (pos: Vector3, dir: Vector3, n: number, speed: number, spread: number) -> (),
@@ -189,6 +191,19 @@ function Kit.chain(n: number, ux: number, uy: number, uz: number)
 	end
 end
 
+-- Cuộn dải xương quanh trục bay: xương b xoay a0 + da * (b - 1). Mảnh phẳng cuộn liên tục nên nhìn từ phía nào cũng có hình
+function Kit.twist(n: number, a0: number, da: number)
+	local B = Choreo.bones
+	for b = 1, n do
+		local o = (b - 1) * 12
+		local c, s = cos(a0 + da * (b - 1)), sin(a0 + da * (b - 1))
+		for row = 4, 10, 3 do
+			local r, u = B[o + row], B[o + row + 1]
+			B[o + row], B[o + row + 1] = r * c + u * s, u * c - r * s
+		end
+	end
+end
+
 function Kit.run(ctx: Ctx, spec: Spec): Handle
 	local level = LEVEL[ctx.quality] or LEVEL.Medium
 	local reduced = ctx.reduced == true
@@ -224,18 +239,59 @@ function Kit.run(ctx: Ctx, spec: Spec): Handle
 		return true
 	end
 	local put, skin = stage.put, stage.skin
-	scene.put = function(slot, mesh, mode, x, y, z, a, b, c, sx, sy, sz, tr, r, g, b2)
+	local fade = 1 -- độ hiện chung, về 0 khi Stop()
+	scene.put = function(slot: string, mesh: string, mode: number, x: number, y: number, z: number, a: number, b: number, c: number, sx: number, sy: number, sz: number, tr: number, r: number, g: number, b2: number)
 		if allow(slot) then
-			put(slot, mesh, mode, x, y, z, a, b, c, sx, sy, sz, 1 - (1 - tr) * scene.fade, r, g, b2)
+			put(slot, mesh, mode, x, y, z, a, b, c, sx, sy, sz, 1 - (1 - tr) * fade, r, g, b2)
 		end
 	end
-	scene.skin = function(slot, mesh, x, y, z, size, tr, r, g, b, count)
+	scene.skin = function(slot: string, mesh: string, x: number, y: number, z: number, size: number, tr: number, r: number, g: number, b: number, count: number)
 		if allow(slot) then
-			skin(slot, mesh, x, y, z, size, 1 - (1 - tr) * scene.fade, r, g, b, count)
+			skin(slot, mesh, x, y, z, size, 1 - (1 - tr) * fade, r, g, b, count)
 		end
 	end
 
 	local PX, PY, PZ = AuraChoreo.points[1], AuraChoreo.points[2], AuraChoreo.points[3]
+	-- mảnh cứng đặt theo hướng: mũi (-Z của mesh) nhìn theo fwd, roll xoay quanh trục đó; longX = mesh dài dọc X (lá, mảnh băng dẹt)
+	local rigid = stage.rigid
+	local B = Choreo.bones
+	scene.solid = function(slot: string, mesh: string, pos: Vector3, fwd: Vector3, upHint: Vector3, roll: number, sx: number, sy: number, sz: number, tr: number, tint: { number }?, longX: boolean?)
+		if not allow(slot) then
+			return
+		end
+		local right: Vector3, up: Vector3, back: Vector3
+		if longX then
+			right = fwd.Unit
+			local u = upHint - right * upHint:Dot(right)
+			if u.Magnitude < 1e-3 then
+				u = Vector3.zAxis - right * right.Z
+			end
+			up = u.Unit
+			back = right:Cross(up)
+			if roll ~= 0 then
+				local c, sn = cos(roll), sin(roll)
+				up, back = up * c + back * sn, back * c - up * sn
+			end
+		else
+			back = -fwd.Unit
+			local r = upHint:Cross(back)
+			if r.Magnitude < 1e-3 then
+				r = Vector3.xAxis:Cross(back)
+			end
+			right = r.Unit
+			up = back:Cross(right)
+			if roll ~= 0 then
+				local c, sn = cos(roll), sin(roll)
+				right, up = right * c + up * sn, up * c - right * sn
+			end
+		end
+		B[1], B[2], B[3] = pos.X, pos.Y, pos.Z
+		B[4], B[5], B[6] = right.X, up.X, back.X
+		B[7], B[8], B[9] = right.Y, up.Y, back.Y
+		B[10], B[11], B[12] = right.Z, up.Z, back.Z
+		local k = tint or scene.tint
+		rigid(slot, mesh, sx, sy, sz, 1 - (1 - tr) * fade, k[1], k[2], k[3])
+	end
 	-- dải mềm: người gọi ghi điểm vào AuraChoreo.points[1..6] (x, y, z, pháp tuyến mặt dải) rồi gọi strand
 	scene.strand = function(slot: string, mesh: string, n: number, tr: number, tint: { number }?)
 		AuraChoreo.strandBones(n)
@@ -272,7 +328,7 @@ function Kit.run(ctx: Ctx, spec: Spec): Handle
 	local function emitter(which: ParticleEmitter, pos: Vector3, dir: Vector3, n: number, speed: number, spread: number)
 		local count = n * fx
 		count = floor(count + rng:NextNumber())
-		if count <= 0 then
+		if count <= 0 or scene.dt <= 0 then
 			return
 		end
 		if dir.Magnitude < 1e-3 then
@@ -294,7 +350,7 @@ function Kit.run(ctx: Ctx, spec: Spec): Handle
 			rig.at.WorldPosition = pos
 			rig.light.Range = 26
 			rig.light.Enabled = power > 0.02
-			rig.light.Brightness = 1.3 * power * scene.fade * (if reduced then 0.5 else 1)
+			rig.light.Brightness = 1.3 * power * fade * (if reduced then 0.5 else 1)
 		end
 	end
 	scene.kick = function(pos: Vector3, strength: number)
@@ -323,12 +379,20 @@ function Kit.run(ctx: Ctx, spec: Spec): Handle
 	local stopAt: number? = nil
 	Common.run(function(dt: number): boolean
 		dt = min(dt, 0.1) * Kit.timeScale
+		if Kit.pauseAt and scene.t >= Kit.pauseAt then
+			dt = 0
+		end
+		local pace = if dt > 0 then Kit.timeScale else 0
+		if rig.spark.TimeScale ~= pace then
+			rig.spark.TimeScale, rig.puff.TimeScale = pace, pace
+		end
 		scene.t += dt
 		scene.dt = dt
 		if scene.stopping then
 			stopAt = stopAt or scene.t
-			scene.fade = 1 - (scene.t - stopAt) / 0.22
-			if scene.fade <= 0 then
+			fade = 1 - (scene.t - stopAt) / 0.22
+			scene.fade = fade
+			if fade <= 0 then
 				return false
 			end
 		end

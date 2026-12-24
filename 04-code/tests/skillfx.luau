@@ -21,6 +21,7 @@ local function blastAt(id, P)
 	if id == "FireBall" then return 0.16 + d / P.speed end
 	if id == "IceGarden" then return P.delay end
 	if id == "StormStep" then return P.delay end
+	if id == "StormChain" then return 0.06 + P.step end
 	return nil
 end
 
@@ -67,7 +68,7 @@ for _, id in IDS do
 			end
 			peakVisible = math.max(peakVisible, #fake.visible())
 			local now = emitted()
-			local want = if quality == "High" or quality == "Medium" then 12 else 3
+			local want = if quality == "High" then 12 elseif quality == "Medium" then 6 else 3
 			if not blastSeen and now - lastEmit >= want then blastSeen = t end
 			lastEmit = now
 		end

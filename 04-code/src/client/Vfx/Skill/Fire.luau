@@ -6,7 +6,7 @@ local Kit = require(script.Parent.Kit)
 local PTS = AuraChoreo.points
 local PX, PY, PZ, NX, NY, NZ = PTS[1], PTS[2], PTS[3], PTS[4], PTS[5], PTS[6]
 local smooth, span, hash, outCubic = Kit.smooth, Kit.span, Kit.hash, Kit.outCubic
-local sin, cos, pi, tau, min, max, floor = math.sin, math.cos, math.pi, math.pi * 2, math.min, math.max, math.floor
+local sin, cos, pi, tau, min, max = math.sin, math.cos, math.pi, math.pi * 2, math.min, math.max
 
 local Fire = {}
 local FLAT_A, FLAT_B = Vector3.xAxis, -Vector3.zAxis -- mặt phẳng nằm trên đất (pháp tuyến lên)
@@ -39,7 +39,7 @@ Fire.FireBall = {
 		local ground = Vector3.new(endPos.X, (Kit.ground(endPos)), endPos.Z)
 		local sun = P.radius / 8 -- hai mặt trống tự nhiên đúng 16 stud = bán kính nổ 8
 		local detail, seed = scene.detail, scene.seed
-		local blasted, lastKick = false, false
+		local blasted = false
 		local tEnd = tBlast + 0.12 + P.burnTime + 0.35
 
 		return function(t: number): boolean
@@ -72,6 +72,7 @@ Fire.FireBall = {
 						PX[i], PY[i], PZ[i] = q.X, q.Y, q.Z
 					end
 					Kit.chain(5, up.X, up.Y, up.Z)
+					Kit.twist(5, k * 2.4 + 5 * t, -0.35)
 					scene.skin(if k == 1 then "ballA" else "ballB", if k == 1 then "VfxPuffA" else "VfxPuffB", PX[3], PY[3], PZ[3], 1, 1 - u ^ 0.6, 1, 1, 1, 5)
 				end
 				if t >= gather then
