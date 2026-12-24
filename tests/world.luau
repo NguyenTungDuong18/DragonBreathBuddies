@@ -709,48 +709,36 @@ for _, prop in all do
 		seen[#seen + 1] = name
 	end
 end
--- Tam giác ước tính cho mesh đội congtrinh chưa giao (thấy khi đủ gần): đo trước để ngân sách không vỡ lúc ghép
-local ESTIMATE = {
-	WorldPagodaTower = 14000, WorldGateGrand = 12000, WorldWallSeg = 1200, WorldWallTower = 2500, WorldCommunalHouse = 9000, WorldTemple = 10000,
-	WorldStoneBridge = 5000, WorldStiltHouse = 3500, WorldMarketStall = 1500, WorldChamTower = 6000, WorldLighthouse = 5000, WorldDragonStatue = 8000,
-	WorldDrumMonument = 7000, WorldWaterPavilion = 5000, WorldStoneLantern = 600, WorldPineTree = 400, WorldGateRuin = 3000, WorldCliffStairs = 2500,
-}
-local missing = {}
-for _, s in L.Structures do
-	missing[s.mesh] = true
-end
-missing.WorldStoneLantern, missing.WorldPineTree = true, true
 local function visibleFrom(eye)
-	local props, tris, estimated = 0, 0, 0
+	local props, tris = 0, 0
 	for _, prop in all do
-		if (prop.cf.Position - eye).Magnitude < (if prop.range == math.huge then 3000 else prop.range) then
+		local d = (prop.cf.Position - eye).Magnitude
+		if d < (if prop.range == math.huge then 3000 else prop.range) and d >= prop.minRange then
 			props += 1
 			tris += used[prop.item.mesh] * (if prop.rim then 2 else 1)
 		end
 	end
-	for _, s in L.Structures do
-		local range = if s.mesh == "WorldPagodaTower" or s.mesh == "WorldTemple" or s.mesh == "WorldLighthouse" then 3000 else 800
-		if (V.new(s.x, s.y, s.z) - eye).Magnitude < range then
-			estimated += ESTIMATE[s.mesh] or 3000
-		end
-	end
-	return props, tris, estimated
+	return props, tris
 end
 print(string.format("       %d vật từ %d loại mesh", #all, #seen))
-local worstTris, worstWhere = 0, ""
+local worstTris, worstWhere, plazaTris = 0, "", 0
 local eyes = { { "Quảng trường", V.new(0, 10, 30) } }
 for _, r in L.Regions do
 	table.insert(eyes, { r.vi, V.new(r.x, math.max(L.landHeight(r.x, r.z), 0) + 30, r.z) })
 end
 for _, e in eyes do
-	local props, tris, estimated = visibleFrom(e[2])
-	print(string.format("       %-34s %4d vật hiện, %6.0f nghìn tam giác (+ %.0f nghìn mesh công trình ước tính)", e[1], props, tris / 1000, estimated / 1000))
-	if tris + estimated > worstTris then
-		worstTris, worstWhere = tris + estimated, e[1]
+	local props, tris = visibleFrom(e[2])
+	print(string.format("       %-34s %4d vật hiện, %6.0f nghìn tam giác", e[1], props, tris / 1000))
+	if tris > worstTris then
+		worstTris, worstWhere = tris, e[1]
+	end
+	if e[1] == "Quảng trường" then
+		plazaTris = tris
 	end
 end
 check("mọi mesh trong danh sách đều có dữ liệu", not scene.warned, "thiếu mesh")
-check("cảnh nhìn từ mọi vùng (kể cả mesh công trình ước tính) dưới 520 nghìn tam giác cảnh vật", worstTris < 520000, `{worstWhere}: {worstTris}`)
+check("cảnh nhìn từ sân dưới 200 nghìn tam giác (hạn cũ giữ nguyên)", plazaTris < 200000, plazaTris)
+check("cảnh nhìn từ mọi vùng dưới 450 nghìn tam giác cảnh vật (cả hạn 900 nghìn còn chỗ cho Terrain, rồng, hiệu ứng)", worstTris < 450000, `{worstWhere}: {worstTris}`)
 local V0 = V.new(0, 12, 30)
 local before = gcinfo()
 local ambience, dress = scene.require(C.Ambience), scene.require(C.NestDress)

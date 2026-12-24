@@ -15,6 +15,7 @@ export type Item = {
 	tint: Color3?,
 	glow: number?, -- phát sáng: độ trong suốt của mesh Neon
 	range: number, -- xa hơn thì ẩn (math.huge = luôn hiện)
+	minRange: number?, -- gần hơn thì ẩn: dùng cho bản "Far" nhẹ, nhường chỗ cho mesh chi tiết khi lại gần
 	motion: string?, -- Boat, Lantern, Flame, Cloud, Shaft: xem Ambience
 	light: boolean?, -- false: mức Nhẹ bỏ qua
 	outline: boolean?,
@@ -171,7 +172,7 @@ function SceneList.build(): { Item }
 
 	-- 7. Thuyền và làng chài
 	for i, junk in WorldLayout.Junks do
-		add("WorldJunk", CFrame.new(junk.x, SEA + 0.2, junk.z) * CFrame.Angles(0, junk.yaw, 0), math.huge, 1.05, { motion = "Boat", shadow = i <= 2 })
+		add("WorldJunk", CFrame.new(junk.x, SEA + 0.2, junk.z) * CFrame.Angles(0, junk.yaw, 0), 900, 1.05, { motion = "Boat", shadow = i <= 2 })
 	end
 	for _, boat in WorldLayout.Sampans do
 		add("WorldSampan", CFrame.new(boat.x, SEA + 0.3, boat.z) * CFrame.Angles(0, boat.yaw, 0), 380, 1.15, { motion = "Boat" })

@@ -15,6 +15,7 @@ export type Prop = {
 	rim: MeshPart?,
 	cf: CFrame,
 	range: number,
+	minRange: number,
 	shown: boolean,
 	size: Vector3,
 	phase: number,
@@ -103,6 +104,7 @@ function Scenery.place(item: SceneList.Item): Prop?
 		rim = rim,
 		cf = item.cf,
 		range = item.range,
+		minRange = item.minRange or 0,
 		shown = false,
 		size = part.Size,
 		phase = (item.cf.X * 0.37 + item.cf.Z * 0.61) % (math.pi * 2),
@@ -221,10 +223,11 @@ function Scenery.step(eye: Vector3)
 	for _ = 1, math.min(PER_FRAME, total) do
 		cursor = cursor % total + 1
 		local prop = active[cursor]
-		local reach = prop.range * k
+		local reach, floor = prop.range * k, prop.minRange * k
 		local distance = (prop.cf.Position - eye).Magnitude
 		-- Biên trễ 12 stud để không nhấp nháy ở mép tầm nhìn
-		show(prop, distance < (if prop.shown then reach + 12 else reach))
+		local pad = if prop.shown then 12 else 0
+		show(prop, distance < reach + pad and distance >= floor - pad)
 	end
 end
 

@@ -28,7 +28,7 @@ local RANGE: { [string]: number } = {
 	WorldDragonStatue = 1100,
 	WorldGateGrand = 1000,
 	WorldChamTower = 1100,
-	WorldWallSeg = 650,
+	WorldWallSeg = 450,
 	WorldWallTower = 800,
 	WorldCommunalHouse = 750,
 	WorldStoneBridge = 900,
@@ -40,6 +40,20 @@ local RANGE: { [string]: number } = {
 	WorldPineTree = 420,
 	WorldGateRuin = 700,
 	WorldCliffStairs = 520,
+}
+-- Bản "Far" nhẹ (đội mesh giao kèm): hiện khi ở xa hơn tầm của mesh chi tiết, tới tận chân trời với chòi lớn
+local FAR: { [string]: { number } } = { -- { tầm mesh chi tiết, tầm bản Far }
+	WorldPagodaTower = { 700, 3400 },
+	WorldTemple = { 700, 3400 },
+	WorldLighthouse = { 700, 3400 },
+	WorldGateGrand = { 600, 1500 },
+	WorldWallTower = { 500, 1300 },
+	WorldCommunalHouse = { 450, 1100 },
+	WorldStoneBridge = { 380, 1300 },
+	WorldChamTower = { 600, 2000 },
+	WorldDragonStatue = { 400, 2000 },
+	WorldDrumMonument = { 300, 1000 },
+	WorldWaterPavilion = { 450, 1000 },
 }
 local BIG = { WorldPagodaTower = true, WorldTemple = true, WorldLighthouse = true, WorldDragonStatue = true, WorldGateGrand = true, WorldChamTower = true, WorldCommunalHouse = true }
 
@@ -69,7 +83,12 @@ end
 function SceneDress.add(add: Add)
 	-- 1. Công trình (va chạm do server dựng cùng chỗ: StructureKit)
 	for _, s in WorldLayout.Structures do
-		add(s.mesh, CFrame.new(s.x, s.y, s.z) * CFrame.Angles(0, s.yaw, 0), RANGE[s.mesh] or 700, Vector3.new(s.sx, 1, 1), { shadow = BIG[s.mesh] == true, outline = BIG[s.mesh] == true and s.mesh ~= "WorldGateGrand" or nil })
+		local cf = CFrame.new(s.x, s.y, s.z) * CFrame.Angles(0, s.yaw, 0)
+		local far = FAR[s.mesh]
+		add(s.mesh, cf, if far then far[1] else RANGE[s.mesh] or 700, Vector3.new(s.sx, 1, 1), { shadow = BIG[s.mesh] == true and not far })
+		if far then
+			add(s.mesh .. "Far", cf, far[2], Vector3.new(s.sx, 1, 1), { minRange = far[1] })
+		end
 	end
 
 	-- 2. Cây trên đỉnh các trụ đá vôi và palm trên bãi cát
@@ -85,7 +104,7 @@ function SceneDress.add(add: Add)
 						local x = isle.x + c.x + cos(a) * d + (c.leanX or 0) * up
 						local z = isle.z + c.z + sin(a) * d + (c.leanZ or 0) * up
 						local big = k == 1 and c.radius > 20
-						add(if (k + isle.x) % 2 == 0 then "WorldTreeA" else "WorldTreeB", CFrame.new(x, SEA + up - 1, z) * CFrame.Angles(0, rand() * 6.28, 0), 520, (0.8 + rand() * 0.5) * (if big then 1.25 else 1), { light = if k > 2 then false else nil })
+						add(if (k + isle.x) % 2 == 0 then "WorldTreeA" else "WorldTreeB", CFrame.new(x, SEA + up - 1, z) * CFrame.Angles(0, rand() * 6.28, 0), 380, (0.8 + rand() * 0.5) * (if big then 1.25 else 1), { light = if k > 2 then false else nil })
 					end
 				end
 			end
@@ -215,7 +234,7 @@ function SceneDress.add(add: Add)
 		end
 	end
 	-- Đèn đá quanh mép sân
-	for i = 1, 16 do
+	for i = 1, 12 do
 		local a = i / 16 * math.pi * 2
 		if math.abs(sin(a)) > 0.45 then
 			add("WorldStoneLantern", CFrame.new(sin(a) * 96, -0.5 + 0.7, cos(a) * 96) * CFrame.Angles(0, a + math.pi, 0), 300, 1.1, { light = false })
