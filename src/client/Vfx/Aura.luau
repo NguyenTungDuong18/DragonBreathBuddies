@@ -63,7 +63,7 @@ local PRES = {
 	Storm = { w = 1.25, base = 0.9, haze = 1.4, spark = 1.3 },
 } :: { [string]: { w: number, base: number, haze: number, spark: number } }
 -- LightEmission cao trên nền sáng làm màu bạc đi: dải bảy sắc và ray vàng để thấp hơn
-local EMIT = { glow = 0.9, gold = 0.5, rainbow = 0.18 } :: { [string]: number }
+local EMIT = { glow = 0.9, gold = 0.5, rainbow = 0 } :: { [string]: number }
 
 -- Beam: dải sáng mềm (texture mây khói của Roblox) nối các điểm bám sống lưng; vòng sáng mờ sau đầu. Dựng một lần lúc attach.
 type Cord = { rail: AuraChoreo.Rail, atts: { Attachment }, beams: { Beam }, last: number, on: boolean }
@@ -149,6 +149,9 @@ function Aura.attach(dragon: any, element: string, opts: Options): Handle
 		for i = 1, rail.n - 1 do
 			local c = if rail.kind == "rainbow" then ColorSequence.new(RAINBOW_STOPS[rail.hue + 1]) else color
 			beams[i] = newBeam(holder, atts[i], atts[i + 1], Common.TEXTURE.smoke, c, if opts.reduced then 0.1 else EMIT[rail.kind])
+			if rail.kind == "rainbow" then
+				beams[i].Brightness = 2.5 -- màu đậm trên nền sáng (đã thử trong Studio: Brightness 1 + LightEmission 0,18 bị nhạt)
+			end
 		end
 		table.insert(cords, { rail = rail, atts = atts, beams = beams, last = 2, on = false })
 	end
@@ -277,7 +280,7 @@ function Aura.attach(dragon: any, element: string, opts: Options): Handle
 				end
 				local base = BASE[rail.kind] * (if rail.kind == "glow" then pres.base else 1)
 				-- dải bảy sắc gần như đặc để đọc ra màu trên nền sáng
-				local tr = if rail.kind == "rainbow" then 0.04 + 0.4 * rail.tr else base + (1 - base) * rail.tr
+				local tr = if rail.kind == "rainbow" then 0.3 * rail.tr else base + (1 - base) * rail.tr
 				local wide = if rail.kind == "glow" then pres.w else 1
 				for i, beam in cord.beams do
 					beam.Width0, beam.Width1 = rail.w[i] * wide, rail.w[i + 1] * wide

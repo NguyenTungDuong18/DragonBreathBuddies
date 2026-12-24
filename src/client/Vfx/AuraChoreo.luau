@@ -686,7 +686,7 @@ function AuraChoreo.new(element: string, body: Body, meta: Meta, ground: (number
 		end
 		for h, r in railRainbow do
 			-- từ gáy qua vai phải tới quá đuôi, uốn sóng mềm; mỗi vệt lệch 0,26 stud
-			fillRail(r, body, 0.35, 0.07, tail1, 2.4, 0.6, seed + 4, phase * 0.9, swift, soft, (h - 4) * 0.25, 2.2)
+			fillRail(r, body, 0.35, 0.07, tail1, 3.0, 1.0, seed + 4, phase * 0.9, swift, soft, (h - 4) * 0.25, 2.4)
 		end
 	end
 
