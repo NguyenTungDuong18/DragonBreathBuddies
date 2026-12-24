@@ -231,6 +231,8 @@ do
 		for _, fps in { 60, 144 } do
 			local r = Trace.record(kind, fps, "dismount")
 			local a, at = Trace.peakAccel(r.t, r.frame)
+			local ap, apAt = Trace.peakAccel(r.t, r.pelvis)
+			check(`  gia tốc chậu thật (cả cú nhún gối)`, ap < 800, string.format("%.0f lúc %.2f", ap, apAt))
 			check(`{kind} {fps} xuống: gia tốc thân`, a < (if kind == "Adult" then 600 else 450), string.format("%.0f lúc %.2f", a, at))
 		end
 		-- độc lập số hình/giây: cùng thời điểm thì thân ở cùng chỗ (so với bản 240 hình/giây)
@@ -264,6 +266,33 @@ do
 		end
 		local old, new = top({ at = 1.0, noSpot = true }), top({ at = 1.0 })
 		check("đối chứng: cách cũ (không riderSpot) bị kéo nhanh hơn rõ rệt", old > new * 1.4, string.format("%.0f so với %.0f stud/s", old, new))
+	end
+	-- người chơi khác: vị trí nhân vật tới trễ 100-300 ms, nấc 20 gói/giây, mất 25% gói. Dáng người vẽ không được phụ thuộc vào nó
+	for _, kind in { "Youth", "Adult" } do
+		for _, case in { "Full", "Short", "Catch" } do
+			local s = Scene.new({ kind = kind, dragonAt = AT[kind] })
+			if case == "Catch" then s.root = CF.new(0, s.seat.Y, 0) s.body.frame = s.root end
+			local ch = s:mount({ reduced = case == "Short", late = case == "Catch" })
+			local history, seed, held, worst = {}, 99, s.root, 0
+			local clean = Pose.newBody(s.rig)
+			Pose.seed(clean, s.root)
+			while s.choreo and s.t < 4 do
+				local goal = s:step(1 / 60, { velocity = V3.new(12, 0, -6) }) -- người đang di chuyển
+				table.insert(history, { s.t, s.root })
+				local delay = 0.1 + 0.2 * ((math.floor(s.t * 3) % 3) / 2)
+				seed = (seed * 16807) % 2147483647
+				if #history % 3 == 0 and seed / 2147483647 > 0.25 then
+					for i = #history, 1, -1 do
+						if history[i][1] <= s.t - delay then held = history[i][2] break end
+					end
+				end
+				if s.choreo then
+					local noisy = Choreo.act(s.choreo, s.dragon, held)
+					worst = math.max(worst, (noisy.frame.Position - goal.frame.Position).Magnitude)
+				end
+			end
+			check(`{kind} {case}: máy khác, nhân vật tới trễ/rớt gói mà dáng người không lệch`, worst < 0.02, string.format("%.3f stud", worst))
+		end
 	end
 	-- tên tiếng lạ phải bị bộ âm thanh bỏ qua, không lỗi
 	local audio = require("@lune/fs").readFile(require("@lune/process").cwd .. "src/client/Audio/AudioController.luau")

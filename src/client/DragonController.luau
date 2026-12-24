@@ -202,8 +202,13 @@ end
 -- Chỉ có tiếng, không có hình (MountFx không biết các tên này)
 local AUDIO_ONLY: { [string]: boolean } = { MountRunStep = true, MountLeap = true, MountFlip = true, MountLand = true, DismountLand = true }
 
+-- Tên cũ đã có tên mới đúng khoảnh khắc hơn (bộ âm thanh ánh xạ cả hai về cùng tiếng): chỉ giữ hình, bỏ tiếng để không kêu đôi
+local VISUAL_ONLY: { [string]: boolean } = { YouthHop = true, AdultLeap = true, Dismount = true }
+
 local function playFx(slot: Slot, kind: string, cf: CFrame)
-	AudioBridge.cue(kind, cf)
+	if not VISUAL_ONLY[kind] then
+		AudioBridge.cue(kind, cf)
+	end
 	if AUDIO_ONLY[kind] then
 		return
 	end

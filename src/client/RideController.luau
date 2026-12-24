@@ -233,6 +233,23 @@ local function stop()
 	current.attachment:Destroy()
 end
 
+-- Mặt đất mà Humanoid sẽ đứng lên (mọi vật va chạm được, trừ chính nhân vật và rồng), khác Ground.below chỉ tính sân/đảo/địa hình:
+-- đáp theo mặt này thì Humanoid không phải kéo nhân vật xuống thêm khi trả quyền điều khiển
+local walkParams = RaycastParams.new()
+walkParams.FilterType = Enum.RaycastFilterType.Exclude
+walkParams.IgnoreWater = true
+walkParams.RespectCanCollide = true -- hạt, hiệu ứng không va chạm thì bỏ qua
+local function walkFloor(h: Hop, from: Vector3, depth: number): number?
+	local ignore: { Instance } = { h.root.Parent :: Instance }
+	local dragons = Workspace:FindFirstChild("DBBDragons")
+	if dragons then
+		table.insert(ignore, dragons)
+	end
+	walkParams.FilterDescendantsInstances = ignore
+	local hit = Workspace:Raycast(from, Vector3.new(0, -depth, 0), walkParams)
+	return if hit then hit.Position.Y else nil
+end
+
 -- Một khung hình của cú bật khỏi rồng: tích phân đúng (vị trí và vận tốc theo công thức rơi), vách thì trượt, chạm đất thì trả quyền cho người chơi
 local function stepHop(h: Hop, dt: number)
 	if not h.root.Parent or h.humanoid.Health <= 0 then
@@ -252,7 +269,7 @@ local function stepHop(h: Hop, dt: number)
 		next = h.position + move
 	end
 	local vy = math.max(v.Y - h.fall * dt, -Config.Ride.FallSpeed)
-	local floor = Ground.below(next + Vector3.new(0, 3, 0), 3 + h.lift + 8)
+	local floor = walkFloor(h, next + Vector3.new(0, 3, 0), 3 + h.lift + 8)
 	if floor and vy < 0 then
 		-- đáp mềm: gần mặt đất thì vận tốc rơi bị giới hạn theo quãng còn lại (hãm đều khoảng 150 stud/s²), như đầu gối hấp thụ cú đáp
 		local dist = math.max(next.Y - h.lift - floor, 0)

@@ -525,7 +525,8 @@ local function brief(ch: Choreo, dragon: any, root: CFrame): RiderPose.Goal
 	local flip = adult and ch.variant == "Catch"
 	local catch = 0.72 -- tới đây thì chân đã chạm lưng rồng
 	local s = clamp(u / catch, 0, 1)
-	local from = if ch.variant == "Catch" then root else ch.start
+	-- luôn xuất phát từ chỗ lúc bắt đầu (không đọc nhân vật vật lý từng khung): máy khác nhận vị trí trễ, rớt gói, nhảy từng nấc thì dáng người vẫn mượt
+	local from = ch.start
 	local frame = from:Lerp(seat, smooth(s))
 	frame += vec(0, (if flip then 4.2 elseif adult then 2.6 else 2) * 4 * s * (1 - s), 0)
 	if flip then
@@ -638,7 +639,7 @@ function MountChoreo.stepDismount(d: Dismount, root: CFrame, rig: RiderPose.Rig,
 		local right: RiderPose.Contact = { limb = "RL", at = feet[2], weight = d.weight, flat = 1, pole = vec(0.2, 0.1, -1) }
 		contacts = { left, right }
 	end
-	return { frame = frame, source = "off", pose = pose, contacts = contacts, omega = if landed then 26 else 20, settle = if landed then 0.18 + 0.10 * smooth((t - landed) / 0.06) else 0.18 }
+	return { frame = frame, source = "off", pose = pose, contacts = contacts, omega = if landed then 17 else 20, settle = if landed then 0.18 + 0.10 * smooth((t - landed) / 0.06) else 0.18 }
 end
 
 return MountChoreo

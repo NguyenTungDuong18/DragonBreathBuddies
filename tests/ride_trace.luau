@@ -28,7 +28,7 @@ function Trace.record(kind: string, fps: any, mode: string, opts: any?)
 	opts = opts or {}
 	local s = Scene.new({ kind = kind, dragonAt = AT[kind] })
 	local nextDt = stepper(fps, opts.seed)
-	local rec = { t = {}, muzzle = {}, neck = {}, reach = {}, raw = {}, frame = {}, root = {}, dragon = {}, seat = {}, joints = {}, foot = {}, state = {}, camera = {}, kind = kind }
+	local rec = { t = {}, pelvis = {}, muzzle = {}, neck = {}, reach = {}, raw = {}, frame = {}, root = {}, dragon = {}, seat = {}, joints = {}, foot = {}, state = {}, camera = {}, kind = kind }
 	local function take(dt)
 		table.insert(rec.t, s.t - (rec.origin or 0))
 		table.insert(rec.frame, s.body.frame)
@@ -40,6 +40,7 @@ function Trace.record(kind: string, fps: any, mode: string, opts: any?)
 		table.insert(rec.neck, (s.dragon:GetSpine(0.2)))
 		table.insert(rec.state, s.state)
 		local w = Pose.jointWorld(s.body)
+		table.insert(rec.pelvis, w.LowerTorso)
 		table.insert(rec.foot, { l = w.LeftFoot, r = w.RightFoot, lh = w.LeftHand, rh = w.RightHand })
 		table.insert(rec.joints, table.clone(s.body.final))
 		-- sai số bám: cổ chân (cổ tay: lòng bàn tay) cách điểm đích bao xa khi trọng số điểm chạm đã cao
