@@ -15,8 +15,8 @@ export type Clearing = { area: string, x: number, y: number, z: number, r: numbe
 local BAM = WorldLayout.Bamboo
 local sqrt, atan2, floor = math.sqrt, math.atan2, math.floor
 
--- Mặt Terrain thật cao hơn cao độ tính (landHeight) chừng này; đo bằng raycast trong Studio (tests/bamboo.luau ghi lại số đo)
-BambooLayout.SurfaceOffset = 0
+-- Mặt Terrain thật cao hơn landHeight 2 stud (đo 53 điểm bằng raycast trong Studio: trung bình +1,97, lệch tối đa 0,2)
+BambooLayout.SurfaceOffset = WorldLayout.TerrainBias
 
 function BambooLayout.groundAt(x: number, z: number): number
 	return (WorldLayout.landHeight(x, z)) + BambooLayout.SurfaceOffset
@@ -176,10 +176,10 @@ for _, s in WorldLayout.Structures do
 	end
 end
 
-local WATER = WorldLayout.SeaLevel + 0.6
+local WATER = WorldLayout.SeaLevel + 0.8 -- mặt đất thật thấp hơn mức này là nước hoặc bờ nước
 -- Đi bộ được: có đất khô, không dốc quá 0,7, không trong vật cản (cây, đá, nhà)
 function BambooLayout.walkable(x: number, z: number): boolean
-	if (WorldLayout.landHeight(x, z)) < WATER then
+	if BambooLayout.groundAt(x, z) < WATER then
 		return false
 	end
 	if slopeAt(x, z) > 0.7 then

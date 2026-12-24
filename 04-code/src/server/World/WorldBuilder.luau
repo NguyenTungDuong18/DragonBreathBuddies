@@ -329,7 +329,7 @@ local function buildBridges(parent: Instance)
 		local g0 = WorldLayout.landHeight(b.x - ux * b.length / 2, b.z - uz * b.length / 2)
 		local g1 = WorldLayout.landHeight(b.x + ux * b.length / 2, b.z + uz * b.length / 2)
 		local ground = math.max(g0, g1)
-		local deck = CFrame.new(b.x, ground + 0.5, b.z) * CFrame.Angles(0, b.yaw, 0)
+		local deck = CFrame.new(b.x, ground + WorldLayout.TerrainBias + 0.5, b.z) * CFrame.Angles(0, b.yaw, 0)
 		part(folder, "VanCau" .. i, Vector3.new(b.width, 0.6, b.length), deck, C.WoodLight)
 		for _, side in { -1, 1 } do
 			decor(part(folder, "LanCan", Vector3.new(0.4, 0.4, b.length), deck * CFrame.new(side * (b.width / 2 - 0.2), 2.2, 0), C.Grass))

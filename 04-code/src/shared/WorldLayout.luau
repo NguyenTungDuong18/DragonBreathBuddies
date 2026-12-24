@@ -171,7 +171,7 @@ local BAM: any = {}
 WorldLayout.Bamboo = BAM
 BAM.village = { x = 540, z = 700 } -- bản nhà sàn: tâm các nhà
 BAM.baseY = SEA + 9.5 -- mặt trảng ở đất thấp
-BAM.depth = 1.4 -- độ sâu lòng suối dưới mặt nước
+BAM.depth = 3.4 -- lòng suối thấp hơn mặt nước 3,4 (Terrain thật cao hơn 2): nước sâu khoảng 1,4 stud
 BAM.deepY = SEA + 22 -- mặt trảng và sân trên cao nguyên
 BAM.clearings = {
 	{ area = "BiaRung", x = 592, z = 800, r = 22 },
