@@ -191,7 +191,9 @@ end
 function Controls.keybind(parent: Instance, order: number, label: string, get: () -> string, onPress: () -> ()): Item
 	local frame, area = row(parent, order, label)
 	local button = smallButton(area, "", UDim2.fromOffset(150, BTN), UDim2.new(1, -150, 0.5, 0))
-	button.Activated:Connect(onPress)
+	button.Activated:Connect(function()
+		onPress()
+	end)
 	local function update()
 		button.Text = get()
 	end
@@ -225,7 +227,9 @@ end
 function Controls.button(parent: Instance, order: number, text: () -> string, onClick: () -> ()): Item
 	local button = UiKit.button(parent, text(), 20, UDim2.new(1, -10, 0, BTN + 4), UDim2.new(), Palette.Cream, Palette.Brown)
 	button.LayoutOrder = order
-	button.Activated:Connect(onClick)
+	button.Activated:Connect(function()
+		onClick()
+	end)
 	return {
 		frame = button,
 		update = function()

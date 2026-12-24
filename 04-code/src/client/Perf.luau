@@ -59,7 +59,7 @@ local function showFps()
 		fpsLabel = label
 	end
 	local label = fpsLabel :: TextLabel
-	label.Parent.Enabled = true
+	(label.Parent :: ScreenGui).Enabled = true
 	label.Text = string.format("%d FPS", fpsNow)
 	label.TextColor3 = if fpsNow >= 50 then Color3.fromRGB(160, 255, 170) elseif fpsNow >= 30 then Color3.fromRGB(255, 232, 130) else Color3.fromRGB(255, 150, 140)
 end

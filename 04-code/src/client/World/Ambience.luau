@@ -127,7 +127,9 @@ local function reconcile()
 		end
 	end
 	while #birds > want.birds do
-		table.remove(birds).part:Destroy()
+		local last = birds[#birds]
+		birds[#birds] = nil :: any
+		last.part:Destroy()
 	end
 	if want.birds == 0 then
 		Scenery.release("WorldBird")
@@ -136,7 +138,9 @@ local function reconcile()
 		glints[#glints + 1] = makeGlint(#glints + 1)
 	end
 	while #glints > want.glints do
-		table.remove(glints).part:Destroy()
+		local last = glints[#glints]
+		glints[#glints] = nil :: any
+		last.part:Destroy()
 	end
 	if want.water and not fallBase then
 		fallBase = Scenery.original("WorldFall")
@@ -164,7 +168,7 @@ function Ambience.build(level: string?)
 	folder.Parent = Workspace
 	home = folder
 	for _, f in FALLS do
-		table.insert(falls, { strips = {}, puffs = {}, built = false, base = CFrame.new(f.x, f.foot, f.z) * CFrame.Angles(0, f.yaw, 0), height = f.top - f.foot, width = f.width })
+		table.insert(falls, { strips = {} :: { MeshPart }, puffs = {} :: { BasePart }, built = false, base = CFrame.new(f.x, f.foot, f.z) * CFrame.Angles(0, f.yaw, 0), height = f.top - f.foot, width = f.width })
 	end
 	local preset = if level then Spec.PRESETS[level] else nil
 	if preset then
@@ -228,13 +232,13 @@ local function stepProps(clock: number, eye: Vector3)
 		elseif motion == "Cloud" then
 			cf = CFrame.new(((cf.X + clock * 2.2 + 1700) % 3400) - 1700, cf.Y + 3 * sin(clock * 0.1 + p), cf.Z) * cf.Rotation
 		elseif motion == "Shaft" then
-			prop.part.Transparency = (prop.item.glow or 0.9) + 0.02 * sin(clock * 0.6 + p)
+			(prop.part :: MeshPart).Transparency = (prop.item.glow or 0.9) + 0.02 * sin(clock * 0.6 + p)
 			continue
 		elseif motion == "Mother" then
 			stepMother(clock, prop)
 			continue
 		end
-		prop.part:PivotTo(cf)
+		(prop.part :: MeshPart):PivotTo(cf)
 	end
 end
 
@@ -256,7 +260,7 @@ function Ambience.step(clock: number, eye: Vector3, cave: number)
 	for _, fall in falls do
 		local distance = (fall.base.Position - eye).Magnitude
 		if not fall.built and distance < 420 and fallBase then
-			buildFall(fall, fallBase)
+			buildFall(fall, fallBase :: MeshPart)
 		elseif fall.built and distance > 520 then
 			dropFall(fall)
 		end

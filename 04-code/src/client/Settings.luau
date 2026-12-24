@@ -73,7 +73,7 @@ function Settings.key(action: string): Enum.KeyCode
 	local ok, code = pcall(function()
 		return (Enum.KeyCode :: any)[name]
 	end)
-	return if ok and code then code else Enum.KeyCode.Unknown
+	return if ok and code then code else (Enum.KeyCode :: any).Unknown
 end
 
 -- fn(giá trị mới, tên khóa). Khóa "*" nghe mọi thay đổi. Trả về hàm hủy nghe
@@ -99,9 +99,12 @@ local function audio(key: string)
 	end
 	local module = script.Parent:FindFirstChild("AudioBridge")
 	local ok, bridge = pcall(require :: any, module)
-	if ok and type(bridge) == "table" and type(bridge.setMusic) == "function" then
-		bridge.setMusic(values.volMaster * values.volMusic > 0)
-		bridge.setSound(values.volMaster * values.volSfx > 0)
+	if ok and type(bridge) == "table" then
+		local old: any = bridge
+		pcall(function()
+			old.setMusic(values.volMaster * values.volMusic > 0)
+			old.setSound(values.volMaster * values.volSfx > 0)
+		end)
 	end
 end
 

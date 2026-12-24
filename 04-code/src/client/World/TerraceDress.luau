@@ -49,7 +49,7 @@ function TerraceDress.build(eye: Vector3?)
 	home.Parent = Workspace
 	local center = eye or Vector3.zero
 	local pieces = table.clone(WorldLayout.TerracePieces)
-	table.sort(pieces, function(a, b)
+	table.sort(pieces, function(a: any, b: any)
 		return (a.x - center.X) ^ 2 + (a.z - center.Z) ^ 2 < (b.x - center.X) ^ 2 + (b.z - center.Z) ^ 2
 	end)
 	local bank = WorldLayout.TerraceBank
