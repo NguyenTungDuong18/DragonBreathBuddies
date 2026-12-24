@@ -101,11 +101,13 @@ function BossService.Spawn(self: BossService, now: number): boolean
 	if not id then
 		return false
 	end
-	self.fight = {
+	local f: Fight = {
 		id = id, state = "Appear", untilAt = now + M.appear, x = a.x, z = a.z, yaw = yaw, phase = 0, low = false, seenAt = now,
 		inside = {}, roots = {}, binds = {}, free = {}, rings = {}, stumps = {}, nextSwing = 0, nextRoots = 0, nextRing = 0,
 	}
+	self.fight = f
 	ctx.mobs.setAttr(id, "Phase", 1)
+	act(self, f, "Appear", now, f.untilAt, a.x, a.z)
 	announce(self, "Appear", now)
 	return true
 end
@@ -521,9 +523,6 @@ end
 local function pay(self: BossService, userId: number, down: any)
 	local ctx, r = self.ctx, B.rewards
 	local session = ctx.session(userId)
-	if not session then
-		return
-	end
 	local profile = session.profile
 	local items: { { id: string, count: number } } = { { id = "NhuaThieng", count = r.sap } }
 	if ctx.random() < r.forgetDewChance then
@@ -562,8 +561,10 @@ function BossService.MobDown(self: BossService, down: any)
 		self:Clear(now)
 		local names: { string } = {}
 		for _, userId in down.winners do
-			table.insert(names, self.ctx.name(userId) :: string)
-			pay(self, userId, down)
+			if self.ctx.session(userId) then -- người đã thoát game thì không còn phần
+				table.insert(names, self.ctx.name(userId) :: string)
+				pay(self, userId, down)
+			end
 		end
 		self.bless:Apply(B.rewards.blessAreas, now)
 		announce(self, "Down", now, names)

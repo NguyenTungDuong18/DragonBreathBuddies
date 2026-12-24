@@ -8,8 +8,8 @@ export type Step = { id: string, cond: Cond, dest: Dest, narrator: string, tutor
 
 local Quests = {
 	-- Tiến hóa lần 1: cấp 20 + việc này + nguyên liệu. Mỗi rồng một bộ đếm: rồng chính đếm từ đầu, rồng phụ đếm từ khi đủ cấp 20 (nhiệm vụ riêng).
-	-- LaTre rớt 15-20% mỗi quái, nên chừng 40 chiếc gom xong quanh cấp 17-19; NhuaThieng 50% từ tinh anh, chắc chắn từ boss.
-	evolve = { kills = 40, elites = 1, materials = { { id = "LaTre", count = 40, area = "RungSau" }, { id = "NhuaThieng", count = 3, area = "RungSau" } } },
+	-- LaTre rớt 15-20% mỗi quái, 60 chiếc gom xong quanh cấp 18-20 (bài story canh); NhuaThieng 50% từ tinh anh, chắc chắn từ boss.
+	evolve = { kills = 40, elites = 1, materials = { { id = "LaTre", count = 60, area = "RungSau" }, { id = "NhuaThieng", count = 3, area = "RungSau" } } },
 	companion = { minMainLevel = 8 }, -- đeo rồng phụ từ cấp 8 của rồng chính
 	whistle = { minLevel = 10, ride = 60, wait = 300 }, -- chở bay 60 giây, chờ 5 phút
 	fusion = { minLevel = 20, minStage = 2 }, -- rồng phụ phải cấp 20 và đã tiến hóa
