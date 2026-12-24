@@ -597,15 +597,43 @@ function AuraChoreo.new(element: string, body: Body, meta: Meta, ground: (number
 		local c, v = cos(a), sin(a)
 		local sx = rad + 3.8 + 0.6 * sin(0.8 * tt + i * 1.3)
 		local sy = 6.6 + 1.8 * v
-		-- trả thêm trục dọc thân làm "hướng lên" của chim: luôn vuông góc hướng bay nên khung không bị lật
-		return x + rx * c * sx + ux * sy, y + ry * c * sx + uy * sy, z + rz * c * sx + uz * sy, fx, fy, fz
+		-- "hướng lên" của chim = pháp tuyến mặt cánh: nghiêng ra ngoài và luôn có thành phần lên (không bao giờ về 0 nên khung không lật), cánh quay mặt ra phía người xem
+		return x + rx * c * sx + ux * sy, y + ry * c * sx + uy * sy, z + rz * c * sx + uz * sy, rx * c + ux * 0.9 + fx * 0.9, ry * c + uy * 0.9 + fy * 0.9, rz * c + uz * 0.9 + fz * 0.9 -- + trục thân: không bao giờ song song hướng bay
 	end
-	local function birds(vis: number)
+	local roll_: { { number } } = {}
+	local function birds(vis: number, dt: number)
 		local bind = bindOf(meta, "VfxAuBird")
 		for i = 0, q.birds - 1 do
 			local px, py, pz, ox, oy, oz = birdPos(i, t)
 			local qx, qy, qz = birdPos(i, t + 0.08)
-			aimBone(1, px, py, pz, qx - px, qy - py, qz - pz, ox, oy, oz)
+			-- Pháp tuyến cánh `st` luôn vuông góc hướng bay và quay liên tục (không bao giờ lật): mỗi khung chiếu lại
+			-- lên mặt phẳng vuông góc hướng bay rồi nghiêng dần về hướng mong muốn; hướng mong muốn gần song song thì giữ nguyên
+			local hx, hy, hz = qx - px, qy - py, qz - pz
+			local hl = max(1e-4, sqrt(hx * hx + hy * hy + hz * hz))
+			hx, hy, hz = hx / hl, hy / hl, hz / hl
+			local st = roll_[i + 1]
+			if not st then
+				st = { ox, oy, oz }
+				roll_[i + 1] = st
+			end
+			local a1, a2, a3 = st[1] :: number, st[2] :: number, st[3] :: number
+			local ds = a1 * hx + a2 * hy + a3 * hz
+			local sx0, sy0, sz0 = a1 - ds * hx, a2 - ds * hy, a3 - ds * hz
+			local sl: number = sqrt(sx0 * sx0 + sy0 * sy0 + sz0 * sz0)
+			if sl < 1e-3 then
+				local ol: number = max(1e-3, sqrt(ox * ox + oy * oy + oz * oz))
+				sx0, sy0, sz0, sl = ox, oy, oz, ol
+			end
+			sx0, sy0, sz0 = sx0 / sl, sy0 / sl, sz0 / sl
+			local dw = ox * hx + oy * hy + oz * hz
+			local wx, wy, wz = ox - dw * hx, oy - dw * hy, oz - dw * hz
+			local wl = sqrt(wx * wx + wy * wy + wz * wz)
+			if wl > 0.3 then
+				local k = 1 - exp(-4 * dt)
+				sx0, sy0, sz0 = sx0 + (wx / wl - sx0) * k, sy0 + (wy / wl - sy0) * k, sz0 + (wz / wl - sz0) * k
+			end
+			st[1], st[2], st[3] = sx0, sy0, sz0
+			aimBone(1, px, py, pz, hx, hy, hz, sx0, sy0, sz0)
 			local flap = 0.8 * sin(tau * 2.4 * t + i * 1.9)
 			for w = 0, 1 do
 				local inner, outer = 2 + w * 2, 3 + w * 2
@@ -727,7 +755,7 @@ function AuraChoreo.new(element: string, body: Body, meta: Meta, ground: (number
 				end
 			end
 			if legendary and q.birds > 0 then
-				birds(shown * far * 0.95)
+				birds(shown * far * 0.95, dt)
 			end
 		else
 			for _, r in rails do
