@@ -22,12 +22,9 @@ local breathA: { Bone }, breathB: { Bone }, heads: { Bone } = {}, {}, {}
 local home: Folder? = nil
 local motherReady = false
 local STRIP = 9 -- khoảng cách hai dải nước nối nhau
-local FALLS = {
-	-- chỗ rơi, độ cao đỉnh, hướng quay ra, bề rộng
-	{ x = -161, z = -130, top = 58, foot = -4, yaw = 0.86, width = 1.7 },
-	{ x = -106, z = -398, top = 66, foot = 5, yaw = 0.3, width = 1.1 },
-	{ x = 62, z = -248, top = 74, foot = -4, yaw = 0.35, width = 1.5 },
-}
+local FALLS = WorldLayout.Waterfalls -- chỗ rơi, độ cao đỉnh, hướng quay ra, bề rộng
+-- Đàn chim lượn quanh năm vùng: sân, Rồng Mẹ, làng chài, đồi tre, bậc thang
+local FLOCKS = { { 0, -130 }, { 255, -250 }, { -480, 160 }, { 560, 820 }, { -640, 840 } }
 
 local function buildBirds(parent: Instance, count: number)
 	local original = Scenery.original("WorldBird")
@@ -35,7 +32,7 @@ local function buildBirds(parent: Instance, count: number)
 		return
 	end
 	for i = 1, count do
-		local flock = i % 3
+		local flock = i % 5
 		local part = original:Clone()
 		part.Name = "ChimLac"
 		part.CastShadow = false
@@ -44,10 +41,10 @@ local function buildBirds(parent: Instance, count: number)
 			part = part,
 			left = part:FindFirstChild("WingL", true) :: Bone?,
 			right = part:FindFirstChild("WingR", true) :: Bone?,
-			x = if flock == 0 then 0 elseif flock == 1 then 120 else -150,
-			y = 58 + flock * 22 + (i % 4) * 5,
-			z = if flock == 0 then -120 elseif flock == 1 then 190 else 90,
-			radius = 82 + flock * 26 + (i % 5) * 7,
+			x = FLOCKS[flock + 1][1],
+			y = 58 + flock * 16 + (i % 4) * 5,
+			z = FLOCKS[flock + 1][2],
+			radius = 110 + flock * 22 + (i % 5) * 9,
 			speed = 0.13 + 0.02 * flock,
 			phase = i * 0.16 + flock * 2,
 		}
@@ -177,7 +174,7 @@ local function stepProps(clock: number, eye: Vector3)
 			-- Lửa liếm bằng cách nhấp nhô và nghiêng, KHÔNG đổi Size: đổi cỡ mesh liên tục làm game lag dần
 			cf *= CFrame.new(0, (lift - 1) * 1.6, 0) * CFrame.Angles(0.10 * sin(clock * 5.3 + p), clock * 1.8, 0.12 * sin(clock * 6.1 + p * 2))
 		elseif motion == "Cloud" then
-			cf = CFrame.new(((cf.X + clock * 2.2 + 620) % 1240) - 620, cf.Y + 3 * sin(clock * 0.1 + p), cf.Z) * cf.Rotation
+			cf = CFrame.new(((cf.X + clock * 2.2 + 1700) % 3400) - 1700, cf.Y + 3 * sin(clock * 0.1 + p), cf.Z) * cf.Rotation
 		elseif motion == "Shaft" then
 			prop.part.Transparency = (prop.item.glow or 0.9) + 0.02 * sin(clock * 0.6 + p)
 			continue

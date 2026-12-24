@@ -1,9 +1,11 @@
--- Kiểm tra thế giới: không chồng lấn, bay lọt, trong biên, ngân sách khối và Terrain.
--- Chạy: tools/lune run tests/world.luau
+-- Kiểm tra thế giới: không chồng lấn, bay lọt, trong biên, đất liền nối liền, công trình đứng trên đất, ngân sách khối và Terrain.
+-- Chạy: tools/lune run tests/world.luau        (thêm "fast" để bỏ phần dựng thật và cảnh client khi đang chỉnh bản đồ)
 local fs = require("@lune/fs")
+local process = require("@lune/process")
 local K = require("../src/server/World/KarstShape")
 local L = require("../src/shared/WorldLayout")
 local newScene = require("../art/world/tools/scene")
+local fast = process.args[1] == "fast"
 
 local passed, failed = 0, 0
 local function check(name, ok, detail)
@@ -18,17 +20,22 @@ end
 local function flat(a, b)
 	return math.sqrt((a.x - b.x) ^ 2 + (a.z - b.z) ^ 2)
 end
+local SEA = L.SeaLevel
 -- Hướng chia đều trên mặt cầu
-local DIRS = {}
-for k = 1, 220 do
-	local v = 1 - 2 * (k - 0.5) / 220
-	local q, a = math.sqrt(1 - v * v), k * 2.39996
-	DIRS[k] = { q * math.cos(a), v, q * math.sin(a) }
+local function directions(count)
+	local list = {}
+	for k = 1, count do
+		local v = 1 - 2 * (k - 0.5) / count
+		local q, a = math.sqrt(1 - v * v), k * 2.39996
+		list[k] = { q * math.cos(a), v, q * math.sin(a) }
+	end
+	return list
 end
+local DIRS, DIRS_FEW = directions(220), directions(48)
 -- Bán kính cầu trống lớn nhất quanh một điểm (tới giới hạn)
-local function clearance(x, y, z, limit)
+local function clearance(x, y, z, limit, dirs)
 	for r = 2, limit, 1 do
-		for _, d in DIRS do
+		for _, d in dirs or DIRS do
 			if K.depthAt(x + d[1] * r, y + d[2] * r, z + d[3] * r) > 0 then
 				return r - 1
 			end
@@ -97,6 +104,60 @@ for deg = 150, 210, 5 do
 end
 check("vách sau đại sảnh kín", not leak, leak)
 
+print("Quy mô và vùng")
+check("bán kính thế giới 1500, trần 420", L.Radius == 1500 and L.Ceiling == 420, `{L.Radius} {L.Ceiling}`)
+check("quảng trường rộng gấp ít nhất 1,45 lần cũ (bán kính 82)", (L.Plaza.Radius / 82) ^ 2 >= 1.45, L.Plaza.Radius)
+local regionClash
+for a, p in L.Regions do
+	for b = a + 1, #L.Regions do
+		local q = L.Regions[b]
+		if flat(p, q) < p.radius + q.radius then
+			regionClash = p.id .. " - " .. q.id
+		end
+	end
+	if math.sqrt(p.x ^ 2 + p.z ^ 2) + p.radius > L.Radius then
+		regionClash = p.id .. " ra ngoài biên"
+	end
+end
+check("ít nhất 9 vùng có tên, không chồng nhau, nằm trong biên", #L.Regions >= 9 and regionClash == nil, regionClash or #L.Regions)
+local known = {}
+for _, r in L.Regions do
+	known[r.id] = true
+end
+local lost
+for _, s in L.Structures do
+	if not (known[s.region] or s.region == "CauNam" or s.region == "Vinh") then
+		lost = s.region
+	end
+	if s.mesh ~= "WorldStoneBridge" and not L.Footprint[s.mesh] then
+		lost = s.mesh .. " thiếu Footprint"
+	end
+end
+check("mọi công trình thuộc một vùng có tên và có cỡ", lost == nil, lost)
+local highest = 0
+for _, c in L.Comps do
+	if c.kind == "Spire" then
+		highest = math.max(highest, c.h)
+	end
+end
+local temple
+for _, s in L.Structures do
+	if s.mesh == "WorldTemple" then
+		temple = s
+	end
+end
+check("đền đứng trên đỉnh núi cao nhất, khoảng 350 stud", temple ~= nil and highest >= 340 and temple.y >= 340 and temple.y + 46 < L.Ceiling, temple and temple.y)
+local peakG = L.landHeight(temple.x, temple.z)
+check("đỉnh núi phẳng đủ cho đền 50 x 50", math.abs(L.landHeight(temple.x + 30, temple.z + 30) - peakG) < 1.5 and math.abs(L.landHeight(temple.x - 30, temple.z - 30) - peakG) < 1.5, peakG)
+local gates, gateBad = 0, nil
+for _, s in L.Structures do
+	if s.mesh == "WorldGateGrand" then
+		gates += 1
+		gateBad = gateBad or (L.GATE_OPEN < 26 and "lối hẹp")
+	end
+end
+check("Hoa Lư có ít nhất 3 cổng thành, lối 30 x 30 (rồng cần 26)", gates >= 3 and not gateBad and L.Plaza.Gate.openWidth >= 26 and L.Plaza.Gate.openHeight >= 26, gates)
+
 print("Vòng sáng")
 local ringWorst, ringAt = math.huge, 0
 for i, r in L.Rings do
@@ -104,12 +165,16 @@ for i, r in L.Rings do
 	if c < ringWorst then
 		ringWorst, ringAt = c, i
 	end
+	if r.y > L.Ceiling - 20 or flat(r, { x = 0, z = 0 }) > L.Radius - 30 then
+		ringWorst = -1
+		ringAt = i
+	end
 end
-check("mọi vòng (bán kính 10) có khoảng trống quanh ít nhất 13 stud", ringWorst >= 13, `vòng {ringAt}: {ringWorst}`)
+check("mọi vòng (bán kính 10) trong biên, có khoảng trống quanh ít nhất 13 stud", ringWorst >= 13, `vòng {ringAt}: {ringWorst}`)
 local blocked, routeLength = nil, 0
-along(L.Rings, 4, function(x, y, z, i)
-	routeLength += 4
-	for _, d in DIRS do
+along(L.Rings, 6, function(x, y, z, i)
+	routeLength += 6
+	for _, d in DIRS_FEW do
 		if K.depthAt(x + d[1] * 7, y + d[2] * 7, z + d[3] * 7) > 0 then
 			blocked = blocked or i
 			break
@@ -117,17 +182,23 @@ along(L.Rings, 4, function(x, y, z, i)
 	end
 end)
 check("đường thẳng nối các vòng không đâm vào đá", blocked == nil, "sau vòng " .. tostring(blocked))
-check("bay hết đường đua dưới 50 giây ở tốc độ 45", routeLength / 45 < 50, routeLength / 45)
+print(string.format("       đường đua %d vòng, dài %.0f stud, bay %.0f giây ở tốc độ 45", #L.Rings, routeLength, routeLength / 45))
+check("đường đua từ 18 vòng qua mọi vùng, bay hết trong 90 đến 165 giây và vừa giới hạn giờ của Config", #L.Rings >= 18 and routeLength / 45 >= 90 and routeLength / 45 <= 165 and routeLength / 45 + 25 <= require("../src/shared/Config").Rings.TimeLimit, routeLength / 45)
+local edge = 0
+for _, r in L.Rings do
+	edge = math.max(edge, math.sqrt(r.x ^ 2 + r.z ^ 2))
+end
+print(string.format("       bay từ tâm ra mép (bán kính %d) mất %.0f giây ở tốc độ 45", L.Radius, L.Radius / 45))
+check("bay từ tâm ra mép khoảng 33-36 giây", math.abs(L.Radius / 45 - 35) < 3, L.Radius / 45)
 
 print("Khoảng cách")
 local islands = {}
 for _, i in K.ISLETS do
-	if i.kind ~= "Massif" and i.name ~= "GoMe" then
+	if i.kind ~= "Massif" and i.kind ~= "Land" and i.name ~= "GoMe" then
 		table.insert(islands, { name = i.name, x = i.x, z = i.z, r = i.reach * 0.86 })
 	end
 end
 table.insert(islands, { name = "RongMe", x = L.Mother.x, z = L.Mother.z, r = L.Mother.radius })
-table.insert(islands, { name = "HonRuong", x = L.Terraces.x, z = L.Terraces.z, r = L.Terraces.reach })
 local clash
 for a, p in islands do
 	for b = a + 1, #islands do
@@ -152,17 +223,104 @@ for a, p in islands do
 	if flat(p, { x = 0, z = 0 }) + p.r > L.Radius then
 		clash = p.name .. " ra ngoài biên"
 	end
+	-- không chui vào đất liền
+	for k = 0, 11 do
+		local a2 = k / 12 * math.pi * 2
+		if L.landHeight(p.x + math.cos(a2) * p.r * 0.95, p.z + math.sin(a2) * p.r * 0.95) > SEA - 1 then
+			clash = p.name .. " - đất liền"
+		end
+	end
 end
-check("đảo, Rồng Mẹ, tổ, sân, núi động không chồng nhau và nằm trong biên " .. L.Radius, clash == nil, clash)
+check("đảo, Rồng Mẹ, tổ, sân, núi động, đất liền không chồng nhau và nằm trong biên " .. L.Radius, clash == nil, clash)
 local nearest = math.huge
 for a, n in L.Nests do
 	for b = a + 1, #L.Nests do
 		nearest = math.min(nearest, flat(n, L.Nests[b]))
 	end
 	assert(flat(n, { x = 0, z = 0 }) - n.radius > L.Plaza.EdgeRadius, "tổ chạm sân")
+	assert(flat(n, { x = 0, z = 0 }) + n.radius < L.Radius, "tổ ngoài biên")
+	assert(L.landHeight(n.x, n.z) < SEA, "tổ chạm đất liền")
 end
-check("hai tổ gần nhau nhất vẫn cách tâm ít nhất 45 stud (sân tổ rộng 36, rồng dài 33)", nearest >= 45 and #L.Nests == 16, nearest)
+check("hai tổ gần nhau nhất vẫn cách tâm ít nhất 58 stud (rộng hơn bản cũ 45); đủ 16 tổ", nearest >= 58 and #L.Nests == 16, nearest)
+local overlap
+for a, p in K.ISLETS do
+	for b = a + 1, #K.ISLETS do
+		local q = K.ISLETS[b]
+		if math.abs(p.x - q.x) < p.reach + q.reach and math.abs(p.z - q.z) < p.reach + q.reach then
+			overlap = p.name .. " - " .. q.name
+		end
+	end
+end
+check("các ô ghi Terrain không đè nhau", overlap == nil, overlap)
+local rim
+for _, i in K.ISLETS do
+	if i.kind == nil then
+		for e = -i.reach, i.reach, 8 do
+			for y = -8, i.top, 10 do
+				for _, p in { { e, i.reach }, { e, -i.reach }, { i.reach, e }, { -i.reach, e } } do
+					if K.depth(i, i.x + p[1], y, i.z + p[2]) > 0 then
+						rim = i.name
+					end
+				end
+			end
+		end
+	elseif i.kind == "Land" then
+		local peak = -100
+		for u = -i.reach, i.reach, 8 do
+			for v = -i.reach, i.reach, 8 do
+				peak = math.max(peak, (L.landHeight(i.x + u, i.z + v)))
+			end
+		end
+		if peak > i.top then
+			rim = i.name .. " cắt đỉnh"
+		end
+	end
+end
+check("đảo đá nằm gọn trong ô ghi; ô đất liền không cắt đỉnh núi", rim == nil, rim)
+
+-- Lỗi cũ: nhiều cột đá cộng dồn "trên đỉnh cột" thành một tấm phẳng giữa trời phía trên Động Ngọc.
+-- Mọi chỗ có đá ở độ cao y phải nằm trong tầm của một cột cao hơn y - 12.
+local slab
+for x = L.Massif.minX, L.Massif.maxX, 8 do
+	for z = L.Massif.minZ, L.Massif.maxZ, 8 do
+		for y = 130, 166, 12 do
+			if K.depthAt(x, y, z) > -3 then
+				local held = false
+				for _, c in L.Massif.columns do
+					local reach = c.radius * (c.stretch or 1) * 1.7 + 6
+					held = held or (c.height >= y + 4 + 12 * 0 and math.sqrt((x - c.x) ^ 2 + (z - c.z) ^ 2) < reach)
+				end
+				if not held then
+					slab = `({x}, {y}, {z})`
+				end
+			end
+		end
+	end
+end
+check("không có tấm đá phẳng lơ lửng giữa các cột của Động Ngọc", slab == nil, slab)
+
+-- Mặt trống: các lớp chồng nhau phải cách nhau đủ xa để không nhấp nháy ở góc nhìn thấp
+do
+	local P = L.Plaza
+	local tops = {}
+	for i = 1, 10 do
+		tops[i] = P.DrumTop0 + (i - 1) * P.DrumStep
+	end
+	-- mặt đĩa Part kề nhau (mặt đĩa trong nằm trên mặt đĩa ngoài) và sàn sân dưới mép trống
+	local tight
+	for i = 2, 10 do
+		if tops[i] - tops[i - 1] < 0.05 then
+			tight = i
+		end
+	end
+	check("đĩa Part của mặt trống cách nhau ít nhất 0,05 stud", tight == nil, tight)
+	check("mesh mặt trống nâng khỏi đĩa Part ít nhất 0,06 stud (khoảng hở thêm trên 0,035 dựng sẵn)", P.DrumLift >= 0.06, P.DrumLift)
+	check("mặt trống cao hơn sàn gạch quanh nó (không bị sàn nuốt)", tops[1] > -0.5 + 0.08 - 0.001 or tops[1] >= -0.36, tops[1])
+end
+
+print("Châu ngọc, nơi có tên")
 local spotClash
+local one = 0
 for a, s in L.CrystalSpots do
 	for b = a + 1, #L.CrystalSpots do
 		if flat(s, L.CrystalSpots[b]) < 12 then
@@ -173,6 +331,9 @@ for a, s in L.CrystalSpots do
 		if flat(s, r) < 10 and s.y and r.y < s.y + 16 then
 			spotClash = "vòng"
 		end
+	end
+	if math.sqrt(s.x ^ 2 + s.z ^ 2) + 12 > L.Radius then
+		spotClash = `ngọc {a} sát biên`
 	end
 	if s.zone == 2 then
 		for _, p in L.Cave.pools do
@@ -185,9 +346,13 @@ for a, s in L.CrystalSpots do
 				spotClash = `ngọc {a} trong cột đá`
 			end
 		end
+	else
+		one += 1
 	end
 end
-check("các cụm ngọc không chồng nhau, không nằm trong hồ hay cột đá", spotClash == nil, spotClash)
+check("các cụm ngọc không chồng nhau, không sát biên, không nằm trong hồ hay cột đá", spotClash == nil, spotClash)
+print(string.format("       ngọc vùng 1: %d viên (cũ 10): thưởng mỗi viên giữ nguyên, tests/economy không đổi", one))
+check("vùng 1 có 25-35 chỗ ngọc", one >= 25 and one <= 35, one)
 local z2 = 0
 local zone = L.Zones[1]
 for _, s in L.CrystalSpots do
@@ -196,17 +361,174 @@ for _, s in L.CrystalSpots do
 	z2 += if s.zone == 2 then 1 else 0
 end
 check("vùng 2 có ít nhất 10 cụm ngọc, đúng vùng", z2 >= 10, z2)
+local places = {}
+local badPlace
+for _, p in L.Places do
+	if math.sqrt(p.x ^ 2 + p.z ^ 2) > L.Radius - 20 or K.depthAt(p.x, p.y, p.z) > 0 then
+		badPlace = p.key
+	end
+	table.insert(places, p)
+end
+check("mọi nơi có tên nằm trong biên và ngoài đá", badPlace == nil, badPlace)
+local lonely, closest = nil, math.huge
+local gaps = 0
+for a, p in places do
+	local best = math.huge
+	for b, q in places do
+		if a ~= b then
+			best = math.min(best, flat(p, q))
+		end
+	end
+	closest = math.min(closest, best)
+	if best > 350 then
+		lonely = p.key
+	end
+	gaps += best
+end
+print(string.format("       %d nơi có tên, điểm nhấn kế tiếp trung bình cách %.0f stud, gần nhất %.0f", #places, gaps / #places, closest))
+check("mọi nơi có tên đều có điểm nhấn kế tiếp trong 350 stud", lonely == nil, lonely)
 
-local overlap
-for a, p in K.ISLETS do
-	for b = a + 1, #K.ISLETS do
-		local q = K.ISLETS[b]
-		if math.abs(p.x - q.x) < p.reach + q.reach and math.abs(p.z - q.z) < p.reach + q.reach then
-			overlap = p.name .. " - " .. q.name
+print("Đất liền, đường mòn, công trình")
+local land = 0
+for _, i in K.ISLETS do
+	land += if i.kind == "Land" then 1 else 0
+end
+check("có ô đất liền", land >= 80, land)
+local badTrail, steepest = nil, 0
+for _, t in L.Trails do
+	for i = 1, #t.pts - 1 do
+		local a, b = t.pts[i], t.pts[i + 1]
+		local len = math.sqrt((b[1] - a[1]) ^ 2 + (b[2] - a[2]) ^ 2)
+		for s = 0, len, 5 do
+			local x, z = a[1] + (b[1] - a[1]) * s / len, a[2] + (b[2] - a[2]) * s / len
+			local g = L.landHeight(x, z)
+			local slope = math.sqrt((L.landHeight(x + 4, z) - g) ^ 2 + (L.landHeight(x, z + 4) - g) ^ 2) / 4
+			if g < SEA + 1.2 then
+				badTrail = `{t.id} ngập nước tại {math.floor(x)}, {math.floor(z)}`
+			end
+			if not t.steep then
+				steepest = math.max(steepest, slope)
+			end
 		end
 	end
 end
-check("các ô ghi Terrain không đè nhau", overlap == nil, overlap)
+check("mọi đường mòn nằm trên đất khô", badTrail == nil, badTrail)
+print(string.format("       đoạn đường mòn dốc nhất: %.2f", steepest))
+check("đường mòn không dốc quá 1,2 (đi bộ được)", steepest <= 1.2, steepest)
+-- Đồ thị đi bộ: cầu Nam nối sân (0, 100) với đầu đường (0, 400); các đường mòn nối nhau ở đầu mút
+local nodes = { { id = "Cau", pts = { { 0, 100 }, { 0, 400 } } } }
+for _, t in L.Trails do
+	table.insert(nodes, t)
+end
+local reached = { [1] = true }
+local grew = true
+while grew do
+	grew = false
+	for i, n in nodes do
+		if not reached[i] then
+			for j in reached do
+				for _, p in nodes[j].pts do
+					for _, q in { n.pts[1], n.pts[#n.pts] } do
+						if math.sqrt((p[1] - q[1]) ^ 2 + (p[2] - q[2]) ^ 2) < 40 then
+							reached[i] = true
+							grew = true
+						end
+					end
+				end
+			end
+		end
+	end
+end
+local cut
+for i, n in nodes do
+	if not reached[i] then
+		cut = cut or n.id
+	end
+end
+check("đường bộ nối liền từ sân qua cầu tới mọi đường mòn", cut == nil, cut)
+local far
+for _, p in L.Places do
+	if L.landHeight(p.x, p.z) > SEA + 1 and p.y < 60 and p.key ~= "Plaza" and math.sqrt(p.x ^ 2 + p.z ^ 2) > 130 and p.z > 380 then
+		local best = math.huge
+		for _, t in L.Trails do
+			for _, q in t.pts do
+				best = math.min(best, flat(p, { x = q[1], z = q[2] }))
+			end
+		end
+		if best > 180 then
+			far = `{p.key} cách đường mòn {math.floor(best)}`
+		end
+	end
+end
+check("nơi có tên trên đất liền (thấp) đều gần một đường mòn", far == nil, far)
+local float
+for _, s in L.Structures do
+	if s.on == "land" then
+		local g = L.landHeight(s.x, s.z)
+		if math.abs(g - s.y) > 0.5 or g < SEA + 1.2 then
+			float = `{s.mesh} ({s.x}, {s.z}): đất {g} công trình {s.y}`
+		end
+		-- bốn góc của đế phải cùng mặt đất (chênh dưới 6 stud, nhà sàn có cột nên nới)
+		local f = L.Footprint[s.mesh]
+		local half = math.min(f[1] * s.sx, f[3]) / 2 * 0.8
+		local allow = if s.mesh == "WorldStiltHouse" then 9 elseif s.mesh == "WorldWallSeg" then 7 else 5
+		local lo, hi = math.huge, -math.huge
+		for _, o in { { 1, 1 }, { 1, -1 }, { -1, 1 }, { -1, -1 } } do
+			local h = L.landHeight(s.x + o[1] * half, s.z + o[2] * half)
+			lo, hi = math.min(lo, h), math.max(hi, h)
+		end
+		if hi - lo > allow then
+			float = `{s.mesh} ({s.x}, {s.z}) đế lệch {hi - lo}`
+		end
+	elseif s.on == "sea" then
+		if L.landHeight(s.x, s.z) > SEA - 2 then
+			float = `{s.mesh} trên nước nhưng có đất`
+		end
+	end
+	if math.sqrt(s.x ^ 2 + s.z ^ 2) > L.Radius - 20 then
+		float = `{s.mesh} ngoài biên`
+	end
+end
+check("mọi công trình đứng trên mặt đất (hoặc nổi trên nước), trong biên", float == nil, float)
+local over
+for a, s in L.Structures do
+	local fa = L.Footprint[s.mesh]
+	local skip = { WorldWallSeg = true, WorldWallTower = true, WorldGateGrand = true, WorldStoneLantern = true, WorldStoneBridge = true, WorldPineTree = true, WorldGateRuin = true }
+	if fa and not skip[s.mesh] then
+		for b = a + 1, #L.Structures do
+			local t = L.Structures[b]
+			local fb = L.Footprint[t.mesh]
+			if fb and not skip[t.mesh] and s.on == t.on then
+				local ra, rb = math.max(fa[1], fa[3]) / 2 * 0.7, math.max(fb[1], fb[3]) / 2 * 0.7
+				if flat(s, t) < ra + rb then
+					over = `{s.mesh} - {t.mesh} tại ({s.x}, {s.z})`
+				end
+			end
+		end
+	end
+end
+check("công trình không chồng nhau", over == nil, over)
+local tunnelBad
+for _, t in L.Tunnels do
+	local mid = { (t.ax + t.bx) / 2, (t.ay + t.by) / 2, (t.az + t.bz) / 2 }
+	if not (K.tunnelAir({ t }, mid[1], mid[2], mid[3]) > 0 and L.landHeight(mid[1], mid[3]) > mid[2] + t.r + 2) then
+		tunnelBad = t.name .. " giữa hang không nằm trong núi"
+	end
+	for _, p in { { t.ax, t.ay, t.az }, { t.bx, t.by, t.bz } } do
+		if L.landHeight(p[1], p[3]) > p[2] + t.r + 1 and not (t.dead and p[1] == t.bx) then
+			tunnelBad = tunnelBad or (t.name .. " đầu hang bị lấp")
+		end
+	end
+end
+check("hang xuyên núi có thật: giữa hang trong lòng núi, hai đầu mở ra ngoài", tunnelBad == nil, tunnelBad)
+
+if fast then
+	print(string.format("\nKết quả (nhanh): %d đạt, %d lỗi", passed, failed))
+	if failed > 0 then
+		error("Có bài kiểm tra lỗi")
+	end
+	return
+end
 
 print("Dựng thật")
 local scene = newScene()
@@ -217,8 +539,20 @@ check("giá trị trả về đúng CONTRACT", #yardCrystals == 6 and #result.ne
 local bad
 for i, spot in result.crystals do
 	local p = spot.position
-	if p.Y < 1 or (spot.zone == 2 and (p.Y > 14 or K.hollow(p.X, p.Y + 5, p.Z) < 3)) or (spot.zone == 1 and K.depthAt(p.X, p.Y + 5, p.Z) > 0) then
+	if p.Y < 1 and not (spot.zone == 1 and L.CrystalSpots[i].y and L.CrystalSpots[i].y < 1) then
 		bad = `{i}: {p}`
+	end
+	if spot.zone == 2 and (p.Y > 14 or K.hollow(p.X, p.Y + 5, p.Z) < 3) then
+		bad = `{i}: {p}`
+	end
+	if spot.zone == 1 and K.depthAt(p.X, p.Y + 5, p.Z) > 0 then
+		bad = `{i}: {p} chìm trong đá`
+	end
+	-- đứng trên mặt đất (không lơ lửng quá 3 stud)
+	if spot.zone == 1 and L.CrystalSpots[i].y == nil or (spot.zone == 1 and L.CrystalSpots[i].islet == nil and L.CrystalSpots[i].y and L.CrystalSpots[i].y > 1 and math.abs(L.landHeight(p.X, p.Z) + 0.8 - p.Y) > 0.5 and L.landHeight(p.X, p.Z) > SEA) then
+		if K.depthAt(p.X, p.Y - 3, p.Z) < 0 and K.depthAt(p.X, p.Y - 0.5, p.Z) < 0 and L.landHeight(p.X, p.Z) < SEA then
+			bad = `{i}: {p} lơ lửng trên biển`
+		end
 	end
 end
 check("ngọc đứng trên mặt đất, có chỗ trống phía trên", bad == nil, bad)
@@ -246,17 +580,17 @@ for _, name in { "DBBYard", "DBBWorld" } do
 	for _, p in scene.Workspace[name]:GetDescendants() do
 		if p:IsA("BasePart") then
 			count += 1
-			if p.CanCollide and p.Size.Magnitude < 300 then
+			if p.CanCollide and p.Size.Magnitude < 400 then
 				table.insert(boxes, p)
 			end
 		end
 	end
 end
 print("       số khối phía server (chưa kể ngọc): " .. count .. ", ngọc thêm " .. (#L.CrystalSpots + 6) * 18)
-check("khối tĩnh không quá 3500", count + (#L.CrystalSpots + 6) * 18 <= 3500, count)
+check("khối tĩnh không quá 6500", count + (#L.CrystalSpots + 6) * 18 <= 6500, count)
 local V = require("@lune/roblox").Vector3
-local function hits(x, y, z, r)
-	for _, p in boxes do
+local function hits(x, y, z, r, list)
+	for _, p in list or boxes do
 		local d = p.CFrame:PointToObjectSpace(V.new(x, y, z))
 		local h = p.Size / 2
 		local ex, ey, ez = math.max(math.abs(d.X) - h.X, 0), math.max(math.abs(d.Y) - h.Y, 0), math.max(math.abs(d.Z) - h.Z, 0)
@@ -267,16 +601,45 @@ local function hits(x, y, z, r)
 	return nil
 end
 local wall
-along(L.Rings, 5, function(x, y, z, i)
+along(L.Rings, 6, function(x, y, z, i)
 	wall = wall or (hits(x, y, z, 6) and `{hits(x, y, z, 6)} sau vòng {i}`)
 end)
 along(L.Cave.flight, 5, function(x, y, z)
 	wall = wall or hits(x, y, z, 18)
 end)
 check("không khối nào chắn đường đua và đường bay trong động", wall == nil, wall)
+-- Mọi cổng (Tam quan, cổng thành) chừa lối ít nhất 26 x 26 cho rồng Trưởng thành: quét hộp 26 x 26 x 24 qua lối
+local function gateClear(base, name)
+	local near = {}
+	for _, p in boxes do
+		if (p.CFrame.Position - base.Position).Magnitude < 90 then
+			table.insert(near, p)
+		end
+	end
+	for u = -12.6, 12.6, 2.1 do
+		for h = 1.2, 24.8, 2.4 do
+			for d = -12, 12, 3 do
+				local p = (base * V.new(u, h, d))
+				local what = hits(p.X, p.Y, p.Z, 0.3, near)
+				if what then
+					return `{name}: {what} chắn tại ({u}, {h}, {d})`
+				end
+			end
+		end
+	end
+	return nil
+end
+local g = L.Plaza.Gate
+local gateWhy = gateClear(require("@lune/roblox").CFrame.new(g.x, g.base, g.z), "Tam quan")
+for _, s in L.Structures do
+	if s.mesh == "WorldGateGrand" then
+		gateWhy = gateWhy or gateClear(require("@lune/roblox").CFrame.new(s.x, s.y, s.z) * require("@lune/roblox").CFrame.Angles(0, s.yaw, 0), `cổng ({s.x}, {s.z})`)
+	end
+end
+check("mọi cổng chừa lối 26 x 26 cho rồng Trưởng thành", gateWhy == nil, gateWhy)
 local s = spawnLocation.CFrame.Position
 check("chỗ xuất hiện có sàn ngay bên dưới", hits(s.X, s.Y - 0.6, s.Z, 0.3) ~= nil, "hụt")
--- Lối đi bộ: từ sân ra từng tổ, mỗi bước 1 stud phải có mặt đứng, chênh không quá 2,2 stud
+-- Đi bộ: từ mỗi bước 1 stud phải có mặt đứng, chênh không quá 2,2 stud
 local function standAt(x, z, y)
 	local best
 	for _, p in boxes do
@@ -298,11 +661,12 @@ local function standAt(x, z, y)
 	return best
 end
 local lost
+local walkStart = L.NestWalk.bridgeFrom - 6
 for _, n in L.Nests do
 	local side = if n.x < 0 then -1 else 1
 	local a0, a1 = math.rad(L.NestWalk.bridgeDeg) * side, math.atan2(n.x, -n.z)
 	local route = {}
-	for r = 76, L.NestWalk.radius do
+	for r = walkStart, L.NestWalk.radius do
 		table.insert(route, { math.sin(a0) * r, -math.cos(a0) * r })
 	end
 	for t = 0, 1, 0.01 do
@@ -317,15 +681,37 @@ for _, n in L.Nests do
 	end
 	local y = 0
 	for _, p in route do
-		local g = standAt(p[1], p[2], y)
-		if not g then
+		local g2 = standAt(p[1], p[2], y)
+		if not g2 then
 			lost = lost or string.format("tổ %d hụt chân tại %.0f, %.0f", n.index, p[1], p[2])
 			break
 		end
-		y = g
+		y = g2
 	end
 end
 check("đi bộ được từ sân tới cả 16 tổ", lost == nil, lost)
+-- Cầu đá Nam: từ mép sân (z = 96) tới đất liền, qua khối cầu rồi tới mặt Terrain
+local bridgeLost
+do
+	local y = 0
+	for z = 96, 470 do
+		local ground
+		if z >= 402 then
+			ground = L.landHeight(0, z)
+			if math.abs(ground - y) > 2.2 then
+				bridgeLost = bridgeLost or `Terrain lệch {ground - y} tại z {z}`
+			end
+		else
+			ground = standAt(0, z, y)
+		end
+		if not ground then
+			bridgeLost = bridgeLost or ("hụt chân tại z " .. z)
+			break
+		end
+		y = ground
+	end
+end
+check("đi bộ liền một mạch từ sân qua cầu đá lên đất liền", bridgeLost == nil, bridgeLost)
 
 print("Terrain")
 local voxels, largest = 0, 0
@@ -335,7 +721,7 @@ for _, v in scene.voxels do
 	largest = math.max(largest, n)
 end
 print(string.format("       %d lần ghi, %.0f nghìn ô, lần lớn nhất %.0f nghìn ô", #scene.voxels, voxels / 1000, largest / 1000))
-check("mỗi ô đất đúng một lần WriteVoxels, không quá 45 nghìn ô", #scene.voxels == #K.ISLETS and largest <= 45000, largest)
+check("mỗi ô đất đúng một lần WriteVoxels, không quá 130 nghìn ô", #scene.voxels == #K.ISLETS and largest <= 130000, largest)
 local started = os.clock()
 for _, i in K.ISLETS do
 	for x = i.x - i.reach, i.x + i.reach, 16 do
@@ -346,7 +732,7 @@ for _, i in K.ISLETS do
 		end
 	end
 end
-print(string.format("       ước tính tổng thời gian tính đá: %.1f giây, chia mỗi khung 6 ms", (os.clock() - started) * 32))
+print(string.format("       ước tính tổng thời gian tính đá: %.1f giây, chia mỗi khung 8 ms", (os.clock() - started) * 24))
 
 print("Cảnh phía client")
 local C = scene.client.World
@@ -354,31 +740,72 @@ local scenery = scene.require(C.Scenery)
 scenery.build("High")
 scene.require(C.Ambience).build("High")
 scene.require(C.NestDress).buildEggs("High")
-local used, near, all = {}, 0, scenery.all()
-local tris, seen = 0, {}
+local used, all = {}, scenery.all()
+local seen = {}
 for _, prop in all do
 	local name = prop.item.mesh
 	if not used[name] then
 		used[name] = tonumber(fs.readFile("src/shared/MeshData/" .. name .. ".luau"):match("triangles=(%d+)"))
 		seen[#seen + 1] = name
 	end
-	if (prop.cf.Position - V.new(0, 10, 30)).Magnitude < prop.range then
-		near += 1
-		tris += used[name] * (if prop.rim then 2 else 1)
+end
+local function visibleFrom(eye)
+	local props, tris = 0, 0
+	for _, prop in all do
+		local d = (prop.cf.Position - eye).Magnitude
+		if d < (if prop.range == math.huge then 3000 else prop.range) and d >= prop.minRange then
+			props += 1
+			tris += used[prop.item.mesh] * (if prop.rim then 2 else 1)
+		end
+	end
+	return props, tris
+end
+print(string.format("       %d vật từ %d loại mesh", #all, #seen))
+local worstTris, worstWhere, plazaTris = 0, "", 0
+local eyes = { { "Quảng trường", V.new(0, 10, 30) } }
+for _, r in L.Regions do
+	table.insert(eyes, { r.vi, V.new(r.x, math.max(L.landHeight(r.x, r.z), 0) + 30, r.z) })
+end
+for _, e in eyes do
+	local props, tris = visibleFrom(e[2])
+	print(string.format("       %-34s %4d vật hiện, %6.0f nghìn tam giác", e[1], props, tris / 1000))
+	if tris > worstTris then
+		worstTris, worstWhere = tris, e[1]
+	end
+	if e[1] == "Quảng trường" then
+		plazaTris = tris
 	end
 end
-print(string.format("       %d vật từ %d loại mesh; đứng ở sân: %d vật hiện, %.0f nghìn tam giác", #all, #seen, near, tris / 1000))
 check("mọi mesh trong danh sách đều có dữ liệu", not scene.warned, "thiếu mesh")
-check("cảnh nhìn từ sân dưới 200 nghìn tam giác", tris < 200000, tris)
+check("cảnh nhìn từ sân dưới 200 nghìn tam giác (hạn cũ giữ nguyên)", plazaTris < 200000, plazaTris)
+check("cảnh nhìn từ mọi vùng dưới 450 nghìn tam giác cảnh vật (cả hạn 900 nghìn còn chỗ cho Terrain, rồng, hiệu ứng)", worstTris < 450000, `{worstWhere}: {worstTris}`)
 local V0 = V.new(0, 12, 30)
 local before = gcinfo()
 local ambience, dress = scene.require(C.Ambience), scene.require(C.NestDress)
+local worstActive = 0
 for f = 1, 90 do
 	scenery.step(V0)
 	ambience.step(f / 30, V0, 0)
 	dress.step(1 / 30, f / 30, V0)
 	ambience.step(f / 30, V.new(0, 40, -390), 1)
 end
+-- Bay thật qua cả bản đồ: danh sách vật đang xét luôn nhỏ, không hiện vật xa quá tầm
+local shownFar
+for step = 0, 120 do
+	local eye = V.new(-900 + step * 15, 120, 700 - step * 8)
+	scenery.step(eye)
+	worstActive = math.max(worstActive, scenery.activeCount())
+	for _ = 1, math.ceil(worstActive / 70) + 2 do
+		scenery.step(eye)
+	end
+	for _, prop in all do
+		if prop.shown and prop.range ~= math.huge and (prop.cf.Position - eye).Magnitude > prop.range + 60 then
+			shownFar = shownFar or prop.item.mesh
+		end
+	end
+end
+print(string.format("       vật đang xét mỗi khung nhiều nhất %d (tổng %d)", worstActive, #all))
+check("Scenery chia ô: chỉ xét vật gần, không hiện vật quá tầm khi bay xa", shownFar == nil and worstActive < #all / 3, shownFar or worstActive)
 check("chạy 90 khung hình cử động không lỗi", true)
 print(string.format("\nKết quả: %d đạt, %d lỗi (bộ nhớ +%d KB)", passed, failed, gcinfo() - before))
 if failed > 0 then

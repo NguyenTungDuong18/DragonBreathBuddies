@@ -15,6 +15,7 @@ export type Prop = {
 	rim: MeshPart?,
 	cf: CFrame,
 	range: number,
+	minRange: number,
 	shown: boolean,
 	size: Vector3,
 	phase: number,
@@ -22,11 +23,17 @@ export type Prop = {
 
 local NEON = Color3.new(0.62, 0.62, 0.62) -- Neon nhân sáng màu đỉnh nên phải hãm lại
 local PER_FRAME = 70
+local CELL = 128 -- lưới chia vật theo ô: chỉ xét vật ở ô gần, không duyệt cả nghìn vật mỗi khung hình
+local SLACK = 2 * CELL
 local folder: Folder? = nil
 local props: { Prop } = {}
 local moving: { Prop } = {}
 local originals: { [string]: MeshPart | false } = {}
 local cursor = 0
+local cells: { [number]: { Prop } } = {}
+local active: { Prop } = {} -- vật gần đủ để có thể hiện, đã lọc theo ô
+local maxRange = 0
+local lastCx, lastCz, lastK = 1e9, 1e9, 0
 local quality = "High"
 Scenery.moving = moving
 Scenery.ready = false
@@ -79,6 +86,9 @@ function Scenery.place(item: SceneList.Item): Prop?
 	elseif item.tint then
 		part.Color = item.tint
 	end
+	if item.fade then
+		part.Transparency = item.fade
+	end
 	part:PivotTo(item.cf)
 	local rim: MeshPart? = nil
 	if item.outline and quality ~= "Light" then
@@ -97,11 +107,27 @@ function Scenery.place(item: SceneList.Item): Prop?
 		rim = rim,
 		cf = item.cf,
 		range = item.range,
+		minRange = item.minRange or 0,
 		shown = false,
 		size = part.Size,
 		phase = (item.cf.X * 0.37 + item.cf.Z * 0.61) % (math.pi * 2),
 	}
 	table.insert(props, prop)
+	if prop.range ~= math.huge then
+		if quality == "Medium" and item.light == false then
+			prop.range = item.range * 0.5 -- mức Vừa: chi tiết nhỏ chỉ hiện khi tới gần
+		end
+		local pos = item.cf.Position
+		local key = math.floor(pos.X / CELL) * 4096 + math.floor(pos.Z / CELL)
+		local list = cells[key]
+		if not list then
+			list = {}
+			cells[key] = list
+		end
+		table.insert(list, prop)
+		maxRange = math.max(maxRange, prop.range)
+		lastCx = 1e9 -- vật mới: lọc lại ở khung hình sau
+	end
 	if item.motion then
 		table.insert(moving, prop)
 	end
@@ -155,21 +181,56 @@ function Scenery.setQuality(level: string)
 	quality = level
 end
 
-function Scenery.step(eye: Vector3)
-	local total = #props
-	if total == 0 then
-		return
+-- Lọc lại danh sách vật đang xét khi mắt sang ô khác (hoặc đổi mức chất lượng). Vật rời danh sách thì ẩn ngay.
+local function refresh(eye: Vector3, k: number)
+	local ex, ez = math.floor(eye.X / CELL), math.floor(eye.Z / CELL)
+	local reach = math.ceil((maxRange * k + SLACK) / CELL)
+	local fresh: { Prop } = {}
+	local freshSet: { [Prop]: boolean } = {}
+	for cx = ex - reach, ex + reach do
+		for cz = ez - reach, ez + reach do
+			local list = cells[cx * 4096 + cz]
+			if list then
+				for _, prop in list do
+					local p = prop.cf.Position
+					local dx, dz = p.X - eye.X, p.Z - eye.Z
+					local limit = prop.range * k + SLACK
+					if dx * dx + dz * dz < limit * limit then
+						table.insert(fresh, prop)
+						freshSet[prop] = true
+					end
+				end
+			end
+		end
 	end
+	for _, prop in active do
+		if not freshSet[prop] then
+			show(prop, false)
+		end
+	end
+	active = fresh
+	cursor = 0
+	lastCx, lastCz, lastK = ex, ez, k
+end
+
+function Scenery.activeCount(): number
+	return #active
+end
+
+function Scenery.step(eye: Vector3)
 	local k = if quality == "Light" then 0.6 elseif quality == "Medium" then 0.8 else 1
+	if math.floor(eye.X / CELL) ~= lastCx or math.floor(eye.Z / CELL) ~= lastCz or k ~= lastK then
+		refresh(eye, k)
+	end
+	local total = #active
 	for _ = 1, math.min(PER_FRAME, total) do
 		cursor = cursor % total + 1
-		local prop = props[cursor]
-		if prop.range ~= math.huge then
-			local reach = prop.range * k
-			local distance = (prop.cf.Position - eye).Magnitude
-			-- Biên trễ 12 stud để không nhấp nháy ở mép tầm nhìn
-			show(prop, distance < (if prop.shown then reach + 12 else reach))
-		end
+		local prop = active[cursor]
+		local reach, floor = prop.range * k, prop.minRange * k
+		local distance = (prop.cf.Position - eye).Magnitude
+		-- Biên trễ 12 stud để không nhấp nháy ở mép tầm nhìn
+		local pad = if prop.shown then 12 else 0
+		show(prop, distance < reach + pad and distance >= floor - pad)
 	end
 end
 

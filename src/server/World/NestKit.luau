@@ -91,7 +91,7 @@ local function buildWalks(parent: Instance)
 	local model = Instance.new("Model")
 	model.Name = "CauTo"
 	for _, side in { -1, 1 } do
-		local count = 25
+		local count = 14
 		local span = math.rad(walk.toDeg - walk.fromDeg) / count
 		local length = 2 * (walk.radius + walk.width / 2) * math.tan(span / 2) + 0.15
 		for i = 1, count do
@@ -108,7 +108,7 @@ local function buildWalks(parent: Instance)
 		local a = math.rad(walk.bridgeDeg) * side
 		local out = CFrame.Angles(0, -a, 0) -- -Z cục bộ hướng ra ngoài
 		local from, to = walk.bridgeFrom, walk.radius - walk.width / 2
-		local n = 14
+		local n = 9
 		local step = (to - from) / n
 		local function height(t: number): number
 			return -0.3 + 0.9 * t + 6.4 * 4 * t * (1 - t)
@@ -122,7 +122,6 @@ local function buildWalks(parent: Instance)
 			part(model, "MatCau", Vector3.new(9, 0.7, long), at * CFrame.new(0, -0.35, 0), if i % 2 == 0 then C.WoodLight else C.Wood)
 			for _, x in { -4.4, 4.4 } do
 				part(model, "TayVin", Vector3.new(0.6, 0.6, long), at * CFrame.new(x, 3, 0), C.Lacquer)
-				part(model, "Gong", Vector3.new(0.35, 0.4, long), at * CFrame.new(x, 1.5, 0), C.LacquerDark)
 				part(model, "CotVin", Vector3.new(0.8, 3.9, 0.8), CFrame.new((at * CFrame.new(x, 1.5, 0)).Position) * out, C.Lacquer)
 			end
 		end

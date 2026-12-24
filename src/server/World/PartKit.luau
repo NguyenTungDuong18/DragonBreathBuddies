@@ -6,9 +6,9 @@ FONT.Weight = Enum.FontWeight.ExtraBold
 
 -- Bảng màu chung của thế giới: ba tông, ấm, hợp mặt trống đồng và biển ngọc
 PartKit.COLOR = {
-	Bronze = Color3.fromRGB(214, 162, 92),
-	BronzeLight = Color3.fromRGB(243, 206, 140),
-	BronzeDark = Color3.fromRGB(150, 96, 58),
+	Bronze = Color3.fromRGB(232, 180, 106),
+	BronzeLight = Color3.fromRGB(250, 214, 150),
+	BronzeDark = Color3.fromRGB(168, 110, 68),
 	BronzeInk = Color3.fromRGB(92, 56, 44),
 	Stone = Color3.fromRGB(232, 220, 198),
 	StoneMid = Color3.fromRGB(200, 188, 170),
