@@ -347,9 +347,9 @@ function Kit.run(ctx: Ctx, spec: Spec): Handle
 	scene.glow = function(pos: Vector3, power: number)
 		if level.light then
 			rig.at.WorldPosition = pos
-			rig.light.Range = 26
+			rig.light.Range = 18
 			rig.light.Enabled = power > 0.02
-			rig.light.Brightness = 1.3 * power * fade * (if reduced then 0.5 else 1)
+			rig.light.Brightness = 0.55 * power * fade * (if reduced then 0.5 else 1)
 		end
 	end
 	scene.flash = function(): boolean

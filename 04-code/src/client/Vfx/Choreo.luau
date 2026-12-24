@@ -1070,7 +1070,7 @@ function Choreo.newBreath(o: BreathOpts): Breath
 	end
 
 	local function fire(skin: Skin)
-		core("VfxAuTongue", 5, q.cores, 0.8, 0.5, 1.4, skin)
+		core("VfxAuTongue", 5, q.cores, 0.8, 0.5, 1.9, skin)
 		veils("VfxAuFlameS", 8, q.veils, 0.2, 1.4, 2.2, 0.85, 0.1, skin)
 		-- lưỡi lửa tách khỏi cuối dòng, bốc lên
 		local every = 0.5 / max(1, q.licks2)

@@ -15,19 +15,19 @@ local LICKS = { [0] = 0, 2, 3, 4 }
 local TAILS = { [0] = 0, 1, 2, 2 }
 
 -- một lưỡi lửa nhọn mọc từ gốc theo hướng d (nằm ngang), dài len, ngóc lên theo độ cao h
-local function lick(scene: Kit.Scene, slot: string, mesh: string, base: Vector3, d: Vector3, len: number, h: number, tr: number)
+local function lick(scene: Kit.Scene, slot: string, base: Vector3, d: Vector3, len: number, h: number, size: number, tr: number)
 	for j = 1, 5 do
 		local f = 1 - (j - 1) / 4 -- xương 1 là đầu nhọn
 		PX[j], PY[j], PZ[j] = base.X + d.X * len * f, base.Y + h * f ^ 1.6, base.Z + d.Z * len * f
 		NX[j], NY[j], NZ[j] = -d.Z * 0.8, 0.6, d.X * 0.8
 	end
 	AuraChoreo.strandBones(5)
-	scene.skin(slot, mesh, PX[3], PY[3], PZ[3], 1, tr, 1, 1, 1, 5)
+	scene.skin(slot, "VfxAuTongue", PX[3], PY[3], PZ[3], size, tr, 1, 1, 1, 5)
 end
 
 Fire.FireBall = {
 	element = "Fire",
-	meshes = { "VfxPuffA", "VfxPuffB", "VfxAuFlameS", "VfxAuSigilFire", "VfxAuTongue", "VfxDrumCore", "VfxDrumDots", "VfxHit" },
+	meshes = { "VfxAuFlameS", "VfxAuSigilFire", "VfxAuTongue", "VfxDrumCore", "VfxDrumDots", "VfxHit" },
 	start = function(scene: Kit.Scene, P: { [string]: number })
 		local ctx = scene.ctx
 		local origin = ctx.origin
@@ -63,17 +63,20 @@ Fire.FireBall = {
 					scene.spark(at, pos - at, 2, 24, 6)
 				end
 				local len = if t < gather then 1.2 + 3.4 * u else 4.6
+				-- giọt lửa: ba lưỡi nhọn chụm đầu, xoay quanh trục bay nên nhìn phía nào cũng đầy
 				local ph = t * 15
-				for k = 1, 2 do
+				for k = 1, 3 do
+					local a = k * pi / 3 + 6 * t
+					local side = right * cos(a) + up * sin(a)
 					for i = 1, 5 do
-						local s = (i - 1) / 4
-						local w = 0.2 * s * (if k == 1 then 1 else 0.7)
-						local q = pos - dir * (s * len * (if k == 1 then 1 else 0.82)) + right * (w * sin(ph - i * 1.3 + k)) + up * (w * cos(ph * 0.8 - i * 1.1))
+						local s = 1 - (i - 1) / 4 -- xương 1 là đuôi nhọn
+						local q = pos + dir * (0.9 - s * len) + side * (0.45 * s * sin(ph - s * 4 + k))
 						PX[i], PY[i], PZ[i] = q.X, q.Y, q.Z
+						local n = side:Cross(dir)
+						NX[i], NY[i], NZ[i] = n.X, n.Y, n.Z
 					end
-					Kit.chain(5, up.X, up.Y, up.Z)
-					Kit.twist(5, k * 2.4 + 5 * t, -0.35)
-					scene.skin(if k == 1 then "ballA" else "ballB", if k == 1 then "VfxPuffA" else "VfxPuffB", PX[3], PY[3], PZ[3], 1, 1 - u ^ 0.6, 1, 1, 1, 5)
+					AuraChoreo.strandBones(5)
+					scene.skin("ball" .. k, "VfxAuTongue", PX[3], PY[3], PZ[3], 1.9, 1 - u ^ 0.6, 1, 1, 1, 5)
 				end
 				if t >= gather then
 					for k = 1, TAILS[detail] do
@@ -115,9 +118,12 @@ Fire.FireBall = {
 				end
 				for i = 1, TONGUES[detail] do
 					local a = i / TONGUES[detail] * tau + seed
-					local len = P.radius * (0.55 + 0.4 * hash(i, seed)) * outCubic(span(u, 0, 0.3))
+					-- vương miện lửa: bật cao thật nhanh rồi ngả ra, tan
+					local grow = outCubic(span(u, 0, 0.22))
 					local d = Vector3.new(cos(a), 0, sin(a))
-					lick(scene, "t" .. i, "VfxAuTongue", ground + Vector3.new(0, 0.3, 0), d, len, len * (0.5 + 0.2 * hash(i, 4)), span(u, 0.35, 1))
+					local len = P.radius * (0.35 + 0.3 * hash(i, seed)) * grow * (1 + 0.5 * u)
+					local tall = P.radius * (0.75 + 0.45 * hash(i, 4)) * grow * (1 - 0.5 * u)
+					lick(scene, "t" .. i, ground + d * (P.radius * (0.15 + 0.3 * u)), d, len, tall, 2.4, span(u, 0.3, 0.85))
 				end
 				scene.glow(ground + Vector3.new(0, 3, 0), 1 - u)
 			end
@@ -131,7 +137,7 @@ Fire.FireBall = {
 					local a = i / LICKS[detail] * tau + t * 0.6 + seed
 					local d = Vector3.new(cos(a), 0, sin(a))
 					local flick = 1.8 + 0.9 * sin(9 * t + i * 2.1)
-					lick(scene, "f" .. i, "VfxAuTongue", ground + d * (P.burnRadius * 0.55), d * 0.2, 1, flick * alive, 1 - alive)
+					lick(scene, "f" .. i, ground + d * (P.burnRadius * 0.55), d * 0.2, 1, flick * alive, 1.3, 1 - alive)
 				end
 				if alive > 0.3 then
 					local a = scene.rng:NextNumber() * tau
@@ -161,7 +167,7 @@ Fire.FireCoil = {
 			end
 		end
 		local finished = false
-		local tEnd = gather + fly + 22 * lag + 0.2
+		local tEnd = gather + fly + 0.4
 		local function axis(lt: number): number
 			return max(0, min(P.range, P.speed * lt))
 		end
@@ -189,8 +195,11 @@ Fire.FireCoil = {
 				PX[k], PY[k], PZ[k] = q.X, q.Y, q.Z
 			end
 			Kit.dragonPose(lt, 0.35 + 0.3 * sin(9 * lt))
-			local tail = 1 - span(lt, fly + 0.1, fly + 22 * lag + 0.15) -- tan: thân co hết vào đầu rồi tắt
-			scene.skin("dragon", "VfxDragon", PX[11], PY[11], PZ[11], 1, 1 - smooth(lt, 0, 0.06) * tail, 1, 1, 1, 38)
+			local tail = 1 - span(lt, fly + 0.05, fly + 0.35)
+			-- mesh có viền mực nên không làm mờ: hiện hẳn khi thân đã duỗi, hết đường thì vỡ thành tàn lửa dọc thân
+			if lt > 0.1 and lt < fly + 0.1 then
+				scene.skin("dragon", "VfxDragon", PX[11], PY[11], PZ[11], 1, 0, 1, 1, 1, 38)
+			end
 			local head = Vector3.new(PX[1], PY[1], PZ[1])
 			-- hai dải lửa bện ngược chiều quanh rồng
 			for r = 1, (if detail >= 2 then 2 elseif detail == 1 then 1 else 0) do
@@ -218,10 +227,14 @@ Fire.FireCoil = {
 			if lt < fly then
 				scene.spark(head, -dir, 3, 14, 40)
 				scene.puff(head - dir * 2, -dir, 0.8, 5, 40)
-			elseif not finished then
+			elseif lt >= fly + 0.1 and not finished then
 				finished = true
-				scene.spark(head, dir, 30, 28, 80)
-				scene.puff(head, dir, 6, 10, 70)
+				for k = 1, 11 do
+					local d = axis(lt - (k - 1) * 2 * lag)
+					local at = origin + dir * (1.2 + d)
+					scene.spark(at, up, 4, 16, 80)
+					scene.puff(at, dir, 1, 5, 80)
+				end
 			end
 			scene.glow(head, 0.85 * tail)
 			return true
