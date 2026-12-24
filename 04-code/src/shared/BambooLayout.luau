@@ -55,6 +55,12 @@ for _, id in { "BiaRung", "SuoiDomDom", "RungSau" } do
 end
 local arena = BAM.arena
 BambooLayout.Arena = { x = arena.x, y = BAM.deepY + BambooLayout.SurfaceOffset, z = arena.z, radius = arena.radius }
+-- Bốn chỗ mọc gốc tre ma (chiêu Rừng Nổi Giận): cách tâm 38 stud, chéo 45 độ so với trục cổng - sân; đứng trên sàn phẳng
+BambooLayout.Stumps = {} :: { { x: number, y: number, z: number } }
+for k = 0, 3 do
+	local a = math.pi / 4 + k * math.pi / 2
+	table.insert(BambooLayout.Stumps, { x = arena.x + math.sin(a) * 38, y = BambooLayout.Arena.y, z = arena.z + math.cos(a) * 38 })
+end
 -- Sân Mộc Tinh tính cả viền rễ (rộng thêm 14 stud)
 BambooLayout.ArenaRim = 14
 table.insert(areas, { id = "SanMocTinh", vi = "Sân Mộc Tinh", en = "Mộc Tinh Court", x = arena.x, z = arena.z, radius = arena.radius + BambooLayout.ArenaRim, levelMin = 15, levelMax = 20 })
