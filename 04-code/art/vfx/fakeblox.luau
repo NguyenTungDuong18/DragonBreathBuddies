@@ -157,6 +157,7 @@ rawset(Workspace, "Raycast", function(_, origin, direction)
 end)
 rawset(Workspace, "GetServerTimeNow", function() return fake.clock end)
 rawset(service("Players"), "GetPlayers", function() return {} end)
+rawset(service("Players"), "GetPlayerByUserId", function() return nil end)
 local camera = wrap("Camera")
 camera.CFrame = roblox.CFrame.new(0, 12, 60)
 Workspace.CurrentCamera = camera
@@ -278,6 +279,7 @@ local function addDir(dir, parent) -- thư mục con (Vfx/Skill) thành Folder, 
 		end
 	end
 end
+fake.client = client
 addDir(ROOT .. "src/client/Vfx", vfx)
 fake.particles = 1 -- giá trị Settings.get("particles") của máy giả
 module("Settings", client, nil, { get = function(key) return if key == "particles" then fake.particles else nil end })

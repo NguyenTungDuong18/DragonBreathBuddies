@@ -2,19 +2,81 @@
  "name": "XemChieu",
  "tree": {
   "$className": "DataModel",
-  "ReplicatedStorage": { "DBB": { "$path": "../../src/shared" } },
+  "ReplicatedStorage": {
+   "DBB": {
+    "$path": "../../src/shared"
+   }
+  },
   "StarterPlayer": {
    "StarterPlayerScripts": {
     "DBB": {
      "$className": "Folder",
-     "Vfx": { "$path": "../../src/client/Vfx" },
-     "Xem": { "$path": "xem.client.luau" }
+     "Vfx": {
+      "$path": "../../src/client/Vfx"
+     },
+     "Xem": {
+      "$path": "xem.client.luau"
+     },
+     "DragonFactory": {
+      "$path": "../../src/client/DragonFactory.luau"
+     },
+     "OptionalModules": {
+      "$path": "../../src/client/OptionalModules.luau"
+     },
+     "Placeholders": {
+      "$path": "../../src/client/Placeholders.luau"
+     },
+     "YouthAnimator": {
+      "$path": "../../src/client/YouthAnimator.luau"
+     },
+     "AdultAnimator": {
+      "$path": "../../src/client/AdultAnimator.luau"
+     },
+     "DragonAnimator": {
+      "$path": "../../src/client/DragonAnimator.luau"
+     },
+     "Palette": {
+      "$path": "../../src/client/Palette.luau"
+     },
+     "Rider": {
+      "$path": "../../src/client/Rider"
+     },
+     "Species": {
+      "$path": "../../src/client/Species"
+     }
     }
    }
   },
-  "Lighting": { "$properties": { "Technology": "ShadowMap", "ClockTime": 17.5, "Brightness": 2 } },
+  "Lighting": {
+   "$properties": {
+    "Technology": "ShadowMap",
+    "ClockTime": 17.5,
+    "Brightness": 2
+   }
+  },
   "Workspace": {
-   "Floor": { "$className": "Part", "$properties": { "Anchored": true, "Size": [400, 2, 400], "Position": [0, -1, 0], "Color": [0.55, 0.6, 0.52], "Material": "SmoothPlastic" } }
+   "Floor": {
+    "$className": "Part",
+    "$properties": {
+     "Anchored": true,
+     "Size": [
+      400,
+      2,
+      400
+     ],
+     "Position": [
+      0,
+      -1,
+      0
+     ],
+     "Color": [
+      0.55,
+      0.6,
+      0.52
+     ],
+     "Material": "SmoothPlastic"
+    }
+   }
   }
  }
 }

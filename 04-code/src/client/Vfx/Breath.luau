@@ -3,6 +3,7 @@
 -- Giữ bao lâu cũng được: mảnh dùng xoay vòng, không mảnh nào đổi Size, vệt nhớ có hạn.
 -- Lửa = lõi nhọn và lưỡi lửa bung ngọn ra ngoài; Gió = dải lụa xoắn quanh một dòng; Băng = dải sương, mảnh băng, hoa tuyết;
 -- Sét = tia gấp khúc chạy dọc dòng, cầu điện (độ sáng giữ đều, không chớp).
+-- getScale: độ to của dòng hơi, 1 là thường (Cộng Hưởng dùng 1,7 trong 6 giây); đổi giữa chừng được.
 -- Bám theo getMouth/getTarget mỗi khung hình. Stop() ngừng phun, phần đang bay chạy nốt rồi tự dọn.
 local Choreo = require(script.Parent.Choreo)
 local Common = require(script.Parent.Common)
@@ -40,11 +41,11 @@ local function vec(v: Vector3): Choreo.Vec
 	return { x = v.X, y = v.Y, z = v.Z }
 end
 
-function Breath.start(element: string, getMouth: () -> CFrame, getTarget: () -> Vector3, quality: string, reduced: boolean): Handle
+function Breath.start(element: string, getMouth: () -> CFrame, getTarget: () -> Vector3, quality: string, reduced: boolean, getScale: (() -> number)?): Handle
 	local name = if Choreo.QUALITY[quality] then quality else "Medium"
 	local level = Choreo.QUALITY[name]
 	local kind = if COLORS[element] then element else "Fire"
-	local options: Choreo.BreathOpts = { element = kind, quality = name, reduced = reduced == true, seed = random:NextNumber(0, 60), stop = nil }
+	local options: Choreo.BreathOpts = { element = kind, quality = name, reduced = reduced == true, seed = random:NextNumber(0, 60), stop = nil, scale = 1 }
 	local breath = Choreo.newBreath(options)
 	local stage = Common.newStage()
 	local rig = table.remove(rigs) or newRig()
@@ -69,6 +70,7 @@ function Breath.start(element: string, getMouth: () -> CFrame, getTarget: () -> 
 			local ok = pcall(function()
 				local newMouth, newTarget = getMouth().Position, getTarget()
 				mouth, target = newMouth, newTarget
+				options.scale = if getScale then getScale() else 1
 			end)
 			if ok then
 				known = true
