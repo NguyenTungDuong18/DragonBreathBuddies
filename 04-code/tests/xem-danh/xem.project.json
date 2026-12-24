@@ -1,0 +1,17 @@
+{
+ "name": "XemDanh",
+ "tree": {
+  "$className": "DataModel",
+  "ReplicatedStorage": { "DBB": { "$path": "../../src/shared" } },
+  "ServerScriptService": { "FakeServer": { "$path": "FakeServer.server.luau" } },
+  "StarterPlayer": { "StarterPlayerScripts": { "Measure": { "$path": "Measure.client.luau" }, "DBB": { "$path": "../../src/client", "BreathInput": { "$path": "BreathInputStub.luau" } } } },
+  "Lighting": { "$properties": { "Technology": "ShadowMap", "ClockTime": 15, "Brightness": 2 } },
+  "Workspace": {
+   "DBBWorld": {
+    "$className": "Folder",
+    "Floor": { "$className": "Part", "$properties": { "Anchored": true, "Size": [500, 2, 500], "Position": [0, -1, 0], "Color": [0.45, 0.58, 0.4], "Material": "Grass" } }
+   },
+   "SpawnLocation": { "$className": "SpawnLocation", "$properties": { "Anchored": true, "Position": [0, 0.5, 0], "Size": [8, 1, 8], "Transparency": 1 } }
+  }
+ }
+}

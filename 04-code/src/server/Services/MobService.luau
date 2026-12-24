@@ -25,6 +25,8 @@ export type Options = {
 	home: Vector3?,
 	element: string?,
 	immune: boolean?, -- boss miễn nhiễm: Damage trả 0
+	hp: number?, -- máu tuyệt đối (boss, gốc ma); bỏ trống thì theo bảng và cấp
+	yaw: number?,
 }
 export type Entry = {
 	id: string,
@@ -38,6 +40,10 @@ export type Entry = {
 	contrib: CombatRules.Contrib,
 	dead: boolean,
 	immune: boolean,
+	static: boolean, -- boss, vật thể: không chạy AI, đội Story tự đặt tư thế
+	takenMult: number, -- choáng: nhận thêm sát thương
+	vuln: { mult: number, untilAt: number }?,
+	paid: { [number]: { gold: number, xp: number } }?, -- RewardService ghi trước khi gọi OnDown của người khác
 	dirty: boolean,
 	slot: number?, -- chỉ số hàng sinh ra (rows), để sinh lại đúng chỗ
 	removeAt: number?,
@@ -71,7 +77,6 @@ export type MobService = typeof(setmetatable({} :: State, MobService))
 local C = Config.Combat
 local RULES: MobBrain.Rules = { MobSeparation = C.MobSeparation, MaxAttackersPerPlayer = C.MaxAttackersPerPlayer }
 local HISTORY = 4 -- giữ vài mẫu vị trí để bù trễ
-
 
 local function mobOf(self: MobService, brain: MobBrain.Mob): Entry
 	return self.mobs[brain.id]
@@ -110,7 +115,8 @@ local function newEnv(self: MobService): MobBrain.Env
 			return true
 		end,
 		releaseSlot = function(userId)
-			self.attackers[userId] = math.max(0, (self.attackers[userId] or 1) - 1)
+			local n = (self.attackers[userId] or 1) - 1
+			self.attackers[userId] = if n > 0 then n else nil
 		end,
 		random = function()
 			return self.rng:NextNumber()
@@ -217,13 +223,18 @@ function MobService.Spawn(self: MobService, kind: string, position: Vector3, lev
 	end
 	local opts: Options = options or {}
 	local n = self.nextN
+	while self.mobs["m" .. n] do -- số quay vòng sau 65535 con
+		n = n % 65535 + 1
+	end
 	self.nextN = n % 65535 + 1
 	local id = "m" .. n
-	local hpMax = if def.tier == "boss" or def.tier == "object" then def.hp else CombatRules.atLevel(def.hp, level, Config.Stats.LevelGrowth)
+	local static = def.tier == "boss" or def.tier == "object"
+	local hpMax = opts.hp or if static then def.hp else CombatRules.atLevel(def.hp, level, Config.Stats.LevelGrowth)
 	local now = workspace:GetServerTimeNow()
 	local home = opts.home or position
-	local brain = MobBrain.new(id, kind, level, def, hpMax, position.X, position.Y, position.Z, now)
+	local brain = MobBrain.new(id, kind, level, def :: any, hpMax, position.X, position.Y, position.Z, now)
 	brain.homeX, brain.homeZ = home.X, home.Z
+	brain.yaw = opts.yaw or 0
 	local inst = Instance.new("Configuration")
 	inst.Name = id
 	inst:SetAttribute("Kind", kind)
@@ -242,6 +253,8 @@ function MobService.Spawn(self: MobService, kind: string, position: Vector3, lev
 		contrib = CombatRules.newContrib(),
 		dead = false,
 		immune = opts.immune == true,
+		static = static,
+		takenMult = 1,
 		dirty = false,
 		burn = {},
 		hist = {},
@@ -326,6 +339,8 @@ function MobService.Damage(self: MobService, id: string, amount: number, userId:
 		return 0
 	end
 	local b = entry.brain
+	local now = workspace:GetServerTimeNow()
+	amount *= entry.takenMult * (if entry.vuln and now < entry.vuln.untilAt then entry.vuln.mult else 1)
 	local dealt = math.min(b.hp, amount)
 	b.hp -= dealt
 	entry.dirty = true
@@ -334,11 +349,59 @@ function MobService.Damage(self: MobService, id: string, amount: number, userId:
 		feed(self, userId, id, dealt, kind, kind == "Skill" or kind == "Fusion")
 	end
 	if b.hp <= 0 then
-		kill(self, entry, workspace:GetServerTimeNow())
+		kill(self, entry, now)
 	elseif kind == "Skill" and entry.tier == "normal" and dealt >= b.hpMax * 0.08 then
-		MobBrain.stagger(b, 0.35, workspace:GetServerTimeNow(), self.env)
+		MobBrain.stagger(b, 0.35, now, self.env)
 	end
 	return dealt
+end
+
+function MobService.List(self: MobService): { Entry }
+	local list = {}
+	for _, entry in self.mobs do
+		table.insert(list, entry)
+	end
+	return list
+end
+
+function MobService.Contributions(self: MobService, id: string): { [number]: number }
+	local entry = self.mobs[id]
+	return if entry then entry.contrib.by else {}
+end
+
+-- Đội Story đặt tư thế cho boss và vật thể (không có AI)
+function MobService.SetPose(self: MobService, id: string, x: number, y: number, z: number, yaw: number)
+	local entry = self.mobs[id]
+	if entry then
+		local b = entry.brain
+		b.x, b.y, b.z, b.yaw = x, y, z, yaw
+		entry.dirty = true
+	end
+end
+
+function MobService.SetAttr(self: MobService, id: string, name: string, value: any)
+	local entry = self.mobs[id]
+	if entry then
+		if name == "State" and not entry.dead then
+			entry.brain.state, entry.shown = value, value -- để lần đẩy sau không ghi đè
+		end
+		entry.inst:SetAttribute(name, value)
+	end
+end
+
+function MobService.SetTakenMult(self: MobService, id: string, mult: number)
+	local entry = self.mobs[id]
+	if entry then
+		entry.takenMult = mult
+	end
+end
+
+-- Phá giáp: nhận thêm sát thương tới hết giờ
+function MobService.Vuln(self: MobService, id: string, mult: number, untilAt: number)
+	local entry = self.mobs[id]
+	if entry then
+		entry.vuln = { mult = mult, untilAt = untilAt }
+	end
 end
 
 function MobService.Slow(self: MobService, id: string, pct: number, seconds: number, now: number)
@@ -392,13 +455,14 @@ function MobService.Pull(self: MobService, id: string, cx: number, cz: number, d
 end
 
 -- Quái còn sống trong bán kính (tính cả bán kính quái). Mỗi phần tử { entry, distance }.
-function MobService.Nearby(self: MobService, x: number, z: number, radius: number): { { entry: Entry, distance: number } }
+-- Có y thì bỏ con lệch cao quá C.MaxHeight, để người bay thật cao không đánh xuống an toàn được.
+function MobService.Nearby(self: MobService, x: number, z: number, radius: number, y: number?): { { entry: Entry, distance: number } }
 	local list = {}
 	for _, entry in self.mobs do
 		if not entry.dead then
 			local b = entry.brain
 			local d = math.sqrt((b.x - x) ^ 2 + (b.z - z) ^ 2)
-			if d <= radius + b.def.radius then
+			if d <= radius + b.def.radius and (not y or math.abs(b.y - y) <= C.MaxHeight) then
 				table.insert(list, { entry = entry, distance = d })
 			end
 		end
@@ -430,7 +494,6 @@ function MobService.PlayersIn(self: MobService, area: string, areaAt: (number, n
 	return list
 end
 
-
 -- Bảng sinh quái theo BambooLayout.Spawns: mỗi con một hàng, chết thì sinh lại đúng hàng đó
 function MobService.SpawnAll(self: MobService)
 	for _, row in self.layout.Spawns do
@@ -441,7 +504,7 @@ function MobService.SpawnAll(self: MobService)
 	end
 end
 
-function MobService.SpawnRow(self: MobService, index: number)
+function MobService.SpawnRow(self: MobService, index: number): boolean
 	local row = self.rows[index]
 	local def = Config.Mobs[row.kind]
 	local x, z = row.x, row.z
@@ -460,6 +523,7 @@ function MobService.SpawnRow(self: MobService, index: number)
 	if entry then
 		entry.slot = index
 	end
+	return entry ~= nil
 end
 
 local function sendMoves(self: MobService, moved: { Entry })
@@ -523,8 +587,8 @@ function MobService.Step(self: MobService, now: number)
 
 	local range2 = C.MobActiveRange ^ 2
 	local moved: { Entry } = {}
-	for id, entry in self.mobs do
-		local b = entry.brain
+	for _, entry in self:List() do -- bản chép: hạ quái giữa vòng có thể làm Story sinh thêm con mới
+		local id, b = entry.id, entry.brain
 		if entry.dead then
 			if entry.removeAt and now >= entry.removeAt then
 				self:Remove(id)
@@ -538,8 +602,17 @@ function MobService.Step(self: MobService, now: number)
 				break
 			end
 		end
-		if active then
-			MobBrain.step(b, dt, now, env, RULES)
+		if active or entry.static then
+			if not entry.static then
+				local hp = b.hp
+				MobBrain.step(b, dt, now, env, RULES)
+				if b.hp > hp then -- vừa về chỗ vừa hồi máu: phần đã gây bị trừ tương ứng
+					CombatRules.heal(entry.contrib, b.hp - hp)
+					entry.dirty = true
+				end
+			elseif b.state == "Spawn" and now >= b.stateUntil then
+				b.state = "Idle"
+			end
 			for userId, burn in entry.burn do
 				if now >= burn.untilAt then
 					entry.burn[userId] = nil
@@ -565,9 +638,8 @@ function MobService.Step(self: MobService, now: number)
 
 	for i = #self.respawns, 1, -1 do
 		local respawn = self.respawns[i]
-		if now >= respawn.at then
+		if now >= respawn.at and self:SpawnRow(respawn.row) then
 			table.remove(self.respawns, i)
-			self:SpawnRow(respawn.row)
 		end
 	end
 	if now - self.feedAt >= 0.1 then

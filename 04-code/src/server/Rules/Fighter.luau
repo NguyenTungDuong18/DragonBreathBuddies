@@ -20,6 +20,7 @@ export type Fighter = {
 	stunUntil: number,
 	readyAt: { [Slot]: number },
 	lastCombatAt: number,
+	downSeconds: number?, -- ghi đè thời gian ngất (trong sân boss)
 }
 export type Denied = "Down" | "Cooldown" | "Mana" | "Locked"
 
@@ -67,7 +68,7 @@ function Fighter.damage(f: Fighter, amount: number, now: number, rules: Rules): 
 	f.hp -= dealt
 	f.lastCombatAt = now
 	if f.hp <= 0 then
-		f.downUntil = now + rules.DownSeconds
+		f.downUntil = now + (f.downSeconds or rules.DownSeconds)
 		return dealt, true
 	end
 	return dealt, false

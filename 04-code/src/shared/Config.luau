@@ -22,18 +22,78 @@ end
 local skillData = balance("Skills")
 local LEVEL_GROWTH = 1.05 -- sức tăng 5% mỗi cấp, cộng dồn; rồng, quái và đường cong XP dùng chung
 
+export type Skill = {
+	element: string,
+	slot: number, -- 1 hoặc 2
+	mana: number,
+	cooldown: number,
+	kind: "Ball" | "Beam" | "Vortex" | "Burst" | "Chain" | "Step",
+	coef: number, -- sát thương mỗi lần trúng một mục tiêu
+	maxTargets: number,
+	range: number,
+	windup: number?, -- giây tụ hơi trước khi đạn rời miệng, khớp hiệu ứng
+	speed: number?, -- stud/giây, đạn bay
+	width: number?, -- bề rộng đường đạn
+	radius: number?, -- bán kính nổ hoặc vùng
+	duration: number?, -- giây tồn tại
+	count: number?, -- số nhát
+	gap: number?, -- giây giữa các nhát
+	delay: number?, -- trễ trước khi nổ
+	hops: number?, -- số mục tiêu xích sét
+	jump: number?, -- tầm nhảy xích
+	step: number?, -- giây mỗi bước xích
+	ticks: number?, -- số nhịp gây sát thương
+	burnRadius: number?,
+	burnTime: number?,
+	burnCoef: number?, -- đốt: hệ số mỗi giây
+	slowPct: number?,
+	slowTime: number?,
+	freezeTime: number?, -- boss chỉ bị làm chậm
+	pull: number?, -- Bão Cuốn: tốc độ hút (stud/giây)
+}
+
+export type Shape = "Circle" | "Cone" | "Line" | "Ring"
+
+-- Quái: số ở cấp 1; cấp L nhân LevelGrowth^(L-1). Xem Balance/Mobs.luau.
+export type Attack = {
+	range: number, -- bắt đầu gồng khi mục tiêu trong tầm này (stud)
+	windup: number, -- giây báo trước, vệt đỏ vẽ trong khoảng này
+	cooldown: number, -- nghỉ giữa hai đòn (giây)
+	shape: Shape,
+	radius: number?, -- Circle, Ring: bán kính ngoài
+	angle: number?, -- Cone: góc cả nón (độ)
+	width: number?, -- Line: bề rộng; Ring: bề dày vòng
+	speed: number?, -- Ring: tốc độ lan (stud/giây)
+	gaps: { { angle: number, width: number } }?, -- Ring: khe hở (độ so với hướng quái)
+	dive: boolean?, -- lao tới cuối vạch rồi mới trúng (Cú Mộc)
+}
+export type MobDef = {
+	level: { min: number, max: number },
+	tier: "normal" | "elite" | "boss" | "object",
+	hp: number,
+	damage: number,
+	speed: number, -- tốc độ đi (stud/giây); đuổi nhanh gấp 1.4
+	radius: number,
+	height: number,
+	aggro: number, -- thấy người trong tầm này thì đuổi
+	leash: number, -- đi quá chừng này khỏi chỗ sinh thì về
+	fly: number?, -- bay lơ lửng cách đất chừng này
+	attack: Attack?,
+	xp: number,
+	gold: number,
+	threshold: number, -- phần máu phải gây để nhận thưởng
+	maxRewarded: number, -- tối đa số người nhận
+	respawn: { number }?, -- { thấp, cao } giây
+	vi: string,
+	en: string,
+}
+
 export type Zone = { id: string, price: number, minX: number, maxX: number, minZ: number, maxZ: number }
 
 local Config = {
 	Elements = { "Fire", "Ice", "Storm", "Wind" }, -- thứ tự hiện trong bảng chọn rồng
 
 	Breath = {
-		Duration = 2, -- cũ, FusionService/BuddyService còn dùng tới khi gỡ
-		Cooldown = 1,
-		TickInterval = 0.25,
-		Range = 32,
-		RidingRange = 46,
-		RangeTolerance = 6,
 		BasePower = 10, -- sức hơi = sát thương mỗi giây của rồng Thường cấp 1
 		MaxRequestsPerSecond = 5,
 		Tick = skillData.breath.tick,
@@ -45,17 +105,6 @@ local Config = {
 		AimPerSecond = 10, -- BreathAim tối đa mỗi giây
 	},
 
-	Fusion = {
-		Window = 1.0, -- hai hơi thở lệch nhau tối đa (giây)
-		Range = 30, -- hai người cách nhau tối đa (stud)
-		Cooldown = 6, -- hồi chiêu mỗi người (giây)
-		Multiplier = 2, -- (Sa + Sb) x 2
-		StormRadius = 16,
-		StormDuration = 3, -- tổng thời gian gây sát thương (giây)
-		StormTicks = 10, -- mỗi 0.3 giây một nhịp, khớp nhịp trúng đòn của hiệu ứng
-		StormDelay = 0.4, -- chờ hiệu ứng tụ lại rồi mới gây sát thương
-	},
-
 	-- Độ hiếm: weight = phần trăm khi ấp, power = sức hơi cấp 1 (hệ số 1,00 / 1,10 / 1,22 / 1,35 / 1,50), release = XP khi thả rồng trùng
 	Rarity = {
 		Common = { weight = 60, power = 10, release = 15 },
@@ -64,8 +113,6 @@ local Config = {
 		Legendary = { weight = 3.5, power = 13.5, release = 300 },
 		Mythic = { weight = 0.5, power = 15, release = 1000 },
 	} :: { [string]: { weight: number, power: number, release: number } },
-
-	Hearts = { DailyMax = 60 }, -- Tim Rồng kiếm được mỗi ngày
 
 	Egg = {
 		Price = 60, -- Vảy Vàng một quả (Mốc 8 làm lại bảng quay)
@@ -80,7 +127,6 @@ local Config = {
 	},
 
 	Profile = {
-		SchemaVersion = 1,
 		AutosaveSeconds = 180,
 		LockSeconds = 600, -- khóa phiên hết hạn nếu server sập mà không kịp mở khóa
 		LockWaitSeconds = 45, -- chờ server cũ lưu xong khi người chơi vừa đổi server
@@ -88,29 +134,11 @@ local Config = {
 
 	-- Số theo vùng. Vị trí trong bảng là số thứ tự vùng.
 	ZoneStats = {
-		{ crystalHealth = 30, crystalGold = 5, eggPrice = 60, eggPower = 1 },
-		{ crystalHealth = 120, crystalGold = 26, eggPrice = 500, eggPower = 1.6, zoneId = "DongNgoc" },
-	} :: { { crystalHealth: number, crystalGold: number, eggPrice: number, eggPower: number, zoneId: string? } },
-
-	Crystal = {
-		RespawnTime = 5,
-	},
+		{ eggPrice = 60, eggPower = 1 },
+	} :: { { eggPrice: number, eggPower: number, zoneId: string? } },
 
 	Reward = {
-		HeartsPerFusion = 1,
 		IdleSeconds = 60, -- đứng yên quá lâu thì ngừng thưởng
-	},
-
-	-- Bé Khói: rồng phụ giúp người chơi đang một mình
-	Buddy = {
-		FirstDelay = 8,
-		Interval = 30,
-		StudioFirstDelay = 3,
-		StudioInterval = 10,
-		JoinDelay = 0.35, -- thổi sau người chơi một nhịp ngắn
-		StayAfterFusion = 4.5,
-		RejoinDelay = 5, -- bạn thật vừa rời đi thì chờ chút rồi mới tới
-		FusionScale = 0.6,
 	},
 
 	-- Lớn lên. Đường cong cấp nằm ở GrowthRules, tính từ Anchors (phút) x KillsPerMinute x XP một quái thường.
@@ -148,6 +176,7 @@ local Config = {
 	},
 
 	Combat = {
+		GoldPerLevel = 0.1, -- vàng quái tăng 10% (cấp 1) mỗi cấp
 		DownSeconds = 8,
 		ManaRegen = 5, -- mỗi giây
 		HpRegenOutOfCombat = 0.08, -- phần máu tối đa hồi mỗi giây sau HpRegenIdleAfter giây không đánh
@@ -158,26 +187,25 @@ local Config = {
 		XpFloor = 0.3, -- vùng thấp hơn 10 cấp còn 30% kinh nghiệm
 		XpStep = 0.07,
 		Beats = { Fire = "Wind", Wind = "Storm", Storm = "Ice", Ice = "Fire" } :: { [string]: string },
+		ActionsPerSecond = 12, -- chiêu và lướt bấm dồn tối đa mỗi giây
 		MaxAimDistance = 400, -- aim xa hơn thì bỏ
-		AimTolerance = 4, -- sai số giữa tầm client báo và tầm server tính
 		LagCompensation = 0.2, -- bù trễ tối đa (giây)
 		Dash = { distance = 14, seconds = 0.28, immune = 0.35, cooldown = 3 },
 		MaxAttackersPerPlayer = 3, -- tối đa số quái cùng ra đòn vào một người
 		HighAltitude = 25, -- bay cao hơn thì quái bắn trả
-		MobAiHz = 10,
+		MaxHeight = 30, -- lệch cao hơn thì phun và chiêu không tới
 		MobActiveRange = 160, -- chỉ chạy AI cho quái có người trong tầm này
 		MobMoveRange = 260,
 		MobSeparation = 1.1, -- khoảng cách tách nhau tính theo tổng bán kính
 		Respawn = { 6, 10 },
-		StunBind = 2,
 		MaxMobs = 120,
 		Purify = 1.2, -- giây ở trạng thái Purify trước khi xóa
 		TravelBlock = 5, -- vừa đánh trong chừng này giây thì không dùng Travel
 	},
 
-	Mobs = balance("Mobs"),
-	Skills = skillData.skills,
-	Fusion2 = skillData.fusion,
+	Mobs = balance("Mobs") :: { [string]: MobDef },
+	Skills = skillData.skills :: { [string]: Skill },
+	Fusion = skillData.fusion,
 	Boss = balance("Boss"),
 	Items = balance("Items"),
 

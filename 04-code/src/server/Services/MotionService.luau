@@ -1,5 +1,5 @@
 --!strict
--- MotionService: kiểm tra tốc độ, độ cao, vùng khóa; đưa người rơi xuống nước lên bờ; tính vòng sáng.
+-- MotionService: kiểm tra tốc độ, độ cao; đưa người rơi xuống nước lên bờ; tính vòng sáng.
 -- Sai thì nắn nhẹ về chỗ cũ, không bao giờ đuổi người chơi.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerScriptService = game:GetService("ServerScriptService")
@@ -7,7 +7,6 @@ local Workspace = game:GetService("Workspace")
 
 local Config = require(ReplicatedStorage.DBB.Config)
 local Remotes = require(ReplicatedStorage.DBB.Remotes)
-local ZoneRules = require(ReplicatedStorage.DBB.ZoneRules)
 local MotionRules = require(ServerScriptService.DBB.Rules.MotionRules)
 local RingRules = require(ServerScriptService.DBB.Rules.RingRules)
 local PlayerService = require(ServerScriptService.DBB.Services.PlayerService)
@@ -28,7 +27,6 @@ type State = {
 export type MotionService = typeof(setmetatable({} :: State, MotionService))
 
 local SEA = Config.World.SeaLevel
-local INSIDE = -12 -- vào sâu hơn 12 stud mới tính là vi phạm, vì client đã đẩy ra từ ngoài mép
 
 function MotionService.new(
 	players: PlayerService.PlayerService,
@@ -62,6 +60,16 @@ end
 function MotionService.Reset(self: MotionService, userId: number)
 	self.motion:Reset(userId)
 	self.rings:Cancel(userId)
+end
+
+-- Server đặt nhân vật ở chỗ mới (cổng vùng, tỉnh lại, chiêu dịch chuyển)
+function MotionService.Place(self: MotionService, userId: number, cf: CFrame)
+	self.players:PlaceAt(userId, cf)
+	self:Reset(userId)
+end
+
+function MotionService.Allow(self: MotionService, userId: number, studs: number, now: number)
+	self.motion:Allow(userId, studs, now)
 end
 
 function MotionService.RemovePlayer(self: MotionService, userId: number)
@@ -118,21 +126,14 @@ function MotionService.Step(self: MotionService, now: number)
 		end
 		local p = { x = position.X, y = position.Y, z = position.Z }
 		local verdict, back = self.motion:Check(userId, p, session.mounted, now)
-		local function unlocked(zoneId: string): boolean
-			return session.profile.zones[zoneId] == true
-		end
 		if verdict ~= "ok" and back then
 			moveTo(self, userId, Vector3.new(back.x, back.y, back.z))
-		elseif ZoneRules.lockedAt(p.x, p.z, Config.Zones, unlocked, INSIDE) then
-			local x, z = ZoneRules.exitPoint(p.x, p.z, Config.Zones, unlocked)
-			moveTo(self, userId, Vector3.new(x, math.max(p.y, 30), z))
-			Remotes.get("Notice"):FireClient(session.player, "ZoneLocked")
 		else
 			stepFooting(self, userId, session, position, now)
 			if session.mounted then
 				local outcome = self.rings:Move(userId, p, now)
 				if outcome == "finished" then
-					self.rewards:RingsDone(userId, position, now)
+					self.rewards:Grant(userId, { gold = Config.Rings.Gold, xp = Config.Rings.Xp }, "Rings", position)
 					Remotes.get("Notice"):FireClient(session.player, "RingsDone")
 				elseif outcome == "finishedNoReward" then
 					Remotes.get("Notice"):FireClient(session.player, "RingsAgain")
