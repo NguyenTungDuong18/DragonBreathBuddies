@@ -3,13 +3,15 @@
 --!optimize 2
 -- AuraChoreo: biên đạo thuần toán của hào quang rồng Trưởng thành và vệt bay. KHÔNG dùng API Roblox,
 -- nên chạy được trong lune để kiểm tra và dựng hình duyệt. Toạ độ là toạ độ thế giới.
+-- Hào quang = linh khí phát sáng: vầng mặt trống Đông Sơn khắc ánh sáng sau đầu, dải khí ôm sống lưng chảy về đuôi,
+-- món riêng từng hệ. Mọi mảnh chỉ co giãn bằng xương và độ trong, KHÔNG BAO GIỜ đổi Size (xem docs/05-BAI-HOC-KY-THUAT.md).
 local Choreo = require(script.Parent.Choreo)
 
 local AuraChoreo = {}
 
 local pi, tau = math.pi, math.pi * 2
 local sin, cos, floor, min, max, exp, sqrt, abs = math.sin, math.cos, math.floor, math.min, math.max, math.exp, math.sqrt, math.abs
-local hash, smooth, spring, slot = Choreo.hash, Choreo.smooth, Choreo.spring, Choreo.slot
+local hash, smooth, slot = Choreo.hash, Choreo.smooth, Choreo.slot
 local aimBone = Choreo.aimBone
 local B = Choreo.bones
 
@@ -122,31 +124,44 @@ end
 AuraChoreo.at = at
 
 ----------------------------------------------------------------- mức chất lượng
+-- nape/flanks: số dải khí ở gáy và hai sườn; extras: món riêng từng hệ; arcs: hồ quang bò dọc lưng (Sét); birds: chim Lạc
 export type Level = {
-	samples: number, strands: number, steps: number, bits: number, second: boolean, hoops: number, bolts: number, crawl: number,
-	particles: number, crown: boolean, max: number,
+	samples: number, nape: number, flanks: number, extras: number, arcs: number, birds: number, rainbow: boolean,
+	particles: number, max: number,
 }
 AuraChoreo.QUALITY = {
-	High = { samples = 20, strands = 2, steps = 4, bits = 4, second = true, hoops = 3, bolts = 3, crawl = 4, particles = 84, crown = true, max = 14 },
-	Medium = { samples = 14, strands = 2, steps = 1, bits = 1, second = false, hoops = 1, bolts = 2, crawl = 2, particles = 40, crown = true, max = 8 },
-	Light = { samples = 10, strands = 1, steps = 0, bits = 0, second = false, hoops = 0, bolts = 1, crawl = 1, particles = 0, crown = false, max = 4 },
+	High = { samples = 20, nape = 2, flanks = 2, extras = 3, arcs = 3, birds = 3, rainbow = true, particles = 84, max = 16 },
+	Medium = { samples = 14, nape = 1, flanks = 1, extras = 1, arcs = 2, birds = 2, rainbow = true, particles = 40, max = 9 },
+	Light = { samples = 10, nape = 0, flanks = 0, extras = 0, arcs = 0, birds = 0, rainbow = false, particles = 0, max = 4 },
 } :: { [string]: Level }
 
-local HALO: { [string]: string } = { Fire = "VfxHaloFire", Wind = "VfxHaloWind", Ice = "VfxHaloIce", Storm = "VfxDrums" }
-local OWN: { [string]: { string } } = {
-	Fire = { "VfxHaloFire", "VfxRibbonFire", "VfxLick", "VfxPawFire" },
-	Wind = { "VfxHaloWind", "VfxSilk", "VfxCloudHoop", "VfxLeaves", "VfxCloud" },
-	Ice = { "VfxHaloIce", "VfxBlades", "VfxRibbonIce", "VfxMistRoll", "VfxFrostFlower", "VfxMist" },
-	Storm = { "VfxDrums", "VfxBolt", "VfxRibbonStorm", "VfxOrb" },
-}
+-- Mesh linh khí không viền mực (art/vfx/aura_meshes.py). Độ hiện/tắt chỉ qua Transparency, KHÔNG bao giờ đổi Size.
+local SIGIL: { [string]: string } = { Fire = "VfxAuSigilFire", Wind = "VfxAuSigilWind", Ice = "VfxAuSigilIce" }
+local VEIL: { [string]: string } = { Fire = "VfxAuFlame", Wind = "VfxAuSilk", Ice = "VfxAuMist", Storm = "VfxAuZig" }
+local EXTRA: { [string]: string } = { Fire = "VfxAuTongue", Wind = "VfxAuLeaf", Ice = "VfxAuShard", Storm = "VfxAuArc" }
+AuraChoreo.HALO = { Fire = "VfxAuSigilFire", Wind = "VfxAuSigilWind", Ice = "VfxAuSigilIce", Storm = "VfxAuDrums" } :: { [string]: string }
+AuraChoreo.VEIL = VEIL
+-- TRAIL (dải kiểu cũ 18 xương có viền mực) vẫn do MomentChoreo/Ascend dùng, giữ nguyên
 AuraChoreo.TRAIL = { Fire = "VfxRibbonFire", Wind = "VfxSilk", Ice = "VfxRibbonIce", Storm = "VfxRibbonStorm" } :: { [string]: string }
-function AuraChoreo.meshes(element: string, rarity: string?): { string }
-	local list = table.clone(OWN[element] or OWN.Fire)
-	if rarity == "Legendary" or rarity == "Mythic" then
-		table.insert(list, "VfxCrown")
+function AuraChoreo.meshes(element: string, rarity: string?, quality: string?): { string }
+	local q = AuraChoreo.QUALITY[quality or "High"] or AuraChoreo.QUALITY.High
+	local list = { VEIL[element] or VEIL.Fire }
+	if q.nape > 0 then
+		table.insert(list, (VEIL[element] or VEIL.Fire) .. "S")
 	end
-	if rarity == "Mythic" then
-		table.insert(list, "VfxRibbonMyth")
+	if element == "Storm" then
+		table.insert(list, "VfxAuDrums")
+	else
+		table.insert(list, SIGIL[element] or SIGIL.Fire)
+	end
+	if if element == "Storm" then q.arcs > 0 else q.extras > 0 then
+		table.insert(list, EXTRA[element] or EXTRA.Fire)
+	end
+	if (rarity == "Legendary" or rarity == "Mythic") and q.birds > 0 then
+		table.insert(list, "VfxAuBird")
+	end
+	if rarity == "Mythic" and q.rainbow then
+		table.insert(list, "VfxAuRainbow")
 	end
 	return list
 end
@@ -177,6 +192,7 @@ AuraChoreo.bindOf = bindOf
 
 local PX, PY, PZ = table.create(24, 0), table.create(24, 0), table.create(24, 0)
 local NX, NY, NZ = table.create(24, 0), table.create(24, 0), table.create(24, 0) -- pháp tuyến mặt dải
+local CAMX, CAMY, CAMZ = 0, 0, 0 -- camera của khung đang tính (để dải gần mắt thì tan đi)
 
 -- dải dài: xương i nhìn dọc dải, mặt dải quay theo N
 local function strandBones(n: number)
@@ -190,10 +206,51 @@ end
 AuraChoreo.strandBones = strandBones
 AuraChoreo.points = { PX, PY, PZ, NX, NY, NZ }
 
--- khung vầng: gốc C, trục X (phải), Y (lên), Z = -hướng nhìn
+-- Dải khí ĐỨNG trên thân: chân dải bám theo sống lưng/sườn cách da `gap`, sóng chạy từ gáy về đuôi.
+-- ang = góc quanh mặt cắt (0 sống lưng, + sườn phải); u0..u1 = đoạn thân (u > 1: bay quá đuôi); vis 0..1 (độ hiện).
+local function sheet(
+	skin: Choreo.Skin, body: Body, name: string, mesh: string, n: number,
+	ang: number, u0: number, u1: number, gap: number, amp: number, id: number, phase: number, swift: number, vis: number, dim: number
+)
+	if vis < 0.03 then
+		return
+	end
+	local ca, sa = cos(ang), sin(ang)
+	for i = 1, n do
+		local s = (i - 1) / (n - 1)
+		local x, y, z, rx, ry, rz, ux, uy, uz, _, _, _, rad = at(body, u0 + (u1 - u0) * s)
+		local nx, ny, nz = rx * sa + ux * ca, ry * sa + uy * ca, rz * sa + uz * ca -- ra khỏi da
+		local tx, ty, tz = rx * ca - ux * sa, ry * ca - uy * sa, rz * ca - uz * sa -- tiếp tuyến mặt cắt
+		local grow = smooth(s, 0, 0.14)
+		local w1 = sin(4.2 * phase - 7.5 * s + id)
+		local w2 = cos(3.1 * phase - 6.0 * s + id * 1.7)
+		local out = rad + gap * (0.55 + 0.45 * grow) + amp * (0.15 + 0.7 * s) * (0.5 + 0.5 * w2) * (1 - 0.3 * swift)
+		local side = amp * (0.25 + 0.9 * s) * w1 * (1 - 0.35 * swift) * grow
+		PX[i], PY[i], PZ[i] = x + nx * out + tx * side, y + ny * out + ty * side, z + nz * out + tz * side
+		local tw = 0.45 * sin(2.6 * phase - 5 * s + id * 2.3)
+		local c, v = cos(tw), sin(tw)
+		NX[i], NY[i], NZ[i] = tx * c + nx * v, ty * c + ny * v, tz * c + nz * v
+	end
+	-- điểm gần camera nhất: sát mắt người cưỡi thì cả dải tan đi, không vướng tầm nhìn
+	local near = 1e9
+	for i = 1, n do
+		local dx, dy, dz = PX[i] - CAMX, PY[i] - CAMY, PZ[i] - CAMZ
+		near = min(near, dx * dx + dy * dy + dz * dz)
+	end
+	vis *= smooth(sqrt(near), 7, 22)
+	if vis < 0.03 then
+		return
+	end
+	strandBones(n)
+	local m = n // 2
+	skin(name, mesh, PX[m], PY[m], PZ[m], 1, 1 - vis, dim, dim, dim, n)
+end
+AuraChoreo.sheet = sheet
+
+-- khung vầng: gốc C, trục a (phải), b (lên), n (hướng ra sau mặt, = -hướng nhìn)
 local cx, cy, cz = 0, 0, 0
 local ax, ay, az, bx, by, bz, nx, ny, nz = 1, 0, 0, 0, 1, 0, 0, 0, 1
--- xương i ở toạ độ (x, y, z) trong khung vầng, xoay thêm góc "turn" trong mặt vầng, nghiêng "tilt" quanh trục tiếp tuyến
+-- xương i ở toạ độ (x, y, z) trong khung vầng, xoay thêm góc "turn" quanh pháp tuyến
 local function halo(i: number, x: number, y: number, z: number, turn: number)
 	local o = (i - 1) * 12
 	local c, s = cos(turn), sin(turn)
@@ -203,19 +260,15 @@ local function halo(i: number, x: number, y: number, z: number, turn: number)
 	B[o + 10], B[o + 11], B[o + 12] = az * c + bz * s, bz * c - az * s, nz
 end
 
--- Dựng khung vầng: pháp tuyến = hướng rồng (dx, dz) quay một phần về phía camera, mượt với mọi góc nhìn
-local function faceCamera(dx: number, dz: number, vx: number, vy: number, vz: number, pull: number)
-	local forward = math.atan2(dx, dz)
-	local delta = math.atan2(vx, vz) - forward
-	-- vầng hai mặt nên góc tính theo chu kỳ pi: nhìn ngang hay nhìn thẳng đều thấy trọn hình
-	local yaw = forward + delta - pull * sin(2 * delta)
-	local flat = max(0.01, sqrt(vx * vx + vz * vz))
-	local pitch = max(-0.5, min(0.5, math.atan2(vy, flat) * 0.45))
-	local s, c, sp, cp = sin(yaw), cos(yaw), sin(pitch), cos(pitch)
-	local fx, fy, fz = s * cp, sp, c * cp
-	ax, ay, az = -c, 0, s -- phải = nhìn x lên
-	bx, by, bz = s * -sp, cp, c * -sp
-	nx, ny, nz = -fx, -fy, -fz
+-- bản sao xương src sang dst: vị trí cho trước, xoay thêm th quanh trục Z cục bộ (dùng cho cánh chim)
+local function rolled(src: number, dst: number, px: number, py: number, pz: number, th: number)
+	local o, d = (src - 1) * 12, (dst - 1) * 12
+	local c, s = cos(th), sin(th)
+	B[d + 1], B[d + 2], B[d + 3] = px, py, pz
+	for r = 0, 2 do
+		local a, b, k = B[o + 4 + r * 3], B[o + 5 + r * 3], B[o + 6 + r * 3]
+		B[d + 4 + r * 3], B[d + 5 + r * 3], B[d + 6 + r * 3] = a * c + b * s, -a * s + b * c, k
+	end
 end
 
 ----------------------------------------------------------------- hào quang
@@ -226,504 +279,292 @@ function AuraChoreo.new(element: string, body: Body, meta: Meta, ground: (number
 	local seed = o.seed
 	local legendary = o.rarity == "Legendary" or o.rarity == "Mythic"
 	local mythic = o.rarity == "Mythic"
-	local rich = if o.rarity == "Rare" then 1.05 elseif o.rarity == "Epic" then 1.10 elseif legendary then 1.15 else 1
 	local dim = if o.reduced then 0.82 else 1
 	local calm = if o.reduced then 0.6 else 1
+	local storm = element == "Storm"
+	local veilMesh = VEIL[element] or VEIL.Fire
+	local veilShort = veilMesh .. "S"
+	local sigilMesh = if storm then "VfxAuDrums" else (SIGIL[element] or SIGIL.Fire)
 
 	local t = 0
 	local power, swift = 0.3, 0 -- mạnh/yếu; độ kéo dài khi bay nhanh
 	local shown, wantShown = 0, true
 	local pulseAt = -10
-	local phase, coil, roll, beat = tau * hash(seed, 1), tau * hash(seed, 2), tau * hash(seed, 3), 0 -- pha tích luỹ, không nhân t với tốc độ
+	local phase, roll, beat = tau * hash(seed, 1), tau * hash(seed, 3), 0 -- pha tích luỹ, không nhân t với tốc độ
 	local crawl = 0
 	local lagX, lagY, lagZ, placed = 0, 0, 0, false
 	local near, far = 1, 1
-	local put: Choreo.Put = nil :: any
+	local glow = 0 -- 0..1: độ rực của vầng/trống
 	local skin: Choreo.Skin = nil :: any
-	local rigid: Choreo.Rigid = nil :: any
-	-- dấu chân
-	local prints: { { number } } = {} -- x, y, z, góc, lúc in
-	for i = 1, max(1, q.steps) do
-		prints[i] = { 0, 0, 0, 0, -10 }
-	end
-	local nextPrint = 1
-	local pawX, pawZ = { 0, 0, 0, 0 }, { 0, 0, 0, 0 }
-	local pawDown, pawLast, pawGo = { true, true, true, true }, { -1, -1, -1, -1 }, { 0, 0, 0, 0 }
+	local bindSigil = bindOf(meta, sigilMesh)
+	local nSigil = #bindSigil // 3
 
 	local function burst(): number -- cú bung khi gầm / lên cấp
 		local age = t - pulseAt
 		return if age < 1.6 then exp(-3.0 * age) * sin(min(pi, age * 9)) + 0.5 * exp(-2.2 * age) * smooth(age, 0, 0.12) else 0
 	end
 
-	-- dải cuộn quanh thân. dir = chiều xoắn, turns = số vòng, gap = cách da
-	local function coilStrand(name: string, mesh: string, dir: number, start: number, turns: number, u0: number, u1: number, gap: number, wild: number, size: number, tint: number)
-		local puff = burst()
-		for i = 1, 18 do
-			local s = (i - 1) / 17
-			local u = u0 + (u1 - u0) * s
-			local x, y, z, rx, ry, rz, ux, uy, uz, _, _, _, rad = at(body, u)
-			local a = start + dir * (tau * turns * s) + dir * 0.22 * sin(2.3 * phase - 7 * s)
-			local c, v = cos(a), sin(a)
-			-- quanh yên: phần đi qua phía trên lặn vào trong thân, không che người cưỡi
-			local seat = 1 - smooth(abs(u - body.seat), 0.05, 0.13)
-			if v > 0 then
-				v *= 1 - seat
-			end
-			local r = rad + (0.5 + 0.5 * near) * (gap + wild * (0.5 + 0.5 * sin(3.1 * phase * 1.7 - 9 * s + start)) + 1.6 * puff) * smooth(s, 0, 0.12) * (1 - 0.45 * swift * s)
-			local lift = 0.35 * wild * sin(2.7 * phase * 1.7 - 6.5 * s + start * 2)
-			PX[i], PY[i], PZ[i] = x + (rx * c + ux * v) * r + ux * lift, y + (ry * c + uy * v) * r + uy * lift, z + (rz * c + uz * v) * r + uz * lift
-			NX[i], NY[i], NZ[i] = rx * c + ux * v, ry * c + uy * v, rz * c + uz * v
+	-- Khung vầng: đứng trong mặt phẳng dọc thân (nhìn từ bên là thấy tròn), nghiêng tối đa ~30° về phía camera,
+	-- đặt SAU đầu (lệch xa camera). Nhìn từ sau/trước thì thành lát mỏng và mờ đi, không che người cưỡi.
+	local function frame(camX: number, camY: number, camZ: number, dt: number)
+		local h = body.head
+		local headAz = math.atan2(h[10], h[12])
+		local tx, ty, tz = h[1] - h[10] * 2.6, h[2] - h[11] * 2.6 + 1.3, h[3] - h[12] * 2.6
+		if not placed then
+			placed = true
+			lagX, lagY, lagZ = tx, ty, tz
 		end
-		strandBones(18)
-		skin(name, mesh, PX[9], PY[9], PZ[9], max(0.03, size * shown * far * (0.4 + 0.6 * near)), tint, dim, dim, dim, 18)
+		local vx, vy, vz = camX - lagX, camY - lagY, camZ - lagZ
+		local d = max(1, sqrt(vx * vx + vy * vy + vz * vz))
+		local delta = (math.atan2(vx, vz) - headAz + pi) % tau - pi -- (-pi, pi]; 0 = camera ở trước mũi rồng
+		local sgn = if delta >= 0 then 1 else -1
+		local eps = delta - sgn * pi / 2 -- lệch khỏi phương ngang thân
+		local azN = headAz + sgn * pi / 2 + 0.55 * sin(2 * eps)
+		local flat = max(0.01, sqrt(vx * vx + vz * vz))
+		local phi = max(-0.25, min(0.45, math.atan2(vy, flat) * 0.4))
+		local cp = cos(phi)
+		local fx, fy, fz = cp * sin(azN), sin(phi), cp * cos(azN)
+		-- lệch xa camera để vầng nằm sau đầu
+		tx, tz = tx - fx * 1.9, tz - fz * 1.9
+		local k = 1 - exp(-18 * dt)
+		lagX += (tx - lagX) * k
+		lagY += (ty - lagY) * k
+		lagZ += (tz - lagZ) * k
+		local ex, ey, ez = tx - lagX, ty - lagY, tz - lagZ -- trễ tối đa 0,8 stud để vầng không rời đầu khi bay nhanh
+		local e = sqrt(ex * ex + ey * ey + ez * ez)
+		if e > 0.8 then
+			lagX, lagY, lagZ = tx - ex / e * 0.8, ty - ey / e * 0.8, tz - ez / e * 0.8
+		end
+		cx, cy, cz = lagX, lagY, lagZ
+		local len = max(1e-3, sqrt(fx * fx + fz * fz))
+		ax, ay, az = -fz / len, 0, fx / len
+		bx, by, bz = -(fy * az - fz * ay), -(fz * ax - fx * az), -(fx * ay - fy * ax)
+		nx, ny, nz = -fx, -fy, -fz
+		-- camera ở sau lưng rồng, gần: vầng gần như biến mất để thấy đường bay
+		local back = clamp01(-(vx * h[10] + vz * h[12]) / d * 1.6 - 0.25)
+		local close = 1 - smooth(d, 42, 80)
+		near = 1 - back * close * (if o.mine then 1 else 0.7)
+		local facing = abs(fx * vx + fy * vy + fz * vz) / d
+		return smooth(facing, 0.10, 0.45) * (0.04 + 0.96 * near)
 	end
 
-	-- lụa bay: chạy song song sống lưng, sóng ngang truyền về đuôi rồi bay quá đuôi
-	local function silk(name: string, mesh: string, side: number, rise: number, u0: number, extra: number, amp: number, id: number, size: number, tint: number, bones: number)
-		local puff = burst()
-		local u1 = 1 + extra / body.length
-		for i = 1, bones do
-			local s = (i - 1) / (bones - 1)
-			local u = u0 + (u1 - u0) * s
-			local x, y, z, rx, ry, rz, ux, uy, uz, _, _, _, rad = at(body, u)
-			local w1 = sin(4.4 * phase - 8.5 * s + id)
-			local w2 = cos(3.3 * phase - 6.7 * s + id * 1.7)
-			local grow = smooth(s, 0, 0.18)
-			local out = side * (rad + 0.55 + (0.5 + 0.9 * s) * amp + 1.4 * puff) * grow + amp * (0.35 + 0.9 * s) * w1 * (1 - 0.35 * swift)
-			local up = rise * grow * (1 + 0.5 * puff) + amp * (0.30 + 0.75 * s) * w2 * (1 - 0.3 * swift)
-			PX[i], PY[i], PZ[i] = x + rx * out + ux * up, y + ry * out + uy * up, z + rz * out + uz * up
-			-- mặt lụa hướng chếch ra ngoài và vặn nhẹ như vải thật
-			local tw = 0.55 * sin(3.0 * phase - 5.5 * s + id * 2.3) + 0.45
-			local c, v = cos(tw) * side, sin(tw)
-			NX[i], NY[i], NZ[i] = rx * c + ux * v, ry * c + uy * v, rz * c + uz * v
+	-- vầng mặt trống Đông Sơn khắc ánh sáng: 17 xương = tâm + 2 vòng x 8 hướng
+	local function sigil(see: number)
+		local b = burst()
+		local k = 0.58 * (1 + 0.10 * power + 0.42 * b)
+		halo(1, 0, 0, 0, roll)
+		for i = 2, nSigil do
+			local outer = i > 9
+			local x, y = bindSigil[(i - 1) * 3 + 1], bindSigil[(i - 1) * 3 + 2]
+			local turn = roll + (if outer then 0.35 * sin(0.5 * t + 1.0) else 0.12 * sin(0.7 * t))
+			local ct, st = cos(turn), sin(turn)
+			local kr = k * (if outer then 1 + 0.05 * sin(1.3 * t + i * 0.7) + 0.12 * b else 1 + 0.03 * sin(1.9 * t + i))
+			halo(i, (x * ct - y * st) * kr, (x * st + y * ct) * kr, (if outer then 0.12 * sin(1.5 * t + i) * k else 0), turn)
 		end
-		strandBones(bones)
-		local m = bones // 2
-		skin(name, mesh, PX[m], PY[m], PZ[m], max(0.03, size * shown * far * (0.4 + 0.6 * near)), tint, dim, dim, dim, bones)
+		local vis = clamp01(glow) * see * shown
+		skin("sigil", sigilMesh, cx, cy, cz, 1, 1 - 0.95 * vis, dim, dim, dim, nSigil)
 	end
 
-	-- tia sét giữa hai điểm, các khớp trượt liên tục nên không chớp
-	local function bolt(name: string, x0: number, y0: number, z0: number, x1: number, y1: number, z1: number, bow: number, amp: number, id: number, size: number)
-		if size < 0.06 then
-			return
+	-- bảy trống Thần Sét nhỏ thành cung sau đầu, mỗi trống gõ lần lượt
+	local DX, DY, DZ = table.create(7, 0), table.create(7, 0), table.create(7, 0)
+	local function drums(see: number)
+		local b = burst()
+		local arc = min(6.4, 4.0 * (1 + 0.10 * power + 0.55 * b)) / 5.4 -- bán kính cung / bán kính nghỉ của mesh
+		for i = 0, 6 do
+			local x, y = bindSigil[i * 3 + 1], bindSigil[i * 3 + 2]
+			local age = ((beat - i / 7) % 1) * 1.05
+			local hit = exp(-6 * age) * sin(min(pi, age * 16))
+			local ring = exp(-4.5 * age) * sin(30 * age)
+			local id = i * 1.7 + seed
+			local out = arc * (1 + 0.03 * sin(1.8 * t + id) + 0.05 * hit)
+			local turn = 0.10 * sin(0.7 * t + i) + 0.10 * ring
+			halo(i + 1, x * out, y * out, (0.7 * hit + 0.25 * sin(1.5 * t + id)), turn)
+			DX[i + 1], DY[i + 1], DZ[i + 1] = B[i * 12 + 1] - nx * 0.4, B[i * 12 + 2] - ny * 0.4, B[i * 12 + 3] - nz * 0.4
 		end
-		local clock = t / 0.09 + id * 0.37
+		local vis = clamp01(0.35 + 0.65 * glow) * see * shown
+		skin("sigil", "VfxAuDrums", cx, cy, cz, 1, 1 - 0.95 * vis, dim, dim, dim, 7)
+	end
+
+	-- tia điện nhảy giữa hai trống kề nhau, chạy theo nhịp gõ
+	local function jump(name: string, j: number, k: number, vis: number)
+		local x0, y0, z0, x1, y1, z1 = DX[k], DY[k], DZ[k], DX[k + 1], DY[k + 1], DZ[k + 1]
+		local clock = t / 0.11 + j * 0.37
 		local epoch = floor(clock)
 		local f = clock - epoch
 		f = f * f * (3 - 2 * f)
 		local dx, dy, dz = x1 - x0, y1 - y0, z1 - z0
 		local d = max(0.1, sqrt(dx * dx + dy * dy + dz * dz))
-		-- hai trục vuông góc: "lên" của vầng và tích có hướng
-		local ux, uy, uz = bx, by, bz
-		local wx, wy, wz = (dy * uz - dz * uy) / d, (dz * ux - dx * uz) / d, (dx * uy - dy * ux) / d
+		local wx, wy, wz = (dy * bz - dz * by) / d, (dz * bx - dx * bz) / d, (dx * by - dy * bx) / d
 		for i = 1, 10 do
 			local s = (i - 1) / 9
 			local edge = min(1, 6 * s, 6 * (1 - s))
-			local j1 = (lerp(hash(i + id * 13, epoch), hash(i + id * 13, epoch + 1), f) - 0.5) * 2 * amp * edge + bow * sin(pi * s)
-			local j2 = (lerp(hash(i + id * 29, epoch), hash(i + id * 29, epoch + 1), f) - 0.5) * 2 * amp * edge
-			PX[i], PY[i], PZ[i] = x0 + dx * s + ux * j1 + wx * j2, y0 + dy * s + uy * j1 + wy * j2, z0 + dz * s + uz * j1 + wz * j2
+			local j1 = (lerp(hash(i + j * 13, epoch), hash(i + j * 13, epoch + 1), f) - 0.5) * 2 * 0.35 * edge
+			local j2 = (lerp(hash(i + j * 29, epoch), hash(i + j * 29, epoch + 1), f) - 0.5) * 2 * 0.35 * edge
+			PX[i], PY[i], PZ[i] = x0 + dx * s + bx * j1 + wx * j2, y0 + dy * s + by * j1 + wy * j2, z0 + dz * s + bz * j1 + wz * j2
 			NX[i], NY[i], NZ[i] = wx, wy, wz
 		end
 		strandBones(10)
-		skin(name, "VfxBolt", PX[5], PY[5], PZ[5], size * shown, 0, dim, dim, dim, 10)
+		skin(name, "VfxAuArc", PX[5], PY[5], PZ[5], 1, 1 - vis, dim, dim, dim, 10)
 	end
 
-	-- tâm vầng ở sau đầu, trễ một chút so với đầu cho có quán tính
-	local function placeHalo(camX: number, camY: number, camZ: number, dt: number, back: number, lift: number, u: number, pull: number)
-		local h = body.head
-		local x, y, z, fx, fz
-		if u < 0 then
-			x, y, z = h[1] - h[10] * back, h[2] - h[11] * back + lift, h[3] - h[12] * back
-			fx, fz = h[10], h[12]
-		else
-			local px, py, pz, _, _, _, ux, uy, uz, gx, gy, gz = at(body, u)
-			x, y, z = px + ux * lift - gx * back, py + uy * lift - gy * back, pz + uz * lift - gz * back
-			fx, fz = gx, gz
-		end
-		if not placed then
-			placed = true
-			lagX, lagY, lagZ = x, y, z
-		end
-		local k = 1 - exp(-18 * dt)
-		lagX += (x - lagX) * k
-		lagY += (y - lagY) * k
-		lagZ += (z - lagZ) * k
-		local ex, ey, ez = x - lagX, y - lagY, z - lagZ -- giới hạn trễ 0,8 stud để vầng không rời đầu khi bay nhanh
-		local e = sqrt(ex * ex + ey * ey + ez * ez)
-		if e > 0.8 then
-			lagX, lagY, lagZ = x - ex / e * 0.8, y - ey / e * 0.8, z - ez / e * 0.8
-		end
-		cx, cy, cz = lagX, lagY, lagZ
-		local vx, vy, vz = camX - cx, camY - cy, camZ - cz
-		faceCamera(fx, fz, vx, vy, vz, pull)
-		-- camera ở sau lưng rồng (đang cưỡi) thì vầng mờ và nhỏ lại để thấy đường bay
-		local d = max(1, sqrt(vx * vx + vy * vy + vz * vz))
-		local behind = clamp01(-(vx * fx + vz * fz) / d * 1.6 - 0.25)
-		local close = 1 - smooth(d, 42, 80)
-		near = 1 - behind * close * (if o.mine then 1 else 0.7)
-	end
-	-- Mesh vầng gộp sẵn viền đen. Trong Roblox hễ đặt trong suốt là viền lộ xuyên qua màu, nên vầng luôn đặc
-	-- và chỉ thu nhỏ khi camera ở sát sau lưng. Dàn trống thì nâng cao lên khỏi người cưỡi.
-	local function haloFade(): number
-		return 0
-	end
-	local function haloScale(): number
-		return shown * rich * (1 + 0.30 * burst()) * (0.94 + 0.10 * power) * (1 - 0.38 * (1 - near)) * (1 + 0.012 * sin(2.1 * t))
-	end
-
-	local function sunHalo()
-		local bind = bindOf(meta, "VfxHaloFire")
-		local k = 0.76 * haloScale()
-		halo(1, 0, 0, 0, roll)
-		local c, s = cos(roll), sin(roll)
-		for i = 0, 13 do
-			local x, y = bind[i * 3 + 4], bind[i * 3 + 5]
-			local r = sqrt(x * x + y * y)
-			local ox, oy = x / r, y / r
-			local id = i * 2.4 + seed
-			-- ngọn lửa liếm ra ngoài, quất ngược chiều quay
-			local lick = 0.60 * sin(4.3 * t + id) + 0.40 * sin(7.7 * t + id * 1.7)
-			local out = r - 0.25 + (1.0 + 0.8 * power) * (0.5 + 0.5 * lick) + 1.6 * burst()
-			local whip = 0.50 * sin(3.6 * t + id * 1.3) + 0.24 * sin(6.9 * t + id) - 0.25 * power
-			-- ngọn chĩa xuống thì ngắn lại, để hở ngực và người cưỡi
-			local down = smooth(-(ox * s + oy * c), 0.35, 0.95)
-			out -= (out - 6.4) * 0.72 * down
-			local px, py = ox * out - oy * whip, oy * out + ox * whip
-			halo(i + 2, (px * c - py * s) * k, (px * s + py * c) * k, 0.30 * sin(3.7 * t + id) * k, roll + 0.22 * whip)
-		end
-		skin("halo", "VfxHaloFire", cx, cy, cz, k, 0, dim, dim, dim, 15)
-	end
-	local function cloudHalo()
-		local bind = bindOf(meta, "VfxHaloWind")
-		local k = haloScale()
-		halo(1, 0, 0, 0, roll)
-		local c, s = cos(roll), sin(roll)
-		for i = 0, 7 do
-			local x, y = bind[i * 3 + 4], bind[i * 3 + 5]
-			local id = i * 1.9 + seed
-			local breathe = 1 + 0.05 * sin(2.6 * t + id) + 0.05 * power + 0.18 * burst()
-			x, y = x * breathe, y * breathe
-			-- từng cuộn mây lăn tại chỗ
-			halo(i + 2, (x * c - y * s) * k, (x * s + y * c) * k, 0.35 * sin(2.1 * t + id) * k, roll - 0.55 * t * (0.7 + 0.5 * hash(i, 3)) - 0.25 * sin(1.9 * t + id))
-		end
-		skin("halo", "VfxHaloWind", cx, cy, cz, k, haloFade(), dim, dim, dim, 9)
-	end
-	local function frostHalo()
-		local bind = bindOf(meta, "VfxHaloIce")
-		local k = haloScale()
-		halo(1, 0, 0, 0, roll)
-		local c, s = cos(roll), sin(roll)
-		for i = 0, 11 do
-			local x, y = bind[i * 3 + 4], bind[i * 3 + 5]
-			local id = i * 2.1 + seed
-			local r = sqrt(x * x + y * y)
-			-- tinh thể nhấp nhô ra vào như đang thở, lan theo vòng
-			local out = (r + 0.32 * sin(2.4 * t - i * 1.05) + 0.55 * power + 1.8 * burst()) / r
-			x, y = x * out, y * out
-			halo(i + 2, (x * c - y * s) * k, (x * s + y * c) * k, 0.22 * sin(1.7 * t + id) * k, roll + 0.07 * sin(2.2 * t + id))
-		end
-		skin("halo", "VfxHaloIce", cx, cy, cz, k, haloFade(), dim, dim, dim, 13)
-	end
-
-	local DX, DY, DZ = table.create(7, 0), table.create(7, 0), table.create(7, 0)
-	local function drumRing()
-		local bind = bindOf(meta, "VfxDrums")
-		local k = 0.84 * haloScale()
-		for i = 0, 6 do
-			local x, y = bind[i * 3 + 1], bind[i * 3 + 2]
-			-- nhịp trống chạy vòng: mỗi trống bị gõ thì giật lùi, rung rồi lắng
-			local age = ((beat - i / 7) % 1) * 1.05
-			local hit = exp(-6 * age) * sin(min(pi, age * 16))
-			local ring = exp(-4.5 * age) * sin(30 * age)
-			local id = i * 1.7 + seed
-			local out = 1 + 0.03 * sin(1.8 * t + id) + 0.05 * power + 0.10 * hit * (0.5 + power) + 0.16 * burst()
-			local turn = 0.14 * sin(0.7 * t) + 0.05 * sin(1.3 * t + i)
-			local c, s = cos(turn), sin(turn)
-			local px, py = (x * c - y * s) * out * k, (x * s + y * c) * out * k
-			local pz = (0.9 * hit * (0.4 + power) + 0.25 * sin(1.5 * t + id)) * k
-			halo(i + 1, px, py, pz, turn + 0.10 * ring)
-			DX[i + 1], DY[i + 1], DZ[i + 1] = B[i * 12 + 1] - nx * 0.7, B[i * 12 + 2] - ny * 0.7, B[i * 12 + 3] - nz * 0.7
-		end
-		skin("halo", "VfxDrums", cx, cy + 2 * k, cz, k, haloFade(), dim, dim, dim, 7)
-	end
-
-	-- vàng Huyền thoại: vành chim Lạc bay ngược chiều vầng
-	local function crown()
-		local k = haloScale() * 0.88
-		local turn = -0.75 * roll + 0.05 * sin(1.7 * t)
-		halo(1, 0, 0, 0.5 * k, turn)
-		rigid("crown", "VfxCrown", k, k, k, haloFade(), dim, dim, dim)
-	end
-
-	-- dấu chân: rồng đi tới đâu in tới đó
-	local function track(dt: number, speed: number, flying: boolean)
-		if q.steps == 0 or not body.hasPaws or dt <= 0 then
-			return
-		end
-		for i = 1, 4 do
-			local p = body.paws[i]
-			local vx, vz = (p[1] - pawX[i]) / dt, (p[3] - pawZ[i]) / dt
-			pawX[i], pawZ[i] = p[1], p[3]
-			local v = sqrt(vx * vx + vz * vz)
-			pawGo[i] += min(v, 60) * dt
-			if flying or speed < 2 then
-				pawDown[i] = true
-				pawGo[i] = i * 1.3
-			else
-				local down = v < 0.45 * speed + 1
-				-- chân chạm đất, hoặc animator trượt chân thì cứ mỗi 6 stud in một dấu
-				if ((down and not pawDown[i]) or pawGo[i] > 6.5) and t - pawLast[i] > 0.28 then
-					pawLast[i], pawGo[i] = t, 0
-					local mark = prints[nextPrint]
-					nextPrint = nextPrint % #prints + 1
-					local f = body.P[1]
-					mark[1], mark[2], mark[3], mark[4], mark[5] = p[1], ground(p[1], p[2], p[3]), p[3], math.atan2(-f[10], -f[12]) + 0.3 * (hash(t, i) - 0.5), t
-				end
-				pawDown[i] = down
-			end
-		end
-	end
-	local function marks(mesh: string, life: number, size: number, flat: boolean)
-		for i = 1, q.steps do
-			local m = prints[i]
-			local age = t - m[5]
-			if age < life then
-				local s = size * rich * max(0.05, spring(age, 9, 15)) * (1 - smooth(age, life * 0.45, life)) * shown * far
-				if s > 0.05 then
-					if flat then
-						local h = s * (1 + 0.20 * sin(9 * t + i * 2)) * (1 - 0.4 * smooth(age, 0.3, life))
-						put(slot("mark", i), mesh, 0, m[1], m[2] + 0.08 + 0.015 * i, m[3], 0, 0, m[4], s, h, s, 0, dim, dim, dim)
-					else
-						put(slot("mark", i), mesh, 1, m[1], m[2] + 0.3 + 0.9 * age, m[3], 0, 0.25 * sin(4 * t + i), 0, s * (1 + 0.1 * sin(7 * age)), s, s, 0.1, dim, dim, dim)
-					end
-				end
-			end
-		end
-	end
-
-	local function fire()
-		sunHalo()
-		if far < 0.03 then
-			return
-		end
-		local wild = 0.45 + 0.75 * power
-		local tail = 1.0 + 0.55 * swift
-		coilStrand("ribA", "VfxRibbonFire", 1, coil, 1.9 - 0.7 * swift, 0.13, tail, 0.75, wild, 0.92 + 0.28 * power, 0)
-		if q.strands > 1 then
-			coilStrand("ribB", "VfxRibbonFire", -1, coil * 0.83 + 2.4, 2.2 - 0.8 * swift, 0.16, tail - 0.04, 1.05, wild, 0.82 + 0.26 * power, 0)
-		end
-		if q.second then
-			coilStrand("ribC", "VfxRibbonFire", 1, coil * 1.15 + 4.4, 2.6 - swift, 0.30, tail - 0.02, 1.5, wild, 0.72 + 0.24 * power, 0)
-		end
-		-- lưỡi lửa bong khỏi lưng, tự bay theo cung riêng
-		for i = 0, q.bits - 1 do
-			local life = 0.85 + 0.35 * hash(i, seed + 2)
-			local p = t / life + i / max(1, q.bits)
-			local cyc = floor(p)
-			local a = p - cyc
-			local id = i * 5.1 + cyc * 3.9 + seed
-			local u = 0.36 + 0.60 * hash(id, 1)
-			local x, y, z, rx, ry, rz, ux, uy, uz, fx, fy, fz, rad = at(body, u)
-			local ang = pi * (0.18 + 0.64 * hash(id, 2))
-			local c, v = cos(ang), sin(ang)
-			local dx, dy, dz = rx * c + ux * v, ry * c + uy * v, rz * c + uz * v
-			for k = 0, 3 do
-				local g = max(0, a - 0.11 * k)
-				local r = rad * 0.7 + 3.4 * g * (0.7 + 0.6 * power)
-				local drift = (2.2 + 9 * swift) * g * g
-				local sway = 0.35 * sin(9 * t - 1.3 * k + id) * g
-				PX[k + 1], PY[k + 1], PZ[k + 1] = x + dx * r - fx * drift + rx * sway, y + dy * r - fy * drift + 2.6 * g * g, z + dz * r - fz * drift + rz * sway
-				NX[k + 1], NY[k + 1], NZ[k + 1] = fx, fy, fz
-			end
-			strandBones(4)
-			local size = (0.42 + 0.35 * hash(id, 5)) * rich * sin(pi * a) ^ 0.7 * shown * far
-			if size > 0.05 then
-				skin(slot("lick", i), "VfxLick", PX[2], PY[2], PZ[2], size, 0, dim, dim, dim, 4)
-			end
-		end
-		marks("VfxPawFire", 2.6, 1.45, true)
-	end
-
-	local function wind()
-		cloudHalo()
-		if far < 0.03 then
-			return
-		end
-		local extra = 5 + 26 * swift + 5 * power
-		silk("silkA", "VfxSilk", 1, 0.9, 0.14, extra, 0.9 + 0.5 * power, seed, 1.05 * rich, 0, 18)
-		if q.strands > 1 then -- dải lụa quấn quanh thân
-			coilStrand("silkC", "VfxSilk", -1, coil * 0.9, 2.0 - 0.8 * swift, 0.18, 1.0 + 0.5 * swift, 1.0, 0.5 + 0.6 * power, 0.95 + 0.2 * power, 0)
-		end
-		if q.second then
-			silk("silkB", "VfxSilk", -1, 0.5, 0.16, extra * 0.85, 1.0 + 0.5 * power, seed + 2.6, 0.95 * rich, 0, 18)
-		end
-		-- vòng mây trôi dọc thân về đuôi
-		local first = min(0.72, body.seat + 0.10)
-		for i = 0, q.hoops - 1 do
-			local p = roll * 0.55 + i / q.hoops + 0.05 * swift
-			local a = p - floor(p)
-			local u = first + (1.0 - first) * a
-			local x, y, z, _, _, _, ux, uy, uz, fx, fy, fz, rad = at(body, u)
-			local s = (rad + 1.05 + 0.5 * power + 1.2 * burst()) / 3.0 * smooth(a, 0, 0.16) * (1 - smooth(a, 0.80, 1)) * shown * far * (0.7 + 0.3 * near)
-			if s > 0.06 then
-				-- nghiêng lảo đảo như vòng đang quay
-				local w1, w2 = 0.36 * sin(2.3 * t + i * 2.1), 0.30 * cos(1.9 * t + i * 1.4)
-				local gx, gy, gz = fx + ux * w1 - uz * w2, fy + uy * w1, fz + uz * w1 + ux * w2
-				local n = max(1e-4, sqrt(gx * gx + gy * gy + gz * gz))
-				aimBone(1, x, y, z, gx / n, gy / n, gz / n, ux, uy, uz)
-				local c, v = cos(2.0 * roll * 1.6 + i * 2), sin(2.0 * roll * 1.6 + i * 2)
-				for row = 4, 10, 3 do
-					local r1, u1 = B[row], B[row + 1]
-					B[row], B[row + 1] = r1 * c + u1 * v, u1 * c - r1 * v
-				end
-				rigid(slot("hoop", i), "VfxCloudHoop", s, s, s, 0, dim, dim, dim)
-			end
-		end
-		-- lá tre xoáy quanh thân: 10 lá trong 1 mesh
-		if o.quality ~= "Light" then
-			local mx, my, mz = 0, 0, 0
-			for i = 0, 9 do
-				local sp = 0.9 + 0.5 * hash(i, seed)
-				local a = tau * i / 10 + 1.9 * roll * sp + i
-				local p = 0.06 * t * sp + hash(i, seed + 4)
-				-- lượn đi rồi lượn về dọc thân nên không bao giờ phải nhảy chỗ
-				local u = lerp(body.seat + 0.12, 1.0 + 0.4 * swift, 0.5 - 0.5 * cos(tau * p))
-				local x, y, z, rx, ry, rz, ux, uy, uz, fx, fy, fz, rad = at(body, u)
-				local r = (rad + 1.8 + 1.1 * hash(i, 7) + 0.6 * sin(2.2 * t + i * 2) + 2 * burst())
-				local c, v = cos(a), sin(a)
-				local px, py, pz = x + (rx * c + ux * v) * r, y + (ry * c + uy * v) * r, z + (rz * c + uz * v) * r
-				local gx, gy, gz = -rx * v + ux * c - fx * 0.5, -ry * v + uy * c - fy * 0.5, -rz * v + uz * c - fz * 0.5
-				local tum = 3.1 * t * sp + i
-				aimBone(i + 1, px, py, pz, gx, gy, gz, rx * cos(tum) + fx * sin(tum), ry * cos(tum) + fy * sin(tum) + 0.2, rz * cos(tum) + fz * sin(tum))
-				mx += px / 10
-				my += py / 10
-				mz += pz / 10
-			end
-			skin("leaves", "VfxLeaves", mx, my, mz, max(0.05, 1.05 * rich * shown * far * (0.35 + 0.65 * near)), 0, dim, dim, dim, 10)
-		end
-		marks("VfxCloud", 0.8, 0.55, false)
-	end
-
-	local function ice()
-		frostHalo()
-		if far < 0.03 then
-			return
-		end
-		-- dải băng răng cưa uốn quanh thân
-		coilStrand("ribA", "VfxRibbonIce", 1, coil * 0.8, 1.35 - 0.4 * swift, 0.15, 1.0 + 0.45 * swift, 0.95, 0.35 + 0.5 * power, 1.1 + 0.2 * power, 0)
-		if q.second then
-			coilStrand("ribB", "VfxRibbonIce", -1, coil * 0.7 + 2.6, 1.9 - 0.6 * swift, 0.26, 1.0 + 0.4 * swift, 1.4, 0.35 + 0.5 * power, 0.85 + 0.2 * power, 0)
-		end
-		-- phiến tinh thể xoè như đuôi công quanh vai, khi phun hơi thì chĩa tới, khi bay nhanh thì xuôi về sau
-		if o.quality ~= "Light" then
-			local x, y, z, rx, ry, rz, ux, uy, uz, fx, fy, fz, rad = at(body, max(0.12, body.seat - 0.06))
-			local aim = (power - 0.45) * 1.5
-			for set = 1, if q.second then 2 else 1 do
-				local dir = if set == 1 then 1 else -0.75
-				local mx, my, mz = 0, 0, 0
-				for i = 0, 7 do
-					local a = tau * i / 8 + dir * 1.3 * roll + set
-					local r = rad + (if set == 1 then 3.6 else 5.3) + 0.45 * sin(2.6 * t + i * 1.7) + 0.9 * power + 2.4 * burst()
-					local c, v = cos(a), sin(a) * 0.86 + 0.12
-					local slide = (if set == 1 then -0.4 else -3.0) + 0.8 * sin(1.6 * t + i) - 3.2 * swift
-					local px, py, pz = x + (rx * c + ux * v) * r + fx * slide, y + (ry * c + uy * v) * r + fy * slide + 0.4, z + (rz * c + uz * v) * r + fz * slide
-					-- mũi lưỡi: toả ra ngoài, ngả dần theo hướng bay/hơi thở
-					local ox, oy, oz = rx * c + ux * v, ry * c + uy * v, rz * c + uz * v
-					local lean = aim * (1 - swift) - 1.4 * swift
-					aimBone(i + 1, px, py, pz, ox + fx * lean, oy + fy * lean, oz + fz * lean, fx + ox * 0.2, fy + 0.1, fz + oz * 0.2)
-					local o1 = i * 12
-					local tw = 1.1 * sin(1.9 * t + i * 2.2)
-					local ct, st = cos(tw), sin(tw)
-					for row = 4, 10, 3 do
-						local r1, u1 = B[o1 + row], B[o1 + row + 1]
-						B[o1 + row], B[o1 + row + 1] = r1 * ct + u1 * st, u1 * ct - r1 * st
-					end
-					mx += px / 8
-					my += py / 8
-					mz += pz / 8
-				end
-				skin(slot("blade", set), "VfxBlades", mx, my, mz, max(0.05, (if set == 1 then 1.0 else 0.75) * rich * shown * far), 0, dim, dim, dim, 8)
-			end
-		end
-		-- sương mây lăn khỏi bụng, trôi thấp về đuôi
-		for j = 0, if o.quality == "High" then 1 elseif o.quality == "Medium" then 0 else -1 do
-			local side = if j == 0 then 1 else -1
-			local slide = 0.10 * sin(0.9 * t + j * 2)
-			for i = 1, 14 do
-				local s = (i - 1) / 13
-				local u = 0.26 + 0.02 * j + slide + (0.78 + 0.4 * swift) * s
-				local x, y, z, rx, ry, rz, ux, uy, uz, _, _, _, rad = at(body, u)
-				local out = side * (rad * 0.85 + 0.5 + 0.5 * sin(2.1 * phase - 6 * s + j * 2) + 1.2 * s + 1.5 * burst())
-				local drop = -rad * 0.95 - 0.45 + 0.30 * sin(2.9 * phase - 8 * s + j)
-				PX[i], PY[i], PZ[i] = x + rx * out + ux * drop, y + ry * out + uy * drop, z + rz * out + uz * drop
-				local tw = 0.5 + 0.3 * sin(1.7 * phase - 5 * s)
-				NX[i], NY[i], NZ[i] = (rx * cos(tw)) * side + ux * sin(tw), ry * cos(tw) * side + uy * sin(tw), rz * cos(tw) * side + uz * sin(tw)
-			end
-			strandBones(14)
-			skin(slot("mist", j), "VfxMistRoll", PX[7], PY[7], PZ[7], max(0.03, (0.72 + 0.25 * power) * shown * far * (0.35 + 0.65 * near)), 0, dim, dim, dim, 14)
-		end
-		marks("VfxFrostFlower", 2.8, 1.0, true)
-	end
-
-	local function storm()
-		drumRing()
-		if far < 0.03 then
-			return
-		end
-		-- hồ quang nhảy giữa hai trống kề nhau, chạy theo nhịp gõ
-		for j = 0, q.bolts - 1 do
-			local p = beat + j / q.bolts
+	local function stormArcs(vis: number)
+		for j = 0, q.arcs - 1 do
+			local p = beat * 0.5 + j / q.arcs
 			local cyc = floor(p * 7)
 			local a = p * 7 - cyc
 			local k = cyc % 7 + 1
 			if k < 7 then
-				local size = (0.62 + 0.5 * power) * sin(pi * a) ^ 1.5 * (0.5 + 0.5 * near)
-				bolt(slot("arc", j), DX[k], DY[k], DZ[k], DX[k + 1], DY[k + 1], DZ[k + 1], 1.1 * sin(k * 2 + j), 0.45, j + k * 3, size)
+				local v = vis * sin(pi * a) ^ 1.5
+				if v > 0.04 then
+					jump(slot("arc", j), j, k, 0.9 * v)
+				end
 			end
 		end
-		-- tia sét nhỏ bò dọc sống lưng từ đuôi lên vai
-		for j = 0, q.crawl - 1 do
-			local p = crawl + j / q.crawl
+	end
+
+	-- tia sét mảnh bò dọc sống lưng từ đuôi lên vai
+	local function crawling(vis: number)
+		local seat = body.seat
+		local count = max(0, q.arcs - 1)
+		for j = 0, count - 1 do
+			local p = crawl + j / count
 			local cyc = floor(p)
 			local a = p - cyc
 			local id = cyc * 3.7 + j * 9.1 + seed
-			local clock = t / 0.10 + j
-			local epoch = floor(clock)
-			local f = clock - epoch
-			f = f * f * (3 - 2 * f)
-			local u0 = 1.0 - (0.98 - body.seat - 0.08) * a - 0.04
+			local u1 = lerp(1.02, seat + 0.34, a)
 			local side = if hash(id, 1) > 0.5 then 1 else -1
-			for i = 1, 10 do
-				local s = (i - 1) / 9
-				local u = min(1, u0 + 0.20 * s)
-				local x, y, z, rx, ry, rz, ux, uy, uz, _, _, _, rad = at(body, u)
-				local zig = (if i % 2 == 0 then 1 else -1) * (0.25 + 0.45 * lerp(hash(i + j * 13, epoch), hash(i + j * 13, epoch + 1), f)) * min(1, 6 * s, 6 * (1 - s))
-				local ang = pi / 2 + side * (0.55 + 0.7 * hash(id, 2)) + zig * 0.6
-				local c, v = cos(ang), sin(ang)
-				local r = rad + 0.55 + 0.45 * abs(zig)
-				PX[i], PY[i], PZ[i] = x + (rx * c + ux * v) * r, y + (ry * c + uy * v) * r, z + (rz * c + uz * v) * r
-				NX[i], NY[i], NZ[i] = rx * c + ux * v, ry * c + uy * v, rz * c + uz * v
+			sheet(skin, body, slot("crawl", j), "VfxAuArc", 10, side * (0.25 + 0.9 * hash(id, 2)), u1 - 0.24, u1, 0.7, 0.18, id, phase, swift, vis * sin(pi * a) ^ 1.5, dim)
+		end
+	end
+
+	-- lưỡi lửa mỏng bong khỏi lưng, tự bay theo cung riêng
+	local function licks(vis: number)
+		for i = 0, q.extras - 1 do
+			local life = 1.1 + 0.4 * hash(i, seed + 2)
+			local p = t / life + i / max(1, q.extras)
+			local cyc = floor(p)
+			local a = p - cyc
+			local id = i * 5.1 + cyc * 3.9 + seed
+			local u = clamp01(body.seat + 0.12 + 0.55 * hash(id, 1))
+			local x, y, z, rx, ry, rz, ux, uy, uz, fx, fy, fz, rad = at(body, u)
+			local ang = (if hash(id, 4) > 0.5 then 1 else -1) * pi * (0.06 + 0.22 * hash(id, 2))
+			local c, v = cos(ang), sin(ang)
+			local dx, dy, dz = ux * c + rx * v, uy * c + ry * v, uz * c + rz * v
+			for k = 0, 4 do
+				local g = max(0, a - 0.08 * k)
+				local r = rad + 0.6 + 2.4 * g * (0.7 + 0.6 * power)
+				local drift = (1.6 + 9 * swift) * g * g
+				local sway = 0.35 * sin(8 * t - 1.3 * k + id) * g
+				PX[k + 1], PY[k + 1], PZ[k + 1] = x + dx * r - fx * drift + rx * sway, y + dy * r - fy * drift + 1.8 * g * g, z + dz * r - fz * drift + rz * sway
+				NX[k + 1], NY[k + 1], NZ[k + 1] = rx, ry, rz
 			end
-			strandBones(10)
-			local size = (1.45 + 0.55 * power) * sin(pi * a) * shown * far
-			if size > 0.06 then
-				skin(slot("crawl", j), "VfxBolt", PX[5], PY[5], PZ[5], size, 0, dim, dim, dim, 10)
+			strandBones(5)
+			local v2 = vis * sin(pi * a) ^ 0.8
+			if v2 > 0.04 then
+				skin(slot("lick", i), "VfxAuTongue", PX[3], PY[3], PZ[3], 1, 1 - v2, dim, dim, dim, 5)
 			end
 		end
-		if q.strands > 1 then
-			coilStrand("ribA", "VfxRibbonStorm", 1, coil, 1.8 - 0.6 * swift, 0.17, 1.0 + 0.5 * swift, 0.95, 0.4 + 0.6 * power, 1.0 + 0.25 * power, 0)
+	end
+
+	-- vài lá tre bay thưa quanh thân
+	local function leaves(vis: number)
+		local mx, my, mz = 0, 0, 0
+		for i = 0, 5 do
+			local sp = 0.9 + 0.5 * hash(i, seed)
+			local a = tau * i / 6 + 1.5 * roll * sp + i
+			local p = 0.05 * t * sp + hash(i, seed + 4)
+			local u = lerp(body.seat + 0.12, 1.0 + 0.3 * swift, 0.5 - 0.5 * cos(tau * p))
+			local x, y, z, rx, ry, rz, ux, uy, uz, fx, fy, fz, rad = at(body, u)
+			local r = rad + 2.0 + 1.1 * hash(i, 7) + 0.6 * sin(2.2 * t + i * 2)
+			local c, v = cos(a), sin(a)
+			local px, py, pz = x + (rx * c + ux * v) * r, y + (ry * c + uy * v) * r, z + (rz * c + uz * v) * r
+			local gx, gy, gz = -rx * v + ux * c - fx * 0.5, -ry * v + uy * c - fy * 0.5, -rz * v + uz * c - fz * 0.5
+			local tum = 2.6 * t * sp + i
+			aimBone(i + 1, px, py, pz, gx, gy, gz, rx * cos(tum) + fx * sin(tum), ry * cos(tum) + fy * sin(tum) + 0.2, rz * cos(tum) + fz * sin(tum))
+			mx += px / 6
+			my += py / 6
+			mz += pz / 6
 		end
-		if q.second then
-			coilStrand("ribB", "VfxRibbonStorm", -1, coil * 0.9 + 2.2, 2.3 - 0.8 * swift, 0.24, 1.0 + 0.45 * swift, 1.35, 0.4 + 0.6 * power, 0.80 + 0.25 * power, 0)
+		skin("leaves", "VfxAuLeaf", mx, my, mz, 1, 1 - vis, dim, dim, dim, 6)
+	end
+
+	-- phiến băng nhỏ lơ lửng quanh vai, xoay chậm
+	local function shards(vis: number)
+		local x, y, z, rx, ry, rz, ux, uy, uz, fx, fy, fz, rad = at(body, max(0.12, body.seat - 0.04))
+		local mx, my, mz = 0, 0, 0
+		for i = 0, 4 do
+			local a = tau * i / 5 + 0.9 * roll + i
+			local r = rad + 3.4 + 0.5 * sin(2.4 * t + i * 1.7) + 1.4 * burst()
+			local c, v = cos(a), sin(a) * 0.8 + 0.15
+			local slide = -1.2 + 0.8 * sin(1.6 * t + i) - 3.2 * swift
+			local px, py, pz = x + (rx * c + ux * v) * r + fx * slide, y + (ry * c + uy * v) * r + fy * slide + 0.4, z + (rz * c + uz * v) * r + fz * slide
+			local ox, oy, oz = rx * c + ux * v, ry * c + uy * v, rz * c + uz * v
+			local lean = -1.4 * swift
+			aimBone(i + 1, px, py, pz, ox + fx * lean, oy + fy * lean, oz + fz * lean, fx + ox * 0.2, fy + 0.1, fz + oz * 0.2)
+			local o1, tw = i * 12, 1.1 * sin(1.9 * t + i * 2.2)
+			local ct, st = cos(tw), sin(tw)
+			for row = 4, 10, 3 do
+				local r1, u1 = B[o1 + row], B[o1 + row + 1]
+				B[o1 + row], B[o1 + row + 1] = r1 * ct + u1 * st, u1 * ct - r1 * st
+			end
+			mx += px / 5
+			my += py / 5
+			mz += pz / 5
 		end
-		if q.second then -- hai quả cầu điện bay quanh hông
-			for j = 0, 1 do
-				local u = 0.62 + 0.24 * sin(0.7 * t + j * pi)
-				local x, y, z, rx, ry, rz, ux, uy, uz, _, _, _, rad = at(body, u)
-				local a = (if j == 0 then 1 else -1) * 2.0 * roll + j * pi
-				local r = rad + 1.5 + 0.4 * sin(3 * t + j)
-				local s = (0.75 + 0.25 * sin(6 * t + j * 2) + 0.4 * power) * shown * far * (0.3 + 0.7 * near)
-				put(slot("orb", j), "VfxOrb", 0, x + (rx * cos(a) + ux * sin(a)) * r, y + (ry * cos(a) + uy * sin(a)) * r, z + (rz * cos(a) + uz * sin(a)) * r, sin(2 * t + j), cos(1.7 * t), 5 * t, s, s, s, 0, dim, dim, dim)
+		skin("shards", "VfxAuShard", mx, my, mz, 1, 1 - vis, dim, dim, dim, 5)
+	end
+
+	-- chim Lạc ánh vàng bay thật quanh thân, vỗ cánh
+	local function birdPos(i: number, tt: number): (number, number, number, number, number, number)
+		local u = 0.22 + 0.70 * (0.5 - 0.5 * cos(0.26 * tt + i * 2.1 + seed))
+		local x, y, z, rx, ry, rz, ux, uy, uz, _, _, _, rad = at(body, u)
+		local a = (1.15 + 0.2 * i) * tt + i * 2.1
+		local r = rad + 3.0 + 0.9 * sin(0.8 * tt + i * 1.3)
+		local c, v = cos(a), sin(a)
+		return x + (rx * c + ux * v) * r, y + (ry * c + uy * v) * r, z + (rz * c + uz * v) * r, rx * c + ux * v, ry * c + uy * v, rz * c + uz * v
+	end
+	local function birds(vis: number)
+		local bind = bindOf(meta, "VfxAuBird")
+		for i = 0, q.birds - 1 do
+			local px, py, pz, ox, oy, oz = birdPos(i, t)
+			local qx, qy, qz = birdPos(i, t + 0.08)
+			aimBone(1, px, py, pz, qx - px, qy - py, qz - pz, ox, oy + 0.3, oz)
+			local flap = 0.65 * sin(tau * 2.4 * t + i * 1.9)
+			for w = 0, 1 do
+				local inner, outer = 2 + w * 2, 3 + w * 2
+				local ix, iy, iz = bind[(inner - 1) * 3 + 1], bind[(inner - 1) * 3 + 2], bind[(inner - 1) * 3 + 3]
+				local ox2, oy2, oz2 = bind[(outer - 1) * 3 + 1] - ix, bind[(outer - 1) * 3 + 2] - iy, bind[(outer - 1) * 3 + 3] - iz
+				local rb = bind[1]
+				local dx0, dy0, dz0 = ix - rb, iy - bind[2], iz - bind[3]
+				local r0, r1, r2, r3, r4, r5, r6, r7, r8 = B[4], B[5], B[6], B[7], B[8], B[9], B[10], B[11], B[12]
+				local th = flap * (if ix > 0 then 1 else -1)
+				rolled(1, inner, px + r0 * dx0 + r1 * dy0 + r2 * dz0, py + r3 * dx0 + r4 * dy0 + r5 * dz0, pz + r6 * dx0 + r7 * dy0 + r8 * dz0, th)
+				-- cánh ngoài: nối vào cánh trong, chậm pha
+				local o2 = (inner - 1) * 12
+				local s0, s1, s2, s3, s4, s5, s6, s7, s8 = B[o2 + 4], B[o2 + 5], B[o2 + 6], B[o2 + 7], B[o2 + 8], B[o2 + 9], B[o2 + 10], B[o2 + 11], B[o2 + 12]
+				local ipx, ipy, ipz = B[o2 + 1], B[o2 + 2], B[o2 + 3]
+				rolled(inner, outer, ipx + s0 * ox2 + s1 * oy2 + s2 * oz2, ipy + s3 * ox2 + s4 * oy2 + s5 * oz2, ipz + s6 * ox2 + s7 * oy2 + s8 * oz2, 0.7 * flap * (if ix > 0 then 1 else -1))
+			end
+			skin(slot("bird", i), "VfxAuBird", px, py, pz, 1, 1 - vis * (0.8 + 0.2 * sin(1.1 * t + i)), dim, dim, dim, 5)
+		end
+	end
+
+	-- vòng chuyển động chung của một hệ
+	local function body_(vis: number, seat: number, extra: number)
+		-- dải khí chạy sau yên: sống lưng + hai sườn, kéo dài quá đuôi khi bay nhanh
+		local tail0 = min(0.72, seat + 0.09)
+		local tail1 = 1 + extra / body.length
+		sheet(skin, body, "top", veilMesh, 14, 0, tail0, tail1, 0.8, 0.55 + 0.45 * power, seed, phase, swift, vis, dim)
+		for f = 1, q.flanks do
+			local sd = if f == 1 then 1 else -1
+			sheet(skin, body, slot("flank", f), veilMesh, 14, sd * 1.12, tail0 + 0.03 * f, tail1 * 0.97, 0.5, 0.45 + 0.4 * power, seed + 2.6 * f, phase, swift, vis * 0.8, dim)
+		end
+		-- gáy: dải ngắn ôm hai bên cổ, chừa hẳn sống lưng và vùng yên
+		local nape1 = seat - 0.075
+		if q.nape > 0 and nape1 - 0.06 > 0.06 then
+			for f = 1, q.nape do
+				local sd = if f == 1 then 1 else -1
+				sheet(skin, body, slot("nape", f), veilShort, 8, sd * 1.05, 0.06, nape1, 0.55, 0.28, seed + 5.1 * f, phase, swift, vis * 0.85, dim)
 			end
 		end
 	end
@@ -732,7 +573,8 @@ function AuraChoreo.new(element: string, body: Body, meta: Meta, ground: (number
 	function self.step(dt: number, info: Info, camX: number, camY: number, camZ: number, draw: Draw): number
 		dt = min(dt, 0.1)
 		t += dt
-		put, skin, rigid = draw.put, draw.skin, draw.rigid
+		skin = draw.skin
+		CAMX, CAMY, CAMZ = camX, camY, camZ
 		local fast = if info.flying then smooth(info.speed, 24, 48) else 0
 		local want = 0.28 + 0.20 * smooth(info.speed, 2, 16) + (if info.flying then 0.12 else 0) + 0.20 * fast
 		if info.breathing then
@@ -745,10 +587,12 @@ function AuraChoreo.new(element: string, body: Body, meta: Meta, ground: (number
 			shown = 1
 		end
 		phase += dt * (0.75 + 0.75 * power + 0.8 * swift)
-		coil += dt * (1.5 + 1.8 * power + 1.4 * swift)
-		roll += dt * (0.24 + 0.40 * power) * (1 + 2.5 * burst())
+		roll += dt * (0.16 + 0.26 * power) * (1 + 2.0 * burst())
 		beat += dt * (0.22 + 0.20 * power)
-		crawl += dt / (1.15 - 0.35 * power)
+		crawl += dt / (1.9 - 0.5 * power)
+		-- độ rực: nhẹ khi đứng yên, rực khi phun hơi / gầm / vọt nhanh
+		local goal = 0.42 + 0.38 * clamp01((power - 0.28) / 0.72) + 0.12 * fast + 0.50 * burst()
+		glow += (goal - glow) * (1 - exp(-(if goal > glow then 7 else 2.5) * dt))
 		far = 1 - smooth(info.distance, 108, 122)
 		local gone = 1 - smooth(info.distance, 235, 250)
 		if shown < 0.02 or gone < 0.02 then
@@ -758,25 +602,36 @@ function AuraChoreo.new(element: string, body: Body, meta: Meta, ground: (number
 		local keep = shown
 		shown *= gone
 		AuraChoreo.observe(body, dt, info.speed)
-		track(dt, info.speed, info.flying)
-		if element == "Storm" then
-			placeHalo(camX, camY, camZ, dt, 0.2, 2.3 + 4 * (1 - near), max(0.08, body.seat - 0.05), 0.36)
-			storm()
+		local see = frame(camX, camY, camZ, dt)
+		if storm then
+			drums(see)
 		else
-			placeHalo(camX, camY, camZ, dt, 3.4, 1.0, -1, 0.30)
-			if element == "Wind" then
-				wind()
-			elseif element == "Ice" then
-				ice()
-			else
-				fire()
+			sigil(see)
+		end
+		if far > 0.03 then
+			local vis = shown * far * (0.62 + 0.30 * power + 0.30 * burst())
+			vis = clamp01(vis)
+			body_(vis, body.seat, 4 + 12 * swift + 3 * power)
+			if storm then
+				if q.arcs > 0 then
+					stormArcs(shown * far)
+					crawling(vis)
+				end
+			elseif q.extras > 0 then
+				if element == "Fire" then
+					licks(vis)
+				elseif element == "Wind" then
+					leaves(vis)
+				else
+					shards(vis)
+				end
 			end
-		end
-		if legendary and q.crown then
-			crown()
-		end
-		if mythic and far > 0.03 then
-			silk("myth", "VfxRibbonMyth", if element == "Wind" then 1 else -1, 2.2, 0.34, 7 + 22 * swift, 1.4 + 0.5 * power, seed + 5, 0.8, 0, 18)
+			if legendary and q.birds > 0 then
+				birds(shown * far * 0.95)
+			end
+			if mythic and q.rainbow then
+				sheet(skin, body, "rainbow", "VfxAuRainbow", 14, 0.4, min(0.72, body.seat + 0.12), 1 + (7 + 22 * swift) / body.length, 1.5, 0.9, seed + 5, phase, swift, vis * 0.7, dim)
+			end
 		end
 		shown = keep
 		return shown * far
@@ -794,10 +649,10 @@ function AuraChoreo.new(element: string, body: Body, meta: Meta, ground: (number
 end
 
 ----------------------------------------------------------------- vệt bay cho rồng đang chở người
--- Hai dải mọc từ hông, dài dần theo tốc độ; đứng yên thì thu hết vào thân.
+-- Ba dải mọc từ hông (hai sườn + sống lưng), dài dần theo tốc độ; đứng yên thì thu hết vào thân.
 export type Trail = { step: (dt: number, info: Info, draw: Draw) -> number, show: (on: boolean) -> (), pulse: () -> () }
 function AuraChoreo.newTrail(element: string, body: Body, o: Opts): Trail
-	local mesh = AuraChoreo.TRAIL[element] or AuraChoreo.TRAIL.Fire
+	local mesh = VEIL[element] or VEIL.Fire
 	local t, phase, amount, shown, want, kick = 0, tau * hash(o.seed, 1), 0, 0, true, -10
 	local dim = if o.reduced then 0.82 else 1
 	local lanes = if o.quality == "High" then 3 elseif o.quality == "Medium" then 2 else 1
@@ -814,26 +669,13 @@ function AuraChoreo.newTrail(element: string, body: Body, o: Opts): Trail
 		if size < 0.04 then
 			return 0
 		end
+		CAMX, CAMY, CAMZ = 1e6, 0, 0 -- vệt bay không tan theo khoảng cách camera: người cưỡi phải thấy rõ
 		local small = min(1, body.length / 26) -- rồng Thiếu niên ngắn hơn thì vệt cũng gọn hơn
 		local reach = (10 + 30 * amount) * (0.55 + 0.45 * small) * (1 + 0.3 * exp(-3 * (t - kick)))
 		for lane = 1, lanes do
-			local side = if lane == 1 then 1 elseif lane == 2 then -1 else 0
-			local u1 = 1 + (if side == 0 then 1.15 else 1) * reach / body.length
-			for i = 1, 18 do
-				local s = (i - 1) / 17
-				local u = 0.52 + (u1 - 0.52) * s
-				local x, y, z, rx, ry, rz, ux, uy, uz, _, _, _, rad = at(body, u)
-				local grow = smooth(s, 0, 0.2)
-				local a = 5.2 * phase - 9 * s + lane * 2.1
-				local out = side * (rad + 0.5 + 1.5 * s) * grow + (0.25 + 0.9 * s) * small * sin(a)
-				local up = (if side == 0 then rad + 0.5 else 0.2) * grow + (0.2 + 0.7 * s) * small * cos(0.8 * a + lane)
-				PX[i], PY[i], PZ[i] = x + rx * out + ux * up, y + ry * out + uy * up, z + rz * out + uz * up
-				local tw = 0.6 * sin(0.6 * a) + (if side == 0 then 1.2 else 0.3)
-				local c, v = cos(tw) * (if side < 0 then -1 else 1), sin(tw)
-				NX[i], NY[i], NZ[i] = rx * c + ux * v, ry * c + uy * v, rz * c + uz * v
-			end
-			strandBones(18)
-			draw.skin(slot("trail", lane), mesh, PX[9], PY[9], PZ[9], (if side == 0 then 0.8 else 0.65) * (0.6 + 0.5 * small) * size, 0.12, dim, dim, dim, 18)
+			local ang = if lane == 1 then 1.1 elseif lane == 2 then -1.1 else 0
+			local u1 = 1 + (if ang == 0 then 1.15 else 1) * reach / body.length
+			sheet(draw.skin, body, slot("trail", lane), mesh, 14, ang, 0.52, u1, 0.7, (0.5 + 0.7 * small) * (0.4 + 0.6 * amount), o.seed + lane * 2.1, phase, amount, 0.8 * size, dim)
 		end
 		return size
 	end
@@ -846,5 +688,4 @@ function AuraChoreo.newTrail(element: string, body: Body, o: Opts): Trail
 	return self
 end
 
-AuraChoreo.HALO = HALO
 return AuraChoreo

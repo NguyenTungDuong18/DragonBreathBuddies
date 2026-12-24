@@ -12,12 +12,12 @@ local random = Random.new()
 
 function FlightTrail.attach(dragon: any, element: string, opts: Aura.Options): Aura.Handle
 	local quality = if AuraChoreo.QUALITY[opts.quality] then opts.quality else "Medium"
-	local kind = if AuraChoreo.TRAIL[element] then element else "Fire"
+	local kind = if AuraChoreo.VEIL[element] then element else "Fire"
 	local reader = SpineReader.new(dragon, if quality == "High" then 12 else 8, false)
 	local choreo = AuraChoreo.newTrail(kind, reader.body, {
 		quality = quality, rarity = opts.rarity, reduced = opts.reduced == true, mine = opts.mine == true, seed = random:NextNumber(0, 50),
 	})
-	Common.need({ AuraChoreo.TRAIL[kind] })
+	Common.need({ AuraChoreo.VEIL[kind] })
 	local stage = Common.newStage()
 	local alive = true
 

@@ -49,6 +49,17 @@ Common.getFolder = getFolder
 
 ----------------------------------------------------------------- kho mesh
 local prototypes: { [string]: MeshPart } = {}
+-- Cỡ tự nhiên của mesh (theo VfxMeta). Mảnh mới lấy từ bản mẫu luôn mang cỡ này, nên cỡ 1 thì KHÔNG phải ghi Size.
+local naturals: { [string]: Vector3 } = {}
+local function naturalSize(name: string): Vector3
+	local known = naturals[name]
+	if not known then
+		local size = META[name].size
+		known = Vector3.new(size[1], size[2], size[3])
+		naturals[name] = known
+	end
+	return known
+end
 local building: { [string]: boolean } = {}
 local pool: { [string]: { MeshPart } } = {}
 
@@ -74,6 +85,7 @@ local function build(name: string)
 	end
 	local part = result :: MeshPart
 	part.Name = name
+	part.Size = naturalSize(name)
 	part.Material = Common.MATERIAL
 	part.CastShadow = false
 	part.Massless = true
@@ -146,6 +158,10 @@ end
 
 local function release(name: string, part: MeshPart)
 	part.Parent = nil
+	local natural = naturalSize(name)
+	if part.Size ~= natural then -- trả về cỡ tự nhiên để lần dùng sau khỏi phải ghi Size
+		part.Size = natural
+	end
 	local list = pool[name]
 	if not list then
 		list = {}
@@ -207,7 +223,7 @@ function Common.newStage(): Stage
 			part.Parent = getFolder()
 			local made: Piece = {
 				part = part, mesh = mesh, stamp = 0, shown = false, bones = nil,
-				sx = 0, sy = 0, sz = 0, transparency = 1, r = -1, g = -1, b = -1,
+				sx = 1, sy = 1, sz = 1, transparency = 1, r = -1, g = -1, b = -1,
 			}
 			pieces[slot] = made
 			piece = made
