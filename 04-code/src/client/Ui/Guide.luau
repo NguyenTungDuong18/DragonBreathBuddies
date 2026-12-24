@@ -210,7 +210,13 @@ local function evaluate()
 	hideBubble()
 end
 
-function Guide.step(dt: number)
+-- active = false (đang ngất, đang chọn trứng...): cất bong bóng ngay
+function Guide.step(dt: number, active: boolean)
+	if not active then
+		set(bubble, "Visible", false)
+		current = nil
+		return
+	end
 	if navPoint then
 		updateArrow()
 	end

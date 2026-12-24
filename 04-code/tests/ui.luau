@@ -513,6 +513,14 @@ end)
 check("CombatHud nạp và init không lỗi", ok, hudOrErr)
 if ok then
 	local hud = hudOrErr.hud
+	-- Người mới: rồng bé, chưa có rồng phụ ngay từ khung đầu
+	localPlayer:SetAttribute("Stage", "Baby")
+	localPlayer:SetAttribute("CompanionSpecies", nil)
+	pcall(hud.step, 0, { active = true })
+	local fresh = hudOrErr.gui.HudDanh
+	check("người mới: ẩn hẳn chiêu 2 và Hợp Hơi", fresh.Skill1.Visible and not fresh.Skill2.Visible and not fresh.Fusion.Visible, "")
+	localPlayer:SetAttribute("Stage", "Youth")
+	localPlayer:SetAttribute("CompanionSpecies", "IceCommon")
 	local stepOk, stepErr = pcall(function()
 		for _ = 1, 5 do
 			clock += 1 / 60
@@ -527,6 +535,10 @@ if ok then
 		end
 	end)
 	check("120 khung đứng yên: HUD không gán thừa", steady and Assign.writes == before, `{steadyErr} writes={Assign.writes - before}`)
+	local panel = hudOrErr.gui.HudDanh
+	hud.step(0, { active = true, down = true })
+	check("ngất: ẩn mọi nút đánh", not (panel.NutPhun.Visible or panel.Skill1.Visible or panel.Dash.Visible), "")
+	hud.step(0, { active = true })
 	-- Đổi một giá trị thì chỉ vài thuộc tính được ghi
 	localPlayer:SetAttribute("Hp", 60)
 	local base = Assign.writes
@@ -591,7 +603,7 @@ do
 	check("mọi bảng nạp và init không lỗi", loaded and #errors == 0, loadErr or errors[1])
 	if loaded then
 		local Strings, PanelKit = runModule(root.Strings), runModule(root.PanelKit)
-		local quest = gui.NhiemVu
+		local quest = gui.HudDanh.NhiemVu
 		check("ô nhiệm vụ lấy chữ từ QuestText và có tiến độ", quest.Visible and quest:FindFirstChildOfClass("TextLabel").Text == "Thanh tẩy 3 Măng Tinh", quest:FindFirstChildOfClass("TextLabel").Text)
 		for _, code in { "vi", "en" } do
 			Strings.setLanguage(code)
@@ -647,12 +659,12 @@ do
 		end
 		remotes.Hits.OnClientEvent:Fire({ { id = "m1", amount = 40 } })
 		local mine = ""
-		for _, item in gui.ThanhBoss:GetDescendants() do
+		for _, item in gui.HudDanh.ThanhBoss:GetDescendants() do
 			if item.ClassName == "TextLabel" and item.Text:find("/3%%") then
 				mine = item.Text
 			end
 		end
-		check("thanh boss hiện phần mình góp", gui.ThanhBoss.Visible and mine == "✓ 4.0%/3%", mine)
+		check("thanh boss hiện phần mình góp", gui.HudDanh.ThanhBoss.Visible and mine == "✓ 4.0%/3%", mine)
 		check("không lỗi ngầm sau khi dùng mọi bảng", #errors == 0, errors[1])
 	end
 end

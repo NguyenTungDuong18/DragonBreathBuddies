@@ -5,7 +5,7 @@ local UserInputService = game:GetService("UserInputService")
 local Layout = require(script.Parent.Layout)
 local Prefs = require(script.Parent.Prefs)
 
-local Screen = {}
+local Screen = { cinematic = false } -- cinematic: Hud ghi khi đang chiếu cảnh nở trứng hoặc cảnh phim
 
 local gui: ScreenGui? = nil
 local items: { [string]: Layout.Item } = {}
@@ -54,6 +54,20 @@ function Screen.init(root: ScreenGui)
 	Prefs.onChanged("touchScale", recompute)
 	Prefs.onChanged("touchLayout", recompute)
 	recompute()
+end
+
+-- Khung HudDanh của CombatHud: con của nó tự ẩn theo khi ẩn HUD, chọn trứng, xem cảnh phim
+function Screen.hud(root: ScreenGui): GuiObject
+	local hud = root:FindFirstChild("HudDanh") :: Frame?
+	if not hud then
+		local frame = Instance.new("Frame")
+		frame.Name = "HudDanh"
+		frame.BackgroundTransparency = 1
+		frame.Size = UDim2.fromScale(1, 1)
+		frame.Parent = root
+		return frame
+	end
+	return hud
 end
 
 function Screen.item(name: string): Layout.Item

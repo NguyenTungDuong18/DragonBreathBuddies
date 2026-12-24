@@ -27,9 +27,9 @@ local goalPlace: string? = nil
 
 local function refresh()
 	local view = ProfileStore.get()
-	local id = if view then view.quests.tracked else nil
+	local id = if view and #view.dragons > 0 then view.quests.tracked else nil
 	local def = if id then Data.quest(id) else nil
-	set(box, "Visible", def ~= nil and Prefs.get("compactHud") ~= true and Prefs.get("hideHud") ~= true)
+	set(box, "Visible", def ~= nil and Prefs.get("compactHud") ~= true)
 	if not view or not id or not def then
 		questId = nil
 		return
@@ -61,7 +61,7 @@ end
 
 function QuestTracker.init(gui: ScreenGui)
 	Screen.init(gui)
-	box = UiKit.frame(gui, UDim2.fromOffset(236, 52), UDim2.new(), Palette.Cream, 12)
+	box = UiKit.frame(Screen.hud(gui), UDim2.fromOffset(236, 52), UDim2.new(), Palette.Cream, 12)
 	box.Name = "NhiemVu"
 	box.BackgroundTransparency = 0.12
 	box.Visible = false
@@ -96,7 +96,6 @@ function QuestTracker.init(gui: ScreenGui)
 	ProfileStore.onChanged(refresh)
 	Strings.onChanged(refresh)
 	Prefs.onChanged("compactHud", refresh)
-	Prefs.onChanged("hideHud", refresh)
 end
 
 return QuestTracker

@@ -51,7 +51,7 @@ type Slot = {
 	unlocked: boolean,
 }
 
-local root: Frame
+local root: GuiObject
 local slots: { [string]: Slot } = {}
 local fireButton: TextButton
 local firePress: UIScale
@@ -170,6 +170,7 @@ end
 
 local function buildSlot(name: string): Slot
 	local button, scale, stroke = circleButton(name, 56)
+	button.Visible = false -- khớp unlocked = false; updateSlot bật khi đã mở
 	local icon = Instance.new("Frame")
 	icon.Name = "Hinh"
 	icon.AnchorPoint = Vector2.new(0.5, 0.5)
@@ -297,11 +298,7 @@ end
 
 function CombatHud.init(gui: ScreenGui)
 	Screen.init(gui)
-	root = Instance.new("Frame")
-	root.Name = "HudDanh"
-	root.BackgroundTransparency = 1
-	root.Size = UDim2.fromScale(1, 1)
-	root.Parent = gui
+	root = Screen.hud(gui)
 	buildMe()
 	buildFire()
 	for _, name in ACTIONS do
@@ -439,10 +436,12 @@ end
 
 function CombatHud.step(dt: number, view: View?)
 	local v: View = view or {}
-	Guide.step(dt)
 	local now = Workspace:GetServerTimeNow()
-	local visible = v.active ~= false and Prefs.get("hideHud") ~= true
+	local visible = v.active ~= false and not Screen.cinematic and Prefs.get("hideHud") ~= true
 	set(root, "Visible", visible)
+	-- Ngất hoặc đang leo lên rồng: giấu nút đánh. Màn chọn trứng, cảnh nở: active = false nên giấu hết
+	local fighting = visible and not v.mounting and not v.down
+	Guide.step(dt, fighting)
 	if not visible then
 		return
 	end
@@ -504,7 +503,7 @@ function CombatHud.step(dt: number, view: View?)
 	elseif firePress.Scale > 1 then
 		firePress.Scale = 1
 	end
-	set(fireButton, "Visible", not v.mounting)
+	set(fireButton, "Visible", fighting)
 
 	-- Bốn chiêu: ô chưa mở thì ẩn hẳn
 	local stage = stageNumber(player:GetAttribute("Stage"))
@@ -516,7 +515,7 @@ function CombatHud.step(dt: number, view: View?)
 		Dash = true,
 	}
 	for name, slot in slots do
-		updateSlot(slot, now, mana, element, unlocked[name] and not v.mounting)
+		updateSlot(slot, now, mana, element, unlocked[name] and fighting)
 	end
 	set(fireChip, "Visible", not touch)
 

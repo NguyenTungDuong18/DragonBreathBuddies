@@ -13,7 +13,6 @@ local UiKit = require(script.Parent.Parent.UiKit)
 local Assign = require(script.Parent.Assign)
 local Data = require(script.Parent.Data)
 local Net = require(script.Parent.Net)
-local Prefs = require(script.Parent.Prefs)
 local Screen = require(script.Parent.Screen)
 
 local BossBar = {}
@@ -128,14 +127,14 @@ local function poll()
 			boss = nil
 			clearWatchers()
 		end
-		set(box, "Visible", boss ~= nil and Prefs.get("hideHud") ~= true)
+		set(box, "Visible", boss ~= nil)
 		task.wait(0.5)
 	end
 end
 
 function BossBar.init(gui: ScreenGui)
 	Screen.init(gui)
-	box = UiKit.frame(gui, UDim2.fromOffset(360, 52), UDim2.new(), Palette.Cream, 14)
+	box = UiKit.frame(Screen.hud(gui), UDim2.fromOffset(360, 52), UDim2.new(), Palette.Cream, 14)
 	box.Name = "ThanhBoss"
 	box.Visible = false
 	UiKit.stroke(box, Palette.Brown, 3)

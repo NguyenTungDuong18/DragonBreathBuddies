@@ -116,7 +116,9 @@ function Data.mobName(kind: string): string
 	if mob then
 		return Strings.pick(mob)
 	end
-	return Strings.get("Boss_" .. kind)
+	local key = "Boss_" .. kind
+	local text = Strings.get(key)
+	return if text == key then Strings.get("SomeMob") else text -- không bao giờ lộ khóa hay id
 end
 
 -- Mana của chiêu (Balance/Skills), để HUD biết đủ mana hay chưa

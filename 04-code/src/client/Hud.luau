@@ -243,8 +243,10 @@ end
 function Hud.step(view: View)
 	local hatching = HatchScene.isPlaying()
 	local cinema = CinemaCamera.isActive()
-	set(wallet, "Visible", not cinema)
-	MenuBar.setVisible(not cinema and not hatching and ProfileStore.get() ~= nil)
+	Screen.cinematic = cinema or hatching
+	local shown = not Screen.cinematic and view.element ~= nil
+	set(wallet, "Visible", shown)
+	MenuBar.setVisible(shown)
 	local show = view.active and not view.mounting and not hatching and not cinema
 	set(rideButton, "Visible", show and (view.canRide or view.riding or canWhistle()))
 	set(downButton, "Visible", show and view.riding)
