@@ -1,7 +1,7 @@
 --!strict
 -- SoundBook: cách phát từng tiếng: nhóm, độ to, tầm nghe (stud), số tiếng kêu cùng lúc, độ lệch cao độ ngẫu nhiên, độ ưu tiên.
 export type Entry = {
-	group: "Sfx" | "Ui" | "Music",
+	group: "Sfx" | "Ui" | "Music" | "Dragon",
 	volume: number,
 	near: number, -- trong tầm này nghe to đều
 	far: number, -- xa hơn thì không phát
@@ -10,15 +10,15 @@ export type Entry = {
 	loop: boolean,
 	variants: number, -- 3 nghĩa là có Tên1, Tên2, Tên3, chọn ngẫu nhiên (không lặp lại bản vừa phát)
 	gap: number, -- hai lần phát cách nhau ít nhất (giây)
-	priority: number, -- 2: khoảnh khắc lớn (gầm, khúc hiệu), luôn được kêu dù đang đông tiếng
+	priority: number, -- 0 nền, 1 thường, 2 quan trọng, 3 tối quan trọng; đông tiếng thì cao giật chỗ thấp
 }
 
 local SoundBook = {}
 local entries: { [string]: Entry } = {}
 SoundBook.entries = entries
 
--- Số tiếng ngắn kêu cùng lúc tối đa (tiếng ưu tiên 2 và giao diện không bị chặn)
-SoundBook.MAX_ACTIVE = 20
+-- Số tiếng kêu cùng lúc tối đa (không tính nhạc). Đủ số thì tiếng ưu tiên cao giật chỗ tiếng thấp (SoundPool.steal)
+SoundBook.MAX_ACTIVE = 24
 
 local function add(name: string, volume: number, near: number, far: number, more: { [string]: any }?)
 	local entry: any = { group = "Sfx", volume = volume, near = near, far = far, voices = 2, vary = 0.04, loop = false, variants = 1, gap = 0.03, priority = 1 }
@@ -91,11 +91,77 @@ for name, info in uiVolumes do
 	add(name, info[1], 10, 60, { group = "Ui", vary = 0.02, variants = info[2], priority = 2 })
 end
 
+-- ===== Chiến đấu (Mốc 6+7). Tên và số biến thể khớp AudioPackFight.luau (test canh) =====
+local function fight(name: string, volume: number, near: number, far: number, variants: number, priority: number, more: { [string]: any }?)
+	local extra: { [string]: any } = { variants = variants, priority = priority, voices = if variants > 1 then 3 else 2, vary = 0.025 }
+	for key, value in more or {} do
+		extra[key] = value
+	end
+	add(name, volume, near, far, extra)
+end
+
+-- Trúng đòn: 4 hệ, nhẹ (phun hơi, mỗi 0,2 giây) và nặng (chiêu, hạ quái). gap ngắn để gộp tiếng dày
+for _, element in SoundBook.ELEMENTS do
+	fight("Hit" .. element .. "Light", 0.62, 22, 150, 3, 1, { gap = 0, voices = 4 })
+	fight("Hit" .. element .. "Heavy", 0.8, 28, 200, 3, 2, { gap = 0.02, voices = 3 })
+end
+SoundBook.SKILLS = { "FireBall", "FireCoil", "WindBlade", "WindVortex", "IceLance", "IceGarden", "StormChain", "StormStep" }
+for _, skill in SoundBook.SKILLS do
+	fight(skill .. "Cast", 0.7, 26, 210, 3, 2, { gap = 0.05 })
+	fight(skill .. "Blast", 0.85, 32, 260, 3, 2, { gap = 0, voices = 4 })
+end
+fight("Dash", 0.55, 14, 90, 3, 2, { gap = 0.1 })
+fight("DashPerfect", 0.7, 14, 90, 3, 3, { gap = 0.2 })
+fight("NoMana", 0.5, 10, 50, 3, 2, { group = "Ui", gap = 0.12 })
+fight("SkillReady", 0.5, 10, 50, 3, 2, { group = "Ui", gap = 0.1 })
+fight("UiPoints", 0.45, 10, 50, 3, 2, { group = "Ui", gap = 0.05 })
+fight("UiMerge", 0.5, 10, 50, 1, 3, { group = "Ui" })
+fight("MobPurify", 0.6, 26, 220, 3, 2, { gap = 0.06 })
+fight("BossPurify", 1, 60, 500, 1, 3, { voices = 1 })
+fight("PlayerHurt", 0.8, 12, 100, 3, 3, { gap = 0.12, voices = 2, vary = 0.04 })
+fight("Heartbeat", 0.35, 10, 40, 2, 2, { gap = 0.2, voices = 2, vary = 0.02 })
+fight("PlayerDown", 0.9, 14, 140, 1, 3, { voices = 2 })
+fight("PlayerUp", 0.7, 14, 140, 1, 3, { voices = 2 })
+SoundBook.MOBS = { "Mang", "CuMoc", "TreGay", "TreTramDot" }
+for _, mob in SoundBook.MOBS do
+	fight(mob .. "Windup", 0.55, 20, 150, 3, 1, { gap = 0.08 })
+	fight(mob .. "Strike", 0.8, 24, 180, 3, 2, { gap = 0.06 })
+	fight(mob .. "Hurt", 0.5, 18, 120, 3, 1, { gap = 0.1 })
+end
+fight("BossRoar", 1, 80, 600, 3, 3, { voices = 2, gap = 1 })
+fight("BossStep", 0.8, 50, 300, 3, 2, { gap = 0.3 })
+fight("BossSlam", 0.95, 60, 400, 3, 3, { gap = 0.3 })
+fight("BossRoots", 0.8, 50, 350, 3, 2, { gap = 0.3 })
+fight("BossThorns", 0.8, 50, 350, 3, 2, { gap = 0.3 })
+fight("BossStun", 0.85, 50, 350, 1, 3, { voices = 1 })
+fight("BossGong", 1, 100, 800, 2, 3, { voices = 2, gap = 0.5, vary = 0.01 })
+fight("FusionScene", 0.9, 50, 320, 1, 3, { voices = 2, vary = 0 })
+SoundBook.PAIRS = { "FireTornado", "SteamSpring", "PlasmaCannon", "CrystalRain", "AuroraSnow", "ThunderSpout", "Resonance" }
+for _, pair in SoundBook.PAIRS do
+	fight("FusionPair_" .. pair, 0.85, 50, 320, 1, 3, { voices = 2, vary = 0 })
+end
+
+-- Nhóm "Dragon" (thanh kéo Tiếng rồng) và tiếng nền ưu tiên 0 (nhường chỗ đầu tiên khi đông)
+for _, name in { "AdultRoar", "AdultGrowl", "AdultBreathe", "YouthCall", "BabyChirp", "BabyPeek", "BabyShake" } do
+	entries[name].group = "Dragon"
+end
+for _, element in SoundBook.ELEMENTS do
+	for _, kind in { "Start", "Loop", "End" } do
+		entries["Breath" .. kind .. element].group = "Dragon"
+	end
+end
+for _, name in { "BirdCall", "CaveDrip", "LanternBell", "MountRunStep", "FootHeavy", "FootYouth", "FootBaby", "CrystalHit" } do
+	entries[name].priority = 0
+end
+
 -- Nhạc: mỗi bài Plaza, Bay, Flight có ba lớp phát đồng bộ; Cave, Hatch, Night chỉ một file
 SoundBook.MUSIC_SETS = {
 	Plaza = { "Nen", "GiaiDieu", "Trong" },
 	Bay = { "Nen", "GiaiDieu", "Trong" },
 	Flight = { "Nen", "GiaiDieu", "Trong" },
+	Bamboo = { "Nen", "GiaiDieu", "Trong" }, -- Rừng tre; lớp Trong là bộ gõ chiến đấu, chỉ vào khi đang đánh
+	Boss1 = { "" }, -- Mộc Tinh giai đoạn 1 (trên 50% máu)
+	Boss2 = { "" }, -- giai đoạn 2, nhanh và dày hơn
 	Cave = { "" },
 	Hatch = { "" },
 	Night = { "" },

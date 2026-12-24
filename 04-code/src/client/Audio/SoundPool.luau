@@ -1,11 +1,13 @@
 --!strict
 -- SoundPool: chọn nguồn tiếng (mã riêng -> gói gộp -> tiếng có sẵn), giữ sẵn Sound để dùng lại, giới hạn số tiếng kêu cùng lúc.
 local ContentProvider = game:GetService("ContentProvider")
+local RunService = game:GetService("RunService")
 local SoundService = game:GetService("SoundService")
 local Workspace = game:GetService("Workspace")
 
 local AudioIds = require(script.Parent.AudioIds)
 local AudioPack = require(script.Parent.AudioPack)
+local AudioPackFight = require(script.Parent.AudioPackFight)
 local Fallback = require(script.Parent.Fallback)
 local SoundBook = require(script.Parent.SoundBook)
 
@@ -25,10 +27,14 @@ export type Voice = {
 	fadeRate: number,
 	level: number, -- độ to thêm bớt lúc chạy (sóng, gió)
 	held: boolean, -- tiếng lặp đang có chủ
+	priority: number, -- 0 nền, 1 thường, 2 quan trọng, 3 tối quan trọng: tiếng cao hơn được giật chỗ của tiếng thấp hơn khi đông
+	group: string,
 }
 
 SoundPool.groups = {} :: { [string]: SoundGroup }
 SoundPool.clock = 0
+-- Tiếng không có mã hoặc đang dùng tiếng tạm: tên -> "thiếu" | "tạm". Trong Studio cũng in ra Output một lần mỗi tiếng.
+SoundPool.fallbackLog = {} :: { [string]: string }
 
 local sources: { [string]: Source | false } = {}
 local dead: { [string]: boolean } = {} -- file không nạp được: im luôn
@@ -38,7 +44,7 @@ local lastPlay: { [string]: number } = {}
 local random = Random.new()
 local home: Instance? = nil
 local muted = false
-local reverb: ReverbSoundEffect? = nil
+local reverbs: { ReverbSoundEffect } = {}
 local reverbGoal, reverbNow = 0, 0 -- 0 ngoài trời, 1 trong hang
 local lastVariant: { [string]: string } = {}
 
@@ -50,15 +56,29 @@ local function normalise(id: string?): string?
 	return if digits then "rbxassetid://" .. digits else nil
 end
 
--- Nguồn của một tiếng; name có thể là "EggCrack2"
+local function logFallback(name: string, state: string)
+	if SoundPool.fallbackLog[name] then
+		return
+	end
+	SoundPool.fallbackLog[name] = state
+	local ok, studio = pcall(function()
+		return RunService:IsStudio()
+	end)
+	if ok and studio then
+		warn(`[DBB] Âm thanh: {name} {if state == "thiếu" then "chưa có mã nên im lặng (dán mã vào AudioIds)" else "đang dùng tiếng tạm"}`)
+	end
+end
+
+-- Nguồn của một tiếng; name có thể là "EggCrack2". Thứ tự: mã riêng, gói cũ, gói chiến đấu, tiếng tạm (chỉ tiếng cũ), không có thì im
 function SoundPool.sourceOf(name: string): Source?
 	local known = sources[name]
 	if known ~= nil then
 		return if known and not dead[known.id] then known else nil
 	end
 	local found: Source? = nil
-	local own, region = normalise(AudioIds[name]), AudioPack[name]
-	local pack = if region then normalise(AudioIds[tostring(region[3]) .. "Pack"]) else nil -- region[3] = "Sfx" hoặc "Loop"
+	local own = normalise(AudioIds[name])
+	local region = AudioPack[name] or AudioPackFight[name]
+	local pack = if region then normalise(AudioIds[tostring(region[3]) .. "Pack"]) else nil -- region[3] = "Sfx", "Loop" hoặc "Fight"
 	if own then
 		found = { id = own, speed = 1, volume = 1, from = 0, to = 0, real = true }
 	elseif pack and region then
@@ -68,13 +88,17 @@ function SoundPool.sourceOf(name: string): Source?
 		if ref then
 			found = { id = ref.file, speed = ref.speed, volume = ref.volume, from = 0, to = 0, real = false }
 		end
+		-- Chỉ ghi nhận khi thật sự tiếng này có trong sách tiếng (tên lạ gọi nhầm không làm bẩn nhật ký)
+		if SoundBook.entries[name] or SoundBook.entries[(string.gsub(name, "%d$", ""))] then
+			logFallback(name, if found then "tạm" else "thiếu")
+		end
 	end
 	sources[name] = found or false
 	return if found and not dead[found.id] then found else nil
 end
 
 function SoundPool.init()
-	for _, name in { "Music", "Sfx", "Ui" } do
+	for _, name in { "Music", "Sfx", "Ui", "Dragon" } do
 		local old = SoundService:FindFirstChild("DBB_" .. name)
 		if old then
 			old:Destroy()
@@ -85,16 +109,19 @@ function SoundPool.init()
 		group.Parent = SoundService
 		SoundPool.groups[name] = group
 	end
-	-- Vang chung cho tiếng động: ngoài trời gần như khô, trong hang vang dài (đổi bằng setReverb)
-	local room = Instance.new("ReverbSoundEffect")
-	room.Name = "DBB_Vang"
-	room.DecayTime = 1.2
-	room.Density = 0.6
-	room.Diffusion = 0.7
-	room.DryLevel = 0
-	room.WetLevel = -22
-	room.Parent = SoundPool.groups.Sfx
-	reverb = room
+	-- Vang chung cho tiếng động và tiếng rồng: ngoài trời gần như khô, trong hang vang dài (đổi bằng setReverb)
+	table.clear(reverbs)
+	for _, name in { "Sfx", "Dragon" } do
+		local room = Instance.new("ReverbSoundEffect")
+		room.Name = "DBB_Vang"
+		room.DecayTime = 1.2
+		room.Density = 0.6
+		room.Diffusion = 0.7
+		room.DryLevel = 0
+		room.WetLevel = -22
+		room.Parent = SoundPool.groups[name]
+		table.insert(reverbs, room)
+	end
 	local folder = Instance.new("Folder")
 	folder.Name = "DBB_Sounds"
 	folder.Parent = SoundService
@@ -150,6 +177,8 @@ function SoundPool.newVoice(name: string, entry: SoundBook.Entry, source: Source
 		fadeRate = 4,
 		level = 1,
 		held = false,
+		priority = entry.priority,
+		group = entry.group,
 	}
 end
 
@@ -175,18 +204,49 @@ local function near(position: Vector3, far: number): boolean
 	return distanceTo(position) <= far
 end
 
+local function playing(voice: Voice): boolean
+	return voice.held or voice.busyUntil > SoundPool.clock
+end
+
+-- Số tiếng đang kêu (không tính nhạc). Tiếng lặp có chủ cũng tính.
 local function activeCount(): number
 	local n = 0
 	for _, pool in pools do
 		for _, list in { pool.flat, pool.placed } do
 			for _, voice in list do
-				if not voice.held and voice.busyUntil > SoundPool.clock then
+				if voice.group ~= "Music" and playing(voice) then
 					n += 1
 				end
 			end
 		end
 	end
 	return n
+end
+
+function SoundPool.activeCount(): number -- cho bài kiểm tra
+	return activeCount()
+end
+
+-- Đủ số tiếng: giật chỗ của tiếng ngắn có ưu tiên thấp hơn (thấp nhất trước, cũ nhất trước). Không có thì tiếng mới bị bỏ.
+local function steal(priority: number): boolean
+	local victim: Voice? = nil
+	for _, pool in pools do
+		for _, list in { pool.flat, pool.placed } do
+			for _, voice in list do
+				if voice.group ~= "Music" and not voice.held and voice.busyUntil > SoundPool.clock and voice.priority < priority then
+					if not victim or voice.priority < victim.priority or (voice.priority == victim.priority and voice.startedAt < victim.startedAt) then
+						victim = voice
+					end
+				end
+			end
+		end
+	end
+	if victim then
+		victim.sound:Stop()
+		victim.busyUntil = 0
+		return true
+	end
+	return false
 end
 
 local function pickVoice(name: string, entry: SoundBook.Entry, source: Source, placed: boolean): Voice?
@@ -224,10 +284,6 @@ local function prepare(name: string, position: Vector3?, volume: number, speed: 
 	if now - (lastPlay[base] or -1) < entry.gap or (position and not near(position, entry.far)) then
 		return nil, nil
 	end
-	-- Đang đông tiếng thì bỏ tiếng thường; khúc hiệu, gầm, giao diện luôn được kêu
-	if entry.priority < 2 and not entry.loop and activeCount() >= SoundBook.MAX_ACTIVE then
-		return nil, nil
-	end
 	local pick = name
 	if entry.variants > 1 and name == base then
 		-- Bản biến thể không lặp lại bản vừa phát để tai không nhận ra
@@ -242,11 +298,16 @@ local function prepare(name: string, position: Vector3?, volume: number, speed: 
 	if not source then
 		return nil, nil
 	end
+	-- Đang đông tiếng: tiếng ưu tiên cao giật chỗ tiếng thấp hơn, không giật được thì bỏ tiếng mới
+	if entry.group ~= "Music" and activeCount() >= SoundBook.MAX_ACTIVE and not steal(entry.priority) then
+		return nil, nil
+	end
 	lastPlay[base] = now
 	local voice = pickVoice(pick, entry, source, position ~= nil)
 	if not voice then
 		return nil, nil
 	end
+	voice.priority, voice.group = entry.priority, entry.group
 	voice.volume = entry.volume * source.volume * volume
 	voice.speed = source.speed * speed * (1 + (random:NextNumber() * 2 - 1) * entry.vary)
 	voice.startedAt = now
@@ -273,12 +334,14 @@ local function lengthOf(voice: Voice): number
 end
 
 -- Phát một tiếng ngắn
-function SoundPool.play(name: string, position: Vector3?, volume: number?, speed: number?): Voice?
+-- seek: bỏ qua ngần ấy giây đầu (tiếng đến trễ so với mốc server)
+function SoundPool.play(name: string, position: Vector3?, volume: number?, speed: number?, seek: number?): Voice?
 	local voice = prepare(name, position, volume or 1, speed or 1)
 	if voice then
-		voice.busyUntil = SoundPool.clock + lengthOf(voice) / voice.speed
+		local skip = math.max(0, seek or 0)
+		voice.busyUntil = SoundPool.clock + math.max(0.05, lengthOf(voice) - skip) / voice.speed
 		voice.sound.Volume = voice.volume
-		voice.sound.TimePosition = voice.source.from
+		voice.sound.TimePosition = voice.source.from + skip
 		voice.sound:Play()
 	end
 	return voice
@@ -332,10 +395,12 @@ end
 
 function SoundPool.step(dt: number)
 	SoundPool.clock += dt
-	if reverb and reverbNow ~= reverbGoal then
+	if reverbNow ~= reverbGoal then
 		reverbNow += math.clamp(reverbGoal - reverbNow, -dt * 0.5, dt * 0.5)
-		reverb.WetLevel = -22 + 15 * reverbNow
-		reverb.DecayTime = 1.2 + 2.2 * reverbNow
+		for _, room in reverbs do
+			room.WetLevel = -22 + 15 * reverbNow
+			room.DecayTime = 1.2 + 2.2 * reverbNow
+		end
 	end
 	for i = #loops, 1, -1 do
 		local voice = loops[i]
