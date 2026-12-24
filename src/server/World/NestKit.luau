@@ -98,7 +98,7 @@ local function buildWalks(parent: Instance)
 			local a = (math.rad(walk.fromDeg) + (i - 0.5) * span) * side
 			local at = CFrame.new(math.sin(a) * walk.radius, walk.y, -math.cos(a) * walk.radius) * CFrame.Angles(0, -a, 0)
 			part(model, "Van", Vector3.new(length, 0.7, walk.width), at * CFrame.new(0, -0.35, 0), if i % 2 == 0 then C.Wood else C.WoodLight)
-			if i % 2 == 1 then
+			if i % 4 == 1 then -- cọc thưa hơn để giữ dưới giới hạn số khối
 				for _, z in { -1, 1 } do
 					post(model, "Coc", 0.45, 8, at * CFrame.new(length / 2 * -side, -7, z * (walk.width / 2 - 0.3)), C.WoodDark)
 				end
@@ -122,7 +122,9 @@ local function buildWalks(parent: Instance)
 			part(model, "MatCau", Vector3.new(9, 0.7, long), at * CFrame.new(0, -0.35, 0), if i % 2 == 0 then C.WoodLight else C.Wood)
 			for _, x in { -4.4, 4.4 } do
 				part(model, "TayVin", Vector3.new(0.6, 0.6, long), at * CFrame.new(x, 3, 0), C.Lacquer)
-				part(model, "CotVin", Vector3.new(0.8, 3.9, 0.8), CFrame.new((at * CFrame.new(x, 1.5, 0)).Position) * out, C.Lacquer)
+				if i % 2 == 1 then
+					part(model, "CotVin", Vector3.new(0.8, 3.9, 0.8), CFrame.new((at * CFrame.new(x, 1.5, 0)).Position) * out, C.Lacquer)
+				end
 			end
 		end
 	end
