@@ -604,8 +604,10 @@ function AuraChoreo.new(element: string, body: Body, meta: Meta, ground: (number
 	local function birds(vis: number, dt: number)
 		local bind = bindOf(meta, "VfxAuBird")
 		for i = 0, q.birds - 1 do
-			local px, py, pz, ox, oy, oz = birdPos(i, t)
+			local px, py, pz = birdPos(i, t)
 			local qx, qy, qz = birdPos(i, t + 0.08)
+			-- mặt cánh luôn quay về phía camera để thấy trọn dáng chim (vẫn vuông góc hướng bay)
+			local ox, oy, oz = CAMX - px, CAMY - py, CAMZ - pz
 			-- Pháp tuyến cánh `st` luôn vuông góc hướng bay và quay liên tục (không bao giờ lật): mỗi khung chiếu lại
 			-- lên mặt phẳng vuông góc hướng bay rồi nghiêng dần về hướng mong muốn; hướng mong muốn gần song song thì giữ nguyên
 			local hx, hy, hz = qx - px, qy - py, qz - pz
