@@ -300,21 +300,28 @@ def build(V):
             for tri_, col in (((T, E[k], E[(k + 1) % 4]), (I[0], I[1], I[1], LAV)[k]), ((U, E[(k + 1) % 4], E[k]), (I[1], I[2], I[2], I[1])[k])):
                 nrm = np.cross(tri_[1] - tri_[0], tri_[2] - tri_[0]); cen = sum(tri_) / 3 - c; m.poly(tri_ if np.dot(nrm, cen) > 0 else tri_[::-1], [(*col, .9)] * 3)
     fin(m, sb, lambda p, t: [(int(t), 1)])
+    # chim Lạc Đông Sơn thanh mảnh: mỏ dài, mào, đuôi dài xoè 5 lông, mỗi cánh 5 lông tách; sải ~4,8 stud, mũi bay về -Y
     m = M('VfxAuBird'); m.tag = 'b'; GC, GL, GM = G[0], G[1], G[2]
-    def flat(pts, col, a=.95): P3 = [np.array(p, float) * 2.4 for p in pts]; m.poly(P3, [(*col, a)] * len(P3)); m.poly(P3[::-1], [(*col, a)] * len(P3))
-    flat([(0, -1.05, 0), (.13, -.45, 0), (.16, .10, 0), (0, .60, 0), (-.16, .10, 0), (-.13, -.45, 0)], GC)
-    flat([(-.10, .5, 0), (.10, .5, 0), (.34, 1.55, 0), (0, 1.25, 0), (-.34, 1.55, 0)], GM)
+    def flat(pts, col, a=1.0): P3 = [np.array(p, float) for p in pts]; m.poly(P3, [(*col, a)] * len(P3)); m.poly(P3[::-1], [(*col, a)] * len(P3))
+    flat([(0, -1.55, 0), (.05, -1.0, 0), (-.05, -1.0, 0)], GM)                                   # mỏ dài
+    flat([(.05, -1.0, 0), (.13, -.8, 0), (.17, -.2, 0), (.12, .5, 0), (.07, .8, 0), (-.07, .8, 0), (-.12, .5, 0), (-.17, -.2, 0), (-.13, -.8, 0), (-.05, -1.0, 0)], GC)
+    for dx in (-.16, 0, .16): flat([(dx * .3 - .035, -.85, 0), (dx * .3 + .035, -.85, 0), (dx, -.25, .55)], GL)   # mào ba lông
+    for j, a_ in enumerate((-.52, -.26, 0, .26, .52)):                                           # đuôi xoè
+        L = 2.0 if j == 2 else (1.75 if j in (1, 3) else 1.4); tip = (math.sin(a_) * L, .75 + math.cos(a_) * L, 0)
+        flat([(-.045 + math.sin(a_) * .05, .75, 0), (.045 + math.sin(a_) * .05, .75, 0), tip], GL if j % 2 == 0 else GM)
     for sd, tg in ((1, 'R'), (-1, 'L')):
-        m.tag = 'i' + tg; flat([(.12 * sd, -.40, 0), (.12 * sd, .40, 0), (.95 * sd, .62, .04), (1.0 * sd, -.05, .04)], GL)
-        m.tag = 'o' + tg; flat([(1.0 * sd, -.05, .04), (.95 * sd, .62, .04), (1.85 * sd, 1.0, .10), (2.15 * sd, .15, .10)], GC if tg == 'R' else GL, .8)
+        m.tag = 'i' + tg
+        flat([(.15 * sd, -.30, 0), (1.15 * sd, -.12, .02), (1.35 * sd, .22, .02), (.15 * sd, .40, 0)], GL)   # lông phủ gốc cánh
+        for j, (th, L) in enumerate(((.0, 2.1), (.12, 1.75), (.24, 1.4), (.36, 1.1), (.48, .85))):       # 5 lông cánh tách, gốc dọc mép sau cánh
+            c, s_ = math.cos(th), math.sin(th); root = np.array([(.2 + .30 * j) * sd, -.15 + .12 * j, 0]); d = np.array([c * sd, s_, 0]); nrm = np.array([-s_ * sd, c, 0]) * .075
+            flat([root - nrm, root + nrm, root + d * L + [0, 0, .12]], GC if j % 2 == 0 else GL)
     m.tag = 'b'
-    def wf_bird(p, t): 
-        if t == 'iR': return [(1, 1 - sm(abs(p[0]), .29, 2.4)), (2, sm(abs(p[0]), .23, 1.9))]
-        if t == 'iL': return [(3, 1 - sm(abs(p[0]), .23, 1.9)), (4, sm(abs(p[0]), .23, 1.9))]
-        if t == 'oR': return [(2, 1)]
-        if t == 'oL': return [(4, 1)]
+    def wf_bird(p, t):
+        k = sm(abs(p[0]), .30, 1.9)
+        if t == 'iR': return [(1, 1 - k), (2, k)]
+        if t == 'iL': return [(3, 1 - k), (4, k)]
         return [(0, 1)]
-    fin(m, [(0, 0, 0), (.29, 0, 0), (2.4, .24, .096), (-.29, 0, 0), (-2.4, .24, .096)], wf_bird)
+    fin(m, [(0, 0, 0), (.20, 0, 0), (1.4, .10, .04), (-.20, 0, 0), (-1.4, .10, .04)], wf_bird)
     # bảy trống Thần Sét nhỏ, mỗi trống một xương; mặt trống nhìn về -Y, thành trống lùi ra sau
     m = M('VfxAuDrums'); dc = []
     ang = [math.pi / 2 + (i - 3) * .52 for i in range(7)]

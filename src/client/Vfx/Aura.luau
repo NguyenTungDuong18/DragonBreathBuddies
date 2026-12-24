@@ -53,24 +53,6 @@ local GOLD = hex("FFD95A")
 local RING = "rbxasset://textures/particles/explosion01_shockwave_main.dds"
 -- Bảy sắc đậm (nền sáng làm màu nhạt đi nên chọn màu bão hoà)
 local RAINBOW_STOPS = { hex("FF3B30"), hex("FF9500"), hex("FFE000"), hex("30D158"), hex("00B4FF"), hex("5B5BFF"), hex("C040FF") }
--- Cắt một đoạn [t0, t1] của dải cầu vồng cho từng Beam: cả ray đọc ra đủ bảy sắc chạy dọc lưng
-local function rainbowSlice(t0: number, t1: number): ColorSequence
-	local n = #RAINBOW_STOPS - 1
-	local function at(t: number): Color3
-		local x = math.clamp(t, 0, 1) * n
-		local i = math.min(n - 1, math.floor(x))
-		return RAINBOW_STOPS[i + 1]:Lerp(RAINBOW_STOPS[i + 2], x - i)
-	end
-	local keys = { ColorSequenceKeypoint.new(0, at(t0)) }
-	for i = 0, n do
-		local t = i / n
-		if t > t0 + 1e-3 and t < t1 - 1e-3 then
-			table.insert(keys, ColorSequenceKeypoint.new((t - t0) / (t1 - t0), RAINBOW_STOPS[i + 1]))
-		end
-	end
-	table.insert(keys, ColorSequenceKeypoint.new(1, at(t1)))
-	return ColorSequence.new(keys)
-end
 -- độ trong nền của Beam từng loại (1 - độ đục tối đa)
 local BASE = { glow = 0.30, gold = 0.22, rainbow = 0.05 } :: { [string]: number }
 -- Độ hiện diện từng hệ (Lửa là chuẩn): bề rộng Beam, độ đục Beam, lượng hơi sáng, lượng tàn sáng. Gió/Băng nền nhạt nên cần mạnh hơn.
@@ -165,10 +147,30 @@ function Aura.attach(dragon: any, element: string, opts: Options): Handle
 		local color = if rail.kind == "gold" then ColorSequence.new(GOLD) else ColorSequence.new(fx.light)
 		local beams: { Beam } = {}
 		for i = 1, rail.n - 1 do
-			local c = if rail.kind == "rainbow" then rainbowSlice((i - 1) / (rail.n - 1), i / (rail.n - 1)) else color
+			local c = if rail.kind == "rainbow" then ColorSequence.new(RAINBOW_STOPS[rail.hue + 1]) else color
 			beams[i] = newBeam(holder, atts[i], atts[i + 1], Common.TEXTURE.smoke, c, if opts.reduced then 0.1 else EMIT[rail.kind])
 		end
 		table.insert(cords, { rail = rail, atts = atts, beams = beams, last = 2, on = false })
+	end
+	-- chim Lạc: mỗi con kéo một vệt sáng mỏng (Trail) mờ dần
+	type Streak = { a0: Attachment, a1: Attachment, trail: Trail, on: boolean }
+	local streaks: { Streak } = {}
+	for _ = 1, #choreo.birds do
+		local a0, a1 = Instance.new("Attachment"), Instance.new("Attachment")
+		a0.Parent, a1.Parent = holder, holder
+		local trail = Instance.new("Trail")
+		trail.Attachment0, trail.Attachment1 = a0, a1
+		trail.Lifetime = 0.7
+		trail.MinLength = 0.05
+		trail.FaceCamera = true
+		trail.LightEmission = 0.6
+		trail.LightInfluence = 0
+		trail.Color = ColorSequence.new(hex("FFE98A"), hex("F2A81D"))
+		trail.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.35), NumberSequenceKeypoint.new(1, 1) })
+		trail.WidthScale = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(1, 0.15) })
+		trail.Enabled = false
+		trail.Parent = holder
+		table.insert(streaks, { a0 = a0, a1 = a1, trail = trail, on = false })
 	end
 	local ringA, ringB = Instance.new("Attachment"), Instance.new("Attachment")
 	ringA.Parent, ringB.Parent = holder, holder
@@ -286,6 +288,21 @@ function Aura.attach(dragon: any, element: string, opts: Options): Handle
 				if math.abs(tr - cord.last) > 0.015 then
 					cord.last = tr
 				end
+			end
+		end
+		for i, streak in streaks do
+			local bird = choreo.birds[i]
+			local on = bird.vis > 0.08
+			if on ~= streak.on then
+				streak.on = on
+				if on then
+					streak.trail:Clear()
+				end
+				streak.trail.Enabled = on
+			end
+			if on then
+				streak.a0.WorldPosition = Vector3.new(bird.x, bird.y + 0.4, bird.z)
+				streak.a1.WorldPosition = Vector3.new(bird.x, bird.y - 0.4, bird.z)
 			end
 		end
 		local halo = choreo.halo
