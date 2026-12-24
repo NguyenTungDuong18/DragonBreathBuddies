@@ -14,9 +14,11 @@ export type Session = {
 	player: Player,
 	profile: ProfileSchema.Profile, -- dữ liệu sẽ được lưu
 	main: Types.Dragon?, -- rồng đang đi theo, cũng nằm trong profile.dragons
+	companion: Types.Dragon?, -- rồng phụ, cũng nằm trong profile.dragons
 	element: string?, -- nil khi chưa có rồng đi theo
 	stage: string,
-	power: number,
+	power: number, -- sức phun hơi
+	skillPower: number, -- sức chiêu
 	mounted: boolean,
 	nest: number?,
 	gold: IntValue,
@@ -55,6 +57,7 @@ function PlayerService.Add(self: PlayerService, player: Player, profile: Profile
 		profile = profile,
 		stage = "Baby",
 		power = Config.Breath.BasePower,
+		skillPower = Config.Breath.BasePower,
 		mounted = false,
 		gold = gold,
 		hearts = hearts,
