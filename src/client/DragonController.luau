@@ -82,6 +82,7 @@ type Slot = {
 	choreo: MountChoreo.Choreo?,
 	leave: MountChoreo.Dismount?,
 	camera: MountChoreo.Camera?,
+	lead: { state: string, seconds: number }?, -- trạng thái cũ của khung hình này (xem MountChoreo.Plan)
 	goal: CFrame?, -- chỗ nhân vật vật lý cần tới trong màn leo lên
 	goalSpeed: Vector3,
 	extraState: string?, -- gầm, mừng thêm một lúc sau khi lên
@@ -198,8 +199,14 @@ local function attachExtras(slot: Slot)
 	end
 end
 
+-- Chỉ có tiếng, không có hình (MountFx không biết các tên này)
+local AUDIO_ONLY: { [string]: boolean } = { MountRunStep = true, MountLeap = true, MountFlip = true, MountLand = true, DismountLand = true }
+
 local function playFx(slot: Slot, kind: string, cf: CFrame)
 	AudioBridge.cue(kind, cf)
+	if AUDIO_ONLY[kind] then
+		return
+	end
 	if vfx.MountFx then
 		safely("Hiệu ứng lên rồng", vfx.MountFx.play, kind, cf, slot.element, fxOptions(slot))
 	end
@@ -714,9 +721,14 @@ local function poseRider(slot: Slot, root: BasePart, dt: number)
 	slot.style = style
 	local choreo = slot.choreo
 	if choreo then
-		RiderBody.step(rider, MountChoreo.act(choreo, dragon, root.CFrame), dt, choreo.root ~= nil and choreo.variant ~= "Catch")
+		-- Máy mình: nhân vật vật lý được đặt đúng chỗ từng khung nên không cần đoán trước; máy khác thì đoán theo vận tốc
+		local predict = choreo.root ~= nil and choreo.variant ~= "Catch" and slot.player ~= Players.LocalPlayer
+		RiderBody.step(rider, MountChoreo.act(choreo, dragon, root.CFrame), dt, predict)
 		for _, event in choreo.events do
 			playFx(slot, event.kind, event.at)
+			if event.kick then
+				DragonFactory.try(dragon, "Kick", event.kick)
+			end
 		end
 		table.clear(choreo.events)
 		RiderBody.setReins(rider, 0, nil, Color3.new())
@@ -754,7 +766,12 @@ local function stepLeaving(slot: Slot, root: BasePart?, dt: number)
 	local grounded = Ground.below(root.Position, rider.rig.rootToSole + 0.7) ~= nil
 	local goal = MountChoreo.stepDismount(leave, root.CFrame, rider.rig, grounded, dt)
 	rider.weight = leave.weight
-	RiderBody.step(rider, goal, dt, true)
+	-- máy mình bật khỏi rồng trên đất thì nhân vật được đặt chính xác từng khung; bay giữa trời hoặc máy khác thì đoán trước theo vận tốc
+	RiderBody.step(rider, goal, dt, leave.high or slot.player ~= Players.LocalPlayer)
+	if leave.landed and not leave.cued then
+		leave.cued = true
+		playFx(slot, "DismountLand", root.CFrame * CFrame.new(0, -rider.rig.rootToSole, 0))
+	end
 	if leave.done then
 		releaseRider(slot)
 	end
@@ -814,6 +831,7 @@ local function setMounted(slot: Slot, mounted: boolean, root: BasePart?)
 			slot.leave = MountChoreo.dismount(slot.look, -1, Ground.below(root.Position, 14) == nil)
 			RiderBody.setReins(rider, 0, nil, Color3.new())
 			playFx(slot, "Dismount", root.CFrame * CFrame.new(0, -rider.rig.rootToSole, 0))
+			DragonFactory.try(dragon, "Kick", 10) -- người bật đi, lưng rồng nhún lên
 		else
 			releaseRider(slot)
 		end
@@ -830,7 +848,10 @@ local function finishChoreo(slot: Slot, choreo: MountChoreo.Choreo)
 	slot.choreo, slot.goal, slot.camera = nil, nil, nil
 	setRidden(slot, true)
 	if choreo.variant ~= "Catch" then
-		slot.blend = 0.3
+		slot.blend = 0 -- rồng lướt từ chỗ đang đứng vào dưới người, không nhảy một đoạn đầu
+	end
+	if choreo.time < choreo.length and slot.style then
+		slot.style.glide = 0.4 -- bị ngắt giữa chừng: đưa người về yên chậm và êm hơn
 	end
 	if choreo.variant == "Full" and choreo.time >= choreo.length then
 		slot.extraState = if slot.look == "Adult" then "Roar" else "Happy"
@@ -861,6 +882,7 @@ local function stepRiding(slot: Slot, root: BasePart, dt: number): string
 			slot.flying = false
 			slot.goal, slot.goalSpeed, slot.camera = plan.root, plan.speed, plan.camera
 			setRidden(slot, plan.ridden)
+			slot.lead = if plan.prev then { state = plan.prev, seconds = plan.lead } else nil
 			DragonFactory.try(slot.dragon, "SetBreathing", slot.breathTarget ~= nil)
 			return plan.state or "Idle"
 		else
@@ -908,6 +930,14 @@ function DragonController.mountPath(key: string): (CFrame?, Vector3)
 		return slot.goal, slot.goalSpeed
 	end
 	return nil, Vector3.zero
+end
+
+-- Chỗ người đang được vẽ khi màn leo lên còn dở. RideController dùng khi bị ngắt giữa chừng (bấm F lại): nhân vật vật lý
+-- được đặt đúng chỗ này trước khi bật khỏi rồng, nên người không bị kéo vọt đi
+function DragonController.riderSpot(key: string): CFrame?
+	local slot = slots[key]
+	local rider = slot and slot.rider
+	return if slot and slot.choreo and rider then rider.body.frame else nil
 end
 
 function DragonController.isMounting(key: string): boolean
@@ -1004,6 +1034,16 @@ local function stepSlot(slot: Slot, dt: number)
 	end
 	aimHead(slot, root)
 	-- Trạng thái trước, đích sau: animator hiểu đích theo trạng thái (bàn chân hay tâm thân)
+	local lead = slot.lead
+	slot.lead = nil
+	if lead and slot.ground and lead.seconds > 0 and lead.seconds < dt then
+		-- trạng thái đổi giữa khung hình: chạy phần đầu bằng trạng thái cũ để màn diễn đúng lúc ở mọi số hình/giây
+		slot.state = lead.state
+		slot.dragon:SetState(lead.state)
+		slot.dragon:SetTarget(slot.pose)
+		slot.dragon:Update(lead.seconds)
+		dt -= lead.seconds
+	end
 	if state ~= slot.state then
 		slot.state = state
 		slot.dragon:SetState(state)

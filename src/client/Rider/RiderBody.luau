@@ -142,7 +142,8 @@ function RiderBody.step(rider: RiderBody, goal: RiderPose.Goal, dt: number, movi
 	local last = rider.lastRoot
 	if last and dt > 0 then
 		local v = (position - last) / dt
-		rider.speed = if v.Magnitude < 90 then v else Vector3.zero
+		-- lọc êm: vị trí máy khác tới theo từng gói nên vận tốc đo thô nhảy cóc
+		rider.speed = rider.speed:Lerp(if v.Magnitude < 90 then v else Vector3.zero, 1 - math.exp(-14 * dt))
 	end
 	rider.lastRoot = position
 	RiderPose.step(body, goal, dt)

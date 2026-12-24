@@ -12,7 +12,7 @@ local MountChoreo = {}
 
 export type Kind = "Youth" | "Adult"
 export type Variant = "Full" | "Short" | "Catch"
-export type Event = { kind: string, at: CFrame }
+export type Event = { kind: string, at: CFrame, kick: number? } -- kick: cú nhún của rồng (âm = lún xuống)
 export type Camera = { look: Vector3, pull: number, up: number, weight: number }
 export type Plan = {
 	pose: CFrame?, -- chỗ đứng của rồng (bàn chân). nil: rồng bay theo nhân vật như thường
@@ -22,6 +22,8 @@ export type Plan = {
 	speed: Vector3, -- vận tốc của điểm đó
 	camera: Camera?,
 	pulse: boolean,
+	prev: string?, -- trạng thái trước đó nếu đổi giữa khung hình này
+	lead: number, -- giây đầu của khung hình này vẫn thuộc trạng thái prev (để animator đổi trạng thái đúng lúc, không bị lệch theo số hình/giây)
 }
 export type Choreo = {
 	kind: string,
@@ -37,7 +39,9 @@ export type Choreo = {
 	style: RideStyle.Style,
 	events: { Event },
 	fired: { [string]: boolean },
-	launch: CFrame?,
+	exit: Vector3?,
+	turn: number?,
+	strides: number?,
 	root: CFrame?,
 	done: boolean,
 }
@@ -55,7 +59,7 @@ MountChoreo.LENGTH = {
 local FAR = { Youth = 16, Adult = 34 } :: { [string]: number }
 
 -- Mốc thời gian của màn Trưởng thành
-local A = { travel = 0.62, bow = 0.16, run = 0.40, crouch = 1.22, flick = 1.16, leap = 1.38, land = 2.04, roar = 2.10, look = 2.24, rise = 2.40, stand = 2.70 }
+local A = { travel = 0.62, bow = 0.16, run = 0.30, crouch = 1.22, flick = 1.16, leap = 1.38, land = 2.04, roar = 2.10, look = 2.24, rise = 2.40, stand = 2.70 }
 local Y = { travel = 0.36, bow = 0.24, pat = 0.36, load = 0.62, hop = 0.76, sit = 1.06 }
 
 local function flat(v: Vector3, fallback: Vector3): Vector3
@@ -146,7 +150,9 @@ function MountChoreo.start(o: Start): Choreo
 		style = o.style,
 		events = {},
 		fired = {},
-		launch = nil,
+		exit = nil,
+		turn = nil,
+		strides = nil,
 		root = o.root,
 		done = false,
 	}
@@ -165,14 +171,26 @@ local function once(ch: Choreo, name: string, after: number): boolean
 	return false
 end
 
+-- Trạng thái của rồng ở thời điểm time, kèm các mốc đổi trạng thái
+local function stateOf(ch: Choreo, time: number): (string, { number })
+	if ch.variant == "Short" then
+		local travel = ch.length * 0.7
+		return if time < travel then "Run" else "Idle", { travel }
+	elseif ch.kind == "Adult" then
+		return if time < A.bow then "Run" elseif time < A.flick then "Bow" elseif time < A.roar then "Idle" else "Roar", { A.bow, A.flick, A.roar }
+	end
+	return if time < Y.bow then "Run" elseif time < Y.sit - 0.12 then "Bow" else "Happy", { Y.bow, Y.sit - 0.12 }
+end
+
 function MountChoreo.plan(ch: Choreo, dt: number): Plan
+	dt = math.min(dt, 0.05) -- khựng hình thì màn chậm lại chứ không nhảy cóc
 	ch.time += dt
 	local t = ch.time
 	if t >= ch.length then
 		ch.done = true
 	end
 	if ch.variant == "Catch" then
-		return { pose = nil, state = nil, ridden = true, root = nil, speed = Vector3.zero, camera = nil, pulse = ch.kind == "Adult" and once(ch, "pulse", ch.length * 0.8) }
+		return { pose = nil, state = nil, ridden = true, root = nil, speed = Vector3.zero, camera = nil, pulse = ch.kind == "Adult" and once(ch, "pulse", ch.length * 0.8), prev = nil, lead = 0 }
 	end
 	local adult = ch.kind == "Adult"
 	local short = ch.variant == "Short"
@@ -180,13 +198,15 @@ function MountChoreo.plan(ch: Choreo, dt: number): Plan
 	local u = smooth(t / travel)
 	local from, to = ch.from, ch.to
 	local pose = from:Lerp(to, u)
-	local state: string
-	if short then
-		state = if t < travel then "Run" else "Idle"
-	elseif adult then
-		state = if t < A.bow then "Run" elseif t < A.flick then "Bow" elseif t < A.roar then "Idle" else "Roar"
-	else
-		state = if t < Y.bow then "Run" elseif t < Y.sit - 0.12 then "Bow" else "Happy"
+	local state, marks = stateOf(ch, t)
+	local before = stateOf(ch, t - dt)
+	local lead = 0
+	if before ~= state then
+		for _, mark in marks do
+			if mark > t - dt and mark <= t then
+				lead = mark - (t - dt)
+			end
+		end
 	end
 	-- nhân vật vật lý lướt êm từ chỗ đứng tới chỗ cưỡi
 	local a, b = 0.1, ch.length * 0.95
@@ -202,7 +222,9 @@ function MountChoreo.plan(ch: Choreo, dt: number): Plan
 	ch.root = root
 	local camera: Camera? = nil
 	if not short then
-		local fade = smooth(t / 0.35) * smooth((ch.length + 0.05 - t) / 0.5)
+		-- đường vào và ra dài, vận tốc 0 ở hai đầu: camera không bị giật quay
+		local rin, rout = if adult then 0.9 else 0.55, if adult then 1.0 else 0.7
+		local fade = smoother(t / rin) * smoother((ch.length - t) / rout) -- về đúng 0 khi màn hết, camera không nhảy lúc thả
 		camera = {
 			look = to.LookVector,
 			pull = if adult then 9 else 1.5,
@@ -218,6 +240,8 @@ function MountChoreo.plan(ch: Choreo, dt: number): Plan
 		speed = speed,
 		camera = camera,
 		pulse = adult and once(ch, "pulse", if short then ch.length * 0.9 else A.roar + 0.25),
+		prev = if lead > 0 then before else nil,
+		lead = lead,
 	}
 end
 
@@ -226,9 +250,32 @@ local function emit(ch: Choreo, name: string, after: number, at: CFrame)
 		table.insert(ch.events, { kind = name, at = at })
 	end
 end
+-- Như emit nhưng tên sự kiện khác khóa chống lặp, và kèm cú nhún của rồng (âm = lún xuống; -16 = thân rồng lớn lún khoảng 0,4 stud và chúi 7 độ)
+local function emitAt(ch: Choreo, key: string, kind: string, after: number, at: CFrame, kick: number)
+	if once(ch, key, after) then
+		table.insert(ch.events, { kind = kind, at = at, kick = if kick ~= 0 then kick else nil })
+	end
+end
 
 local function standing(ch: Choreo, position: Vector3, look: Vector3, dragonFloor: number): CFrame
 	return CFrame.lookAlong(vec(position.X, dragonFloor + ch.rig.rootToSole, position.Z), look)
+end
+
+---------------------------------------------------------------- đường cong dùng chung
+-- Hermite: p0, v0 -> p1, v1 trong h giây, u = 0..1. Liên tục cả vị trí lẫn vận tốc giữa các đoạn nếu v khớp nhau.
+local function hermite(p0: Vector3, v0: Vector3, p1: Vector3, v1: Vector3, h: number, u: number): Vector3
+	local u2, u3 = u * u, u * u * u
+	return p0 * (2 * u3 - 3 * u2 + 1) + v0 * (h * (u3 - 2 * u2 + u)) + p1 * (3 * u2 - 2 * u3) + v1 * (h * (u3 - u2))
+end
+-- Nhịp nhảy: 0 -> 1 -> 0, vận tốc bằng 0 ở hai đầu
+local function arc(u: number): number
+	u = clamp(u, 0, 1)
+	local s = sin(pi * u)
+	return s * s
+end
+-- Cộng góc xoay theo hướng nhìn phẳng
+local function yawOf(v: Vector3): number
+	return math.atan2(-v.X, -v.Z)
 end
 
 ---------------------------------------------------------------- Thiếu niên
@@ -247,12 +294,12 @@ local function youthFull(ch: Choreo, dragon: any): RiderPose.Goal
 	local toward = (right * side + forward * 0.25).Unit
 	local near: RiderPose.Limb = if mirror then "RA" else "LA"
 	local far: RiderPose.Limb = if mirror then "LA" else "RA"
+	local walk = smoother(t / 0.40)
+	local position = ch.start.Position:Lerp(spot, walk)
+	local look = ch.start:Lerp(CFrame.lookAlong(spot, toward), smooth(t / 0.26)).LookVector
+	local frame = standing(ch, position, flat(look, toward), floor + (ch.start.Y - floor - rig.rootToSole) * (1 - walk))
+	frame += vec(0, sin(clamp(t / 0.38, 0, 1) * pi * 2) ^ 2 * 0.12, 0)
 	if t < Y.hop then
-		local walk = smooth(t / 0.38)
-		local position = ch.start.Position:Lerp(spot, walk)
-		local look = ch.start:Lerp(CFrame.lookAlong(spot, toward), smooth(t / 0.26)).LookVector
-		local frame = standing(ch, position, flat(look, toward), floor + (ch.start.Y - floor - rig.rootToSole) * (1 - walk))
-		frame += vec(0, sin(clamp(t / 0.38, 0, 1) * pi * 2) ^ 2 * 0.12, 0)
 		local pose = RiderPose.sample({
 			{ t = 0, pose = "Stand" }, { t = 0.10, pose = "StepL" }, { t = 0.24, pose = "StepR" }, { t = 0.40, pose = "Pat" },
 			{ t = 0.54, pose = "Pat" }, { t = 0.64, pose = "Load" },
@@ -268,15 +315,23 @@ local function youthFull(ch: Choreo, dragon: any): RiderPose.Goal
 			local brace: RiderPose.Contact = { limb = near, at = seat * CFrame.new(-side * 0.35, -0.85, -0.75), weight = 1 }
 			table.insert(contacts, brace)
 		end
+		emitAt(ch, "step1", "MountRunStep", 0.10, CFrame.new(position.X, floor, position.Z), 0)
+		emitAt(ch, "step2", "MountRunStep", 0.24, CFrame.new(position.X, floor, position.Z), 0)
 		emit(ch, "YouthHop", Y.hop - 0.04, CFrame.new(spot.X, floor, spot.Z))
+		-- đoạn nhún chuẩn bị nhảy nối liền vào cú nhảy: người hạ xuống rồi mới bật, không đứng khựng
+		local ready = Y.hop - 0.05
+		if t > ready then
+			local u = (t - ready) / (Y.sit - ready)
+			local origin = standing(ch, spot, toward, floor)
+			frame = origin:Lerp(seat, smoother(u)) + vec(0, 1.75 * arc(u), 0)
+		end
 		return { frame = frame, source = "youth", pose = p(pose), contacts = contacts, omega = 24, settle = 0.2 }
 	end
 	-- chống tay, vung chân qua lưng rồng
-	local u = clamp((t - Y.hop) / (Y.sit - Y.hop), 0, 1)
+	local u = clamp((t - (Y.hop - 0.05)) / (Y.sit - (Y.hop - 0.05)), 0, 1)
 	local origin = standing(ch, spot, toward, floor)
-	local s = u * u * (3 - 2 * u) * 0.5 + u * 0.5
-	local frame = origin:Lerp(seat, s)
-	frame += vec(0, 1.75 * 4 * u * (1 - u), 0)
+	frame = origin:Lerp(seat, smoother(u)) + vec(0, 1.75 * arc(u), 0)
+	emitAt(ch, "leap", "MountLeap", Y.hop, CFrame.new(spot.X, floor, spot.Z), 0)
 	local contacts: { RiderPose.Contact } = {}
 	if u < 0.62 then
 		local brace: RiderPose.Contact = { limb = near, at = seat * CFrame.new(-side * 0.30, -0.9, -0.7), weight = 1 }
@@ -293,10 +348,11 @@ local function youthFull(ch: Choreo, dragon: any): RiderPose.Goal
 		{ t = Y.sit + 0.06, pose = "Plop" }, { t = ch.length, pose = "Ride" },
 	}, t)
 	if u >= 1 then
-		-- nảy nhẹ trên yên
+		-- nảy nhẹ trên yên, tắt dần
 		local v = t - Y.sit
-		frame += seat.UpVector * (0.42 * math.exp(-9 * v) * math.abs(sin(v * 15)))
+		frame += seat.UpVector * (0.34 * math.exp(-8 * v) * sin(14 * v) ^ 2)
 		emit(ch, "YouthSit", Y.sit, RideStyle.surface(dragon))
+		emitAt(ch, "land", "MountLand", Y.sit, RideStyle.surface(dragon), -10)
 	end
 	return { frame = frame, source = "youth", pose = if u < 1 then p(pose) else pose, contacts = contacts, omega = 24, settle = 0.2 }
 end
@@ -313,7 +369,8 @@ local function along(points: { Vector3 }, x: number): Vector3
 	return (b * 2 + (c - a) * f + (a * 2 - b * 5 + c * 4 - d) * (f * f) + (b * 3 - a - c * 3 + d) * (f * f * f)) * 0.5
 end
 
-local STRIDES = 4 -- số chặng: đất, đất, mõm, gáy, vai
+local STRIDE = 4.4 -- độ dài một bước chạy (stud)
+local RUN_EXIT = 0.5 -- tốc độ lúc đạp nhảy so với lúc nhanh nhất (hãm lại trước khi bật, như người nhảy xa)
 local function runway(ch: Choreo, dragon: any): { Vector3 }
 	local rig, to = ch.rig, ch.to
 	local start = vec(ch.start.X, ch.start.Y - rig.rootToSole, ch.start.Z)
@@ -328,6 +385,46 @@ local function runway(ch: Choreo, dragon: any): { Vector3 }
 	return { start, before, mouth, top(back * 0.38), top(back * 0.72) }
 end
 
+-- Đường chạy tính theo độ dài cung: các bước đều nhau dù các điểm mốc cách nhau xa gần khác nhau
+local SAMPLES = 48
+type Course = { points: { Vector3 }, cum: { number }, length: number, strides: number }
+local function course(ch: Choreo, points: { Vector3 }): Course
+	local cum = table.create(SAMPLES + 1, 0)
+	local last = points[1]
+	for i = 1, SAMPLES do
+		local p = along(points, i / SAMPLES * (#points - 1))
+		cum[i + 1] = cum[i] + (p - last).Magnitude
+		last = p
+	end
+	local length = cum[SAMPLES + 1]
+	ch.strides = ch.strides or clamp(math.round(length / STRIDE), 4, 9)
+	return { points = points, cum = cum, length = length, strides = ch.strides :: number }
+end
+-- s: quãng đường đã đi (stud) -> điểm trên đường
+local function pointAt(c: Course, s: number): Vector3
+	s = clamp(s, 0, c.length)
+	local cum = c.cum
+	local i = 1
+	while i < SAMPLES and cum[i + 1] < s do
+		i += 1
+	end
+	local f = (s - cum[i]) / math.max(cum[i + 1] - cum[i], 1e-6)
+	return along(c.points, (i - 1 + f) / SAMPLES * (#c.points - 1))
+end
+
+-- Vị trí chạy tại thời điểm t: vận tốc bằng 0 lúc xuất phát và chậm lại khi sắp bật. Trả về khung người và số bước đã đi (thực)
+local function runAt(ch: Choreo, c: Course, t: number, heading: Vector3): (CFrame, number)
+	local u = clamp((t - A.run) / (A.leap - A.run), 0, 1)
+	local progress = (3 - RUN_EXIT) * u * u + (RUN_EXIT - 2) * u * u * u
+	local x = progress * c.strides
+	local unit = c.length / c.strides
+	local sole = pointAt(c, x * unit)
+	local beat = x % 1
+	local hop = if x >= c.strides then 0 else 0.42 * sin(pi * beat) ^ 2
+	local ahead = flat(pointAt(c, (x + 0.3) * unit) - pointAt(c, (x - 0.3) * unit), heading)
+	return CFrame.lookAlong(sole + vec(0, ch.rig.rootToSole + hop, 0), flat(ahead:Lerp(heading, 0.4), heading)), x
+end
+
 local function adultFull(ch: Choreo, dragon: any): RiderPose.Goal
 	local t, rig, to = ch.time, ch.rig, ch.to
 	local heading = -to.LookVector -- người chạy ngược hướng rồng: từ mõm về phía vai
@@ -338,54 +435,74 @@ local function adultFull(ch: Choreo, dragon: any): RiderPose.Goal
 		local pose = RiderPose.sample({ { t = 0, pose = "Stand" }, { t = A.run - 0.08, pose = "Brace" }, { t = A.run, pose = "Brace" } }, t)
 		return { frame = CFrame.lookAlong(ch.start.Position, look), source = "adult", pose = pose, omega = 18, settle = 0.2 }
 	elseif t < A.leap then
-		local points = runway(ch, dragon)
-		local x = clamp((t - A.run) / (A.crouch - A.run), 0, 1)
-		x = (x * 0.75 + x * x * 0.25) * STRIDES
-		local sole = along(points, x)
-		local beat = x % 1
-		local hop = if x >= STRIDES then 0 else 0.42 * 4 * beat * (1 - beat)
-		local ahead = flat(along(points, x + 0.3) - along(points, x - 0.3), heading)
-		local lift = rig.rootToSole
-		local frame = CFrame.lookAlong(sole + vec(0, lift + hop, 0), flat(ahead:Lerp(heading, 0.4), heading))
-		-- mỗi chặng một bước: chân trụ bám đúng điểm đặt trên thân rồng
-		local step = math.floor(x)
+		local c = course(ch, runway(ch, dragon))
+		local frame, x = runAt(ch, c, t, heading)
+		local ahead = frame.LookVector
+		local unit = c.length / c.strides
 		local contacts: { RiderPose.Contact } = {}
-		local pose: RiderPose.Pose
-		if t < A.crouch then
-			local a, b = if step % 2 == 0 then POSES.RunL else POSES.RunR, if step % 2 == 0 then POSES.RunR else POSES.RunL
-			pose = RiderPose.mix(a, b, smooth((beat - 0.25) / 0.75))
-			if step >= 1 and beat < 0.42 then
-				local plant: RiderPose.Contact = { limb = if step % 2 == 0 then "RL" else "LL", at = CFrame.lookAlong(along(points, step), ahead), weight = 0.85 }
+		-- mỗi bước một chân trụ, ghim đúng điểm đặt trên thân rồng suốt lúc người đi ngang qua nó, rồi nhả dần
+		for n = 0, c.strides do
+			local gap = math.abs(x - n)
+			local weight = 1 - smooth((gap - 0.12) / 0.34)
+			if weight > 0.01 then
+				local limb: RiderPose.Limb = if n % 2 == 0 then "RL" else "LL"
+				local spot = pointAt(c, n * unit)
+				local plant: RiderPose.Contact = { limb = limb, at = CFrame.lookAlong(spot, ahead), weight = weight, flat = 0.6 }
 				table.insert(contacts, plant)
+				if n == c.strides then
+					-- bước cuối: hai chân cùng đạp để bật
+					local other: RiderPose.Contact = { limb = if limb == "RL" then "LL" else "RL", at = CFrame.lookAlong(spot + ahead * 0.55, ahead), weight = weight * smooth((t - A.crouch) / 0.12), flat = 0.6 }
+					table.insert(contacts, other)
+				end
+				if weight > 0.5 and n >= 1 then
+					emitAt(ch, "run" .. n, "MountRunStep", 0, CFrame.lookAlong(spot, ahead), if n >= 2 then -3 else 0)
+				end
 			end
-		else
-			-- rồng hất cổ: người nén xuống rồi bật
-			pose = RiderPose.sample({ { t = A.crouch, pose = "RunL" }, { t = A.crouch + 0.09, pose = "Crouch" }, { t = A.leap, pose = "Launch" } }, t)
 		end
-		ch.launch = frame
-		return { frame = frame, source = "adult", pose = pose, contacts = contacts, omega = 24, settle = 0.2 }
+		local beat = x % 1
+		local step = math.floor(x)
+		local a, b = if step % 2 == 0 then POSES.RunL else POSES.RunR, if step % 2 == 0 then POSES.RunR else POSES.RunL
+		local pose = RiderPose.mix(a, b, smooth((beat - 0.25) / 0.75))
+		-- rồng hất cổ: người nén xuống rồi bật
+		local crouch = RiderPose.sample({ { t = A.crouch, pose = "RunL" }, { t = A.crouch + 0.09, pose = "Crouch" }, { t = A.leap, pose = "Launch" } }, t)
+		pose = RiderPose.mix(pose, crouch, smooth((t - (A.crouch - 0.10)) / 0.10))
+		return { frame = frame, source = "adult", pose = pose, contacts = contacts, omega = 24, settle = 0.2, grip = 36 }
 	end
 	local stand = RideStyle.standFrame(dragon, rig)
-	local launch = ch.launch or stand
 	if t < A.land then
-		-- lộn một vòng kèm nửa vòng xoay để đáp xuống đúng hướng rồng nhìn
+		-- điểm bật và vận tốc chạy tới đó tính đúng tại giây A.leap (không lấy khung hình gần nhất), nên không lệch theo số hình/giây
+		local c = course(ch, runway(ch, dragon))
+		local launch = runAt(ch, c, A.leap, heading)
+		ch.exit = (launch.Position - (runAt(ch, c, A.leap - 1 / 120, heading)).Position) * 120
+		-- lộn một vòng kèm nửa vòng xoay để đáp xuống đúng hướng rồng nhìn; mọi đại lượng đều bắt đầu từ vận tốc 0 nên nối êm với đoạn chạy
 		emit(ch, "AdultLeap", A.leap, launch * CFrame.new(0, -rig.rootToSole, 0))
+		emitAt(ch, "leap", "MountLeap", A.leap, launch * CFrame.new(0, -rig.rootToSole, 0), 8)
+		emitAt(ch, "flip", "MountFlip", A.leap + 0.22, launch, 0)
 		local u = clamp((t - A.leap) / (A.land - A.leap), 0, 1)
-		local position = launch.Position:Lerp(stand.Position, u) + vec(0, 5.6 * 4 * u * (1 - u), 0)
+		local lateral = hermite(launch.Position, ch.exit or Vector3.zero, stand.Position, Vector3.zero, A.land - A.leap, u)
+		local position = lateral + vec(0, 5.6 * arc(u), 0)
 		local spin = smooth((u - 0.04) / 0.86)
-		local twist = smooth((u - 0.30) / 0.66)
-		local level = CFrame.lookAlong(Vector3.zero, heading):Lerp(CFrame.lookAlong(Vector3.zero, -to.RightVector), smooth(twist * 2))
-		if twist > 0.5 then
-			level = CFrame.lookAlong(Vector3.zero, -to.RightVector):Lerp(stand.Rotation, smooth(twist * 2 - 1))
+		-- xoay quanh trục đứng từ hướng chạy tới hướng rồng nhìn, theo một chiều cố định (không đổi nhánh giữa chừng)
+		local yawA, yawB = yawOf(launch.LookVector), yawOf(stand.LookVector)
+		local turn = (yawB - yawA + pi) % (2 * pi) - pi
+		local cached = ch.turn
+		if cached then
+			turn += 2 * pi * math.round((cached - turn) / (2 * pi))
+		elseif math.abs(turn) > pi - 0.25 then
+			turn = if ch.side > 0 then pi else -pi
 		end
+		ch.turn = turn
+		local tiltEnd = CFrame.Angles(0, yawB, 0):Inverse() * stand.Rotation
+		local level = CFrame.Angles(0, yawA + turn * smooth(u), 0) * CFrame.identity:Lerp(tiltEnd, smooth(u))
 		local pose = RiderPose.sample({
 			{ t = A.leap, pose = "Launch" }, { t = A.leap + 0.17, pose = "Tuck" }, { t = A.land - 0.24, pose = "Tuck" },
 			{ t = A.land - 0.09, pose = "Open" }, { t = A.land, pose = "Land" },
 		}, t)
-		return { frame = (level * CFrame.Angles(-2 * pi * spin, 0, 0)) + position, source = "flip", pose = pose, omega = 26, settle = 0.16 }
+		return { frame = (level * CFrame.Angles(-2 * pi * spin, 0, 0)) + position, source = "adult", pose = pose, omega = 26, settle = 0.16 }
 	end
 	-- quỳ một gối, đấm xuống lưng rồng, rồi đứng dậy giữa tiếng gầm
 	emit(ch, "AdultLand", A.land, RideStyle.surface(dragon))
+	emitAt(ch, "land", "MountLand", A.land, RideStyle.surface(dragon), -16)
 	emit(ch, "AdultRoar", A.roar + 0.24, dragon:GetAnchor("Muzzle"))
 	local pose = RiderPose.sample({
 		{ t = A.land, pose = "Land" }, { t = A.look, pose = "Land" }, { t = A.rise, pose = "LandLook" },
@@ -397,7 +514,7 @@ local function adultFull(ch: Choreo, dragon: any): RiderPose.Goal
 		{ limb = "RL", at = RideStyle.onBack(ch.style, dragon, 0.36, 0.95 - 0.1 * rise, -0.4 * rise), weight = 1, flat = rise, pole = vec(0.35, -0.6 + 0.6 * rise, -1) },
 		{ limb = "RA", at = RideStyle.onBack(ch.style, dragon, 0.42, -0.72), weight = 1 - rise, pole = vec(0.8, 0.4, 0.4) },
 	}
-	return { frame = stand, source = "stand", pose = pose, contacts = contacts, omega = if t < A.look then 30 else 15, settle = 0.12 }
+	return { frame = stand, source = "adult", pose = pose, contacts = contacts, omega = if t < A.look then 30 else 15, settle = 0.12 }
 end
 
 ---------------------------------------------------------------- màn ngắn: rồng lướt vào dưới chân, giảm hiệu ứng, hoặc lên giữa trời
@@ -452,10 +569,10 @@ function MountChoreo.act(ch: Choreo, dragon: any, root: CFrame): RiderPose.Goal
 end
 
 ---------------------------------------------------------------- xuống rồng
-export type Dismount = { kind: string, side: number, time: number, landed: number?, spun: number, weight: number, done: boolean, high: boolean }
+export type Dismount = { kind: string, side: number, time: number, landed: number?, spun: number, weight: number, done: boolean, high: boolean, feet: { CFrame }?, cued: boolean }
 
 function MountChoreo.dismount(kind: string, side: number, high: boolean): Dismount
-	return { kind = kind, side = side, time = 0, landed = nil, spun = 0, weight = 1, done = false, high = high }
+	return { kind = kind, side = side, time = 0, landed = nil, spun = 0, weight = 1, done = false, high = high, feet = nil, cued = false }
 end
 
 -- Vận tốc bật ra khi xuống rồng (hệ của rồng), RideController dùng cho nhân vật thật
@@ -472,6 +589,12 @@ function MountChoreo.stepDismount(d: Dismount, root: CFrame, rig: RiderPose.Rig,
 	local t = d.time
 	if grounded and t > 0.12 and not d.landed then
 		d.landed = t
+		-- hai bàn chân ghim xuống đất tại chỗ vừa chạm, đầu gối gập hấp thụ cú đáp
+		local look = vec(root.LookVector.X, 0, root.LookVector.Z)
+		look = if look.Magnitude > 0.05 then look.Unit else -Vector3.zAxis
+		local base = root.Position - vec(0, rig.rootToSole, 0)
+		local right = look:Cross(Vector3.yAxis)
+		d.feet = { CFrame.lookAlong(base - right * 0.42, look), CFrame.lookAlong(base + right * 0.42, look) }
 	end
 	local adult = d.kind == "Adult"
 	local landed = d.landed
@@ -479,11 +602,12 @@ function MountChoreo.stepDismount(d: Dismount, root: CFrame, rig: RiderPose.Rig,
 	local frame = root
 	if adult then
 		-- lộn trọn một vòng; chạm đất sớm thì xoay nốt thật nhanh
-		local want = smooth(t / 0.62)
+		-- theo đúng đường cong thời gian (khung thân tự làm mượt); chạm đất sớm thì xoay nốt thật nhanh bằng lò xo (đích cố định nên đúng ở mọi số hình/giây)
 		if landed then
-			want = 1
+			d.spun = math.min(1, RideStyle.fade(math.max(d.spun, smooth(t / 0.62)), 1, 26, dt))
+		else
+			d.spun = smooth(t / 0.62)
 		end
-		d.spun = math.min(1, math.max(d.spun, RideStyle.fade(d.spun, want, if landed then 26 else 34, dt)))
 		if d.spun > 0.995 then
 			d.spun = 1
 		end
@@ -507,7 +631,14 @@ function MountChoreo.stepDismount(d: Dismount, root: CFrame, rig: RiderPose.Rig,
 		d.weight = 1 - smooth((t - 1.1) / 0.5)
 		d.done = t > 1.65
 	end
-	return { frame = frame, source = "off", pose = pose, omega = if landed then 26 else 20, settle = 0.18 }
+	local contacts: { RiderPose.Contact }? = nil
+	local feet = d.feet
+	if landed and feet then
+		local left: RiderPose.Contact = { limb = "LL", at = feet[1], weight = d.weight, flat = 1, pole = vec(-0.2, 0.1, -1) }
+		local right: RiderPose.Contact = { limb = "RL", at = feet[2], weight = d.weight, flat = 1, pole = vec(0.2, 0.1, -1) }
+		contacts = { left, right }
+	end
+	return { frame = frame, source = "off", pose = pose, contacts = contacts, omega = if landed then 26 else 20, settle = if landed then 0.18 + 0.10 * smooth((t - landed) / 0.06) else 0.18 }
 end
 
 return MountChoreo

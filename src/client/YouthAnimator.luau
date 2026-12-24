@@ -1018,6 +1018,11 @@ function Dragon.SetBreathing(self: Dragon, on: boolean)
 	self.breathing = on
 end
 
+-- Cú nhún của thân (âm = lún xuống, dương = bật lên): người nhảy lên hay đáp xuống rồng. Đi qua lò xo KICK nên tắt dần êm.
+function Dragon.Kick(self: Dragon, amount: number)
+	self.miscV[KICK] += amount
+end
+
 function Dragon.SetRidden(self: Dragon, on: boolean)
 	if on ~= self.ridden and self.placed then
 		-- phần đang lệch được giữ lại rồi tan dần, không giật khi vừa lên hoặc xuống lưng

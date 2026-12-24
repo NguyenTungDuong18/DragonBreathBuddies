@@ -23,6 +23,7 @@ export type Goal = {
 	contacts: { Contact }?,
 	omega: number?, -- độ nhanh của lò xo khớp (mặc định 16)
 	settle: number?, -- giây để tan phần chênh khi đổi nguồn (mặc định 0,3)
+	grip: number?, -- độ nhanh của lò xo trọng số điểm chạm (mặc định 20); chạy nhanh thì cần chạm nhanh hơn
 	accel: Vector3?, -- gia tốc thế giới, người ngả theo
 	soft: number?, -- 0..1 mức ngả theo gia tốc
 }
@@ -208,21 +209,50 @@ function RiderPose.smoother(u: number): number
 end
 
 export type Key = { t: number, pose: string }
--- Chuỗi dáng: giữa hai mốc đi theo đường cong êm; lò xo ở lớp sau tự thêm độ trễ và quá đà
+-- Chuỗi dáng: Hermite đơn điệu qua các mốc (liên tục cả giá trị lẫn vận tốc, không dừng ở từng mốc; mốc là đỉnh thì giữ nguyên,
+-- không quá đà). Lò xo ở lớp sau tự thêm độ trễ và quá đà.
 function RiderPose.sample(keys: { Key }, t: number): Pose
 	local poses = RiderPose.POSES
-	local last = keys[1]
-	if t <= last.t then
-		return poses[last.pose]
+	local n = #keys
+	if t <= keys[1].t then
+		return poses[keys[1].pose]
 	end
-	for i = 2, #keys do
-		local key = keys[i]
-		if t < key.t then
-			return RiderPose.mix(poses[last.pose], poses[key.pose], RiderPose.smooth((t - last.t) / (key.t - last.t)))
+	for i = 2, n do
+		local k1 = keys[i]
+		if t < k1.t then
+			local k0 = keys[i - 1]
+			local a, b = poses[k0.pose], poses[k1.pose]
+			local h = k1.t - k0.t
+			local u = (t - k0.t) / h
+			local u2, u3 = u * u, u * u * u
+			local h00, h10, h01, h11 = 2 * u3 - 3 * u2 + 1, u3 - 2 * u2 + u, 3 * u2 - 2 * u3, u3 - u2
+			local before, after = keys[i - 2], keys[i + 1]
+			local pa = if before then poses[before.pose] else nil
+			local pb = if after then poses[after.pose] else nil
+			local p = table.create(SIZE, 0)
+			for j = 1, SIZE do
+				local x0, x1 = a[j], b[j]
+				local slope = (x1 - x0) / h
+				-- tiếp tuyến tại mốc: trung bình hai độ dốc kề nhau; đổi chiều hoặc ở đầu mút thì bằng 0
+				local m0, m1 = 0, 0
+				if pa then
+					local s0 = (x0 - pa[j]) / (k0.t - (before :: Key).t)
+					if s0 * slope > 0 then
+						m0 = 2 * s0 * slope / (s0 + slope)
+					end
+				end
+				if pb then
+					local s1 = (pb[j] - x1) / ((after :: Key).t - k1.t)
+					if s1 * slope > 0 then
+						m1 = 2 * s1 * slope / (s1 + slope)
+					end
+				end
+				p[j] = h00 * x0 + h10 * h * m0 + h01 * x1 + h11 * h * m1
+			end
+			return p
 		end
-		last = key
 	end
-	return poses[last.pose]
+	return poses[keys[n].pose]
 end
 
 ---------------------------------------------------------------- toán xoay và lò xo
@@ -289,6 +319,9 @@ export type Body = {
 	gapRv: Vector3,
 	settle: number,
 	speed: Vector3, -- vận tốc khung vừa rồi
+	spin: Vector3, -- vận tốc góc (rad/giây, hệ thế giới) của khung vừa rồi
+	rawV: Vector3, -- vận tốc của khung đích
+	rawW: Vector3,
 	-- ngả theo gia tốc
 	sway: Vector3,
 	swayV: Vector3,
@@ -320,6 +353,9 @@ function RiderPose.newBody(rig: Rig): Body
 		gapRv = ZERO,
 		settle = 0.3,
 		speed = ZERO,
+		spin = ZERO,
+		rawV = ZERO,
+		rawW = ZERO,
 		sway = ZERO,
 		swayV = ZERO,
 		contacts = {},
@@ -334,7 +370,7 @@ end
 function RiderPose.seed(body: Body, frame: CFrame, current: { [string]: CFrame }?)
 	body.frame, body.raw = frame, nil
 	body.gapP, body.gapPv, body.gapR, body.gapRv = ZERO, ZERO, ZERO, ZERO
-	body.speed = ZERO
+	body.speed, body.spin, body.rawV, body.rawW = ZERO, ZERO, ZERO, ZERO
 	if current then
 		for name, q in current do
 			local spring = body.joints[name]
@@ -351,28 +387,43 @@ end
 
 local JUMP = 70 -- khung mục tiêu nhảy nhanh hơn mức này (stud/giây) thì coi là cắt cảnh và nối lại
 
+-- Khung thân = khung đích + phần chênh (gap). Phần chênh là một lò xo tới hạn nên vị trí, hướng LUÔN liên tục;
+-- mỗi khung ta lại nhận phần đổi vận tốc của khung đích vào phần chênh, nên cả vận tốc cũng liên tục (C1)
+-- dù đích có gấp khúc, đổi pha hay đổi nguồn. Kết quả không phụ thuộc số hình/giây (nghiệm lò xo là nghiệm đúng).
 local function stepFrame(body: Body, goal: Goal, dt: number)
 	local raw = goal.frame
 	local before = body.raw
-	local rawSpeed = if before then (raw.Position - before.Position) / dt else ZERO
-	local cut = before == nil or goal.source ~= body.source or rawSpeed.Magnitude > JUMP
+	local cut = before == nil or goal.source ~= body.source
+	if before and not cut and (raw.Position - before.Position).Magnitude / dt > JUMP then
+		cut = true -- đích nhảy cóc (dịch chuyển): coi là đổi cảnh
+	end
+	local omega = 5.2 / (goal.settle or 0.3)
 	if cut then
-		-- giữ nguyên chỗ và đà đang có, phần chênh tan dần
+		-- giữ nguyên chỗ và đà đang có; vận tốc của đích mới chưa biết nên coi là 0, khung sau sẽ nhận phần đổi
 		local old = body.frame
 		body.gapP = old.Position + body.speed * dt - raw.Position
 		body.gapPv = body.speed
 		body.gapR = rotvec(old.Rotation * raw.Rotation:Inverse())
-		body.gapRv = ZERO
-		body.settle = goal.settle or 0.3
+		body.gapRv = body.spin
+		body.rawV, body.rawW = ZERO, ZERO
 		body.source = goal.source
 	else
-		local a, b, c, d = coef(5.2 / body.settle, 1, dt)
+		-- đích di chuyển thẳng đều trong khung hình này (vận tốc v): lò xo giải đúng cho đoạn đó, nên không lệch theo số hình/giây.
+		-- Vận tốc người nhìn thấy giữ nguyên lúc đầu khung; chỉ phần so với đích đổi theo vận tốc mới của đích.
+		local v = (raw.Position - (before :: CFrame).Position) / dt
+		local w = rotvec(raw.Rotation * (before :: CFrame).Rotation:Inverse()) / dt
+		body.gapPv = body.gapPv - (v - body.rawV)
+		body.gapRv = body.gapRv - (w - body.rawW)
+		body.rawV, body.rawW = v, w
+		local a, b, c, d = coef(omega, 1, dt)
 		body.gapP, body.gapPv = body.gapP * a + body.gapPv * b, body.gapP * c + body.gapPv * d
 		body.gapR, body.gapRv = body.gapR * a + body.gapRv * b, body.gapR * c + body.gapRv * d
 	end
+	body.settle = goal.settle or 0.3
 	body.raw = raw
 	local frame = (fromRotvec(body.gapR) * raw.Rotation) + (raw.Position + body.gapP)
-	body.speed = (frame.Position - body.frame.Position) / dt
+	body.speed = body.rawV + body.gapPv
+	body.spin = body.rawW + body.gapRv
 	body.frame = frame
 end
 
@@ -481,7 +532,7 @@ function RiderPose.step(body: Body, goal: Goal, dt: number)
 		seen[contact.limb] = contact
 	end
 	local rest = rig.rest
-	local a, b, c, d = coef(20, 1, dt)
+	local a, b, c, d = coef(goal.grip or 20, 1, dt)
 	for _, limb in LIMBS do
 		local contact, hold = seen[limb], body.contacts[limb]
 		if contact and not hold then
