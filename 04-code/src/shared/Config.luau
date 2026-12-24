@@ -143,15 +143,15 @@ local Config = {
 		PerPoint = { hp = 0.01, atk = 0.005, skill = 0.005, mana = 0.01 } :: { [string]: number },
 		BaseHp = 100,
 		BaseMana = 100,
-		ManaRegen = 5, -- mỗi giây
-		HpRegenOutOfCombat = 0.08, -- phần máu tối đa hồi mỗi giây sau 5 giây không đánh
-		HpRegenIdleAfter = 5,
 		-- pha loãng phần cộng từ trang bị: tới 40% trọn vẹn, 40-80% một nửa, trên 80% một phần tư
 		Dilute = { { 0.4, 1 }, { 0.8, 0.5 }, { math.huge, 0.25 } } :: { { number } },
 	},
 
 	Combat = {
 		DownSeconds = 8,
+		ManaRegen = 5, -- mỗi giây
+		HpRegenOutOfCombat = 0.08, -- phần máu tối đa hồi mỗi giây sau HpRegenIdleAfter giây không đánh
+		HpRegenIdleAfter = 5,
 		LevelDealt = 0.92, -- quái cao hơn mình 1 cấp: gây ra x0.92 và nhận vào x1.08
 		LevelTaken = 1.08,
 		ElementAdvantage = 1.25,
@@ -170,7 +170,6 @@ local Config = {
 		MobSeparation = 1.1, -- khoảng cách tách nhau tính theo tổng bán kính
 		Respawn = { 6, 10 },
 		StunBind = 2,
-		FastRegenAfter = 5,
 		MaxMobs = 120,
 		Purify = 1.2, -- giây ở trạng thái Purify trước khi xóa
 		TravelBlock = 5, -- vừa đánh trong chừng này giây thì không dùng Travel
