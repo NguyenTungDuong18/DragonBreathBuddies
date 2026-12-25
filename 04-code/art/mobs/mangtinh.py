@@ -58,7 +58,7 @@ def build(M):
         p, d = on(a, z, 1.); M.horn([p, p + d * ln * .6 + [0, 0, .08], p + d * ln + [0, 0, ln * .75]], .11, 'Chest' if z < 1.8 else 'Head', S.claw(), u=6, n=5, small=z == 1.35, chart='gai')
     # mày: hai tấm bẹ cứng sập xuống che nửa hốc mắt
     for g, b in ((-1, 'BrowL'), (1, 'BrowR')):
-        p = [np.array([g * .05, -.95, 2.06]), np.array([g * .36, -.97, 2.30]), np.array([g * .72, -.76, 2.54]), np.array([g * (1.2 if g < 0 else 1.02), -.50, 3.0])]; M.blade(p, [.09, .14, .16, .12, .0], b, S.husk('6F4527', '43281D', '20141A', tip=.72, moss=0), (0, -.7, .7), thick=.12, cup=.15, n=7, m=2, jag=.1, lite_n=4)
+        p = [np.array([g * .05, -.95, 2.06]), np.array([g * .36, -.97, 2.30]), np.array([g * .72, -.76, 2.54]), np.array([g * (1.2 if g < 0 else 1.02), -.50, 3.0])]; M.blade(p, [.09, .14, .16, .12, .0], b, S.husk('6E5033', '3E2A20', '1C131A', tip=.72, moss=0), (0, -.7, .7), thick=.12, cup=.15, n=7, m=2, jag=.1, lite_n=4)
     # ngọn: mũi giáo xoắn với lá non rách
     for i, (a, ln, w) in enumerate(((.4, 1.05, .30), (2.4, 1.2, .32), (4.4, .95, .28))):
         b = axis(2.55); d = np.array([math.sin(a), -math.cos(a), 0]); t = axis(3.05) + [0, .02, 0]; M.blade([b + d * .5, b + d * .36 + [0, 0, .4], t + d * .12, t + d * (-.02 if i == 1 else .08) + [.05, .16, ln * .55]], [w, w * 1.05, w * .6, 0], 'Tip', S.husk('8E8040', '5C5A2B', '2C2A1C', tip=.8, moss=.2), d, thick=.08, cup=.4, n=7, m=2, jag=.1)

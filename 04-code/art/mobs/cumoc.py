@@ -17,7 +17,7 @@ def socket(x, z):
 
 def face(c, cap=False):
     """lát cắt thân cây: vòng năm, nứt tỏa từ tâm, vành vỏ cháy"""
-    x, z = c.P[:, 0], c.P[:, 2] - 3.0; r = np.hypot(x, z * 1.05); a = np.arctan2(z, x); n = noise(np.cos(a) * 2 + 5, np.sin(a) * 2 + 5, r * 2); ring = np.sin((r + .10 * n) * 46) * .5 + .5; fine = noise(np.cos(a) * 14, np.sin(a) * 14, r * 3); C = mix(rgb('5F4029'), rgb('B78F5C'), np.clip(.35 + .5 * ring + .5 * (fine - .5), 0, 1)); h = .016 * ring + .01 * fine
+    x, z = c.P[:, 0], c.P[:, 2] - 3.0; r = np.hypot(x, z * 1.05); a = np.arctan2(z, x); n = noise(np.cos(a) * 2 + 5, np.sin(a) * 2 + 5, r * 2); ring = np.sin((r + .10 * n) * 46) * .5 + .5; fine = noise(np.cos(a) * 14, np.sin(a) * 14, r * 3); C = mix(rgb('7A5533'), rgb('DDB67C'), np.clip(.35 + .5 * ring + .5 * (fine - .5), 0, 1)); h = .016 * ring + .01 * fine
     cr = np.clip(1 - np.abs(((a * 11 / 6.283 + .35 * noise(r * 4, np.floor(a * 11 / 6.283))) % 1) - .5) / (.03 + .10 * r), 0, 1) * step(.35, .6, noise(np.floor(a * 11 / 6.283) * 3.7, 2)) * step(.35, .6, r); C = mix(C, rgb('1D1216'), cr); h = h - .06 * cr
     C = mix(C, rgb('2E1D18'), step(.72, .92, r + .1 * (n - .5))); e = socket(x, c.P[:, 2]); C = mix(C, rgb('34181F'), step(0, .4, e) * .8); C = mix(C, rgb('0A060D'), step(.35, .85, e)); g = step(.55, 1, cr) * step(.7, .45, r); C = mix(C, S.VIOLET, g); return S._finish(c, C, h * (1 - e), g, np.full(len(r), .82), .05)
 

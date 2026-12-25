@@ -8,7 +8,7 @@ import importlib
 import mobkit as K
 
 BUDGET = dict(MangTinh=(7000, 2300), CuMoc=(7000, 2300), TreGay=(7000, 2300), TreTramDot=(12000, 3900))
-SIZE = dict(MangTinh=512, CuMoc=512, TreGay=512, TreTramDot=1024); REACH = dict(MangTinh=1.1, CuMoc=1.1, TreGay=1.2, TreTramDot=2.4)
+SIZE = dict(MangTinh=512, CuMoc=512, TreGay=512, TreTramDot=768); REACH = dict(MangTinh=1.1, CuMoc=1.1, TreGay=1.2, TreTramDot=2.4)
 KINDS = list(BUDGET)
 
 def order(bones):
@@ -24,7 +24,7 @@ def build(kind):
 
 def skin_bytes(B):
     """ảnh thô xếp theo lớp để nén gọn: R, G, B, pháp tuyến x, y, phát sáng, nhám (mỗi lớp S×S byte, hiệu với điểm bên trái)"""
-    q = lambda a, bits: (np.round(np.clip(a, 0, 1) * (2 ** bits - 1)) * (255 / (2 ** bits - 1))).astype(np.uint8); lay = [q(B['col'][..., i], 6) for i in range(3)] + [np.round(np.clip(B[k], -1, 1) * 21).astype(int) * 6 + 127 for k in ('nx', 'ny')] + [q(B['emi'], 4), q(B['rgh'], 4)]
+    q = lambda a, bits: (np.round(np.clip(a, 0, 1) * (2 ** bits - 1)) * (255 / (2 ** bits - 1))).astype(np.uint8); lay = [q(B['col'][..., i], 5) for i in range(3)] + [np.round(np.clip(B[k], -1, 1) * 21).astype(int) * 6 + 127 for k in ('nx', 'ny')] + [q(B['emi'], 4), q(B['rgh'], 4)]
     return b''.join(np.diff(l.astype(np.int16), axis=1, prepend=0).astype(np.uint8).tobytes() for l in lay)
 
 def export(kind, ms, mod, B):
