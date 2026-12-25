@@ -28,8 +28,8 @@ local KINDS = mod.KINDS
 local serde = require("@lune/serde")
 local skins = luau.load(luau.compile(fs.readFile(R .. "client/Mobs/MobSkin.luau")), { debugName = "skin" })()
 local LIMIT = { MangTinh = { 7000, 2300 }, CuMoc = { 7000, 2300 }, TreGay = { 7000, 2300 }, TreTramDot = { 12000, 3900 } }
--- nới trần ngày 25/12: Dương chê quái "con nít", nhìn từ 40 stud không đọc ra hình, nên phóng to 1,2-1,5 lần (META.scale)
-local HEIGHT = { MangTinh = { 5.5, 6.5 }, CuMoc = { 6.5, 7.5 }, TreGay = { 9, 10 }, TreTramDot = { 17, 19 } }
+-- nới trần ngày 25/12: Dương chê quái "con nít", nhìn từ 40 stud không đọc ra hình, nên phóng to 1,2-1,9 lần (META.scale)
+local HEIGHT = { MangTinh = { 7, 8.5 }, CuMoc = { 8, 9.5 }, TreGay = { 9, 10 }, TreTramDot = { 17, 19 } }
 local data, tex = {}, {}
 for _, k in KINDS do
 	data[k] = luau.load(luau.compile(fs.readFile(R .. "shared/MeshData/Mob" .. k .. ".luau")), { debugName = k })()

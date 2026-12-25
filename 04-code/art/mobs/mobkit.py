@@ -214,8 +214,8 @@ def bake(M, S, reach=1.2, lay=None):
         C, _, e, _ = p['paint'](c); col[m] = C; emi[m] = e
     # gộp AO: hốc ngả tím lạnh, chỗ hở ngả sáng; ánh trời nhẹ từ trên
     k = np.clip(ao, 0, 1) ** 1.25; sky = .84 + .2 * (N[..., 2] * .5 + .5); shade = 1.28 * (.24 + .76 * k)[..., None] * sky[..., None]; cold = np.array([.80, .84, 1.0]); col = col * shade * (cold + (1 - cold) * k[..., None]) * (1 - emi[..., None]) + col * emi[..., None]
-    # Studio tương phản gắt hơn Blender: nâng vùng tối (giữ sắc độ), chân hơi chìm vào đất
-    lum = np.maximum(col.max(-1), .004); z = att['P'][..., 2]; low, top = z[mask].min(), z[mask].max(); lift = 1.04 * lum ** -.2 * (.86 + .14 * step(0, .4, (z - low) / (top - low))); col = np.clip(col * (lift * (1 - emi) + emi)[..., None], 0, 1)
+    # Studio tương phản gắt hơn Blender: nâng sáng hẳn (giữ sắc độ) để từ 60 stud vẫn nổi trên nền lá khô, chân hơi chìm vào đất
+    lum = np.maximum(col.max(-1), .004); z = att['P'][..., 2]; low, top = z[mask].min(), z[mask].max(); lift = 1.3 * lum ** -.32 * (.86 + .14 * step(0, .4, (z - low) / (top - low))); col = np.clip(col * (lift * (1 - emi) + emi)[..., None], 0, 1)
     full = spread(mask, [col, emi], S // 128); avg = col[mask].mean(0); col[~full] = avg
     return dict(S=S, lay=lay, col=col, emi=emi, density=lay[0], used=mask.mean(), parts=parts, mask=mask, full=full)
 

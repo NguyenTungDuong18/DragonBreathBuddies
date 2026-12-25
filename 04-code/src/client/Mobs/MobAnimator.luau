@@ -92,7 +92,7 @@ export type Mob = typeof(setmetatable({} :: Fields, Mob))
 
 local SPAWN_TIME, PURIFY_TIME, FLASH_TIME = 0.9, 1.2, 0.08
 local LOD_FAR = 150
-local SHINE, SHINE_PURE = 1.5, 5 -- EmissiveStrength của vết nứt: thường, lúc vỏ vỡ
+local SHINE, SHINE_PURE = 3, 6 -- EmissiveStrength của vết nứt: thường, lúc vỏ vỡ
 local WHITE = Color3.new(1, 1, 1)
 local LITE_IN, LITE_OUT = 56, 62 -- xa hơn 62 stud dùng bản gọn, về dưới 56 mới trở lại bản đầy đủ
 local SHADE = Color3.fromRGB(24, 16, 26)
@@ -104,7 +104,7 @@ local MAX_HIGHLIGHTS = 20
 local highlights = 0
 local seed = 0
 -- giờ chạy giả của mắt: tím ác mộng tối -> sáng, và ấm lên khi được thanh tẩy
-local EYE_DIM, EYE_HOT, EYE_PURE = Color3.fromRGB(86, 40, 158), Color3.fromRGB(206, 142, 255), Color3.fromRGB(255, 214, 132)
+local EYE_DIM, EYE_HOT, EYE_PURE = Color3.fromRGB(176, 70, 255), Color3.fromRGB(236, 196, 255), Color3.fromRGB(255, 214, 132)
 
 -- ====================================================================== tiện ích số
 local function smooth(a: number, b: number, x: number): number
@@ -221,7 +221,7 @@ local function poseCuMoc(self: Mob)
 	local p = sinceHit(self)
 	local dive = smooth(-0.2, 0.05, p) * (1 - smooth(0.32, 0.9, p))
 	local flutter = stg * 0.7 * sin(self.rt * 22)
-	T[I.Root] = AT(lx * 0.4, hover - 0.14 * fl + 0.7 * ch - 4.4 / size * dive + sq * 0.2, lz * 0.4 + 0.6 * ch - 1.6 * st)
+	T[I.Root] = AT(lx * 0.4, hover - 0.14 * fl + 0.7 * ch - 4.8 / size * dive + sq * 0.2, lz * 0.4 + 0.6 * ch - 1.6 * st)
 		* euler(pitch + 0.06 * sin(ph - 1), 0.1 * sin(t * 0.9) * (1 - calm), stg * 0.5 * sin(t * 8 + self.p0) + 0.03 * fl)
 	T[I.Body] = lean(self, 0.8) * euler(0.12 * af, 0, 0)
 	T[I.Head] = lean(self, 0.4) * euler(-0.55 * pitch + 0.1 * sin(t * 1.1) - 0.25 * ch + 0.3 * af, sin(t * 0.7 + self.p0) * 0.35 * (1 - calm) + 0.5 * stg * sin(t * 6), 0.42 * tic(t + self.p0, 4.1) * (1 - calm))
@@ -568,8 +568,8 @@ local function modules(): any
 end
 
 -- Biến thể màu: MeshPart.Color nhân với màu đỉnh, nên đổi màu mà không phải dựng thêm mesh nào.
--- 0 = gốc, 1 = rêu lạnh, 2 = tre khô
-local TINTS: { Color3 } = { Color3.fromRGB(196, 236, 224), Color3.fromRGB(255, 218, 172) }
+-- 0 = gốc, 1 = xanh lạnh, 2 = tím ác mộng (màu tre khô lẫn vào nền lá)
+local TINTS: { Color3 } = { Color3.fromRGB(150, 235, 225), Color3.fromRGB(222, 176, 255) }
 local FROZEN, GHOST = Color3.fromRGB(140, 205, 255), Color3.fromRGB(150, 96, 255)
 
 -- nhuộm cả con: thân có ảnh thì nhuộm qua SurfaceAppearance, không thì qua màu mảnh
