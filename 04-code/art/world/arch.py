@@ -202,14 +202,16 @@ def roof(m, w, d, h, rl, y0=0.0, curl=1.0, lift=None, tile=TILE, rows=None, colw
             lo, lo2 = P[r][k] + NR[r][k] * lw_, P[r][k2] + NR[r][k2] * lw_
             base = tile[k % 2] if (k + (r % 2) * (0 if LOD else 0)) % 2 == 0 else tile[1]
             col = sh(tile[k % 2], .9 + .14 * t + .05 * (rnd(seed, r, k) - .5)); col = mix(col, MOSS, .55) if moss and rnd(seed, r, k, 7) < moss else col
-            face(m, [lo, lo2, P[r + 1][k2], P[r + 1][k]], col, NR[r][k])
+            q = [lo, lo2, P[r + 1][k2], P[r + 1][k]]; upn = lambda a, b, c: unit(np.cross(q[b] - q[a], q[c] - q[a]))[1]      # ô góc mái vênh: chọn đường chéo để cả hai nửa cùng ngửa lên
+            A, B = ((0, 1, 2), (0, 2, 3)), ((0, 1, 3), (1, 2, 3)); sg = np.sign(sum(upn(*x) for x in A + B)) or 1
+            for tr in max((A, B), key=lambda D: min(sg * upn(*x) for x in D)): face(m, [q[i] for i in tr], col, (0, 1, 0))
             if r > 0 and LOD == 0: face(m, [P[r][k], P[r][k2], lo2, lo], tile[2], (P[r][k] - P[r + 1][k]))
     E0 = [P[0][k] + NR[0][k] * lip * 1.6 for k in range(N)]; fh = max(.22, h * .075); E1 = [e - V3(0, fh, 0) for e in E0]
     outd = lambda k: V3(per[k][0][0] * d, 0, per[k][0][1] * w)
     if fascia:
         for k in range(N): k2 = (k + 1) % N; face(m, [E0[k], E0[k2], E1[k2], E1[k]], edge if (k % 2 and LOD == 0) else CREAM, outd(k))
     if soffit and not LOD:
-        S = [V3(e[0] * .78, e[1] + fh * .6, e[2] * .78) for e in E1]
+        S = [V3(e[0] * .78, min(e[1] + fh * .6, pt(k, .22)[1] - .45), e[2] * .78) for k, e in enumerate(E1)]      # ở góc đao, trần không được chồi lên khỏi ngói
         for k in range(N): k2 = (k + 1) % N; face(m, [E1[k], E1[k2], S[k2], S[k]], RED[2] if k % 2 else BRZ, (0, -1, 0))
     th = max(.2, h * .05) if LOD == 0 else max(.35, h * .07); ytop = y0 + h
     if horns and not LOD:

@@ -11,10 +11,12 @@ def load(name):
             if i < 0: continue
             b = s[i:s.find('}', i)]; g = lambda k, t: np.frombuffer(base64.b64decode(re.search(r'\b' + k + '="([^"]*)"', b).group(1)), t)
             out[part] = (g('pos', '<i2').reshape(-1, 3) * float(re.search('scale=([^,]*)', b).group(1)), g('col', 'u1').reshape(-1, 4)[:, :3] / 255., g('tri', '<u2').reshape(-1, 3).astype(int), g('nrm', 'i1').reshape(-1, 3) / 127.)
+        b = s[s.find('mesh={'):s.find('}', s.find('mesh={'))]; q = re.search(r'\buv="([^"]*)"', b); k = re.search(r'skin="(\w+)"', s); out['skin'] = (k.group(1), np.frombuffer(base64.b64decode(q.group(1)), '<f4').reshape(-1, 2)) if q and k else None
         _cache[name] = out
     return _cache[name]
 def lin(c): c = np.asarray(c, float); return np.where(c <= .04045, c / 12.92, ((c + .055) / 1.055) ** 2.4)
 def reset():
+    _skins.clear()
     bpy.ops.wm.read_factory_settings(use_empty=True)
 def material(name, kind='flat', alpha=1.0, fog=None):
     """fog = (màu, gần, xa, mức tối đa): giả lập Atmosphere theo khoảng cách"""
@@ -31,11 +33,23 @@ def material(name, kind='flat', alpha=1.0, fog=None):
     if alpha < 1: mx.inputs[0].default_value = 1 - alpha
     else: geo = N.new('ShaderNodeNewGeometry'); L.new(geo.outputs['Backfacing'], mx.inputs[0])
     L.new(s, mx.inputs[1]); L.new(tr.outputs[0], mx.inputs[2]); L.new(mx.outputs[0], o.inputs[0]); return mt
-def obj(name, V, T, C, mat, smooth=False, N=None):
+_skins = {}
+def skinned(kind, fog=None):
+    """vật liệu nhân màu đỉnh với ảnh art/world/tex/<kind>.png; ảnh lá có nền trong"""
+    if (kind, fog) in _skins: return _skins[kind, fog]
+    mt = material('skin' + kind, fog=fog); N, L = mt.node_tree.nodes, mt.node_tree.links; im = N.new('ShaderNodeTexImage'); im.image = bpy.data.images.load(f'{ROOT}/art/world/tex/{kind}.png'); at = next(n for n in N if n.type == 'ATTRIBUTE'); sh = next(n for n in N if n.type == 'BSDF_DIFFUSE'); mx = N.new('ShaderNodeVectorMath'); mx.operation = 'MULTIPLY'; L.new(at.outputs[0], mx.inputs[0]); L.new(im.outputs[0], mx.inputs[1]); L.new(mx.outputs[0], sh.inputs[0])
+    if kind == 'TreeLeaf':
+        o = next(n for n in N if n.type == 'OUTPUT_MATERIAL'); src = next(n for n in N if n.type == 'MIX_SHADER' and n.outputs[0].links and n.outputs[0].links[0].to_node == o); th = N.new('ShaderNodeMath'); th.operation = 'LESS_THAN'; th.inputs[1].default_value = .5; L.new(im.outputs[1], th.inputs[0]); L.new(th.outputs[0], src.inputs[0])
+        tr = N.new('ShaderNodeBsdfTranslucent'); ad = N.new('ShaderNodeAddShader'); to = sh.outputs[0].links[0].to_socket; L.new(mx.outputs[0], tr.inputs[0]); L.new(sh.outputs[0], ad.inputs[0]); L.new(tr.outputs[0], ad.inputs[1]); L.new(ad.outputs[0], to)      # thẻ lá sáng cả hai mặt như DoubleSided
+    elif os.path.exists(f'{ROOT}/art/world/tex/{kind}N.png'):
+        ni = N.new('ShaderNodeTexImage'); ni.image = bpy.data.images.load(f'{ROOT}/art/world/tex/{kind}N.png'); ni.image.colorspace_settings.name = 'Non-Color'; nm = N.new('ShaderNodeNormalMap'); L.new(ni.outputs[0], nm.inputs[1]); L.new(nm.outputs[0], sh.inputs['Normal'])
+    _skins[kind, fog] = mt; return mt
+def obj(name, V, T, C, mat, smooth=False, N=None, uv=None):
     """V Roblox (n,3); T tam giác; C màu sRGB mỗi đỉnh hoặc một màu"""
     me = bpy.data.meshes.new(name); V = np.asarray(V, float) @ C2B.T; me.vertices.add(len(V)); me.vertices.foreach_set('co', V.reshape(-1).astype(np.float32)); T = np.asarray(T, np.int32); me.loops.add(len(T) * 3); me.loops.foreach_set('vertex_index', T.reshape(-1)); me.polygons.add(len(T)); me.polygons.foreach_set('loop_start', np.arange(len(T), dtype=np.int32) * 3); me.update(calc_edges=True)
     a = me.color_attributes.new('Col', 'FLOAT_COLOR', 'POINT'); C = lin(C); c = np.ones((len(V), 4), np.float32); c[:, :3] = C; a.data.foreach_set('color', c.reshape(-1))
     if smooth: me.polygons.foreach_set('use_smooth', [True] * len(T))
+    if uv is not None: l = me.uv_layers.new(name='UV'); l.data.foreach_set('uv', (np.asarray(uv)[T.reshape(-1)] * [1, -1] + [0, 1]).astype(np.float32).reshape(-1))
     if N is not None: me.polygons.foreach_set('use_smooth', [True] * len(T)); me.normals_split_custom_set_from_vertices((np.asarray(N, float) @ C2B.T).tolist())
     me.materials.append(mat); ob = bpy.data.objects.new(name, me); bpy.context.scene.collection.objects.link(ob)
     if name.endswith('_vien'): ob.visible_shadow = ob.visible_diffuse = ob.visible_glossy = False

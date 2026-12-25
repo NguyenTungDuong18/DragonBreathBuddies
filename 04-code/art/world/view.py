@@ -27,7 +27,7 @@ def human(x, y, z):
     return parts
 def one(name, tag, eye_dir, mt):
     d = load(name); V, C, T, N = d['mesh']; lo, hi = V.min(0), V.max(0); c = (lo + hi) / 2; r = np.linalg.norm(hi - lo) / 2; reset(); mat = material('m')
-    obj(name, V, T, C, mat, N=N)
+    sk = d['skin']; obj(name, V, T, C, skinned(sk[0]) if sk else mat, N=N, uv=sk and sk[1])
     if 'outline' in d: V2, C2, T2, _ = d['outline']; obj(name + '_vien', V2, T2, C2, mat)
     g = max(hi[0] - lo[0], hi[2] - lo[2]) * 3 + 200; y0 = min(lo[1], 0) if lo[1] > -3 else lo[1]
     obj('dat', [(-g, y0 - .02, -g), (g, y0 - .02, -g), (g, y0 - .02, g), (-g, y0 - .02, g)], [(0, 2, 1), (0, 3, 2)], [np.array((104, 112, 74)) / 255.] * 4, mat)
@@ -36,5 +36,5 @@ def one(name, tag, eye_dir, mt):
     e = np.array(eye_dir, float); e /= np.linalg.norm(e); fov = 36; dist = r / math.sin(math.radians(fov / 2)) * 1.0
     render(f'{OUT}/{name[5:] if name.startswith("World") else name}_{tag}.png', c + e * dist, c + np.array([0, -r * .04, 0]), fov, (W, int(W * .7)), SPP, 12, sun=(.63, .57, .52), sun_e=2.9, amb=.75)
 for n in names:
-    n = n if n.startswith('World') else 'World' + n
+    n = n if n.startswith(('World', 'Yard')) else 'World' + n
     one(n, 'a', (.35, .16, 1), 0); one(n, 'b', (1, .5, -.6), 0); print('xong', n)

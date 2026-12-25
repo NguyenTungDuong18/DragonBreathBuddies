@@ -30,7 +30,7 @@ def roof_at(m, x, y, z, *a, **kw):
     k = M(); arch.roof(k, *a, **kw)
     for f, c in list(zip(k.F, k.C)):
         p, q, t = (k.V[i] for i in f[:3]); n = np.cross(q - p, t - p)
-        if len(f) == 4 and n[1] > .8: k.add([k.V[i] - V3(0, .12, 0) for i in f[::-1]], [(0, 1, 2, 3)], RED[2] if kw.get('tile') not in (THATCH, TILE_OLD) else WOOD[2], False)
+        if n[1] > .8: k.add([k.V[i] - V3(0, .12, 0) for i in f[::-1]], [tuple(range(len(f)))], RED[2] if kw.get('tile') not in (THATCH, TILE_OLD) else WOOD[2], False)
     m.join(k, t=(x, y, z))
 def box(m, x, y, z, w, h, d, col, ch=0.0): block(m, (x, y, z), (w, h, d), col, ch, 1, bottom=True)
 
