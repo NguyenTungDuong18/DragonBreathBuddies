@@ -52,15 +52,7 @@ local function build(skin: Skin): SurfaceAppearance
 		local image = assets:CreateEditableImage({ Size = size })
 		assert(image, "hết hạn mức EditableImage")
 		image:WritePixelsBuffer(Vector2.zero, size, pixels)
-		local content = Content.fromObject(image)
-		local ok, status, frozen = pcall(function()
-			return assets:CreateDataModelContentAsync(content)
-		end)
-		if ok and status == Enum.CreateContentResult.Success then
-			image:Destroy()
-			content = frozen
-		end
-		maps[name] = content
+		maps[name] = Content.fromObject(image) -- CreateSurfaceAppearanceAsync chỉ nhận EditableImage, không nhận bản đóng băng
 	end
 	local color, normal, glow, rough = MobSkin.unpack(raw, skin.size, function()
 		task.wait()
