@@ -6,33 +6,33 @@ Mỗi lớp: bản thu (thay phiên) và cách xử lý. `at` trễ, `pitch` t�
 
 | Nhóm | Tiếng | Lớp | Bản thu | Xử lý |
 |---|---|---|---|---|
-| Hit | HitFireLight | 1 | Flame1, Flame2, Flame3 | pitch = 0.9, cut = 0.4, fade = 0.15, vary = 0.07 |
-|  |  | 2 | BodyHit1, BodyHit2, BodyHit4 | pitch = 1.1, volume = 0.55 |
+| Hit | HitFireLight | 1 | Flame1, Flame2, Flame3 | pitch = 0.9, eq = { -2, 3, 0 }, cut = 0.4, fade = 0.15, vary = 0.07 |
+|  |  | 2 | BodyHit1, BodyHit2, BodyHit4 | pitch = 1.1, volume = 0.42 |
 | Hit | HitIceLight | 1 | IceShatter1, IceShatter4, IceShatter3 | pitch = 1.12, volume = 0.85, eq = { 0, 1, -6 }, cut = 0.3, vary = 0.07 |
-|  |  | 2 | BodyHit1, BodyHit2, BodyHit4 | pitch = 1.1, volume = 0.55 |
+|  |  | 2 | BodyHit1, BodyHit2, BodyHit4 | pitch = 1.1, volume = 0.42 |
 | Hit | HitStormLight | 1 | Zap2, Zap3, Zap4, Zap5 | pitch = 0.72, volume = 0.75, eq = { 0, 4, -9 }, cut = 0.35, vary = 0.07 |
-|  |  | 2 | BodyHit1, BodyHit2, BodyHit4 | volume = 0.6 |
+|  |  | 2 | BodyHit1, BodyHit2, BodyHit4 | volume = 0.42 |
 | Hit | HitWindLight | 1 | BambooSwish3, BambooSwish4, BambooSwish6 | pitch = 0.85, vary = 0.08 |
-|  |  | 2 | BodyHit1, BodyHit3, BodyHit4 | pitch = 1.05, volume = 0.65, cut = 0.35 |
-| Hit | HitFireHeavy | 1 | SharpPunch1, SharpPunch2, SharpPunch3 | pitch = 0.85, eq = { 2, 0, -3 |
-|  |  | 2 | FireBall2, FireBall3, FireBall4 | pitch = 0.85, volume = 0.9, cut = 1.1, fade = 0.4 |
-|  |  | 3 | MetalWhomp1, MetalWhomp2, MetalWhomp3 | pitch = 0.75, volume = 0.7 |
-|  |  | 4 | FlameLick1, FlameLick2 | at = 0.1, pitch = 0.85, volume = 0.35, fade = 0.3 |
-| Hit | HitIceHeavy | 1 | SharpPunch1, SharpPunch2, SharpPunch3 | pitch = 0.9, eq = { 2, 0, -5 |
+|  |  | 2 | BodyHit1, BodyHit3, BodyHit4 | pitch = 1.05, volume = 0.42, cut = 0.35 |
+| Hit | HitFireHeavy | 1 | SharpPunch1, SharpPunch2, SharpPunch3 | pitch = 0.85, eq = { 0, 3, -2 |
+|  |  | 2 | FireBall2, FireBall3, FireBall4 | pitch = 0.9, eq = { -4, 5, 2 }, cut = 1.1, fade = 0.4 |
+|  |  | 3 | MetalWhomp1, MetalWhomp2, MetalWhomp3 | pitch = 0.75, volume = 0.4 |
+|  |  | 4 | FlameLick1, FlameLick2 | at = 0.1, pitch = 0.85, volume = 0.45, fade = 0.3 |
+| Hit | HitIceHeavy | 1 | SharpPunch1, SharpPunch2, SharpPunch3 | pitch = 0.9, eq = { 0, 3, -4 |
 |  |  | 2 | IceShatter2, IceShatter3, IceShatter6 | pitch = 0.82, eq = { 0, 0, -5 }, cut = 1 |
-|  |  | 3 | MetalWhomp1, MetalWhomp2, MetalWhomp3 | pitch = 0.85, volume = 0.65 |
+|  |  | 3 | MetalWhomp1, MetalWhomp2, MetalWhomp3 | pitch = 0.85, volume = 0.4 |
 |  |  | 4 | IceBits1, IceBits2 | at = 0.12, pitch = 0.8, volume = 0.3, eq = { 0, 0, -9 }, cut = 0.9, fade = 0.4 |
-| Hit | HitStormHeavy | 1 | SharpPunch1, SharpPunch2, SharpPunch3 | pitch = 0.9, eq = { 2, 0, -5 |
+| Hit | HitStormHeavy | 1 | SharpPunch1, SharpPunch2, SharpPunch3 | pitch = 0.9, eq = { 0, 3, -4 |
 |  |  | 2 | StaticZap1, StaticZap2 | pitch = 0.8, volume = 0.9, eq = { 0, 0, -4 }, cut = 1, fade = 0.4 |
 |  |  | 3 | Flash1, Flash2, Flash3 | pitch = 0.55, volume = 0.35, eq = { 0, 4, -11 }, cut = 0.4 |
-|  |  | 4 | MetalWhomp1, MetalWhomp2, MetalWhomp3 | pitch = 0.7, volume = 0.75 |
-| Hit | HitWindHeavy | 1 | SharpPunch1, SharpPunch2, SharpPunch3 | pitch = 0.95, eq = { 2, 0, -4 |
+|  |  | 4 | MetalWhomp1, MetalWhomp2, MetalWhomp3 | pitch = 0.7, volume = 0.45 |
+| Hit | HitWindHeavy | 1 | SharpPunch1, SharpPunch2, SharpPunch3 | pitch = 0.95, eq = { 0, 3, -3 |
 |  |  | 2 | AiryPass1, AiryPass2, AiryPass4 | pitch = 0.75, volume = 0.75 |
-|  |  | 3 | MetalWhomp1, MetalWhomp2, MetalWhomp3 | pitch = 0.9, volume = 0.65 |
+|  |  | 3 | MetalWhomp1, MetalWhomp2, MetalWhomp3 | pitch = 0.9, volume = 0.45 |
 |  |  | 4 | BoomPass1, BoomPass2, BoomPass3 | at = 0.04, volume = 0.45, cut = 1.3, fade = 0.5 |
 | Hit | PlayerHurt | 1 | PunchThud1, PunchThud2, PunchThud3 | pitch = 0.95 |
-|  |  | 2 | BodyFall2, BodyFall3, BodyFall4 | pitch = 1.1, volume = 0.5, cut = 0.35 |
-|  |  | 3 | SubBoom1, SubBoom2 | pitch = 1.3, volume = 0.45, cut = 0.6, fade = 0.3 |
+|  |  | 2 | BodyFall2, BodyFall3, BodyFall4 | pitch = 1.1, volume = 0.95, cut = 0.35 |
+|  |  | 3 | SubBoom1, SubBoom2 | pitch = 1.3, volume = 0.35, cut = 0.6, fade = 0.3 |
 | Hit | Heartbeat | 1 | Whomp1, Whomp2 | pitch = 0.95 |
 |  |  | 2 | Whomp4 | at = 0.17, pitch = 0.85, volume = 0.75 |
 | Hit | PlayerDown | 1 | BodyFall2 | pitch = 0.85 |
@@ -41,20 +41,20 @@ Mỗi lớp: bản thu (thay phiên) và cách xử lý. `at` trễ, `pitch` t�
 |  |  | 4 | Foliage3 | at = 0.05, pitch = 0.8, volume = 0.25, eq = { 0, 0, -8 |
 | Hit | PlayerUp | 1 | Suck1, Suck3 | pitch = 0.9, volume = 0.7 |
 |  |  | 2 | Chimes4 | at = 0.1, pitch = 0.9, volume = 0.45, eq = { 0, 0, -5 }, cut = 1.8, fade = 0.8 |
-|  |  | 3 | CubRoar1 | at = 0.35, pitch = 1.1, volume = 0.45 |
-| Roar | AdultRoar | 1 | LionLunge1, LionLunge2, TigerRoar4 | pitch = 0.6, eq = { 4, 0, -6 }, drive = 0.1, cut = 2.2, fade = 0.7 |
-|  |  | 2 | CrabMonster2, BeastMix3 | at = 0.05, pitch = 0.5, volume = 0.65, eq = { 4, -2, -12 }, cut = 1.8, fade = 0.8 |
-|  |  | 3 | ElephantRoar4, ElephantRoar5 | at = 0.1, pitch = 0.55, volume = 0.5, eq = { 4, -3, -14 }, cut = 2, fade = 0.9 |
-|  |  | 4 | ThunderLow1, ThunderLow2 | at = 0.08, pitch = 0.7, volume = 0.6, eq = { 3, -4, -16 }, cut = 2.7, fade = 1.2 |
-| Roar | AdultGrowl | 1 | LionSnarl1, LionSnarl2, LionSnarl3 | pitch = 0.58, eq = { 4, 0, -8 }, cut = 1.5, fade = 0.5 |
+|  |  | 3 | CubRoar1 | at = 0.35, pitch = 1.1, volume = 0.45, skip = 0.3 |
+| Roar | AdultRoar | 1 | LionLunge1, LionLunge2, TigerRoar4 | pitch = 0.62, eq = { 0, 4, -5 }, drive = 0.1, skip = 0.1, cut = 2.2, fade = 0.7 |
+|  |  | 2 | CrabMonster2, BeastMix3 | at = 0.05, pitch = 0.5, volume = 0.65, eq = { 0, 2, -10 }, skip = 0.25, cut = 1.8, fade = 0.8 |
+|  |  | 3 | ElephantRoar4, ElephantRoar5 | at = 0.1, pitch = 0.55, volume = 0.4, eq = { 2, -3, -14 }, cut = 2, fade = 0.9 |
+|  |  | 4 | ThunderLow1, ThunderLow2 | at = 0.08, pitch = 0.7, volume = 0.45, eq = { 2, -4, -16 }, cut = 2.7, fade = 1.2 |
+| Roar | AdultGrowl | 1 | LionSnarl1, LionSnarl2, LionSnarl3 | pitch = 0.58, eq = { 1, 3, -7 }, skip = 0.12, cut = 1.5, fade = 0.5 |
 |  |  | 2 | LionTired1, LionTired2, LionTired4 | at = 0.06, pitch = 0.5, volume = 0.65, eq = { 4, -3, -14 }, cut = 1.2, fade = 0.5 |
 |  |  | 3 | ThunderLow4, ThunderLow6 | pitch = 0.6, volume = 0.35, eq = { 2, -4, -16 }, cut = 1.3, fade = 0.6 |
 | Roar | AdultBreathe | 1 | LionTired1, LionTired2, LionTired3 | pitch = 0.55, volume = 0.9, eq = { 3, -2, -10 }, cut = 1.4, fade = 0.5 |
 |  |  | 2 | BullBreath1, BullBreath2 | at = 0.05, pitch = 0.45, volume = 0.4, eq = { 0, 0, -8 }, fade = 0.3 |
-| Roar | YouthCall | 1 | LionBlast2, LionBlast4, LionLunge3 | pitch = 0.88, eq = { 2, 0, -5 }, cut = 1.7, fade = 0.4 |
-|  |  | 2 | CubRoar1, CubRoar4 | at = 0.03, pitch = 0.75, volume = 0.6, cut = 1.1, fade = 0.3 |
+| Roar | YouthCall | 1 | LionBlast2, LionBlast4, LionLunge3 | pitch = 0.88, eq = { -2, 3, -4 }, cut = 1.7, fade = 0.4 |
+|  |  | 2 | CubRoar1, CubRoar4 | at = 0.03, pitch = 0.75, volume = 0.7, skip = 0.3, cut = 1.1, fade = 0.3 |
 |  |  | 3 | LionSnarl1, LionSnarl2 | at = 0.08, pitch = 0.75, volume = 0.4, eq = { 3, 0, -9 }, cut = 1.3, fade = 0.5 |
-| Roar | BabyChirp | 1 | CubRoar2, CubRoar3, CubRoar4, CubRoar6 | pitch = 1.32, volume = 0.9, vary = 0.07, cut = 1 |
+| Roar | BabyChirp | 1 | CubRoar2, CubRoar3, CubRoar4, CubRoar6 | pitch = 1.32, volume = 0.9, vary = 0.07, skip = 0.35, cut = 0.8 |
 |  |  | 2 | Whinny3, Whinny4, Whinny5 | at = 0.03, pitch = 0.72, volume = 0.18, eq = { 0, 0, -9 }, vary = 0.07 |
 | Roar | BabyPeek | 1 | CubGrowl1, CubGrowl2, CubGrowl3 | pitch = 1.42, vary = 0.06, cut = 0.8, fade = 0.2 |
 |  |  | 2 | Whinny5, Whinny6 | at = 0.1, pitch = 0.7, volume = 0.15, eq = { 0, 0, -9 |
@@ -120,8 +120,8 @@ Mỗi lớp: bản thu (thay phiên) và cách xử lý. `at` trễ, `pitch` t�
 |  |  | 2 | Suction2 | at = 0.5, volume = 0.6, eq = { 0, 0, -6 }, cut = 1.9, fade = 0.2 |
 |  |  | 3 | CymbalSwell2 | pitch = 1.25, volume = 0.7, eq = { 0, 0, -6 }, fade = 0.2 |
 |  |  | 4 | Chimes3 | at = 0.2, pitch = 0.75, volume = 0.25, eq = { 0, 0, -8 }, cut = 2.8, fade = 1 |
-| Moment | EvolveReveal | 1 | PowerBoom1 | pitch = 0.88, fade = 0.9 |
-|  |  | 2 | SonicBoom1 | volume = 0.8, fade = 0.7 |
+| Moment | EvolveReveal | 1 | PowerBoom1 | eq = { -1, 2, 0 }, pitch = 0.88, fade = 0.9 |
+|  |  | 2 | SonicBoom1 | volume = 0.6, fade = 0.7 |
 |  |  | 3 | Cymbal3 | pitch = 0.75, volume = 0.35, eq = { 0, 0, -10 }, cut = 3.2, fade = 1.6 |
 |  |  | 4 | Shimmer2 | at = 0.15, pitch = 0.75, volume = 0.28, eq = { 0, 3, -12 }, cut = 3.2, fade = 1.4 |
 |  |  | 5 | ThunderLow1 | at = 0.1, pitch = 0.75, volume = 0.5, eq = { 2, -3, -14 }, cut = 3, fade = 1.2 |
@@ -131,13 +131,13 @@ Mỗi lớp: bản thu (thay phiên) và cách xử lý. `at` trễ, `pitch` t�
 |  |  | 2 | TempleSoft1, TempleSoft3, TempleSoft5 | pitch = 0.7, volume = 0.45, vary = 0.02 |
 | Moment | Heart | 1 | CubGrowl2 | pitch = 1.35, volume = 0.7, cut = 0.6, fade = 0.2 |
 |  |  | 2 | Chimes4 | pitch = 1.05, volume = 0.45, eq = { 0, 0, -6 }, cut = 1.4, fade = 0.7 |
-| Breath | BreathStartFire | 1 | Flame1, Flame2, Flame3 | pitch = 0.75 |
-|  |  | 2 | FireBall2, FireBall4 | volume = 0.8, cut = 1, fade = 0.4 |
+| Breath | BreathStartFire | 1 | Flame1, Flame2, Flame3 | pitch = 0.78, eq = { 0, 2, 0 |
+|  |  | 2 | FireBall2, FireBall4 | volume = 0.7, eq = { -3, 4, 1 }, cut = 1, fade = 0.4 |
 |  |  | 3 | LionBlast1, LionBlast3 | pitch = 0.55, volume = 0.4, eq = { 3, 0, -10 }, cut = 0.6, fade = 0.4 |
-| Breath | BreathLoopFire | 1 | MachoFire | pitch = 0.92, eq = { -2, 3, -3 |
-|  |  | 2 | FireWhooshLoop | pitch = 0.85, volume = 0.6 |
-|  |  | 3 | LavaFire | pitch = 0.8, volume = 0.5, eq = { 0, 0, -4 |
-| Breath | BreathEndFire | 1 | FlameLick1, FlameLick2 | pitch = 0.78, volume = 0.9, fade = 0.4 |
+| Breath | BreathLoopFire | 1 | FireWhooshLoop | pitch = 0.9, eq = { 0, 2, 0 |
+|  |  | 2 | MachoFire | pitch = 0.95, volume = 0.6, eq = { -5, 5, 2 |
+|  |  | 3 | LavaFire | pitch = 0.8, volume = 0.35, eq = { 0, 0, -4 |
+| Breath | BreathEndFire | 1 | FlameLick1, FlameLick2 | pitch = 0.82, eq = { -2, 3, 0 }, skip = 0.15, fade = 0.4 |
 |  |  | 2 | SteamAir1 | pitch = 0.7, volume = 0.2, eq = { 0, 2, -10 }, cut = 0.7, fade = 0.4 |
 | Breath | BreathStartIce | 1 | Suck1, Suck3 | pitch = 0.95, eq = { 0, 0, -3 |
 |  |  | 2 | IceShatter1, IceShatter3 | pitch = 1.1, volume = 0.6, eq = { 0, 0, -6 }, cut = 0.4 |
@@ -145,15 +145,15 @@ Mỗi lớp: bản thu (thay phiên) và cách xử lý. `at` trễ, `pitch` t�
 | Breath | BreathLoopIce | 1 | WaterWake2 | pitch = 0.95, eq = { -2, 0, -5 |
 |  |  | 2 | MagicFlight | pitch = 0.6, volume = 0.5, eq = { 0, 2, -12 |
 |  |  | 3 | IceFreeze2 | pitch = 0.85, volume = 0.18, eq = { 0, 0, -10 |
-| Breath | BreathEndIce | 1 | SteamAir1 | pitch = 0.8, volume = 0.45, eq = { 0, 3, -10 }, cut = 1, fade = 0.5 |
-|  |  | 2 | IceBits1, IceBits2 | at = 0.05, pitch = 0.95, volume = 0.3, eq = { 0, 0, -9 }, cut = 0.7, fade = 0.3 |
+| Breath | BreathEndIce | 1 | SteamAir1 | pitch = 0.8, volume = 0.9, eq = { 0, 3, -10 }, cut = 1, fade = 0.5 |
+|  |  | 2 | IceBits1, IceBits2 | at = 0.05, pitch = 0.95, volume = 0.5, eq = { 0, 0, -9 }, cut = 0.7, fade = 0.3 |
 | Breath | BreathStartStorm | 1 | StaticZap2, StaticZap1 | pitch = 0.95, eq = { 0, 0, -4 }, cut = 0.9, fade = 0.4 |
 |  |  | 2 | Zap2, Zap5 | pitch = 0.65, volume = 0.4, eq = { 0, 4, -10 |
 |  |  | 3 | LionBlast1, LionBlast3 | pitch = 0.6, volume = 0.35, eq = { 3, 0, -10 }, cut = 0.6, fade = 0.4 |
 | Breath | BreathLoopStorm | 1 | MagicGlow | pitch = 0.8, volume = 0.85, eq = { 0, 0, -9 |
 |  |  | 2 | ForceField | volume = 0.75 |
 |  |  | 3 | PowerLine | pitch = 0.75, volume = 0.3, eq = { 0, 3, -12 |
-| Breath | BreathEndStorm | 1 | Zap3, Zap4 | pitch = 0.62, volume = 0.6, eq = { 0, 4, -10 |
+| Breath | BreathEndStorm | 1 | Zap3, Zap4 | pitch = 0.62, volume = 0.9, eq = { 0, 4, -10 |
 |  |  | 2 | Whomp4 | volume = 0.5 |
 | Breath | BreathStartWind | 1 | BambooSwish3, BambooSwish4 | pitch = 0.65 |
 |  |  | 2 | AiryPass1, AiryPass4 | pitch = 0.85, volume = 0.9 |
@@ -161,27 +161,27 @@ Mỗi lớp: bản thu (thay phiên) và cách xử lý. `at` trễ, `pitch` t�
 | Breath | BreathLoopWind | 1 | Plasma1 | pitch = 1.05, eq = { 0, 0, -6 |
 |  |  | 2 | CloudSwirl3 | pitch = 1.2, volume = 0.65, eq = { 0, 0, -10 |
 |  |  | 3 | WaterWake1 | pitch = 0.8, volume = 0.4, eq = { -4, 0, -10 |
-| Breath | BreathEndWind | 1 | AiryPass2, AiryPass5 | pitch = 0.75, volume = 0.9, fade = 0.4 |
+| Breath | BreathEndWind | 1 | AiryPass2, AiryPass5 | pitch = 0.8, skip = 0.12, fade = 0.4 |
 |  |  | 2 | BoomPass2 | volume = 0.3, cut = 1, fade = 0.4 |
 | Breath | BreathEmpty | 1 | LionTired3, LionTired2 | pitch = 0.8, volume = 0.8, eq = { 2, 0, -8 }, cut = 0.8, fade = 0.3 |
 |  |  | 2 | SteamAir1 | pitch = 0.75, volume = 0.3, eq = { 0, 3, -10 }, cut = 0.8, fade = 0.5 |
 |  |  | 3 | TempleSmall1 | pitch = 0.55, volume = 0.5 |
 | Breath | BreathReady | 1 | Suck2, Suck1 | pitch = 1.15, volume = 0.7 |
 |  |  | 2 | TempleSmall2 | at = 0.1, pitch = 0.95, volume = 0.6 |
-| Skill | FireBallCast | 1 | Flame1, Flame2, Flame3 | pitch = 0.68 |
-|  |  | 2 | BoomPass1, BoomPass2, BoomPass3 | pitch = 1.2, volume = 0.6, cut = 1.6, fade = 0.6 |
+| Skill | FireBallCast | 1 | Flame1, Flame2, Flame3 | pitch = 0.72, eq = { 0, 3, 0 |
+|  |  | 2 | BoomPass1, BoomPass2, BoomPass3 | pitch = 1.2, volume = 0.35, cut = 1.6, fade = 0.6 |
 |  |  | 3 | LionBlast1, LionBlast2, LionBlast3 | pitch = 0.5, volume = 0.4, eq = { 3, 0, -10 }, cut = 0.6, fade = 0.4 |
-| Skill | FireBallBlast | 1 | DirtBoom2, DirtBoom3, DirtBoom4 | pitch = 0.85, eq = { 2, 0, -4 }, cut = 1.1, fade = 0.4 |
-|  |  | 2 | FireBall2, FireBall3, FireBall4 | pitch = 0.7, volume = 0.9, fade = 0.4 |
-|  |  | 3 | SonicBoom1 | volume = 0.6, cut = 1.2, fade = 0.5 |
+| Skill | FireBallBlast | 1 | DirtBoom2, DirtBoom3, DirtBoom4 | pitch = 0.85, eq = { 0, 2, -3 }, cut = 1.1, fade = 0.4 |
+|  |  | 2 | FireBall2, FireBall3, FireBall4 | pitch = 0.75, eq = { -4, 5, 1 }, fade = 0.4 |
+|  |  | 3 | SonicBoom1 | volume = 0.45, cut = 1.2, fade = 0.5 |
 |  |  | 4 | RockTumble3 | at = 0.2, volume = 0.25, cut = 1.3, fade = 0.6 |
-| Skill | FireCoilCast | 1 | Flame2, Flame3, Flame1 | pitch = 0.6 |
-|  |  | 2 | FireWhoosh2, FireWhoosh4 | volume = 0.9, cut = 1.6, fade = 0.6 |
+| Skill | FireCoilCast | 1 | Flame2, Flame3, Flame1 | pitch = 0.68, eq = { 0, 3, 0 |
+|  |  | 2 | FireWhoosh2, FireWhoosh4 | volume = 0.8, eq = { -5, 5, 2 }, cut = 1.6, fade = 0.6 |
 |  |  | 3 | LionSnarl1, LionSnarl2 | pitch = 0.55, volume = 0.35, eq = { 3, 0, -10 }, cut = 0.8, fade = 0.4 |
-| Skill | FireCoilBlast | 1 | PowerBoom3 | pitch = 0.95, fade = 0.3 |
-|  |  | 2 | FireBall4, FireBall2, FireBall3 | pitch = 0.62, fade = 0.5 |
-|  |  | 3 | FireWhoosh2, FireWhoosh4 | pitch = 0.8, volume = 0.5, cut = 1.8, fade = 0.8 |
-|  |  | 4 | SubBoom1, SubBoom2 | volume = 0.5, fade = 0.4 |
+| Skill | FireCoilBlast | 1 | PowerBoom3 | pitch = 1, eq = { -2, 4, 0 }, fade = 0.3 |
+|  |  | 2 | FireBall4, FireBall2, FireBall3 | pitch = 0.7, eq = { -4, 5, 1 }, fade = 0.5 |
+|  |  | 3 | FireWhoosh2, FireWhoosh4 | pitch = 0.8, volume = 0.6, eq = { -4, 5, 2 }, cut = 1.8, fade = 0.8 |
+|  |  | 4 | SubBoom1, SubBoom2 | volume = 0.35, fade = 0.4 |
 | Skill | WindBladeCast | 1 | BambooSwish4, BambooSwish3, BambooSwish6 | pitch = 0.75 |
 |  |  | 2 | SwordSwish1 | pitch = 0.62, volume = 0.45, eq = { 0, 0, -10 }, vary = 0.08 |
 |  |  | 3 | AiryPass1, AiryPass2, AiryPass4 | pitch = 0.95, volume = 0.65 |
@@ -200,15 +200,15 @@ Mỗi lớp: bản thu (thay phiên) và cách xử lý. `at` trễ, `pitch` t�
 |  |  | 2 | AiryPass2, AiryPass4, AiryPass1 | pitch = 1.1, volume = 0.7 |
 |  |  | 3 | Shimmer1, Shimmer3 | at = 0.04, pitch = 0.8, volume = 0.18, eq = { 0, 3, -11 }, cut = 1, fade = 0.6 |
 | Skill | IceLanceBlast | 1 | IceShatter2, IceShatter3, IceShatter6 | pitch = 0.88, eq = { 0, 0, -4 |
-|  |  | 2 | BodyHit2, BodyHit3 | pitch = 0.85, volume = 0.8 |
-|  |  | 3 | MetalWhomp1, MetalWhomp2, MetalWhomp3 | pitch = 0.9, volume = 0.6 |
+|  |  | 2 | BodyHit2, BodyHit3 | pitch = 0.85, volume = 0.5 |
+|  |  | 3 | MetalWhomp1, MetalWhomp2, MetalWhomp3 | pitch = 0.9, volume = 0.4 |
 |  |  | 4 | IceBits1, IceBits2 | at = 0.1, pitch = 0.85, volume = 0.3, eq = { 0, 0, -9 }, cut = 1.1, fade = 0.5 |
 | Skill | IceGardenCast | 1 | Whomp1, Whomp4 | pitch = 0.8, volume = 0.8 |
 |  |  | 2 | IceCrackle1, IceCrackle2, IceCrackle3 | pitch = 0.75, volume = 0.6, eq = { 2, 0, -9 }, cut = 1.3, fade = 0.5 |
 |  |  | 3 | AiryPass5, AiryPass2 | pitch = 0.65, volume = 0.6 |
 |  |  | 4 | Shimmer1, Shimmer3 | at = 0.1, pitch = 0.65, volume = 0.18, eq = { 0, 3, -12 }, cut = 1.3, fade = 0.7 |
-| Skill | IceGardenBlast | 1 | IceShatter6, IceShatter2, IceShatter3 | pitch = 0.7 |
-|  |  | 2 | SubBoom1, SubBoom2 | pitch = 1.1, volume = 0.75, fade = 0.4 |
+| Skill | IceGardenBlast | 1 | IceShatter6, IceShatter2, IceShatter3 | pitch = 0.75, eq = { -2, 3, 0 |
+|  |  | 2 | SubBoom1, SubBoom2 | pitch = 1.1, volume = 0.5, fade = 0.4 |
 |  |  | 3 | IceFreeze1 | pitch = 0.7, volume = 0.35, eq = { 0, 0, -10 }, cut = 1.3, fade = 0.6 |
 |  |  | 4 | IceBits1, IceBits2 | at = 0.15, pitch = 0.75, volume = 0.3, eq = { 0, 0, -10 }, fade = 0.5 |
 | Skill | StormChainCast | 1 | StaticZap2, StaticZap1 | pitch = 1.05, eq = { 0, 0, -4 }, cut = 0.8, fade = 0.4 |
@@ -230,18 +230,18 @@ Mỗi lớp: bản thu (thay phiên) và cách xử lý. `at` trễ, `pitch` t�
 | Skill | SkillReady | 1 | Suck1, Suck2, Suck3 | pitch = 1.2, volume = 0.6 |
 |  |  | 2 | TempleSmall2, TempleSmall3 | at = 0.08, pitch = 0.9, volume = 0.7 |
 |  |  | 3 | Triangle1 | at = 0.08, pitch = 0.5, volume = 0.12, eq = { 0, 0, -8 |
-| Boss | BossRoar | 1 | CrabMonster2, BeastMix3, TigerRoar5 | pitch = 0.45, eq = { 4, 0, -10 }, drive = 0.12, cut = 1.9, fade = 0.9 |
-|  |  | 2 | WoodDeep1, WoodDeep2 | pitch = 0.62, volume = 0.6, eq = { 0, 0, -6 }, fade = 0.7 |
-|  |  | 3 | ElephantRoar1, ElephantRoar5 | at = 0.08, pitch = 0.5, volume = 0.5, eq = { 4, -2, -14 }, cut = 1.9, fade = 1 |
-|  |  | 4 | ThunderLow1, ThunderLow2, ThunderLow3 | at = 0.05, pitch = 0.62, volume = 0.55, eq = { 3, -4, -16 }, cut = 2.6, fade = 1.2 |
-|  |  | 5 | TreeCrack1 | at = 0.1, pitch = 0.75, volume = 0.35, eq = { 0, 0, -6 }, cut = 2.8, fade = 1.2 |
+| Boss | BossRoar | 1 | CrabMonster2, BeastMix3, TigerRoar5 | pitch = 0.45, eq = { 0, 4, -8 }, drive = 0.12, cut = 1.9, fade = 0.9 |
+|  |  | 2 | WoodDeep1, WoodDeep2 | pitch = 0.62, volume = 0.5, eq = { -4, 4, -4 }, fade = 0.7 |
+|  |  | 3 | ElephantRoar1, ElephantRoar5 | at = 0.08, pitch = 0.5, volume = 0.45, eq = { 1, -2, -14 }, cut = 1.9, fade = 1 |
+|  |  | 4 | ThunderLow1, ThunderLow2, ThunderLow3 | at = 0.05, pitch = 0.62, volume = 0.4, eq = { 2, -4, -16 }, cut = 2.6, fade = 1.2 |
+|  |  | 5 | TreeCrack1 | at = 0.1, pitch = 0.75, volume = 0.45, eq = { -3, 3, -4 }, cut = 2.8, fade = 1.2 |
 | Boss | BossStep | 1 | MassiveStep2, MassiveStep4, MassiveStep5 | pitch = 0.85 |
-|  |  | 2 | WoodBeam2, WoodBeam4, WoodBeam5 | pitch = 0.6, volume = 0.7 |
-|  |  | 3 | QuakeDebris2, QuakeDebris3 | at = 0.05, volume = 0.35, cut = 1.1, fade = 0.5 |
+|  |  | 2 | WoodBeam2, WoodBeam4, WoodBeam5 | pitch = 0.6, volume = 0.9, eq = { -4, 5, 0 |
+|  |  | 3 | QuakeDebris2, QuakeDebris3 | at = 0.05, volume = 0.6, eq = { -3, 3, 0 }, cut = 1.1, fade = 0.5 |
 | Boss | BossSlam | 1 | FastPass1, FastPass2 | volume = 0.9, vary = 0 |
-|  |  | 2 | DirtBoom2, DirtBoom3, DirtBoom4 | at = 0.18, pitch = 0.7, eq = { 3, 0, -4 }, cut = 1.3, fade = 0.5 |
-|  |  | 3 | SonicBoom1, SonicBoom2 | at = 0.18, pitch = 0.85, fade = 0.7 |
-|  |  | 4 | AxeWood1, AxeWood2, AxeWood3 | at = 0.18, pitch = 0.65, volume = 0.75 |
+|  |  | 2 | DirtBoom2, DirtBoom3, DirtBoom4 | at = 0.18, pitch = 0.7, eq = { 0, 3, -3 }, cut = 1.3, fade = 0.5 |
+|  |  | 3 | SonicBoom1, SonicBoom2 | at = 0.18, pitch = 0.85, volume = 0.65, fade = 0.7 |
+|  |  | 4 | AxeWood1, AxeWood2, AxeWood3 | at = 0.18, pitch = 0.65, volume = 0.8, eq = { -2, 3, 0 |
 |  |  | 5 | RockTumble3 | at = 0.4, volume = 0.35, fade = 0.8 |
 | Boss | BossRoots | 1 | QuakeCrack1, QuakeCrack2 | volume = 0.7, vary = 0, cut = 1.3, fade = 0.4 |
 |  |  | 2 | DirtBoom2, DirtBoom3, DirtBoom4 | at = 0.9, pitch = 0.75, eq = { 2, 0, -4 }, cut = 1.2, fade = 0.5 |
@@ -289,7 +289,7 @@ Mỗi lớp: bản thu (thay phiên) và cách xử lý. `at` trễ, `pitch` t�
 |  |  | 3 | BambooSwish3, BambooSwish4, BambooSwish6 | pitch = 0.9, volume = 0.8 |
 | Mob | TreGayHurt | 1 | TempleSmall1, TempleSmall2, TempleSmall3 | pitch = 0.6, volume = 0.8 |
 |  |  | 2 | Stick3, Splinter4 | pitch = 0.7, volume = 0.4, eq = { 0, 2, -10 }, cut = 0.4 |
-| Mob | TreTramDotWindup | 1 | WoodDeep1, WoodDeep2 | pitch = 1.05, volume = 0.8, cut = 1.2, fade = 0.4 |
+| Mob | TreTramDotWindup | 1 | WoodDeep1, WoodDeep2 | pitch = 1.1, eq = { -6, 5, 0 }, cut = 1.2, fade = 0.4 |
 |  |  | 2 | CrabMonster2, ElephantRoar5 | pitch = 0.7, volume = 0.45, eq = { 3, 0, -10 }, cut = 1, fade = 0.4 |
 |  |  | 3 | CoffinCreak1, CoffinCreak3 | pitch = 0.6, volume = 0.35, eq = { 0, 0, -7 }, cut = 0.8 |
 | Mob | TreTramDotStrike | 1 | AxeWood1, AxeWood2, AxeWood3 | pitch = 0.8 |
@@ -343,11 +343,11 @@ Mỗi lớp: bản thu (thay phiên) và cách xử lý. `at` trễ, `pitch` t�
 |  |  | 3 | LionLunge2 | at = 0.1, pitch = 0.58, volume = 0.55, eq = { 4, 0, -8 }, fade = 0.7 |
 |  |  | 4 | Cymbal3 | pitch = 0.65, volume = 0.3, eq = { 0, 0, -11 }, cut = 2.8, fade = 1.4 |
 | Bước chân | MountRunStep | 1 | DinoStep1, DinoStep3, DinoStep4, DinoStep5 | pitch = 1.1, vary = 0.08 |
-|  |  | 2 | DirtHit1, RockCrack4 | pitch = 0.8, volume = 0.25, eq = { 0, 0, -8 }, cut = 0.25 |
+|  |  | 2 | DirtHit1, RockCrack4 | pitch = 0.8, volume = 0.5, eq = { 0, 0, -8 }, cut = 0.25 |
 | Bước chân | FootHeavy | 1 | MassiveStep1, MassiveStep3, MassiveStep5 | pitch = 1.1, cut = 0.7, fade = 0.3, vary = 0.08 |
-|  |  | 2 | FoliageCrunch1, FoliageCrunch3 | pitch = 0.6, volume = 0.25, eq = { 0, 0, -9 }, cut = 0.3 |
+|  |  | 2 | FoliageCrunch1, FoliageCrunch3 | pitch = 0.6, volume = 0.5, eq = { 0, 0, -9 }, cut = 0.3 |
 | Bước chân | FootYouth | 1 | DinoStep1, DinoStep3, DinoStep4 | pitch = 1.3, vary = 0.08 |
-|  |  | 2 | FoliageCrunch1, FoliageCrunch3 | pitch = 0.75, volume = 0.25, eq = { 0, 0, -9 }, cut = 0.25 |
+|  |  | 2 | FoliageCrunch1, FoliageCrunch3 | pitch = 0.75, volume = 0.5, eq = { 0, 0, -9 }, cut = 0.25 |
 | Bước chân | FootBaby | 1 | BodyHit1, BodyHit4, BodyHit6 | pitch = 1.4, volume = 0.7, vary = 0.08 |
 |  |  | 2 | FoliageCrunch1, FoliageCrunch3 | pitch = 1, volume = 0.2, eq = { 0, 0, -9 }, cut = 0.2 |
 | Bước chân | MountLeap | 1 | WingFlap1, WingFlap2, WingFlap4 | pitch = 0.8, cut = 0.6 |
@@ -357,12 +357,12 @@ Mỗi lớp: bản thu (thay phiên) và cách xử lý. `at` trễ, `pitch` t�
 |  |  | 2 | AiryPass1, AiryPass2, AiryPass4 | pitch = 0.85 |
 |  |  | 3 | ClothFlap2, ClothFlap3 | at = 0.15, pitch = 0.7, volume = 0.4 |
 | Bước chân | MountLand | 1 | MassiveStep2, MassiveStep4, MassiveStep5 | fade = 0.3 |
-|  |  | 2 | BodyFall1, BodyFall2, BodyFall3 | pitch = 0.75, volume = 0.6, eq = { 0, 0, -6 }, cut = 0.8 |
-|  |  | 3 | DirtBoom1, DirtBoom3 | pitch = 0.8, volume = 0.45, eq = { 0, 0, -7 }, cut = 0.8, fade = 0.4 |
+|  |  | 2 | BodyFall1, BodyFall2, BodyFall3 | pitch = 0.75, volume = 0.9, eq = { 0, 2, -5 }, cut = 0.8 |
+|  |  | 3 | DirtBoom1, DirtBoom3 | pitch = 0.8, volume = 0.7, eq = { 0, 0, -7 }, cut = 0.8, fade = 0.4 |
 | Bước chân | DismountLand | 1 | BodyFall4, BodyHit3 | pitch = 1.05 |
-|  |  | 2 | FoliageCrunch1, FoliageCrunch3 | pitch = 0.85, volume = 0.3, eq = { 0, 0, -8 }, cut = 0.35 |
+|  |  | 2 | FoliageCrunch1, FoliageCrunch3 | pitch = 0.85, volume = 0.5, eq = { 0, 0, -8 }, cut = 0.35 |
 | Bước chân | AdultLand | 1 | MassiveStep4, MassiveStep2 | pitch = 0.82, fade = 0.4 |
-|  |  | 2 | DirtBoom4, DirtBoom2 | pitch = 0.7, volume = 0.6, eq = { 0, 0, -7 }, fade = 0.5 |
+|  |  | 2 | DirtBoom4, DirtBoom2 | pitch = 0.7, volume = 0.9, eq = { 0, 0, -7 }, fade = 0.5 |
 |  |  | 3 | WingFlap5, WingFlap3 | pitch = 0.6, volume = 0.6 |
 |  |  | 4 | RockTumble3 | at = 0.15, volume = 0.3, cut = 1.4, fade = 0.7 |
 | Ui | UiClick | 1 | TempleSoft1, TempleSoft3, TempleSoft5 | pitch = 1.1, vary = 0.02 |
@@ -383,16 +383,16 @@ Mỗi lớp: bản thu (thay phiên) và cách xử lý. `at` trễ, `pitch` t�
 | Ui | UiMerge | 1 | MetalWhomp3 | pitch = 1.1, volume = 0.8 |
 |  |  | 2 | GongWhoosh1 | pitch = 1.1, volume = 0.6, eq = { 0, 0, -5 }, fade = 0.6 |
 |  |  | 3 | Chimes4 | at = 0.1, volume = 0.4, eq = { 0, 0, -7 }, cut = 1.8, fade = 0.9 |
-| Rừng, nền | LanternBell | 1 | Chimes3, Chimes4 | pitch = 0.85, volume = 0.8, eq = { 0, 0, -6 }, cut = 2.6, fade = 1.2, vary = 0.09 |
-| Rừng, nền | CaveDrip | 1 | Drip2, Drip3, Drip4, Drip1 | eq = { 0, 0, -4 }, vary = 0.14, cut = 1.6, fade = 0.4 |
-| Rừng, nền | BirdCall | 1 | BirdA1, BirdA2, BirdA3, BirdA4, Parakeet1, Parakeet2, Macaw3 | volume = 0.8, eq = { 0, 0, -5 }, vary = 0.1, cut = 1.8, fade = 0.4 |
-| Rừng, nền | OwlCall | 1 | Owl1, Owl2, Owl3 | volume = 0.8, vary = 0.06, cut = 2.6, fade = 0.9 |
+| Rừng, nền | LanternBell | 1 | Chimes4 | pitch = 0.85, volume = 0.8, eq = { 0, 0, -6 }, cut = 2.6, fade = 1.2, vary = 0.09 |
+| Rừng, nền | CaveDrip | 1 | Drip2, Drip3, Drip4, Drip1 | volume = 0.6, eq = { 0, 0, -4 }, vary = 0.14, cut = 1.6, fade = 0.4 |
+| Rừng, nền | BirdCall | 1 | BirdA1, BirdA2, BirdA3, BirdA4, Parakeet1, Parakeet2, Macaw3 | volume = 0.35, eq = { 0, 0, -5 }, vary = 0.1, cut = 1.8, fade = 0.4 |
+| Rừng, nền | OwlCall | 1 | Owl1, Owl2, Owl3 | volume = 0.4, vary = 0.06, cut = 2.6, fade = 0.9 |
 | Rừng, nền | SeaLoop | 1 | WaterLap1 | eq = { 0, 3, 0 |
 |  |  | 2 | SternWash1 | pitch = 0.7, volume = 0.45, eq = { -3, 0, -8 |
 | Rừng, nền | CaveAir | 1 | Eerie2 | volume = 0.8 |
 |  |  | 2 | CloudSwirl3 | pitch = 0.5, volume = 0.4, eq = { 0, 0, -14 |
-| Rừng, nền | AreaBiaRung | 1 | CalmBirds | volume = 0.7, eq = { 0, 2, -4 |
-|  |  | 2 | SpiralWind | pitch = 0.5, volume = 0.3, eq = { 0, 0, -12 |
+| Rừng, nền | AreaBiaRung | 1 | CalmBirds | volume = 1.6, eq = { -6, 2, 0 |
+|  |  | 2 | SpiralWind | pitch = 0.5, volume = 0.2, eq = { 0, 0, -12 |
 | Rừng, nền | AreaSuoiDomDom | 1 | RainStream2 | volume = 0.9 |
 |  |  | 2 | CricketFrog | pitch = 0.85, volume = 0.14, eq = { 0, 0, -8 |
 |  |  | 3 | JungleDawn2 | volume = 0.5, eq = { -10, 2, 0 |
@@ -449,7 +449,7 @@ Mỗi lớp: bản thu (thay phiên) và cách xử lý. `at` trễ, `pitch` t�
 | BullBreath1 | 9113629973 | Bull Breaths 9 | ProSoundEffects | 0.9 | 0.044 | 0.117 | 10/77/11/0 | AdultBreathe |
 | BullBreath2 | 9113630543 | Bull Breaths 19 | ProSoundEffects | 0.6 | 0.058 | 0.13 | 8/79/11/0 | AdultBreathe |
 | CalmBirds | 9112802475 | Jungle Birds 1 | ProSoundEffects | 36.0 | 0.012 | 0.03 | 2/14/21/60 | AreaBiaRung |
-| Chimes3 | 9120752412 | Wind Chimes Random Metal Ceramic Clinks 6 | ProSoundEffects | 4.1 | 0.013 | 0.054 | 0/19/66/14 | EggBurst, HatchReveal_Epic, EvolveStart, BossPurify, MobPurify, FusionPair_AuroraSnow, LanternBell |
+| Chimes3 | 9120752412 | Wind Chimes Random Metal Ceramic Clinks 6 | ProSoundEffects | 4.1 | 0.013 | 0.054 | 0/19/66/14 | EggBurst, HatchReveal_Epic, EvolveStart, BossPurify, MobPurify, FusionPair_AuroraSnow |
 | Chimes4 | 9120751432 | Wind Chimes Random Metal Ceramic Clinks 1 | ProSoundEffects | 3.6 | 0.038 | 0.157 | 0/18/71/9 | PlayerUp, HatchReveal_Common, HatchReveal_Rare, LevelUp, Heart, MobPurify, UiMerge, LanternBell |
 | ClothFlap2 | 9113819222 | Cloth Flap 2 | ProSoundEffects | 0.5 | 0.24 | 0.544 | 47/52/0/0 | FlightSwoosh, MountFlip |
 | ClothFlap3 | 9113819190 | Cloth Flap 1 | ProSoundEffects | 0.6 | 0.25 | 0.599 | 68/31/0/0 | FlightSwoosh, MountLeap, MountFlip |

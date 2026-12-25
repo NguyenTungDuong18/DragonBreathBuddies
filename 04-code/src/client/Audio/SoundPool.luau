@@ -102,7 +102,8 @@ function SoundPool.sourceOf(name: string): Source?
 	if own then
 		found = { id = own, speed = 1, volume = 1, from = 0, to = 0, real = true, slow = false } :: Source
 	elseif pack and region then
-		found = { id = pack, speed = 1, volume = 1, from = region[1] :: number, to = region[2] :: number, real = true, slow = not string.find(tostring(region[3]), "^Fast") } :: Source
+		-- 0,7: gói cũ ép to hơn bản thu thật, hạ xuống để nghe A/B ngang nhau (đo bằng art/audio/do_tron.luau)
+		found = { id = pack, speed = 1, volume = 0.7, from = region[1] :: number, to = region[2] :: number, real = true, slow = not string.find(tostring(region[3]), "^Fast") } :: Source
 	else
 		local ref = Fallback.refs[name] or Fallback.refs[(string.gsub(name, "%d$", ""))]
 		if ref then
@@ -155,7 +156,7 @@ function SoundPool.init()
 	for _, name in { "Sfx", "Dragon" } do
 		local back = Instance.new("CompressorSoundEffect")
 		back.Name = "DBB_NenLui"
-		back.Threshold, back.Ratio, back.Attack, back.Release = -30, 4, 0.08, 0.6
+		back.Threshold, back.Ratio, back.Attack, back.Release = -30, 4, 0.1, 0.6
 		back.SideChain = SoundPool.groups[name]
 		back.Parent = SoundPool.groups.Ambient
 	end
