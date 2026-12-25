@@ -5,7 +5,7 @@ import kit
 from kit import *
 JOBS = {}
 def load_jobs():
-    for mod in ('towers', 'halls', 'lesser', 'far', 'field'):
+    for mod in ('towers', 'halls', 'lesser', 'far', 'field', 'country'):
         try: __import__(mod); JOBS.update(sys.modules[mod].JOBS)
         except ModuleNotFoundError as e:
             if e.name != mod: raise

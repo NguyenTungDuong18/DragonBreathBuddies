@@ -647,6 +647,21 @@ for _, name in { "DBBYard", "DBBWorld" } do
 end
 print("       số khối phía server: " .. count)
 check("tổng khối toàn thế giới dưới 5.000 (hợp đồng mục 1)", count < 5000, count)
+-- Mốc 7B: vùng gộp cụm không được phình lại thành khối lẻ (trước: làng chài 113, công trình 259, ruộng 256)
+do
+	local function size(name: string): number
+		local n = 0
+		for _, d in scene.Workspace.DBBWorld[name]:GetDescendants() do
+			n += if d:IsA("BasePart") then 1 else 0
+		end
+		return n
+	end
+	local village, build, wet = size("LangChai"), size("CongTrinh"), 0
+	for _, p in L.TerracePieces do
+		wet += if p.kind == "water" then 1 else 0 -- TerraceDress: mỗi thửa ngập một tấm nước, còn lại là mesh gộp
+	end
+	check("khối gộp: làng chài dưới 40, công trình dưới 150, ruộng dưới 60", village < 40 and build < 150 and wet + 9 < 60, `{village} {build} {wet + 9}`)
+end
 local V = require("@lune/roblox").Vector3
 local function hits(x, y, z, r, list)
 	for _, p in list or boxes do

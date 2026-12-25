@@ -11,6 +11,7 @@ local KarstShape = require(ServerScriptService.DBB.World.KarstShape)
 local NestKit = require(ServerScriptService.DBB.World.NestKit)
 local PartKit = require(ServerScriptService.DBB.World.PartKit)
 local StructureKit = require(ServerScriptService.DBB.World.StructureKit)
+local VillageKit = require(ServerScriptService.DBB.World.VillageKit)
 local YardBuilder = require(ServerScriptService.DBB.World.YardBuilder)
 
 local WorldBuilder = {}
@@ -288,59 +289,6 @@ local function buildRings(parent: Instance)
 	end
 end
 
-local WALLS = { C.WoodLight, C.Wood, C.Cream }
-local function buildVillage(parent: Instance)
-	local model = Instance.new("Model")
-	model.Name = "LangChai"
-	local houses = WorldLayout.RaftHouses
-	for _, house in houses do
-		local base = CFrame.new(house.x, SEA, house.z) * CFrame.Angles(0, house.yaw, 0)
-		for _, x in { -7, 0, 7 } do
-			local float = part(model, "Phao", Vector3.new(22, 2.6, 2.6), base * CFrame.new(x, 0, 0) * CFrame.Angles(0, math.pi / 2, 0), C.WoodDark) :: Part
-			float.Shape = Enum.PartType.Cylinder
-		end
-		part(model, "San", Vector3.new(20, 0.8, 24), base * CFrame.new(0, 1.5, 0), C.Wood)
-		part(model, "Nha", Vector3.new(11, 7, 12), base * CFrame.new(-2.5, 5.4, 2), WALLS[house.tint])
-		part(model, "Cua", Vector3.new(3, 5, 0.4), base * CFrame.new(-2.5, 4.4, -4.1), C.WoodDark)
-		part(model, "CuaSo", Vector3.new(0.4, 2.4, 4), base * CFrame.new(3.1, 6, 2), C.Glow)
-		solid(part(model, "Mai", Vector3.new(14, 3, 15), base * CFrame.new(-2.5, 10.2, 2), C.Straw))
-		for _, z in { -11, 11 } do
-			post(model, "CocDen", 0.28, 6, base * CFrame.new(9, 1.9, z), C.WoodDark)
-		end
-		part(model, "Thung", Vector3.new(2.4, 2.2, 2.4), base * CFrame.new(6, 3, 4) * CFrame.Angles(0, 0.4, 0), C.Jade)
-	end
-	-- Cầu ván nối các nhà thành một xóm
-	for i = 2, #houses do
-		local b = houses[i]
-		local a = houses[1]
-		for j = 2, i - 1 do -- nối vào nhà gần nhất đã có
-			if (houses[j].x - b.x) ^ 2 + (houses[j].z - b.z) ^ 2 < (a.x - b.x) ^ 2 + (a.z - b.z) ^ 2 then
-				a = houses[j]
-			end
-		end
-		local p0, p1 = Vector3.new(a.x, SEA + 1.4, a.z), Vector3.new(b.x, SEA + 1.4, b.z)
-		local away = (p1 - p0).Unit
-		local length = (p1 - p0).Magnitude - 22
-		if length > 2 then
-			part(model, "CauVan", Vector3.new(3.4, 0.6, length), CFrame.lookAt(p0:Lerp(p1, 0.5), p0:Lerp(p1, 0.5) + away), C.WoodLight)
-		end
-	end
-	-- Chợ nổi: bè lớn, sạp mái (mesh phía client), ván nối vào làng
-	local m = WorldLayout.Market
-	local at = CFrame.new(m.x, SEA, m.z) * CFrame.Angles(0, m.yaw, 0)
-	for _, x in { -m.width / 3, 0, m.width / 3 } do
-		local float = part(model, "PhaoCho", Vector3.new(m.depth + 4, 3, 3), at * CFrame.new(x, 0, 0) * CFrame.Angles(0, math.pi / 2, 0), C.WoodDark) :: Part
-		float.Shape = Enum.PartType.Cylinder
-	end
-	part(model, "SanCho", Vector3.new(m.width, 0.8, m.depth), at * CFrame.new(0, 1.6, 0), C.Wood)
-	part(model, "ThamCho", Vector3.new(m.width - 6, 0.2, 6), at * CFrame.new(0, 2.05, 0), C.Brick)
-	local v = WorldLayout.Village
-	local link0, link1 = Vector3.new(v.x - 20, SEA + 1.4, v.z + 60), Vector3.new(m.x + 16, SEA + 1.4, m.z - m.depth / 2)
-	local link = (link1 - link0)
-	part(model, "CauVanCho", Vector3.new(3.4, 0.6, link.Magnitude), CFrame.lookAt(link0:Lerp(link1, 0.5), link1), C.WoodLight)
-	model.Parent = parent
-end
-
 -- Thuyền buồm neo: khối va chạm vô hình, client dựng thuyền thật nhấp nhô ngay tại đó
 local function buildJunks(parent: Instance)
 	local merge = PartKit.merge
@@ -453,7 +401,7 @@ function WorldBuilder.build(yard: Model): Result
 	world.Parent = Workspace
 	local nests = NestKit.build(world)
 	buildRings(world)
-	buildVillage(world)
+	VillageKit.build(world)
 	buildJunks(world)
 	StructureKit.build(world)
 	StructureKit.viewpoints(world)

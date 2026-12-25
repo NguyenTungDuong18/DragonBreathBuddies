@@ -3,14 +3,15 @@ bóng khuất (AO), mòn cạnh, vệt nước chảy, chân ẩm, rêu. Tọa �
 import math
 import numpy as np
 # phát sáng, trong suốt hoặc nhuộm màu lúc chạy: giữ nguyên
-SKIP = ('WorldLantern', 'WorldFlame', 'WorldCluster', 'WorldShroom', 'WorldLotus', 'WorldCaveEyes', 'WorldShaft', 'WorldEmblem', 'WorldFall', 'WorldCloud', 'WorldBird', 'WorldBanner', 'WorldRice', 'WorldFar', 'YardRingGlow')
+SKIP = ('WorldLantern', 'WorldFlame', 'WorldCluster', 'WorldShroom', 'WorldLotus', 'WorldCaveEyes', 'WorldShaft', 'WorldEmblem', 'WorldFall', 'WorldCloud', 'WorldBird', 'WorldBanner', 'WorldRice', 'WorldFar', 'WorldTerrace', 'WorldPaddy', 'YardRingGlow')
 # tên -> (rêu 0..1, bẩn 0..1, số lần tam giác được tăng); không có thì DEFAULT
 DEFAULT = (.35, .8, 1.25)
 TUNE = {
-    'WorldWallSeg': (.8, 1, 1.15), 'WorldWallTower': (.8, 1, 1.3), 'WorldGateGrand': (.7, 1, 1.1), 'WorldGateRuin': (1, 1, 2.5), 'WorldChamTower': (.6, 1, 2), 'WorldTemple': (.5, .9, 1.2), 'WorldPagodaTower': (.5, .9, 1.2), 'YardHouse': (.3, .8, 1.15), 'YardHouse1': (.3, .8, 1),
+    'WorldVillage': (.25, 1, 1), 'WorldLiftNet': (.15, 1, 1), 'WorldTerrace': (0, 0, 1), 'WorldPaddy': (0, 0, 1),
+    'WorldWallSeg': (.6, .8, 1), 'WorldWallTower': (.6, .8, 1), 'WorldGateGrand': (.5, .8, 1), 'WorldGateRuin': (.8, 1, 1.5), 'WorldChamTower': (.5, .8, 1.3), 'WorldTemple': (.4, .8, 1), 'WorldCommunalHouse': (.3, .7, 1), 'WorldWaterPavilion': (.3, .7, 1), 'WorldDrumMonument': (0, .7, 1), 'WorldPagodaTower': (.3, .6, 1), 'WorldChamGreat': (.35, .7, 1), 'YardHouse': (.3, .8, 1.15), 'YardHouse1': (.3, .8, 1),
     'YardPlaza': (.45, 1, 1), 'YardTamQuan': (.45, 1, 1), 'YardDragonPillar': (.15, .8, 1), 'YardRing': (0, .6, 1),
     'WorldMother': (.85, .8, 1), 'WorldCaveMouth': (.7, 1, 1.3), 'WorldStack': (.7, 1, 1), 'WorldNestRock': (.8, 1, 1), 'WorldFar': (0, .3, 1), 'WorldDragonStatue': (.6, 1, 1.2), 'WorldStoneLantern': (.7, 1, 1.4), 'WorldStoneBridge': (.7, 1, 1),
-    'WorldLighthouse': (.25, 1, 4), 'WorldCliffStairs': (.8, 1, 1.4), 'YardIsle': (.8, 1, 1), 'YardBridge': (.2, 1, 1), 'YardPortal': (.12, .8, 1), 'YardPedestal': (.5, 1, 1), 'WorldDrum': (0, .7, 1), 'WorldJunk': (.1, 1, 1), 'WorldSampan': (.1, 1, 2), 'WorldRaftRoof': (.3, 1, 3), 'WorldBuffalo': (0, .5, 1.2),
+    'WorldLighthouse': (.25, .7, 1), 'WorldCliffStairs': (.8, 1, 1.4), 'YardIsle': (.8, 1, 1), 'YardBridge': (.2, 1, 1), 'YardPortal': (.12, .8, 1), 'YardPedestal': (.5, 1, 1), 'WorldDrum': (0, .7, 1), 'WorldJunk': (.1, 1, 1), 'WorldSampan': (.1, 1, 2), 'WorldRaftRoof': (.3, 1, 3), 'WorldBuffalo': (0, .5, 1.2),
 }
 def tune(name):
     k = max((t for t in TUNE if name.startswith(t)), key=len, default=None); return TUNE[k] if k else DEFAULT
@@ -118,7 +119,10 @@ def bake(m, name, bones=None, smooth=False, rays=20):
         # cạnh lồi sắc: hàng xóm nằm phía sau mặt mình
         sharp = (d < .8) & (((mid[q][None] - X[q][:, None]) * n[:, None]).sum(2) < -1e-4); edge[q] = sharp.any(1)
     SN /= np.maximum(np.linalg.norm(SN, axis=1, keepdims=True), 1e-9)
-    if name.startswith(SKIP) and not far: K = np.repeat(C, 3, 0); return _out(X, SN, K, W, T, bones)
+    if name.startswith(SKIP) and not far:
+        K = np.repeat(C, 3, 0)
+        if name.startswith(('WorldFar', 'WorldTerrace')): K = np.stack([np.bincount(g, K[:, k]) for k in range(3)], 1)[g] / np.bincount(g)[g][:, None]          # núi xa, bờ ruộng: màu loang theo đỉnh, không thành ô tam giác
+        return _out(X, SN, K, W, T, bones)
     # AO: tia nửa cầu, tầm theo cỡ vật; đất là mặt phẳng ở chân
     from mathutils.bvhtree import BVHTree
     from mathutils import Vector
@@ -146,4 +150,6 @@ def bake(m, name, bones=None, smooth=False, rays=20):
 def _out(X, N, K, W, T, bones, UV=None):
     n = len(X); K4 = np.ones((n, 4), np.float32); K4[:, :3] = K; w = W[T.reshape(-1)]; o = np.argsort(-w, axis=1)[:, :4]; B = np.zeros((n, 4), np.uint8); Q = np.zeros((n, 4), np.float32)
     if bones: B[:, :o.shape[1]] = o; x = np.take_along_axis(w, o, 1); Q[:, :o.shape[1]] = x / np.maximum(x.sum(1, keepdims=True), 1e-9)
+    if UV is not None: UV = np.round(UV * 1024) / 1024          # bước 1/32 stud, màu 64 bậc: mắt không phân biệt, file nhẹ hẳn
+    K4[:, :3] = np.round(np.clip(K4[:, :3], 0, 1) * 63) / 63; N = np.round(N * 32) / 32
     return X.astype(np.float32), N.astype(np.float32), K4, np.zeros((n, 2), np.float32) if UV is None else UV.astype(np.float32), B, Q, np.arange(n, dtype=np.int32), UV is not None
