@@ -64,6 +64,7 @@ return {
 	Released = "It flew home happy. Your main dragon gained XP!",
 	Release_main = "Your main dragon stays with you",
 	Release_locked = "Unlock this dragon first",
+	Release_companion = "This dragon is your companion",
 	BookTitle = "Dragon Book",
 	BookProgress = "%d of %d found",
 	BookHint = "Hatch %s eggs to find it",
