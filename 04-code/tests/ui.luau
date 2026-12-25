@@ -392,6 +392,71 @@ if ok then
 	local base = Assign.writes
 	hud.step(0, { active = true })
 	check("máu đổi: chỉ ghi vài thuộc tính (<= 6)", Assign.writes - base <= 6, Assign.writes - base)
+	-- Thanh kinh nghiệm: luôn hiện, đúng số; nhận thêm thì chạy tới; lên cấp thì qua vòng mới
+	local bar = panel.KinhNghiem
+	local function bars()
+		local number, level = "", bar.Cap.Text
+		for _, item in bar:GetChildren() do
+			if item.ClassName == "TextLabel" and item.Name ~= "Cap" then
+				number = item.Text
+			end
+		end
+		return number, level
+	end
+	local function run(seconds)
+		for _ = 1, seconds * 60 do
+			H.clock += 1 / 60
+			hud.step(1 / 60, { active = true })
+		end
+	end
+	local function filled()
+		local widest = 0
+		for _, item in bar:GetChildren() do
+			if item.ClassName == "Frame" and item.ZIndex == 2 then
+				widest = item.Size.X.Scale
+			end
+		end
+		return widest
+	end
+	local number, level = bars()
+	check("thanh kinh nghiệm hiện đúng số", bar.Visible and number == "40 / 100 KN" and level == "Cấp 12" and math.abs(filled() - 0.4) < 0.001, `{number} {level} {filled()}`)
+	localPlayer:SetAttribute("Xp", 70)
+	hud.step(1 / 60, { active = true })
+	local held = filled()
+	run(3)
+	check("nhận kinh nghiệm: phần mới sáng lên rồi thanh mới chạy tới", math.abs(held - 0.4) < 0.001 and math.abs(filled() - 0.7) < 0.001 and bars() == "70 / 100 KN", `{held} {filled()}`)
+	localPlayer:SetAttribute("Level", 13)
+	localPlayer:SetAttribute("Xp", 10)
+	localPlayer:SetAttribute("XpNext", 200)
+	run(0.5)
+	local _, during = bars()
+	run(4)
+	local _, after = bars()
+	check("lên cấp: thanh chạy hết vòng cũ rồi mới sang cấp mới", during == "Cấp 12" and after == "Cấp 13" and math.abs(filled() - 0.05) < 0.001, `{during} {after} {filled()}`)
+	-- Ô Phun: đang phun thì vạch hơi, hết hơi thì quét tối
+	hud.step(0, { active = true, breath = { phase = "Firing", ratio = 0.5 } })
+	local firing = panel.NutPhun.VongQuay.Visible
+	hud.step(0, { active = true, breath = { phase = "Cooling", ratio = 0.5 } })
+	check("ô Phun: phun thì sáng, chờ hồi thì quét tối", not firing and panel.NutPhun.VongQuay.Visible, "")
+	hud.step(0, { active = true, needMount = true, targetId = "m1" })
+	check("cần cưỡi mà có quái trước mặt thì nhắc lên rồng", panel.NhacLenRong.Visible, "")
+	hud.step(0, { active = true })
+	-- Bàn phím: chiêu chưa mở vẫn hiện, khóa mờ kèm cấp
+	chips("KeyboardAndMouse")
+	localPlayer:SetAttribute("Stage", "Baby")
+	hud.step(0, { active = true })
+	check("bàn phím: ô chưa mở thì khóa mờ kèm cấp 20", panel.Skill2.Visible and panel.Skill2.Khoa.Visible and panel.Khay.Visible, "")
+	localPlayer:SetAttribute("Stage", "Youth")
+	chips("Touch")
+	hud.levelUp(13, 3)
+	hud.evolved("Youth")
+	hud.gainXp(18)
+	check("lên cấp, tiến hóa, nhận kinh nghiệm đều có chữ", hudOrErr.gui:FindFirstChild("KhoanhKhac") ~= nil and panel:FindFirstChild("CongKN") ~= nil, "")
+	local t0 = os.clock()
+	for _ = 1, 2000 do
+		hud.step(1 / 60, { active = true })
+	end
+	print(string.format("       HUD: %.3f ms mỗi khung (lune, Roblox giả chậm hơn thật)", (os.clock() - t0) / 2))
 	check("không lỗi ngầm trong coroutine", #errors == 0, errors[1])
 end
 

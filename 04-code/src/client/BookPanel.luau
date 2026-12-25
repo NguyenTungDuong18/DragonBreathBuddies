@@ -181,7 +181,7 @@ function BookPanel.init(gui: ScreenGui)
 		end
 	end)
 	local body = pages[1]
-	scroll = PanelKit.grid(body, Vector2.new(98, 110), 8)
+	scroll = PanelKit.grid(body, Vector2.new(98, 118), 8)
 	preview = DragonPreview.new(body)
 	nameLabel = UiKit.title(body, "", 24, C.Text, UDim2.new(), UDim2.new())
 	infoLabel = UiKit.label(body, "", 16, C.Dim, UDim2.new(), UDim2.new())
@@ -202,7 +202,7 @@ function BookPanel.init(gui: ScreenGui)
 		local room = (if wide then 928 else 608) - x
 		UiKit.place(scroll, 0, 0, x - 12, tall)
 		local layout = scroll:FindFirstChildOfClass("UIGridLayout") :: UIGridLayout
-		layout.CellSize = if wide then UDim2.fromOffset(96, 112) else UDim2.fromOffset(98, 110) -- bản rộng: mỗi hệ một hàng năm con
+		layout.CellSize = if wide then UDim2.fromOffset(96, 112) else UDim2.fromOffset(98, 118) -- bản rộng: mỗi hệ một hàng năm con
 		local viewTall = tall - 170
 		preview.frame.Position, preview.frame.Size = UDim2.fromOffset(x, 0), UDim2.fromOffset(room, viewTall)
 		UiKit.place(nameLabel, x, viewTall + 4, room, 30)

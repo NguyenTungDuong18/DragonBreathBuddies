@@ -132,7 +132,7 @@ function PanelKit.fit(gui: ScreenGui, frame: Frame, compact: Vector2, wide: Vect
 			local isWide = size.X >= WIDE_FROM.X and size.Y >= WIDE_FROM.Y
 			local want = if isWide then wide else compact
 			local band = if size.Y < want.Y + 16 then GuiService:GetGuiInset().Y else 0
-			local ratio = math.clamp(math.min((size.X - 16) / want.X, (size.Y + band - 16) / want.Y), 0.45, 1.25)
+			local ratio = math.clamp(math.min((size.X - 16) / want.X, (size.Y + band - 16) / want.Y), 0.45, 1.45)
 			scale:SetAttribute("Fit", ratio)
 			scale.Scale = ratio
 			frame.Size = UDim2.fromOffset(want.X, want.Y)

@@ -183,6 +183,7 @@ local function buildSlot(action: string): Slot
 	badge.Visible = false
 	-- Chưa mở: ổ khóa và cấp cần đạt
 	local lock = UiKit.group(button, UDim2.fromScale(1, 1), UDim2.new())
+	lock.Name = "Khoa"
 	lock.ZIndex = 6
 	lock.Visible = false
 	UiKit.icon(lock, "Lock", 32, UDim2.new(0.5, 0, 0.5, -8), Vector2.new(0.5, 0.5))
@@ -583,6 +584,7 @@ local function stepXp(dt: number)
 	set(xpLevel, "Text", Strings.format("Level", at))
 end
 
+local skipped = 0 -- thời gian của khung vừa bỏ qua
 function CombatHud.step(dt: number, view: View?)
 	local v: View = view or {}
 	local now = Workspace:GetServerTimeNow()
@@ -594,6 +596,13 @@ function CombatHud.step(dt: number, view: View?)
 	if not visible then
 		return
 	end
+	stepXp(dt)
+	-- Phần còn lại vẽ 30 lần mỗi giây là đủ mượt (góc quét đi từng nấc 2 độ), nhẹ đi một nửa
+	if dt > 0 and skipped == 0 then
+		skipped = dt
+		return
+	end
+	dt, skipped = dt + skipped, 0
 	local touch = Screen.input() == "Touch"
 	local element = (player:GetAttribute("Element") :: string?) or "Fire"
 
@@ -657,7 +666,6 @@ function CombatHud.step(dt: number, view: View?)
 		fuel.Size = UDim2.new(breath.ratio * wide, if touch then 0 else -8 * breath.ratio, 0, 5)
 	end
 	set(mountHint, "Visible", fighting and v.needMount == true and v.targetId ~= nil and not Notices.visible())
-	stepXp(dt)
 end
 
 -- Cho bảng khác hỏi: có đang giữ phun hoặc vừa bị đánh không (để không tự bật cửa sổ)

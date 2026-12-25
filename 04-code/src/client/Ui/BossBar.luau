@@ -138,9 +138,9 @@ function BossBar.init(gui: ScreenGui)
 	box = UiKit.group(Screen.hud(gui), UDim2.new(), UDim2.new())
 	box.Name = "ThanhBoss"
 	box.Visible = false
-	nameLabel = UiKit.oneLine(UiKit.title(box, "", 22, C.Text, UDim2.new(1, -120, 0, 24), UDim2.fromOffset(2, -4)))
+	nameLabel = UiKit.oneLine(UiKit.title(box, "", 22, C.Text, UDim2.new(1, -94, 0, 24), UDim2.fromOffset(2, -4)))
 	UiKit.outline(nameLabel, 2)
-	mineLabel = UiKit.label(box, "", 16, C.Text, UDim2.fromOffset(116, 20), UDim2.new(1, -118, 0, 0))
+	mineLabel = UiKit.label(box, "", 16, C.Text, UDim2.fromOffset(90, 20), UDim2.new(1, -92, 0, 0))
 	mineLabel.TextXAlignment = Enum.TextXAlignment.Right
 	UiKit.outline(mineLabel, 1.5)
 	local bar = UiKit.frame(box, UDim2.new(1, 0, 0, 20), UDim2.fromOffset(0, 22), C.Ink, 3)

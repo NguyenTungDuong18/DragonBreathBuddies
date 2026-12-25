@@ -21,8 +21,8 @@ function Moment.init(root: ScreenGui)
 end
 
 -- Vạch vàng tan dần ra ngoài, hai bên chữ
-local function wing(parent: Instance, side: number, color: Color3, y: number, span: number): Frame
-	local line = UiKit.frame(parent, UDim2.fromOffset(span, 4), UDim2.new(0.5, side * 170, 0, y), color, 0)
+local function wing(parent: Instance, side: number, color: Color3, y: number, span: number, away: number): Frame
+	local line = UiKit.frame(parent, UDim2.fromOffset(span, 4), UDim2.new(0.5, side * away, 0, y), color, 0)
 	line.AnchorPoint = Vector2.new(if side < 0 then 1 else 0, 0.5)
 	local fade = Instance.new("UIGradient")
 	fade.Transparency = if side < 0 then NumberSequence.new(1, 0) else NumberSequence.new(0, 1)
@@ -49,7 +49,7 @@ function Moment.show(show: Show)
 	local y = above + hero * 0.7
 	local drum = UiKit.drum(frame, UDim2.new(0.5, 0, 0, y), hero * 2.5, 0.3)
 	drum.ImageColor3 = show.color
-	local wings = { wing(frame, -1, show.color, y, span), wing(frame, 1, show.color, y, span) }
+	local wings = { wing(frame, -1, show.color, y, span, hero * 2), wing(frame, 1, show.color, y, span, hero * 2) }
 	local title = UiKit.title(frame, show.title, hero, C.Text, UDim2.new(1, 0, 0, hero * 1.4), UDim2.fromOffset(0, above))
 	title.TextWrapped = false
 	UiKit.outline(title, 3)

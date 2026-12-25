@@ -48,6 +48,12 @@ function DragonCard.face(parent: Instance, species: string, known: boolean, pixe
 	local image = UiKit.icon(parent, species, pixels, position, Vector2.new(0.5, 0.5))
 	image.Name = "MatRong"
 	UiKit.corner(image, 4)
+	local info = Species.get(species)
+	if known and info and Palette.safe() then -- mặt rồng chỉ khác nhau ở màu: đeo thêm biểu tượng hệ
+		local badge = UiKit.icon(image, info.element, 0, UDim2.fromScale(0, 1), Vector2.new(0, 1))
+		badge.Name = "He"
+		badge.Size = UDim2.fromScale(0.4, 0.4)
+	end
 	if not known then
 		image.ImageColor3 = Color3.fromRGB(26, 34, 38)
 		UiKit.outline(UiKit.title(image, "?", math.floor(pixels * 0.6), C.Dim, UDim2.fromScale(1, 1), UDim2.new()), 2)
