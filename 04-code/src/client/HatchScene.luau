@@ -341,7 +341,7 @@ local function chooseFront(scene: Scene, awayFromOwner: Vector3)
 	for i = 0, 7 do
 		local turn = (if i % 2 == 1 then 1 else -1) * math.ceil(i / 2) * rad(45) -- 0, +45, -45, +90, -90, ...
 		local dir = CFrame.Angles(0, turn, 0):VectorToWorldSpace(awayFromOwner)
-		local room = math.min(1, clamp(freeRoom(scene, from, dir, 13) / 13, 0, 1)
+		local room = clamp(freeRoom(scene, from, dir, 13) / 13, 0, 1)
 		-- phía bị chắn dưới 6 stud thì loại hẳn; còn lại thích phía gần hướng "xa chủ" hơn
 		local score = if room < 6 / 13 then 0 else room * (0.6 + 0.4 * cos(turn))
 		if score > bestScore + 1e-6 then

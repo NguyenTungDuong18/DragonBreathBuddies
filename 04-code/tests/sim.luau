@@ -1347,7 +1347,7 @@ key("E", false)
 check("đánh quái thì lên cấp", attribute("Level") > level and #seenEvents.LevelUp > 0, foughtFor)
 
 -- Bạn bè cùng đánh: thấy hơi thở và chiêu của họ
-local friend, friendRoot = addPlayer(2, "Player2", myRoot.CFrame.Position + Vector3.new(6, 0, 0))
+local friend, friendRoot = addPlayer(2, "Player2", Vector3.new(10, 3, 10)) -- ấp trứng ở Quảng trường rồi mới vào rừng
 Players.PlayerAdded:Fire(friend)
 advance(1)
 remote("ChooseElement").OnServerEvent:Fire(friend, "Wind")
@@ -1364,8 +1364,10 @@ for _ = 1, 20 do
 end
 advance(1)
 check("bạn có rồng", friend:GetAttribute("Element") == "Wind" and (useFakes or #Workspace.DBBDragons:GetChildren() >= 2), friend:GetAttribute("Element"))
-friendRoot.CFrame = CFrame.new(myRoot.CFrame.Position + Vector3.new(6, 0, 0))
-advance(0.5)
+remote("Travel").OnServerEvent:Fire(friend, "BiaRung")
+advance(1)
+myRoot.CFrame = CFrame.new(friendRoot.CFrame.Position + Vector3.new(5, 0, 0))
+advance(0.3)
 breathing = #effects.breath
 remote("BreathStart").OnServerEvent:Fire(friend, friendRoot.CFrame.Position + Vector3.new(0, 0, -20))
 advance(0.5)
@@ -1499,7 +1501,15 @@ check("đủ cấp 20 và tiến hóa: rồng thiếu niên", me:GetAttribute("L
 if useReal then
 	check("đang dùng model thiếu niên thật", Workspace.DBBDragons:FindFirstChild("DragonYouthFire") ~= nil, "là rồng tạm")
 end
-myRoot.CFrame = CFrame.new(-21, 3, 10)
+-- Đi bộ tới sân (đặt phịch một phát thì server coi là gian lận và nắn về)
+for _ = 1, 200 do
+	local to = Vector3.new(-21, 3, 10) - myRoot.CFrame.Position
+	if to.Magnitude < 0.5 then
+		break
+	end
+	myRoot.CFrame += to.Unit * math.min(1, to.Magnitude)
+	advance(1 / 30)
+end
 advance(0.5)
 ride(true)
 advance(4, nil, 60)
