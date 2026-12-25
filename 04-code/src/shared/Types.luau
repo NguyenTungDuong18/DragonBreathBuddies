@@ -10,19 +10,11 @@ export type BreathBegan = {
 
 export type BreathEnded = { key: string, readyAt: number }
 
-export type FusionFired = {
-	recipe: string,
-	position: Vector3, -- điểm trên mặt đất, chân cơn lốc
-	elements: { string }, -- hai nguyên tố, cùng thứ tự với from
-	from: { Vector3 }, -- vị trí hai rồng, lửa trước gió sau
-	keys: { string }, -- khóa hai rồng, cùng thứ tự với from
-	at: number,
-	scale: number, -- 1 = đầy đủ, 0.6 = làm cùng Bé Khói
-}
-
-export type Reward = { gold: number, hearts: number, xp: number, position: Vector3? }
+export type Reward = { gold: number, xp: number, items: { { id: string, count: number } }?, position: Vector3?, source: string }
 
 export type Evolved = { userId: number, stage: string }
+
+export type Stats = { hp: number, atk: number, skill: number, mana: number }
 
 -- Một con rồng trong bộ sưu tập (cũng là dạng lưu vào DataStore)
 export type Dragon = {
@@ -34,6 +26,13 @@ export type Dragon = {
 	locked: boolean,
 	zone: number, -- trứng của vùng nào, quyết định hệ số sức gốc
 	trained: boolean, -- đã từng làm rồng chính
+	stage: number, -- 1 Bé, 2 Thiếu niên, 3 Trưởng thành; đổi khi tiến hóa, không suy ra từ cấp
+	stats: Stats, -- điểm đã cộng
+	autoStats: boolean,
+	overflowXp: number, -- XP dồn lại khi chưa tiến hóa
+	kills: number, -- quái và tinh anh đã hạ, đếm cho nhiệm vụ tiến hóa của riêng con này
+	elites: number,
+	sealId: string?, -- Ấn đang đeo
 }
 
 export type Hatched = {
@@ -47,7 +46,10 @@ export type Hatched = {
 	position: Vector3, -- chỗ đặt trứng, trên mặt đất
 }
 
-export type SettingsView = { music: boolean, sound: boolean, quality: string?, reduced: boolean? }
+export type SettingsView = { [string]: any } -- khóa hợp lệ ở ProfileSchema.SETTINGS
+
+export type Seal = { id: string, kind: string, tier: number }
+export type Quests = { active: { [string]: number }, done: { [string]: boolean }, tracked: string? }
 
 export type ProfileView = {
 	dragons: { Dragon },
@@ -57,6 +59,64 @@ export type ProfileView = {
 	settings: SettingsView,
 	tutorial: { [string]: boolean },
 	saving: boolean, -- false: đang chơi bằng hồ sơ tạm, thoát ra là mất
+	companionId: string?,
+	items: { [string]: number },
+	seals: { Seal },
+	bossShards: { [string]: number },
+	freeReset: boolean,
+	quests: Quests,
+	bossKills: { [string]: number },
+	titles: { [string]: boolean },
+	whistleAt: number,
 }
+
+-- Chiến đấu. Vị trí là Vector3 thế giới, thời điểm là giờ server (Workspace:GetServerTimeNow()).
+export type Shape = "Circle" | "Cone" | "Line" | "Ring"
+
+export type BreathBeganV2 = { key: string, element: string, aim: Vector3, at: number }
+export type BreathEndedV2 = { key: string }
+export type BreathAim = { key: string, aim: Vector3 }
+export type SkillFired = {
+	key: string,
+	skill: string,
+	origin: Vector3,
+	aim: Vector3,
+	targets: { string }?,
+	at: number,
+	seed: number,
+}
+export type SkillDenied = { slot: number, -- 1, 2 là chiêu, 3 là Hợp Hơi
+	 reason: "Mana" | "Cooldown" | "Down" | "Locked" | "NoTarget" }
+export type Hit = { id: string, amount: number, kind: "Breath" | "Skill" | "Burn" | "Fusion", strong: boolean }
+export type MobAct = {
+	id: string,
+	act: string,
+	at: number,
+	hitAt: number,
+	shape: Shape,
+	origin: Vector3,
+	yaw: number,
+	range: number,
+	radius: number,
+	angle: number,
+	points: { { angle: number, width: number } }?, -- Ring: khe hở
+}
+export type PlayerHit = { amount: number, from: Vector3, kind: string, hp: number }
+export type PlayerDown = { userId: number, by: string?, untilAt: number }
+export type MobDown = { id: string, kind: string, position: Vector3, by: { number } }
+export type LevelUp = { userId: number, level: number, points: number }
+export type FusionStarted = {
+	userId: number,
+	pair: string,
+	main: string,
+	companion: string,
+	origin: Vector3,
+	aim: Vector3,
+	at: number,
+	duet: boolean,
+	partner: number?, -- userId người Song Hợp
+}
+export type BossEvent = { kind: "Soon" | "Appear" | "Phase" | "Low" | "Down" | "Reset", boss: string, area: string, at: number, names: { string }? }
+export type ZoneBless = { area: string, untilAt: number }
 
 return {}

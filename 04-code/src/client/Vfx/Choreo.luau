@@ -56,7 +56,7 @@ export type Level = {
 	base: boolean, afterglow: boolean, light: boolean, shock: boolean, speed: boolean,
 	clouds: number, petals: number, cracks: number,
 	embers: number, smoke: number, sparks: number,
-	puffs: number, puffLicks: number, gusts: number, breathClouds: number,
+	cores: number, veils: number, licks2: number, -- hơi thở
 	flakes: number, shards: number, bolts: number, orbs: number, breathSparks: number,
 }
 -- embers/smoke/sparks/breathSparks = số hạt ParticleEmitter sống cùng lúc (tối đa)
@@ -66,24 +66,32 @@ Choreo.QUALITY = {
 		base = true, afterglow = true, light = true, shock = true, speed = true,
 		clouds = 4, petals = 80, cracks = 6,
 		embers = 260, smoke = 50, sparks = 110,
-		puffs = 7, puffLicks = 6, gusts = 6, breathClouds = 6,
-		flakes = 9, shards = 9, bolts = 3, orbs = 7, breathSparks = 90,
+		cores = 2, veils = 8, licks2 = 3,
+		flakes = 4, shards = 7, bolts = 2, orbs = 4, breathSparks = 36,
 	},
 	Medium = {
 		outer = 3, mid = 6, wind = 3, arcs = 3, licks = 5, hitLicks = 1,
 		base = true, afterglow = true, light = true, shock = true, speed = true,
 		clouds = 4, petals = 36, cracks = 5,
 		embers = 160, smoke = 26, sparks = 60,
-		puffs = 6, puffLicks = 4, gusts = 4, breathClouds = 4,
-		flakes = 6, shards = 6, bolts = 2, orbs = 5, breathSparks = 50,
+		cores = 2, veils = 6, licks2 = 2,
+		flakes = 3, shards = 5, bolts = 2, orbs = 3, breathSparks = 22,
 	},
 	Light = {
 		outer = 0, mid = 5, wind = 0, arcs = 0, licks = 4, hitLicks = 0,
 		base = false, afterglow = false, light = false, shock = false, speed = true,
 		clouds = 0, petals = 0, cracks = 4,
 		embers = 80, smoke = 0, sparks = 30,
-		puffs = 5, puffLicks = 2, gusts = 3, breathClouds = 2,
-		flakes = 4, shards = 3, bolts = 2, orbs = 3, breathSparks = 26,
+		cores = 1, veils = 4, licks2 = 1,
+		flakes = 1, shards = 3, bolts = 1, orbs = 2, breathSparks = 12,
+	},
+	Potato = { -- chế độ Máy yếu
+		outer = 0, mid = 4, wind = 0, arcs = 0, licks = 0, hitLicks = 0,
+		base = false, afterglow = false, light = false, shock = false, speed = false,
+		clouds = 0, petals = 0, cracks = 0,
+		embers = 30, smoke = 0, sparks = 12,
+		cores = 1, veils = 3, licks2 = 0,
+		flakes = 0, shards = 1, bolts = 1, orbs = 1, breathSparks = 4,
 	},
 } :: { [string]: Level }
 
@@ -137,17 +145,20 @@ end
 
 Choreo.slot = slot
 
--- Danh sách mesh cần nạp trước theo mức chất lượng
+-- Danh sách mesh cần nạp trước theo mức chất lượng (Lốc Lửa)
 local ELEMENT_MESHES: { [string]: { string } } = {
 	Fire = { "VfxPuffA", "VfxPuffB", "VfxLick" },
 	Wind = { "VfxGustA", "VfxGustB", "VfxCloud" },
-	Ice = { "VfxFrost", "VfxFlake", "VfxShard", "VfxMist" },
-	Storm = { "VfxBolt", "VfxOrb" },
 }
-Choreo.ELEMENT_MESHES = ELEMENT_MESHES
+Choreo.BREATH_MESHES = {
+	Fire = { "VfxAuTongue", "VfxAuFlameS" },
+	Wind = { "VfxAuSilk", "VfxAuSilkS" },
+	Ice = { "VfxAuMist", "VfxAuMistS", "VfxShard", "VfxFlake" },
+	Storm = { "VfxBolt", "VfxAuZigS", "VfxOrb" },
+} :: { [string]: { string } }
 function Choreo.meshes(quality: string): { string }
 	local q = Choreo.QUALITY[quality] or Choreo.QUALITY.Medium
-	local list = {}
+	local list: { string } = {}
 	for _, element in { "Fire", "Wind" } do
 		for _, name in ELEMENT_MESHES[element] do
 			table.insert(list, name)
@@ -174,8 +185,8 @@ function Choreo.meshes(quality: string): { string }
 	if q.afterglow then
 		table.insert(list, "VfxPetal")
 	end
-	for _, element in { "Ice", "Storm" } do
-		for _, name in ELEMENT_MESHES[element] do
+	for _, names in Choreo.BREATH_MESHES do -- hơi thở phải có mặt ngay lần bấm đầu
+		for _, name in names do
 			table.insert(list, name)
 		end
 	end
@@ -240,6 +251,7 @@ end
 
 -- dãy điểm cho mesh dạng chuỗi (b1 = đầu bay)
 local PX, PY, PZ = table.create(24, 0), table.create(24, 0), table.create(24, 0)
+local QX, QY, QZ = table.create(24, 0), table.create(24, 0), table.create(24, 0) -- hướng ra ngoài tại từng điểm
 local function chainBones(n: number, ux: number, uy: number, uz: number, radial: boolean?)
 	local lx, ly, lz = 0, 0, -1
 	for i = 1, n do
@@ -954,7 +966,7 @@ end
 -- và vệt cũ trôi tiếp như vòi nước. Các mảnh có xương nối đuôi nhau thành một dòng liền.
 Choreo.BREATH = { Fire = 0.46, Wind = 0.58, Ice = 0.52, Storm = 0.40 } :: { [string]: number }
 
-export type BreathOpts = { element: string, quality: string, reduced: boolean, seed: number, stop: number? }
+export type BreathOpts = { element: string, quality: string, reduced: boolean, seed: number, stop: number?, scale: number? }
 export type Breath = { step: (t: number, m: Vec, d: Vec, put: Put, skin: Skin) -> boolean }
 
 function Choreo.newBreath(o: BreathOpts): Breath
@@ -965,7 +977,7 @@ function Choreo.newBreath(o: BreathOpts): Breath
 	local HT: { number }, H: { { number } } = {}, { {}, {}, {}, {}, {}, {} }
 	local count = 0
 	local now, stop = 0, math.huge
-	local dist, fat = 20, 1
+	local dist, fat, big = 20, 1, 1
 
 	-- miệng + đích tại thời điểm e
 	local mx, my, mz, dx, dy, dz = 0, 0, 0, 0, 0, 0
@@ -1006,87 +1018,81 @@ function Choreo.newBreath(o: BreathOpts): Breath
 		return mx + fx * k + rx * p + vx * v, my + fy * k + vy * v, mz + fz * k + rz * p + vz * v, u
 	end
 
-	local function fire(put: Put, skin: Skin)
-		local gap = life / q.puffs
-		local ring = q.puffs + 4
-		local last = floor(min(now, stop) / gap)
-		for k = last, max(0, last - ring + 1), -1 do
-			local e = k * gap
-			local a = (now - e - 1.2 * gap) / life
-			local puffy = (0.40 + 1.45 * max(0, a) ^ 0.75) * smooth(now - e, 0, 0.05) * (1 - smooth(a, 0.70, 1.08))
-			if puffy > 0.04 then
-				puffy *= fat * (1 + 0.16 * sin(k * 2.7 + seed) + 0.09 * sin(23 * now + k * 1.9))
-				for b = 0, 4 do
-					local x, y, z, u = flow(e + b * 0.62 * gap, 1, 0, 0)
-					PX[b + 1], PY[b + 1], PZ[b + 1] = x, y + 1.1 * u * u, z
-				end
-				for b = 0, 4 do -- phần chưa kịp phun còn nằm trong miệng: lùi nhẹ để không co thành một điểm
-					local tuck = min(1, 9 * max(0, e + b * 0.62 * gap - min(now, stop)))
-					PX[b + 1] -= (dx - mx) / dist * tuck
-					PY[b + 1] -= (dy - my) / dist * tuck
-					PZ[b + 1] -= (dz - mz) / dist * tuck
-				end
-				chainBones(5, 0.2, 1, 0.1)
-				for b = 1, 5 do -- cuộn nhẹ quanh trục bay
-					local o1 = (b - 1) * 12
-					local c, s = cos(k * 2.4 + 3.5 * now - 0.25 * b), sin(k * 2.4 + 3.5 * now - 0.25 * b)
-					for row = 4, 10, 3 do
-						local r1, u1 = B[o1 + row], B[o1 + row + 1]
-						B[o1 + row], B[o1 + row + 1] = r1 * c + u1 * s, u1 * c - r1 * s
-					end
-				end
-				local hot = clamp01(1.15 - a)
-				local id = k % ring
-				skin(slot("puff", id), if id % 2 == 0 then "VfxPuffA" else "VfxPuffB", PX[3], PY[3], PZ[3], puffy, 0,
-					dim, dim * lerp(0.74, 1, hot), dim * lerp(0.62, 1, hot), 5)
-			end
-		end
-		-- lưỡi lửa tách khỏi dòng, bốc lên
-		local every = 0.5 / q.puffLicks
-		local head = floor(min(now, stop) / every)
-		for k = head, max(0, head - q.puffLicks), -1 do
-			local e = k * every
-			local age = (now - e) / 0.5
-			if age > 0 and age < 1 then
-				local id = k * 1.7 + seed
-				local a = tau * hash(id, 1)
-				for b = 0, 3 do
-					local g = max(0, age - 0.10 * b)
-					local x, y, z = flow(now - g * 0.5 * (0.55 + 0.4 * hash(id, 2)), 1, a, 0.4 + 2.6 * g)
-					PX[b + 1], PY[b + 1], PZ[b + 1] = x, y + 3.4 * g * g, z
-				end
-				chainBones(4, cos(a), 0.3, sin(a))
-				skin(slot("blick", k % (q.puffLicks + 1)), "VfxLick", PX[2], PY[2], PZ[2], max(0.05, fat * (0.30 + 0.25 * hash(id, 3)) * sin(pi * age) ^ 0.7), 0, dim, dim, dim, 4)
-			end
-		end
-	end
-
-	-- dải mảnh bện quanh dòng hơi (gió, băng)
-	local function ribbons(meshA: string, meshB: string, total: number, window: number, twist: number, curl: boolean, wideness: number, skin: Skin)
+	-- Dải khí không viền mực (mesh Au*), độ mập cố định suốt đời: chỉ xương và độ trong đổi, nên phun mãi cũng không sinh thêm bản mesh.
+	-- total mảnh nối đuôi nhau, mỗi mảnh dài bằng quãng bay trong window giây; mép ngọn quay ra ngoài, gốc sáng nằm trong lõi dòng.
+	local function veils(mesh: string, n: number, total: number, window: number, spread: number, twist: number, size: number, clear: number, skin: Skin)
 		local gap = (life + window) / total
-		local ring = total + 2
+		local ring = total + 1
 		local last = floor(min(now, stop) / gap)
 		for k = last, max(0, last - ring + 1), -1 do
 			local e = k * gap
 			local a = (now - e) / (life + window)
-			local size = wideness * fat * (0.5 + 0.75 * a) * smooth(now - e, 0, 0.07) * (1 - smooth(a, 0.74, 1))
-			if size > 0.04 then
-				local turn = k * 2.1 + seed
-				for b = 0, 6 do
-					local eb = e + window * b / 6
-					local u0 = clamp01((now - eb) / life)
-					local x, y, z = flow(eb, 0.8, turn + twist * u0 + 5 * eb, (0.15 + 1.75 * u0 ^ 0.8) * (0.85 + 0.25 * sin(9 * now - b)))
-					PX[b + 1], PY[b + 1], PZ[b + 1] = x, y, z
+			local tr = 1 - (1 - clear) * smooth(now - e, 0, 0.09) * (1 - smooth(a, 0.62, 1))
+			if a < 1 and tr < 0.98 then
+				local turn = k * 2.39996 + seed
+				for b = 1, n do
+					local eb = e + window * (b - 1) / (n - 1)
+					local u = clamp01((now - eb) / life)
+					local ang = turn + twist * u + 0.35 * sin(13 * now - b * 0.9 + k)
+					local r = fat * spread * u ^ 1.15
+					local x, y, z = flow(eb, 0.8, ang, r)
+					local x2, y2, z2 = flow(eb, 0.8, ang, r + 1)
+					PX[b], PY[b], PZ[b] = x, y, z
+					QX[b], QY[b], QZ[b] = x2 - x, y2 - y, z2 - z
 				end
-				chainBones(7, cos(turn) * 0.4, 1, sin(turn) * 0.4)
-				if curl then
-					aimBone(8, PX[1], PY[1], PZ[1], PX[1] - PX[2], PY[1] - PY[2], PZ[1] - PZ[2], cos(turn) * 0.4, 1, sin(turn) * 0.4)
-					pitchBone(8, -2.2 * a + 0.6 * sin(8 * now + k))
+				for b = 1, n do
+					local p, q2 = max(1, b - 1), min(n, b + 1)
+					aimBone(b, PX[b], PY[b], PZ[b], PX[p] - PX[q2], PY[p] - PY[q2], PZ[p] - PZ[q2], QX[b], QY[b], QZ[b])
 				end
-				local id = k % ring
-				skin(slot("rib", id), if id % 2 == 0 then meshA else meshB, PX[4], PY[4], PZ[4], size, 0, dim, dim, dim, if curl then 8 else 7)
+				local m = (n + 1) // 2
+				skin(slot("veil", k % ring), mesh, PX[m], PY[m], PZ[m], size * big, tr, dim, dim, dim, n)
 			end
 		end
+	end
+	-- Lõi: dải liền từ miệng tới from..reach phần dòng hơi, có mặt ngay từ khung đầu. Xương 1 là đầu nhọn ở xa.
+	local function core(mesh: string, n: number, copies: number, reach: number, sway: number, size: number, skin: Skin)
+		local head = min(reach, 0.12 + now / life)
+		local tail = clamp01((now - stop) / life)
+		if head - tail < 0.05 then
+			return
+		end
+		for i = 1, copies do
+			local long = head * (1 - 0.2 * (i - 1)) * (1 + 0.06 * sin(21 * now + i * 2))
+			for b = 1, n do
+				local u = tail + (max(long, tail + 0.02) - tail) * (1 - (b - 1) / (n - 1))
+				local ang = 6 * now + i * pi - u * 4
+				local x, y, z = flow(now - u * life, 0.8, ang, fat * sway * u)
+				PX[b], PY[b], PZ[b] = x, y, z
+			end
+			chainBones(n, cos(i * 1.6 + 3 * now), sin(i * 1.6 + 3 * now), 0.2)
+			skin(slot("core", i), mesh, PX[(n + 1) // 2], PY[(n + 1) // 2], PZ[(n + 1) // 2], size * big, 0.05 + 0.9 * tail, dim, dim, dim, n)
+		end
+	end
+
+	local function fire(skin: Skin)
+		core("VfxAuTongue", 5, q.cores, 0.8, 0.5, 1.9, skin)
+		veils("VfxAuFlameS", 8, q.veils, 0.2, 1.4, 2.2, 0.85, 0.1, skin)
+		-- lưỡi lửa tách khỏi cuối dòng, bốc lên
+		local every = 0.5 / max(1, q.licks2)
+		local head = floor(min(now, stop) / every)
+		for k = head, max(0, head - q.licks2), -1 do
+			local e = k * every
+			local age = (now - e - life * 0.6) / 0.42
+			if q.licks2 > 0 and age > 0 and age < 1 then
+				local a = tau * hash(k, seed)
+				for b = 1, 5 do
+					local g = max(0, age - 0.09 * (b - 1))
+					local x, y, z = flow(now - life * min(0.98, 0.6 + 0.4 * g), 1, a, fat * (0.8 + 1.4 * g))
+					PX[b], PY[b], PZ[b] = x, y + 4 * g * g + 0.25 * (5 - b) * age, z
+				end
+				chainBones(5, cos(a), 0.3, sin(a))
+				skin(slot("lick2", k % (q.licks2 + 1)), "VfxAuTongue", PX[3], PY[3], PZ[3], 0.7, 0.1 + 0.9 * smooth(age, 0.45, 1), dim, dim, dim, 5)
+			end
+		end
+	end
+	local function wind(skin: Skin)
+		core("VfxAuSilk", 14, 1, 1, 0.45, 0.5, skin)
+		veils("VfxAuSilkS", 8, q.veils, 0.26, 2.1, 5.5, 0.6, 0.2, skin)
 	end
 
 	-- phần tử bay lẻ: gọi each(k, tuổi 0..1, x, y, z) theo nhịp phun đều
@@ -1099,46 +1105,37 @@ function Choreo.newBreath(o: BreathOpts): Breath
 			if a > 0 and a < 1 and e <= stop then
 				local ang = tau * hash(k, seed + 1) + 2.5 * a
 				local x, y, z = flow(e, wild, ang, spread * (0.25 + hash(k, 3)) * a ^ 0.75)
-				draw(k, a, x, y, z, k % (total + 2))
+				draw(k, a, x, y, z, k % (total + 1))
 			end
 		end
 	end
-	local function puffClouds(mesh: string, total: number, bulk: number, put: Put)
-		each(total, 2.8, 1, function(k: number, a: number, x: number, y: number, z: number, id: number)
-			local s = fat * bulk * (0.65 + 0.6 * hash(k, 6)) * smooth(a, 0, 0.35) * (1 - smooth(a, 0.7, 1))
-			local sq = 0.14 * sin(13 * now + k)
-			if s > 0.03 then
-				put(slot("bc", id), mesh, 1, x, y + 0.8 * a * a, z, 0, 0.35 * sin(6 * now + k) + 0.5 * a, 0, s * (1 + sq), s * (1 - sq), s, 0, dim, dim, dim)
-			end
-		end)
-	end
 
 	local function ice(put: Put, skin: Skin)
-		ribbons("VfxFrost", "VfxFrost", max(2, q.gusts // 2 + 1), 0.30, 2.6, false, 1.0, skin)
-		puffClouds("VfxMist", max(2, q.breathClouds - 2), 0.46, put)
-		each(q.flakes, 3.0, 1, function(k: number, a: number, x: number, y: number, z: number, id: number)
-			local s = fat * (0.95 + 1.0 * hash(k, 4)) * (0.4 + 0.6 * a) * smooth(a, 0, 0.15) * (1 - smooth(a, 0.78, 1)) * (1 + 0.1 * sin(11 * now + k))
-			if s > 0.03 then
-				put(slot("flake", id), "VfxFlake", 0, x, y - 0.7 * a * a, z, pi / 2 + 0.9 * sin(5.1 * now + k * 2), 0.8 * sin(4.3 * now + k), (2.4 + 3 * hash(k, 5)) * now * (if k % 2 == 0 then 1 else -1) + k, s, s, s, 0, dim, dim, dim)
+		core("VfxAuMist", 14, 1, 1, 0.2, 0.42, skin)
+		veils("VfxAuMistS", 8, max(2, q.veils - 3), 0.24, 1.3, 1.2, 0.5, 0.35, skin)
+		-- mảnh băng và hoa tuyết giữ một cỡ, bay thẳng trong dòng sương
+		each(q.shards, 2.2, 1, function(k: number, a: number, x: number, y: number, z: number, id: number)
+			if a > 0.08 and a < 0.93 then
+				local s = 0.75 + 0.35 * (id % 2)
+				local spin = 7 + 6 * hash(k, 15)
+				put(slot("shard", id), "VfxShard", 0, x, y - 1.2 * a * a, z, spin * now + k, 0.6 * spin * now + k * 2, k, s, s, s, 0, dim, dim, dim)
 			end
 		end)
-		each(q.shards, 1.7, 1, function(k: number, a: number, x: number, y: number, z: number, id: number)
-			local s = fat * (0.70 + 0.8 * hash(k, 14)) * smooth(a, 0, 0.12) * (1 - smooth(a, 0.84, 1))
-			if s > 0.03 then
-				local sp = 7 + 6 * hash(k, 15)
-				put(slot("shard", id), "VfxShard", 0, x, y - 1.2 * a * a, z, sp * now + k, 0.6 * sp * now + k * 2, k, s, s, s, 0, dim, dim, dim)
+		each(q.flakes, 3, 1, function(k: number, a: number, x: number, y: number, z: number, id: number)
+			if a > 0.2 and a < 0.95 then
+				put(slot("flake", id), "VfxFlake", 0, x, y - 0.7 * a * a, z, pi / 2 + 0.9 * sin(5.1 * now + k * 2), 0.8 * sin(4.3 * now + k), 4 * now + k, 1.15, 1.15, 1.15, 0, dim, dim, dim)
 			end
 		end)
 	end
 
 	-- Sét: tia chạy dọc dòng hơi, các khớp đổi chỗ liên tục (trượt nhanh sang dáng mới, không tắt/bật nên không chớp)
-	local function bolt(name: string, from: number, to: number, amp: number, id: number, size: number, skin: Skin)
+	local function bolt(name: string, mesh: string, n: number, from: number, to: number, amp: number, id: number, size: number, skin: Skin)
 		local clock = now / 0.085 + id * 0.37
 		local epoch = floor(clock)
 		local f = clock - epoch
 		f = f * f * (3 - 2 * f)
-		for b = 0, 9 do
-			local s = b / 9
+		for b = 0, n - 1 do
+			local s = b / (n - 1)
 			local u = to + (from - to) * s
 			local edge = min(1, 5 * s + 0.15, 5 * (1 - s) + 0.15)
 			local n0, n1 = hash(b + id * 13, epoch), hash(b + id * 13, epoch + 1)
@@ -1148,15 +1145,15 @@ function Choreo.newBreath(o: BreathOpts): Breath
 			local a = id * 2.1 + 3.4 * u + 1.3 * now + 1.7 * (lerp(m0, m1, f) - 0.5) + (if zig < 0 then pi else 0)
 			PX[b + 1], PY[b + 1], PZ[b + 1] = flow(now - u * life, 0.8, a, r)
 		end
-		chainBones(10, 0.2, 1, 0.1)
-		skin(name, "VfxBolt", PX[5], PY[5], PZ[5], size, 0, dim, dim, dim, 10)
+		chainBones(n, 0.2, 1, 0.1)
+		skin(name, mesh, PX[5], PY[5], PZ[5], size * big, 0, dim, dim, dim, n)
 	end
 	local function storm(put: Put, skin: Skin)
 		local head = min(1, now / life) -- đầu tia
 		local tail = clamp01((now - stop) / life) -- sau khi nhả phím, đuôi rời miệng chạy theo
 		if head - tail > 0.06 then
 			for i = 1, q.bolts do
-				bolt(slot("bolt", i), tail, head, 0.75 + 0.35 * i, i, fat * (1.45 - 0.28 * i) * (1 + 0.12 * sin(17 * now + i)), skin)
+				bolt(slot("bolt", i), "VfxBolt", 10, tail, head, 0.2 + 0.4 * i, i, 1.9 - 0.7 * i, skin)
 			end
 			-- nhánh con chạy dọc tia chính rồi tắt
 			for i = 1, q.bolts do
@@ -1164,14 +1161,13 @@ function Choreo.newBreath(o: BreathOpts): Breath
 				local g = p - floor(p)
 				local a, b = max(tail, g * 0.9), min(head, g * 0.9 + 0.30)
 				if b - a > 0.04 then
-					bolt(slot("fork", i), a, b, 1.7, i + 10 + floor(p) * 3, fat * 0.7 * sin(pi * min(1, g)) ^ 0.5 + 0.05, skin)
+					bolt(slot("fork", i), "VfxAuZigS", 8, a, b, 1.5, i + 10 + floor(p) * 3, 0.8, skin)
 				end
 			end
 		end
 		each(q.orbs, 2.4, 1, function(k: number, a: number, x: number, y: number, z: number, id: number)
-			local s = fat * (0.75 + 0.7 * hash(k, 4)) * smooth(a, 0, 0.15) * (1 - smooth(a, 0.80, 1)) * (1 + 0.16 * sin(19 * now + k * 2))
-			if s > 0.03 then
-				put(slot("orb", id), "VfxOrb", 0, x, y, z, 2.1 * sin(3 * now + k), 1.7 * cos(2.6 * now + k), (6 + 5 * hash(k, 5)) * now, s, s, s, 0, dim, dim, dim)
+			if a > 0.12 and a < 0.92 then
+				put(slot("orb", id), "VfxOrb", 0, x, y, z, 2.1 * sin(3 * now + k), 1.7 * cos(2.6 * now + k), (6 + 5 * hash(k, 5)) * now, 0.75, 0.75, 0.75, 0, dim, dim, dim)
 			end
 		end)
 	end
@@ -1180,11 +1176,11 @@ function Choreo.newBreath(o: BreathOpts): Breath
 		now = t
 		stop = o.stop or math.huge
 		if t <= stop then
-			if count >= 400 then
-				count = 200
-				table.move(HT, 201, 400, 1)
+			if count >= 1000 then -- giữ 500 mẫu cuối: đủ nhớ hơn 1 giây kể cả ở 360 khung/giây
+				count = 500
+				table.move(HT, 501, 1000, 1)
 				for _, list in H do
-					table.move(list, 201, 400, 1)
+					table.move(list, 501, 1000, 1)
 				end
 			end
 			count += 1
@@ -1195,16 +1191,16 @@ function Choreo.newBreath(o: BreathOpts): Breath
 			return false
 		end
 		dist = max(1, sqrt((d.x - m.x) ^ 2 + (d.y - m.y) ^ 2 + (d.z - m.z) ^ 2))
-		fat = min(1.3, 0.7 + dist / 40)
+		big = o.scale or 1
+		fat = min(1.3, 0.7 + dist / 40) * big
 		if o.element == "Wind" then
-			ribbons("VfxGustA", "VfxGustB", q.gusts, 0.28, 3.4, true, 1.25, skin)
-			puffClouds("VfxCloud", max(2, q.breathClouds - 1), 0.52, put)
+			wind(skin)
 		elseif o.element == "Ice" then
 			ice(put, skin)
 		elseif o.element == "Storm" then
 			storm(put, skin)
 		else
-			fire(put, skin)
+			fire(skin)
 		end
 		return t < stop + life + 0.32
 	end

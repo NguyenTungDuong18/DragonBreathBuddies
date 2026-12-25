@@ -1,0 +1,6 @@
+# ban dung, chep sang 07-am-thanh/nang-cap khi chot
+tmp/
+*.ogg
+*.mp3
+*.wav
+anh-*.png

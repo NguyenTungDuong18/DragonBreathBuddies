@@ -2,16 +2,16 @@
 -- DragonService: bộ sưu tập rồng của mỗi người: đổi rồng chính, đặt tên, khóa, thả rồng trùng.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerScriptService = game:GetService("ServerScriptService")
-local Workspace = game:GetService("Workspace")
 
 local Config = require(ReplicatedStorage.DBB.Config)
+local GrowthRules = require(ReplicatedStorage.DBB.GrowthRules)
 local DragonNames = require(ReplicatedStorage.DBB.DragonNames)
 local Remotes = require(ReplicatedStorage.DBB.Remotes)
 local Species = require(ReplicatedStorage.DBB.Species)
 local Types = require(ReplicatedStorage.DBB.Types)
 local DragonRules = require(ServerScriptService.DBB.Rules.DragonRules)
+local ProfileSchema = require(ServerScriptService.DBB.Rules.ProfileSchema)
 local BreathService = require(ServerScriptService.DBB.Services.BreathService)
-local BuddyService = require(ServerScriptService.DBB.Services.BuddyService)
 local GrowthService = require(ServerScriptService.DBB.Services.GrowthService)
 local MountService = require(ServerScriptService.DBB.Services.MountService)
 local PlayerService = require(ServerScriptService.DBB.Services.PlayerService)
@@ -26,7 +26,6 @@ export type Dependencies = {
 	growth: GrowthService.GrowthService,
 	mounts: MountService.MountService,
 	breath: BreathService.BreathService,
-	buddies: BuddyService.BuddyService,
 }
 type State = { deps: Dependencies }
 export type DragonService = typeof(setmetatable({} :: State, DragonService))
@@ -51,6 +50,15 @@ function DragonService.Sync(self: DragonService, userId: number)
 		settings = profile.settings,
 		tutorial = profile.tutorial,
 		saving = self.deps.profiles:IsSaving(userId),
+		companionId = profile.companionId,
+		items = profile.items,
+		seals = profile.seals,
+		bossShards = profile.bossShards,
+		freeReset = profile.freeReset,
+		quests = profile.quests,
+		bossKills = profile.bossKills,
+		titles = profile.titles,
+		whistleAt = profile.whistleAt,
 	}
 	Remotes.get("ProfileSync"):FireClient(session.player, view)
 end
@@ -63,15 +71,10 @@ function DragonService.ShowMain(self: DragonService, userId: number)
 	if not session or not dragon or session.main == dragon then
 		return
 	end
-	local now = Workspace:GetServerTimeNow()
 	-- Đang thổi hoặc đang cưỡi con cũ thì dừng lại trước
-	deps.breath:Stop(userId, now)
+	deps.breath:Stop(userId)
 	deps.mounts:Request(userId, false)
-	local oldElement = session.element
-	deps.growth:SetMain(userId, dragon)
-	if session.element ~= oldElement then
-		deps.buddies:ResetPlayer(userId, now)
-	end
+	deps.growth:SetMain(userId, dragon, (DragonRules.find(session.profile.dragons, session.profile.companionId)))
 end
 
 function DragonService.Select(self: DragonService, userId: number, dragonId: string)
@@ -82,7 +85,10 @@ function DragonService.Select(self: DragonService, userId: number, dragonId: str
 	end
 	local profile = session.profile
 	if profile.mainId ~= dragonId then
-		DragonRules.promote(dragon, (DragonRules.find(profile.dragons, profile.mainId)))
+		DragonRules.promote(dragon, (DragonRules.find(profile.dragons, profile.mainId)), GrowthRules.capOf(dragon.stage, Config.Growth))
+		if profile.companionId == dragonId then
+			profile.companionId = nil -- một con không thể vừa chính vừa phụ
+		end
 		profile.mainId = dragonId
 	end
 	self:ShowMain(userId)
@@ -96,7 +102,7 @@ function DragonService.Release(self: DragonService, userId: number, dragonId: st
 	end
 	local dragons = session.profile.dragons
 	local dragon, index = DragonRules.find(dragons, dragonId)
-	local allowed, reason = DragonRules.canRelease(dragons, dragonId, session.profile.mainId)
+	local allowed, reason = DragonRules.canRelease(dragons, dragonId, session.profile.mainId, session.profile.companionId)
 	local info = dragon and Species.get(dragon.species)
 	if not allowed or not dragon or not index or not info then
 		if reason ~= "missing" then
@@ -133,23 +139,16 @@ function DragonService.Name(self: DragonService, userId: number, dragonId: strin
 	end
 end
 
-local QUALITIES = { "High", "Medium", "Light" }
-
--- Cài đặt không ảnh hưởng luật chơi nên chỉ cần đúng kiểu dữ liệu
-function DragonService.SaveSetting(self: DragonService, userId: number, key: string, value: any)
+-- Cài đặt không ảnh hưởng luật chơi: khóa lạ hay giá trị sai kiểu thì bỏ
+function DragonService.SaveSettings(self: DragonService, userId: number, patch: { [any]: any })
 	local session = self.deps.players:Get(userId)
-	if not session then
-		return
-	end
-	local settings = session.profile.settings
-	if key == "music" and type(value) == "boolean" then
-		settings.music = value
-	elseif key == "sound" and type(value) == "boolean" then
-		settings.sound = value
-	elseif key == "reduced" and type(value) == "boolean" then
-		settings.reduced = value
-	elseif key == "quality" and type(value) == "string" and table.find(QUALITIES, value) then
-		settings.quality = value
+	if session then
+		for key, value in patch do
+			local clean = ProfileSchema.cleanSetting(key, value)
+			if clean ~= nil then
+				session.profile.settings[key] = clean
+			end
+		end
 	end
 end
 

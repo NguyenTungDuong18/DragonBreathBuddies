@@ -241,7 +241,7 @@ for a, n in L.Nests do
 	assert(flat(n, { x = 0, z = 0 }) + n.radius < L.Radius, "tổ ngoài biên")
 	assert(L.landHeight(n.x, n.z) < SEA, "tổ chạm đất liền")
 end
-check("hai tổ gần nhau nhất vẫn cách tâm ít nhất 58 stud (rộng hơn bản cũ 45); đủ 16 tổ", nearest >= 58 and #L.Nests == 16, nearest)
+check("hai chuồng gần nhau nhất vẫn hở mặt nước ít nhất 5 stud; đủ 16 chuồng", nearest >= 2 * L.NestRadius + 5 and #L.Nests == 16, nearest)
 local overlap
 for a, p in K.ISLETS do
 	for b = a + 1, #K.ISLETS do
@@ -355,49 +355,8 @@ do
 	check("mặt trống cao hơn sàn gạch quanh nó (không bị sàn nuốt)", tops[1] > -0.5 + 0.08 - 0.001 or tops[1] >= -0.36, tops[1])
 end
 
-print("Châu ngọc, nơi có tên")
-local spotClash
-local one = 0
-for a, s in L.CrystalSpots do
-	for b = a + 1, #L.CrystalSpots do
-		if flat(s, L.CrystalSpots[b]) < 12 then
-			spotClash = `{a} - {b}`
-		end
-	end
-	for _, r in L.Rings do
-		if flat(s, r) < 10 and s.y and r.y < s.y + 16 then
-			spotClash = "vòng"
-		end
-	end
-	if math.sqrt(s.x ^ 2 + s.z ^ 2) + 12 > L.Radius then
-		spotClash = `ngọc {a} sát biên`
-	end
-	if s.zone == 2 then
-		for _, p in L.Cave.pools do
-			if flat(s, p) < p.radius + 4.5 then
-				spotClash = `ngọc {a} trong hồ`
-			end
-		end
-		for _, p in L.Cave.pillars do
-			if flat(s, p) < p.radius + 5 then
-				spotClash = `ngọc {a} trong cột đá`
-			end
-		end
-	else
-		one += 1
-	end
-end
-check("các cụm ngọc không chồng nhau, không sát biên, không nằm trong hồ hay cột đá", spotClash == nil, spotClash)
-print(string.format("       ngọc vùng 1: %d viên (cũ 10): thưởng mỗi viên giữ nguyên, tests/economy không đổi", one))
-check("vùng 1 có 25-35 chỗ ngọc", one >= 25 and one <= 35, one)
-local z2 = 0
-local zone = L.Zones[1]
-for _, s in L.CrystalSpots do
-	local inside = s.x > zone.minX and s.x < zone.maxX and s.z > zone.minZ and s.z < zone.maxZ
-	assert(inside == (s.zone == 2), "ngọc nằm sai vùng")
-	z2 += if s.zone == 2 then 1 else 0
-end
-check("vùng 2 có ít nhất 10 cụm ngọc, đúng vùng", z2 >= 10, z2)
+print("Nơi có tên (châu ngọc và giá vùng đã bỏ ở Mốc 6)")
+check("không còn chỗ châu ngọc, màn sương, giá vùng Động Ngọc", #L.CrystalSpots == 0 and #L.MistGates == 0 and L.Zones[1].price == 0, `${#L.CrystalSpots} ${#L.MistGates} ${L.Zones[1].price}`)
 local places = {}
 local badPlace
 for _, p in L.Places do
@@ -604,17 +563,12 @@ do
 			inside = `vòng ({r.x}, {r.z})`
 		end
 	end
-	for _, c in L.CrystalSpots do
-		if inPatch(c.x, c.z) then
-			inside = `ngọc ({c.x}, {c.z})`
-		end
-	end
 	for _, st in L.Structures do
 		if st.on == "land" and inPatch(st.x, st.z) then
 			inside = `{st.mesh} ({st.x}, {st.z})`
 		end
 	end
-	check("sườn ruộng bậc thang không có vòng, ngọc hay công trình đứng trên đất", inside == nil, inside)
+	check("sườn ruộng bậc thang không có vòng hay công trình đứng trên đất", inside == nil, inside)
 	-- sườn không đối xứng: độ cao ở bốn hướng cách đỉnh 150 stud khác nhau rõ
 	local hs = {}
 	for _, deg in { 0, 90, 180, 270 } do
@@ -677,29 +631,10 @@ end
 print("Dựng thật")
 local scene = newScene()
 local W = scene.server.World
-local yard, spawnLocation, yardCrystals = scene.require(W.YardBuilder).build()
+local yard, spawnLocation = scene.require(W.YardBuilder).build()
 local result = scene.require(W.WorldBuilder).build(yard)
-check("giá trị trả về đúng CONTRACT", #yardCrystals == 6 and #result.nests == 16 and #result.crystals == #L.CrystalSpots and result.eggStand and result.handbook, "thiếu")
+check("giá trị trả về đúng CONTRACT: ngọc rỗng, 16 tổ, bệ trứng, Sổ Tay", #result.crystals == 0 and #result.nests == 16 and result.eggStand and result.handbook, "thiếu")
 local bad
-for i, spot in result.crystals do
-	local p = spot.position
-	if p.Y < 1 and not (spot.zone == 1 and L.CrystalSpots[i].y and L.CrystalSpots[i].y < 1) then
-		bad = `{i}: {p}`
-	end
-	if spot.zone == 2 and (p.Y > 14 or K.hollow(p.X, p.Y + 5, p.Z) < 3) then
-		bad = `{i}: {p}`
-	end
-	if spot.zone == 1 and K.depthAt(p.X, p.Y + 5, p.Z) > 0 then
-		bad = `{i}: {p} chìm trong đá`
-	end
-	-- đứng trên mặt đất (không lơ lửng quá 3 stud)
-	if spot.zone == 1 and L.CrystalSpots[i].y == nil or (spot.zone == 1 and L.CrystalSpots[i].islet == nil and L.CrystalSpots[i].y and L.CrystalSpots[i].y > 1 and math.abs(L.landHeight(p.X, p.Z) + 0.8 - p.Y) > 0.5 and L.landHeight(p.X, p.Z) > SEA) then
-		if K.depthAt(p.X, p.Y - 3, p.Z) < 0 and K.depthAt(p.X, p.Y - 0.5, p.Z) < 0 and L.landHeight(p.X, p.Z) < SEA then
-			bad = `{i}: {p} lơ lửng trên biển`
-		end
-	end
-end
-check("ngọc đứng trên mặt đất, có chỗ trống phía trên", bad == nil, bad)
 local kit = scene.require(W.NestKit)
 bad = nil
 for i, pose in result.nests do
@@ -730,8 +665,8 @@ for _, name in { "DBBYard", "DBBWorld" } do
 		end
 	end
 end
-print("       số khối phía server (chưa kể ngọc): " .. count .. ", ngọc thêm " .. (#L.CrystalSpots + 6) * 18)
-check("khối tĩnh không quá 6500", count + (#L.CrystalSpots + 6) * 18 <= 6500, count)
+print("       số khối phía server: " .. count)
+check("tổng khối toàn thế giới dưới 5.000 (hợp đồng mục 1)", count < 5000, count)
 local V = require("@lune/roblox").Vector3
 local function hits(x, y, z, r, list)
 	for _, p in list or boxes do
@@ -805,29 +740,17 @@ local function standAt(x, z, y)
 	return best
 end
 local lost
-local walkStart = L.NestWalk.bridgeFrom - 6
-for _, n in L.Nests do
-	local side = if n.x < 0 then -1 else 1
-	local a0, a1 = math.rad(L.NestWalk.bridgeDeg) * side, math.atan2(n.x, -n.z)
-	local route = {}
-	for r = walkStart, L.NestWalk.radius do
-		table.insert(route, { math.sin(a0) * r, -math.cos(a0) * r })
-	end
-	for t = 0, 1, 0.01 do
-		local a = a0 + (a1 - a0) * t
-		table.insert(route, { math.sin(a) * L.NestWalk.radius, -math.cos(a) * L.NestWalk.radius })
-	end
-	local r0 = L.NestWalk.radius
-	local r1 = math.sqrt(n.x ^ 2 + n.z ^ 2) + (if n.outer then -12 else 12)
-	for t = 0, 1, 0.05 do
-		local r = r0 + (r1 - r0) * t
-		table.insert(route, { math.sin(a1) * r, -math.cos(a1) * r })
-	end
+for i, n in L.Nests do
+	-- lên cầu ở mép sân (cầu nhánh thì từ giữa cầu chính), qua cổng, tới bậc nhà
+	local b = L.NestBridges[i]
+	local back = if b.from then 0 else 6
+	local dx, dz = (n.x - b.ax) / (b.length + n.radius), (n.z - b.az) / (b.length + n.radius)
 	local y = 0
-	for _, p in route do
-		local g2 = standAt(p[1], p[2], y)
+	for r = -back, b.length + n.radius do
+		local x, z = b.ax + dx * r, b.az + dz * r
+		local g2 = standAt(x, z, y)
 		if not g2 then
-			lost = lost or string.format("tổ %d hụt chân tại %.0f, %.0f", n.index, p[1], p[2])
+			lost = lost or string.format("tổ %d hụt chân tại %.0f, %.0f", n.index, x, z)
 			break
 		end
 		y = g2
@@ -856,6 +779,39 @@ do
 	end
 end
 check("đi bộ liền một mạch từ sân qua cầu đá lên đất liền", bridgeLost == nil, bridgeLost)
+-- Chưa bay được vẫn vào được Động Ngọc: sân -> Tam quan -> bến -> cầu ván -> nền đá trong động
+local caveLost
+do
+	local y = 0
+	for z = -60, -345, -1 do
+		local x = if z < -302 then math.min((-302 - z) * 0.5, 14) else 0
+		local rock = -math.huge
+		if z < -290 then
+			rock = y + 3
+			while rock > -13 and K.depthAt(x, rock, z) <= 0 do
+				rock -= 0.25
+			end
+		end
+		local ground = math.max(standAt(x, z, y) or -math.huge, rock)
+		if ground < L.SeaLevel or math.abs(ground - y) > 2.2 then
+			caveLost = caveLost or `z {z}: mặt {ground}, đang ở {y}`
+			break
+		end
+		y = ground
+	end
+end
+for z = L.CaveBridge.z0, L.CaveBridge.z1, -2 do -- lối đi trên cầu rộng 8, cao 7 không vướng đá (Terrain thật từng chặn ở z = -270)
+	local b = L.CaveBridge
+	local deck = b.y0 + (b.y1 - b.y0) * (z - b.z0) / (b.z1 - b.z0)
+	for x = -4, 4, 2 do
+		for up = 2, 7 do
+			if K.depthAt(x, deck + up, z) > 0 then
+				caveLost = caveLost or `đá chắn trên cầu tại ({x},{deck + up},{z})`
+			end
+		end
+	end
+end
+check("chưa bay được vẫn đi bộ từ sân vào tới đại sảnh Động Ngọc", caveLost == nil, caveLost)
 
 print("Terrain")
 local voxels, largest = 0, 0
@@ -883,7 +839,7 @@ local C = scene.client.World
 local scenery = scene.require(C.Scenery)
 scenery.build("High")
 scene.require(C.Ambience).build("High")
-scene.require(C.NestDress).buildEggs("High")
+scene.require(C.NestDress).build()
 local used, all = {}, scenery.all()
 local seen = {}
 for _, prop in all do
@@ -921,7 +877,7 @@ for _, e in eyes do
 	end
 end
 check("mọi mesh trong danh sách đều có dữ liệu", not scene.warned, "thiếu mesh")
-check("cảnh nhìn từ sân dưới 200 nghìn tam giác (hạn cũ giữ nguyên)", plazaTris < 200000, plazaTris)
+check("cảnh nhìn từ sân dưới 250 nghìn tam giác (Mốc 7 nới từ 200: bốn đôi cột đình, chuồng lớn; máy yếu đã có chế độ riêng)", plazaTris < 250000, plazaTris)
 check("cảnh nhìn từ mọi vùng dưới 450 nghìn tam giác cảnh vật (cả hạn 900 nghìn còn chỗ cho Terrain, rồng, hiệu ứng)", worstTris < 450000, `{worstWhere}: {worstTris}`)
 local V0 = V.new(0, 12, 30)
 local before = gcinfo()

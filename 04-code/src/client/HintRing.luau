@@ -1,10 +1,8 @@
 --!strict
--- HintRing: vòng dưới viên ngọc đang ngắm, và dải hai màu nối hai rồng khi có thể hợp hơi.
+-- HintRing: vòng đánh dấu dưới chân quái đang khóa.
 local Workspace = game:GetService("Workspace")
 
-local DragonController = require(script.Parent.DragonController)
 local Palette = require(script.Parent.Palette)
-local Partner = require(script.Parent.Partner)
 
 local HintRing = {}
 
@@ -12,11 +10,6 @@ type Ring = { a: Attachment, b: Attachment, near: Beam, far: Beam }
 
 local holder: Part
 local targetRing: Ring
-local myRing: Ring
-local friendRing: Ring
-local linkA: Attachment
-local linkB: Attachment
-local link: Beam
 local clock = 0
 
 local function attachment(): Attachment
@@ -77,50 +70,15 @@ function HintRing.init()
 	holder.CFrame = CFrame.identity
 	holder.Parent = Workspace
 	targetRing = makeRing(0.45)
-	myRing = makeRing(0.28)
-	friendRing = makeRing(0.28)
-	linkA, linkB = attachment(), attachment()
-	link = beam(linkA, linkB, 0.4)
-	link.CurveSize0 = 4
-	link.CurveSize1 = 4
 end
 
-function HintRing.step(dt: number, myKey: string, element: string?, targetPosition: Vector3?, partner: Partner.Info?, urgent: boolean)
+-- ground: chân quái đang khóa (nil = ẩn), radius: bán kính quái
+function HintRing.step(dt: number, element: string?, ground: Vector3?, radius: number)
 	clock += dt
-	local mine = Palette.of(element).mid
-	local mineGround = DragonController.getGround(myKey)
-	local friendGround = if partner and targetPosition then DragonController.getGround(partner.key) else nil
-	local friendColor = if partner then Palette.of(partner.element).mid else mine
-	local pulse = math.sin(clock * (if urgent then 14 else 5))
-
-	drawRing(
-		targetRing,
-		if targetPosition and element then targetPosition - Vector3.new(0, 2.4, 0) else nil,
-		4.1 + pulse * 0.2,
-		clock * 0.8,
-		mine,
-		if friendGround then friendColor else mine
-	)
-	local lift = Vector3.new(0, 0.3, 0)
-	local linked = friendGround ~= nil and mineGround ~= nil
-	drawRing(myRing, if linked and mineGround then mineGround + lift else nil, 2.3, clock, mine, friendColor)
-	drawRing(friendRing, if linked and friendGround then friendGround + lift else nil, 2.3, -clock, friendColor, mine)
-
-	link.Enabled = linked
-	if mineGround and friendGround then
-		local chest = Vector3.new(0, 1.6, 0)
-		linkA.WorldCFrame = CFrame.fromMatrix(mineGround + chest, Vector3.yAxis, Vector3.xAxis)
-		linkB.WorldCFrame = CFrame.fromMatrix(friendGround + chest, -Vector3.yAxis, Vector3.xAxis)
-		link.Color = ColorSequence.new({
-			ColorSequenceKeypoint.new(0, mine),
-			ColorSequenceKeypoint.new(0.45, mine),
-			ColorSequenceKeypoint.new(0.55, friendColor),
-			ColorSequenceKeypoint.new(1, friendColor),
-		})
-		local width = if urgent then 0.7 else 0.4
-		link.Width0 = width + pulse * 0.08
-		link.Width1 = width + pulse * 0.08
-	end
+	local color = Palette.of(element).mid
+	local light = Palette.of(element).light
+	local pulse = math.sin(clock * 5)
+	drawRing(targetRing, if ground and element then ground + Vector3.new(0, 0.25, 0) else nil, radius + 1.4 + pulse * 0.15, clock * 0.8, color, light)
 end
 
 return HintRing

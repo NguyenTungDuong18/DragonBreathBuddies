@@ -1,5 +1,5 @@
 --!strict
--- EggPanel: bảng ấp trứng: chọn vùng trứng, nguyên tố; tỉ lệ và bảo hiểm luôn hiện rõ trước khi trả tiền.
+-- EggPanel: bảng ấp trứng: chọn nguyên tố; tỉ lệ và bảo hiểm luôn hiện rõ trước khi trả tiền.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -20,18 +20,11 @@ local EggPanel = {}
 local player = Players.LocalPlayer
 local window: PanelKit.Window
 local element = Config.Elements[1]
-local zone = 1
+local ZONE = 1 -- V2 chỉ còn một loại trứng
 local tiles: { [string]: { button: TextButton, stroke: UIStroke } } = {}
-local zoneButtons: { { button: TextButton, stroke: UIStroke } } = {}
 local oddsLabels: { [string]: { name: TextLabel, percent: TextLabel } } = {}
 local pityLabel: TextLabel
 local buyButton: TextButton
-local zoneInfo: TextLabel
-
-local function zoneOpen(index: number): boolean
-	local zoneId = Config.ZoneStats[index].zoneId
-	return zoneId == nil or player:GetAttribute("Zone_" .. zoneId) == true
-end
 
 local function gold(): number
 	local stats = player:FindFirstChild("leaderstats")
@@ -58,12 +51,6 @@ local function refresh()
 		tile.stroke.Thickness = if name == element then 6 else 2
 		tile.stroke.Color = if name == element then Palette.of(name).dark else Palette.Brown
 	end
-	for index, item in zoneButtons do
-		local open = zoneOpen(index)
-		item.stroke.Thickness = if index == zone then 5 else 2
-		item.button.BackgroundColor3 = if not open then Palette.Sand elseif index == zone then Palette.Gold else Palette.Cream
-		item.button.TextTransparency = if open then 0 else 0.45
-	end
 	local left = Config.Egg.PityAt - view.pity
 	local guaranteed = left <= 1
 	pityLabel.Text = if guaranteed then Strings.get("EggPityNow") else string.format(Strings.get("EggPity"), left)
@@ -73,9 +60,7 @@ local function refresh()
 		-- %g bỏ số 0 thừa: 60, 3.5, 0.5
 		row.percent.Text = string.format("%g%%", math.floor(chanceOf(rarity, guaranteed) * 10 + 0.5) / 10)
 	end
-	local stats = Config.ZoneStats[zone]
-	zoneInfo.Text = if zone > 1 then string.format(Strings.get("EggZone2Info"), tostring(stats.eggPower)) else ""
-	local price = if #view.dragons == 0 then 0 else stats.eggPrice
+	local price = if #view.dragons == 0 then 0 else Config.ZoneStats[ZONE].eggPrice
 	buyButton.Text = `{Strings.get("EggBuy")}   {price}`
 	local enough = gold() >= price
 	buyButton.BackgroundColor3 = if enough then Palette.Gold else Palette.Sand
@@ -87,7 +72,7 @@ local function buildLeft(body: Frame)
 	for i, name in Config.Elements do
 		local colors = Palette.of(name)
 		local x, y = (i - 1) % 2, math.floor((i - 1) / 2)
-		local button = UiKit.button(body, "", 18, UDim2.fromOffset(128, 118), UDim2.fromOffset(x * 140 + 3, 32 + y * 130), colors.core, colors.ink)
+		local button = UiKit.button(body, "", 18, UDim2.fromOffset(128, 118), UDim2.fromOffset(x * 140 + 3, 30 + y * 128), colors.core, colors.ink)
 		button.Name = "Trung" .. name
 		local egg = Instance.new("Frame")
 		egg.BackgroundTransparency = 1
@@ -108,54 +93,38 @@ local function buildLeft(body: Frame)
 end
 
 local function buildRight(body: Frame)
-	local x = 296
-	for index = 1, #Config.ZoneStats do
-		local button = UiKit.button(body, Strings.get("EggZone" .. index), 18, UDim2.fromOffset(136, 48), UDim2.fromOffset(x + (index - 1) * 146, 0), Palette.Cream, Palette.Brown)
-		button.Name = "VungTrung" .. index
-		zoneButtons[index] = { button = button, stroke = button:FindFirstChildOfClass("UIStroke") :: UIStroke }
-		button.Activated:Connect(function()
-			if zoneOpen(index) then
-				AudioBridge.ui("Click")
-				zone = index
-			else
-				AudioBridge.ui("Error")
-				zoneInfo.Text = Strings.get("EggZone2Locked")
-				return
-			end
-			refresh()
-		end)
-	end
-	zoneInfo = UiKit.label(body, "", 16, Palette.Brown, UDim2.fromOffset(282, 22), UDim2.fromOffset(x, 52))
+	local x = 296 -- cột phải rộng 312
 	for i, rarity in Species.RARITIES do
-		local row = UiKit.frame(body, UDim2.fromOffset(282, 28), UDim2.fromOffset(x, 46 + i * 31), Color3.new(1, 1, 1), 9)
+		local row = UiKit.frame(body, UDim2.fromOffset(300, 32), UDim2.fromOffset(x, (i - 1) * 37 + 3), Color3.new(1, 1, 1), 9)
 		DragonCard.paint(row, rarity)
 		UiKit.stroke(row, Palette.Brown, 1.5)
 		local name = UiKit.label(row, "", 16, Palette.Brown, UDim2.new(1, -72, 1, 0), UDim2.fromOffset(10, 0))
+		name.TextWrapped = false
 		name.TextXAlignment = Enum.TextXAlignment.Left
-		local percent = UiKit.label(row, "", 18, Palette.Brown, UDim2.fromOffset(62, 28), UDim2.new(1, -68, 0, 0))
+		local percent = UiKit.label(row, "", 18, Palette.Brown, UDim2.new(0, 62, 1, 0), UDim2.new(1, -68, 0, 0))
 		percent.TextXAlignment = Enum.TextXAlignment.Right
 		oddsLabels[rarity] = { name = name, percent = percent }
 	end
-	pityLabel = UiKit.label(body, "", 16, Palette.Brown, UDim2.fromOffset(282, 42), UDim2.fromOffset(x, 234))
-	buyButton = UiKit.button(body, "", 24, UDim2.fromOffset(282, 58), UDim2.fromOffset(x, 280), Palette.Gold, Palette.Brown)
+	pityLabel = UiKit.label(body, "", 16, Palette.Brown, UDim2.fromOffset(300, 40), UDim2.fromOffset(x, 192))
+	buyButton = UiKit.button(body, "", 24, UDim2.fromOffset(300, 48), UDim2.fromOffset(x, 238), Palette.Gold, Palette.Brown)
 	buyButton.Name = "Ap"
 	UiKit.icon(buyButton, "Gold", 34, UDim2.new(1, -46, 0.5, 0), Vector2.new(0, 0.5))
 	buyButton.Activated:Connect(function()
 		local view = ProfileStore.get()
-		local price = Config.ZoneStats[zone].eggPrice
+		local price = Config.ZoneStats[ZONE].eggPrice
 		if view and #view.dragons > 0 and gold() < price then
 			AudioBridge.ui("Error")
 			pityLabel.Text = Strings.get("NotEnoughGold")
 			return
 		end
 		AudioBridge.ui("Buy")
-		Remotes.get("HatchEgg"):FireServer(element, zone)
+		Remotes.get("HatchEgg"):FireServer(element, ZONE)
 		PanelKit.close(true) -- nhường màn hình cho cảnh nở; bị từ chối thì server gửi lời nhắc
 	end)
 end
 
 function EggPanel.init(gui: ScreenGui)
-	window = PanelKit.window(gui, "BangTrung", "EggTitle", 624, 424)
+	window = PanelKit.window(gui, "BangTrung", "EggTitle", 640, 358)
 	buildLeft(window.body)
 	buildRight(window.body)
 	window.onOpen = function()

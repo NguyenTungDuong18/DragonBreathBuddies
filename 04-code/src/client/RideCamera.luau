@@ -28,6 +28,7 @@ local kick, wasFast = 0, false -- cú giật góc nhìn khi vọt nhanh
 local pull, lift, dodge = 0, 0, 0 -- lùi, nâng, tránh thân rồng (stud)
 local steering = false -- màn leo lên đang xoay camera
 local lastLook: Vector3? = nil
+local turn: { point: () -> Vector3?, untilAt: number }? = nil -- Hợp Hơi vào con sau lưng: camera ngoái theo
 local changedFov = false
 type CloseUp = {
 	focus: () -> Vector3,
@@ -59,11 +60,20 @@ local function restore(dt: number)
 	-- Màn leo lên: xoay dần góc nhìn tới sau lưng rồng. Script camera của Roblox giữ hướng này làm hướng mới.
 	-- Người chơi tự xoay camera thì thôi ngay.
 	local shot = DragonController.mountCamera(myKey)
-	if not shot or Settings.reduced() then
+	local look = camera.CFrame.LookVector
+	local goal: Vector3?, weight, rate, limit, slack = nil, 1, 5, 4.5, 0.45
+	if shot then
+		goal, weight, rate, limit, slack = shot.look, shot.weight, 1.6, 1.1, 0
+	elseif turn and os.clock() < turn.untilAt then
+		local point = turn.point()
+		goal = if point then point - camera.Focus.Position else nil
+	else
+		turn = nil
+	end
+	if not goal or Settings.reduced() then
 		steering, lastLook = false, nil
 		return
 	end
-	local look = camera.CFrame.LookVector
 	local last = lastLook
 	if last == nil then
 		steering = true
@@ -72,9 +82,10 @@ local function restore(dt: number)
 	end
 	if steering then
 		local yaw = math.atan2(-look.X, -look.Z)
-		local want = math.atan2(-shot.look.X, -shot.look.Z)
+		local want = math.atan2(-goal.X, -goal.Z)
 		local delta = (want - yaw + math.pi) % (2 * math.pi) - math.pi
-		local turn = math.clamp(delta * 1.6, -1.1, 1.1) * shot.weight * math.min(dt, 0.05) -- theo giây thật: cùng tốc độ xoay ở mọi số hình/giây
+		delta = math.sign(delta) * math.max(0, math.abs(delta) - slack) -- slack: đã thấy trong khung hình thì thôi
+		local turn = math.clamp(delta * rate, -limit, limit) * weight * math.min(dt, 0.05) -- theo giây thật: cùng tốc độ xoay ở mọi số hình/giây
 		local position = camera.CFrame.Position
 		camera.CFrame = CFrame.Angles(0, turn, 0) * camera.CFrame.Rotation + position
 	end
@@ -307,6 +318,12 @@ end
 function RideCamera.init()
 	RunService:BindToRenderStep("DBB_RideCamRestore", Enum.RenderPriority.Camera.Value - 1, restore)
 	RunService:BindToRenderStep("DBB_RideCam", Enum.RenderPriority.Camera.Value + 3, apply)
+end
+
+-- Xoay góc nhìn cho thấy một điểm trong vài giây. Người chơi tự xoay camera thì thôi ngay.
+function RideCamera.turnTo(point: () -> Vector3?, seconds: number)
+	turn = { point = point, untilAt = os.clock() + seconds }
+	lastLook = nil
 end
 
 function RideCamera.showCloseUp(focus: () -> Vector3, seconds: number, away: Vector3?, distance: number?, still: (() -> boolean)?)

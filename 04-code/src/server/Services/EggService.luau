@@ -13,7 +13,6 @@ local DragonService = require(ServerScriptService.DBB.Services.DragonService)
 local NestService = require(ServerScriptService.DBB.Services.NestService)
 local PlayerService = require(ServerScriptService.DBB.Services.PlayerService)
 local ProfileService = require(ServerScriptService.DBB.Services.ProfileService)
-local ZoneService = require(ServerScriptService.DBB.Services.ZoneService)
 
 local EggService = {}
 EggService.__index = EggService
@@ -23,7 +22,6 @@ type State = {
 	profiles: ProfileService.ProfileService,
 	dragons: DragonService.DragonService,
 	nests: NestService.NestService,
-	zones: ZoneService.ZoneService,
 	rng: Random,
 	readyAt: { [number]: number },
 	revealAt: { [number]: number }, -- trứng đầu tiên: lúc rồng tự đi theo nếu client không báo xong
@@ -34,15 +32,13 @@ function EggService.new(
 	players: PlayerService.PlayerService,
 	profiles: ProfileService.ProfileService,
 	dragons: DragonService.DragonService,
-	nests: NestService.NestService,
-	zones: ZoneService.ZoneService
+	nests: NestService.NestService
 ): EggService
 	local state: State = {
 		players = players,
 		profiles = profiles,
 		dragons = dragons,
 		nests = nests,
-		zones = zones,
 		rng = Random.new(),
 		readyAt = {},
 		revealAt = {},
@@ -55,27 +51,19 @@ local function notice(session: PlayerService.Session, key: string)
 end
 
 -- forced chỉ dùng cho phím thử trong Studio: ra đúng độ hiếm này và miễn phí
-function EggService.Hatch(self: EggService, userId: number, element: string, zone: number, now: number, forced: string?)
+function EggService.Hatch(self: EggService, userId: number, element: string, now: number, forced: string?)
 	local session = self.players:Get(userId)
 	if not session or now < (self.readyAt[userId] or 0) or not table.find(Config.Elements, element) then
 		return
 	end
 	local profile = session.profile
 	local isFirst = #profile.dragons == 0
-	if isFirst then
-		zone = 1
-	end
-	local stats = Config.ZoneStats[zone]
-	if not stats then
-		return
-	elseif not self.zones:IsOpen(userId, stats.zoneId) then
-		return notice(session, "ZoneLocked")
-	elseif #profile.dragons >= Config.Dragons.Max then
+	if #profile.dragons >= Config.Dragons.Max then
 		return notice(session, "DragonsFull")
 	elseif session.mounted then
 		return notice(session, "GetOffFirst")
 	end
-	local price = if isFirst or forced then 0 else stats.eggPrice
+	local price = if isFirst or forced then 0 else Config.Egg.Price
 	if session.gold.Value < price then
 		return notice(session, "NotEnoughGold")
 	end
@@ -100,8 +88,14 @@ function EggService.Hatch(self: EggService, userId: number, element: string, zon
 		xp = 0,
 		nameKey = "",
 		locked = Species.rank(rarity) >= 4, -- rồng rất hiếm khóa sẵn để không lỡ tay thả
-		zone = zone,
+		zone = 1,
 		trained = isFirst,
+		stage = 1,
+		stats = { hp = 0, atk = 0, skill = 0, mana = 0 },
+		autoStats = false,
+		overflowXp = 0,
+		kills = 0,
+		elites = 0,
 	}
 	profile.nextId += 1
 	table.insert(profile.dragons, dragon)

@@ -1,0 +1,50 @@
+[
+  {
+    "key": "Fast1Pack",
+    "file": "goi-nhanh-1.ogg",
+    "seconds": 9.72,
+    "displayName": "Combat Quick SFX 1",
+    "description": "8 very short combat sounds (hits, casts, dash, hurt) kept in one short file for low latency.",
+    "mb": 0.21
+  },
+  {
+    "key": "Fast2Pack",
+    "file": "goi-nhanh-2.ogg",
+    "seconds": 9.9,
+    "displayName": "Combat Quick SFX 2",
+    "description": "10 very short combat sounds (hits, casts, dash, hurt) kept in one short file for low latency.",
+    "mb": 0.23
+  },
+  {
+    "key": "Fast3Pack",
+    "file": "goi-nhanh-3.ogg",
+    "seconds": 9.55,
+    "displayName": "Combat Quick SFX 3",
+    "description": "12 very short combat sounds (hits, casts, dash, hurt) kept in one short file for low latency.",
+    "mb": 0.21
+  },
+  {
+    "key": "Fast4Pack",
+    "file": "goi-nhanh-4.ogg",
+    "seconds": 9.82,
+    "displayName": "Combat Quick SFX 4",
+    "description": "19 very short combat sounds (hits, casts, dash, hurt) kept in one short file for low latency.",
+    "mb": 0.2
+  },
+  {
+    "key": "Fast5Pack",
+    "file": "goi-nhanh-5.ogg",
+    "seconds": 4.24,
+    "displayName": "Combat Quick SFX 5",
+    "description": "11 very short combat sounds (hits, casts, dash, hurt) kept in one short file for low latency.",
+    "mb": 0.08
+  },
+  {
+    "key": "Fast6Pack",
+    "file": "goi-nhanh-6.ogg",
+    "seconds": 8.74,
+    "displayName": "Combat Quick SFX 6",
+    "description": "15 very short combat sounds (hits, casts, dash, hurt) kept in one short file for low latency.",
+    "mb": 0.14
+  }
+]

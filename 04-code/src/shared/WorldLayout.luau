@@ -69,39 +69,95 @@ WorldLayout.Plaza = {
 	DrumLift = 0,
 }
 
--- ===== 16 tổ rồng: hai cánh cung Đông và Tây, chừa trống hướng Bắc (cổng) và Nam (cầu) =====
-local INNER, OUTER, WALK = 155, 205, 180
-local NEST_FROM, NEST_TO = 52, 140
-local NEST_STEP = (NEST_TO - NEST_FROM) / 7
-WorldLayout.NestWalk = {
-	radius = WALK,
-	width = 8,
-	y = 0.6,
-	fromDeg = NEST_FROM,
-	toDeg = NEST_TO, -- tính từ hướng Bắc
-	bridgeDeg = NEST_FROM + 3 * NEST_STEP, -- đúng góc một ô ngoài: không đụng tổ trong
-	bridgeFrom = 96,
+-- ===== 16 tổ rồng: mỗi tổ là một đảo nhỏ bán kính 40 quanh quảng trường, nối sân bằng cầu ván thẳng =====
+-- Chỗ đảo do bài kiểm tra tests/yard.luau soi: không chồng
+-- nhau, đảo đá, thuyền, vòng bay, Rồng Mẹ, cầu Nam, lối Tam quan; cầu không cắt đảo nào. Tổ lẻ ở Tây, chẵn ở Đông.
+WorldLayout.NestRadius = 40
+type NestSpot = { x: number, z: number, turn: number?, from: number?, at: number? } -- turn: lệch góc chân cầu trên vành sân; from, at: cầu rẽ nhánh từ cầu của tổ `from`
+local NEST_SPOTS: { NestSpot } = {
+	{ x = -138, z = -78 }, { x = 156, z = -48 }, { x = -126, z = 96 }, { x = 144, z = 72 },
+	{ x = -168, z = 6, turn = 0.06 }, { x = 72, z = -174, turn = -0.13 }, { x = -108, z = 204 }, { x = 180, z = -132 },
+	{ x = -240, z = 96, turn = -0.12 }, { x = 198, z = 144, turn = -0.5 }, { x = -258, z = 6, from = 9, at = 0.67 }, { x = 156, z = -222, from = 8, at = 0.34 },
+	{ x = -228, z = -300, turn = -0.06 }, { x = 114, z = 270, from = 10, at = 0.69 }, { x = -276, z = -132, from = 13, at = 0.28 }, { x = 258, z = 210, from = 14, at = 0.37 },
 }
-WorldLayout.NestRadius = 18
+export type NestBridge = { index: number, ax: number, az: number, bx: number, bz: number, length: number, from: number? }
+WorldLayout.NestWalk = { width = 8, y = 0.6, startRadius = 98 } -- cầu ván rộng 8, mặt ván cao 0,6, chân cầu ở mép sân đá
 WorldLayout.Nests = {} :: { Nest }
-for i = 1, 16 do
-	local side = if i % 2 == 1 then -1 else 1 -- lẻ bên Tây, chẵn bên Đông
-	local slot = floor((i - 1) / 2)
-	local outer = slot % 2 == 1
-	local a = math.rad(NEST_FROM + slot * NEST_STEP) * side
-	local r = if outer then OUTER else INNER
-	local x, z = math.sin(a) * r, -math.cos(a) * r
-	-- Cửa tổ quay về lối đi: tổ trong quay ra ngoài, tổ ngoài quay vào trong. yaw = 0 thì cửa ở phía +Z của tổ.
-	local dx, dz = if outer then -x else x, if outer then -z else z
+WorldLayout.NestBridges = {} :: { NestBridge }
+for i, spot in NEST_SPOTS do
+	local x, z = spot.x, spot.z
+	local ax, az
+	if spot.from then
+		local p, t = WorldLayout.NestBridges[spot.from], spot.at :: number
+		local q = NEST_SPOTS[spot.from]
+		ax, az = p.ax + (q.x - p.ax) * t, p.az + (q.z - p.az) * t
+	else
+		local a = math.atan2(x, z) + (spot.turn or 0)
+		ax, az = math.sin(a) * WorldLayout.NestWalk.startRadius, math.cos(a) * WorldLayout.NestWalk.startRadius
+	end
+	local dx, dz = ax - x, az - z
+	local length = sqrt(dx * dx + dz * dz)
+	-- Cửa đảo (+Z cục bộ) quay về chân cầu; đầu cầu chạm mép đảo
 	WorldLayout.Nests[i] = {
 		index = i,
 		x = x,
-		y = if outer then 3.4 else 0.6,
+		y = WorldLayout.NestWalk.y,
 		z = z,
 		yaw = math.atan2(dx, dz),
 		radius = WorldLayout.NestRadius,
-		outer = outer,
+		outer = sqrt(x * x + z * z) > 230,
 	}
+	WorldLayout.NestBridges[i] = { index = i, ax = ax, az = az, bx = x + dx / length * WorldLayout.NestRadius, bz = z + dz / length * WorldLayout.NestRadius, length = length - WorldLayout.NestRadius, from = spot.from }
+end
+
+-- Bố cục một đảo, tọa độ cục bộ: gốc ở tâm đảo, mặt đảo y = 0, +Z là phía cổng (quay về chân cầu).
+-- Mesh trong art/yard/plan.py dùng đúng các số này (tests/yard.luau đối chiếu).
+export type NestLevel = { slots: number, pedestals: number, forge: boolean?, herb: boolean?, ponds: boolean?, statues: boolean? }
+WorldLayout.NestPlan = {
+	GateZ = 33, -- tâm cổng tam quan nhỏ
+	GateBay = 14, -- ô giữa rộng 14, cao 18: người và rồng bạn đi qua thoải mái
+	House = { z = -2, width = 22, depth = 18, floorY = 1.4 }, -- nhà đình: nền cao 1,4
+	Slots = { { 0, -1 }, { -6.5, -6 }, { 6.5, -6 }, { 0, -8.5 } }, -- ổ ấp (x, z) trong nhà, mở dần theo cấp
+	Stand = { 0, 5 }, -- chủ tổ đứng, nhìn thẳng ổ số 1 cách đúng 6 stud
+	PedestalRing = 27,
+	PedestalRadius = 10, -- rồng Trưởng thành dài 33 nằm cuộn thế Nghỉ vừa trong bệ
+	PedestalHeight = 1.6,
+	PedestalAngles = { -106, 106, 156, -156, 56, -56 }, -- độ, từ +Z sang +X; mở dần theo cấp
+	Pond = { { -10.5, 24 }, { 10.5, 24 } }, -- hồ sen hai bên lối vào, bán kính 4
+	Statues = { { -33.6, 5.3 }, { 33.6, 5.3 } },
+	Forge = { -27, -22.6 },
+	Herb = { 27, -22.6 },
+	Wall = { 18.6, 27.5 }, -- tường thành tích ngay sau cổng, bên phải lối vào, nhìn ra lối đi
+	Levels = {
+		-- ổ ấp, bệ, và các khu mở theo cấp
+		{ slots = 1, pedestals = 3 },
+		{ slots = 2, pedestals = 3, forge = true },
+		{ slots = 2, pedestals = 4, forge = true, herb = true, ponds = true },
+		{ slots = 3, pedestals = 4, forge = true, herb = true, ponds = true, statues = true },
+		{ slots = 4, pedestals = 6, forge = true, herb = true, ponds = true, statues = true },
+	} :: { NestLevel },
+}
+
+-- Chỗ tổ và lối đi của Mốc 5: đảo phụ và đá biển đã nướng sẵn (CliffSpots, WorldScatter) theo vùng cấm này nên giữ nguyên,
+-- để không phải nướng lại cả vịnh. Đảo tổ mới tránh các đảo phụ này (tests/yard.luau).
+local LEGACY_NESTS: { { number } } = {}
+local LEGACY_WALK: { { number } } = {}
+do
+	local from, to, walk = 52, 140, 180
+	local step = (to - from) / 7
+	for i = 1, 16 do
+		local side = if i % 2 == 1 then -1 else 1
+		local slot = floor((i - 1) / 2)
+		local a = math.rad(from + slot * step) * side
+		local r = if slot % 2 == 1 then 205 else 155
+		table.insert(LEGACY_NESTS, { math.sin(a) * r, -math.cos(a) * r })
+	end
+	for side = -1, 1, 2 do
+		for deg = from, to, 4 do
+			local a = math.rad(deg) * side
+			table.insert(LEGACY_WALK, { math.sin(a) * walk, -math.cos(a) * walk })
+		end
+	end
 end
 
 -- ===== Rồng Mẹ ngủ cuộn tròn, lưng tựa Núi Rồng Mẹ =====
@@ -112,7 +168,7 @@ WorldLayout.Mother = { x = 255, z = -290, radius = 66, top = 62, yaw = -0.7 }
 -- client (đặt cây) và bài kiểm tra.
 -- ===================================================================================================
 export type Comp = { kind: string, x: number, z: number, x2: number, z2: number, r: number, h: number, seed: number, wob: number, w: number, tp: number, step: number, q: number, p: number }
-export type Pad = { x: number, z: number, hx: number, hz: number, blend: number, y: number }
+export type Pad = { x: number, z: number, hx: number, hz: number, blend: number, y: number, round: boolean? }
 
 local comps: { Comp } = {}
 local function comp(kind: string, x: number, z: number, r: number, h: number, seed: number, o: { x2: number?, z2: number?, wob: number?, w: number?, tp: number?, step: number?, q: number?, p: number? }?): Comp
@@ -146,9 +202,10 @@ comp("Plain", 0, 545, 150, 9, 4.4, { w = 0.1 }) -- bờ phẳng đầu cầu: m�
 comp("Plain", -940, 520, 80, 30, 5.2, { x2 = -1130, z2 = 400, wob = 0.12, w = 0.6 }) -- Mũi Rồng, vách đá cao
 -- Núi và đồi
 comp("Terrace", -660, 880, 330, 58, 6.6, { step = 2.5 }) -- Mù Cang Chải: nhiều sườn đồi uốn lượn, bậc rộng 8-14 stud cao 2,5 stud
-comp("Hill", 580, 880, 250, 72, 7.3, { wob = 0.16 }) -- đồi tre
-comp("Hill", 410, 1030, 170, 48, 8.1, { wob = 0.16 })
-comp("Hill", 800, 1030, 190, 58, 9.4, { wob = 0.16 })
+-- Rừng tre: đất thấp phẳng (Bìa Rừng, Suối Đom Đóm) và một cao nguyên thấp (Rừng Sâu, sân Mộc Tinh); chi tiết ở khối WorldLayout.Bamboo
+comp("Plain", 770, 1055, 190, 22, 20.1, { x2 = 650, z2 = 1145, wob = 0.05, w = 0.5 })
+comp("Hill", 450, 1040, 150, 22, 8.1, { wob = 0.16 }) -- đồi che phía Tây
+comp("Hill", 930, 1090, 150, 26, 9.4, { wob = 0.16 }) -- đồi che phía Đông
 comp("Dune", 950, 600, 230, 62, 10.2, { wob = 0.15 }) -- đồi cát Tháp Chăm
 -- Dãy núi đá vôi vây Cố đô Hoa Lư là LandKarsts bên dưới (cột đá có vách, hốc, thềm như đảo ở vịnh)
 -- Đảo Núi Thiên (đền trên đỉnh cao ~350 stud) và chân núi rừng
@@ -157,17 +214,60 @@ comp("Spire", 760, -700, 215, 354, 19.1, { tp = 0.22, wob = 0.03, q = 1.25, p = 
 
 -- Sàn phẳng cho công trình: hộp (hx, hz) cộng dải chuyển mượt `blend`
 local pads: { Pad } = {}
-local function pad(x: number, z: number, hx: number, hz: number, blend: number, y: number)
-	table.insert(pads, { x = x, z = z, hx = hx, hz = hz, blend = blend, y = y })
+local function pad(x: number, z: number, hx: number, hz: number, blend: number, y: number, round: boolean?)
+	table.insert(pads, { x = x, z = z, hx = hx, hz = hz, blend = blend, y = y, round = round })
 end
 WorldLayout.Pads = pads
+-- ===================================================================================================
+-- RỪNG TRE: ba khu nối tiếp và sân Mộc Tinh. Số thuần; src/shared/BambooLayout.luau đọc từ đây.
+-- Bìa Rừng (nắng, đất thấp) -> Suối Đom Đóm (suối cạn, đất thấp) -> Rừng Sâu (cao nguyên thấp) -> sân Mộc Tinh.
+-- Mỗi trảng là một sàn phẳng (pad) bán kính r; quái sinh trong trảng, cây và đá chỉ ở ngoài trảng.
+-- ===================================================================================================
+local BAM: any = {}
+WorldLayout.Bamboo = BAM
+BAM.village = { x = 540, z = 700 } -- bản nhà sàn: tâm các nhà
+BAM.baseY = SEA + 9.5 -- mặt trảng ở đất thấp
+BAM.depth = 3.4 -- lòng suối thấp hơn mặt nước 3,4 (Terrain thật cao hơn 2): nước sâu khoảng 1,4 stud
+BAM.deepY = SEA + 22 -- mặt trảng và sân trên cao nguyên
+BAM.clearings = {
+	{ area = "BiaRung", x = 602, z = 817, r = 22 },
+	{ area = "BiaRung", x = 640, z = 835, r = 22 },
+	{ area = "BiaRung", x = 575, z = 852, r = 22 },
+	{ area = "BiaRung", x = 680, z = 805, r = 22 },
+	{ area = "BiaRung", x = 618, z = 885, r = 22 },
+	{ area = "SuoiDomDom", x = 765, z = 850, r = 22 },
+	{ area = "SuoiDomDom", x = 775, z = 905, r = 22 },
+	{ area = "SuoiDomDom", x = 890, z = 860, r = 22 },
+	{ area = "SuoiDomDom", x = 893, z = 915, r = 22 },
+	{ area = "SuoiDomDom", x = 940, z = 890, r = 22 },
+	{ area = "RungSau", x = 795, z = 1015, r = 24 },
+	{ area = "RungSau", x = 750, z = 1050, r = 24 },
+	{ area = "RungSau", x = 815, z = 1070, r = 24 },
+	{ area = "RungSau", x = 765, z = 1105, r = 24 },
+	{ area = "RungSau", x = 705, z = 1020, r = 24 },
+}
+BAM.arenaY = BAM.deepY - 3 -- sàn sân thấp hơn cao nguyên 3 stud
+BAM.arena = { x = 650, z = 1145, radius = 66 }
+BAM.arenaDoor = { x = 765, z = 1105 } -- lối vào sân mở về phía này
+-- Suối cạn: chuỗi điểm (x, z); lòng suối sâu 1,4 stud dưới mặt nước, lội qua được
+BAM.brooks = { { { 835, 745 }, { 818, 830 }, { 842, 915 }, { 870, 945 }, { 925, 955 }, { 1000, 975 }, { 1050, 990 } } }
+-- Cầu tre bắc qua suối: tâm, hướng (rad, 0 = dọc trục Z), dài, rộng
+BAM.bridges = {
+	{ x = 830, z = 880, yaw = math.pi / 2, length = 30, width = 5 },
+}
+for _, c in BAM.clearings do
+	local y = if c.area == "RungSau" then BAM.deepY else BAM.baseY
+	c.y = y
+	pad(c.x, c.z, c.r, c.r, 16, y, true)
+end
+pad(BAM.arena.x, BAM.arena.z, BAM.arena.radius, BAM.arena.radius, 14, BAM.arenaY, true) -- lòng chảo: mép là ba bậc đá (mesh BamRing) cao 3,6 so với sàn
+
 local PLAIN_Y = SEA + 9
 pad(0, 640, 200, 165, 45, PLAIN_Y) -- nền thành cổ
 pad(0, 440, 40, 40, 25, SEA + 4) -- đầu cầu: mặt cầu y = 0
 pad(950, 595, 62, 62, 40, SEA + 54) -- đỉnh đồi cát: ba Tháp Chăm
 pad(760, -700, 46, 46, 14, SEA + 354) -- sân đền trên đỉnh
 pad(-1085, 430, 36, 36, 20, SEA + 30) -- Mũi Rồng: hải đăng
-pad(580, 880, 28, 28, 30, SEA + 69) -- đỉnh đồi tre: chỗ ngắm cảnh
 
 local function smoothstep(a: number): number
 	a = clamp(a, 0, 1)
@@ -322,9 +422,25 @@ function WorldLayout.landHeight(x: number, z: number): (number, Comp?)
 			end
 		end
 	end
+	-- suối cạn của rừng tre: lòng sâu BROOK_DEPTH dưới mặt nước, bờ dốc 0,5
+	for _, st in BAM.brooks do
+		for i = 1, #st - 1 do
+			local a, b = st[i], st[i + 1]
+			local ex, ez = b[1] - a[1], b[2] - a[2]
+			local t = clamp(((x - a[1]) * ex + (z - a[2]) * ez) / (ex * ex + ez * ez), 0, 1)
+			local px, pz = x - a[1] - ex * t, z - a[2] - ez * t
+			local ds = sqrt(px * px + pz * pz)
+			if ds < 40 then
+				g = math.min(g, SEA - BAM.depth + math.max(0, ds - 4) * 0.5)
+			end
+		end
+	end
 	for _, p in pads do
 		local dx, dz = math.max(math.abs(x - p.x) - p.hx, 0), math.max(math.abs(z - p.z) - p.hz, 0)
 		local d = sqrt(dx * dx + dz * dz)
+		if p.round then
+			d = math.max(sqrt((x - p.x) ^ 2 + (z - p.z) ^ 2) - p.hx, 0)
+		end
 		if d < p.blend then
 			g += (p.y - g) * (1 - smoothstep(d / p.blend))
 		end
@@ -641,6 +757,7 @@ WorldLayout.Cave = {
 		{ 76, 48, -444, 124, 52, -431, 26, 34 },
 		{ -20, 34, -394, -74, 31, -399, 25, 25 },
 		{ -96, 31, -400, -116, 32, -400, 36, 36 },
+		{ 0, 6.2, -260, 0, 10.4, -302, 7.5, 7.5 }, -- khoét lối đi bộ trên cầu ván (để cuối: insideCave dựa vào thứ tự)
 	} :: { { number } },
 	-- Giếng trời: x, z, bán kính, cao độ bắt đầu
 	skylights = {
@@ -702,38 +819,27 @@ end
 
 -- ===== Vùng đất: hộp trên mặt phẳng XZ. price = 0 nghĩa là mở sẵn. Cùng dạng với Config.Zones. =====
 WorldLayout.Zones = {
-	{ id = "DongNgoc", price = 800, minX = -178, maxX = 106, minZ = -530, maxZ = -238 },
+	{ id = "DongNgoc", price = 0, minX = -178, maxX = 106, minZ = -530, maxZ = -238 },
 } :: { Zone }
 
+-- Cầu ván từ bến Tam quan vào Động Ngọc cho người chưa bay được: dốc thoải đều, luồn dưới đường bay
+WorldLayout.CaveBridge = { z0 = -128, y0 = -1.7, z1 = -302, y1 = 2.2, width = 8, spans = 6 }
+
 -- Màn sương chắn cửa động khi chưa mở
-WorldLayout.MistGates = {
-	{ zone = "DongNgoc", x = 0, y = 30, z = -240, width = 62, height = 66 },
-	{ zone = "DongNgoc", x = 92, y = 50, z = -439, width = 60, height = 60 },
-}
+WorldLayout.MistGates = {} :: { { zone: string, x: number, y: number, z: number, width: number, height: number } } -- bỏ cổng 800 vàng nên không còn màn sương
 
 -- ===================================================================================================
 -- Bộ lọc vị trí tự do (dùng để rải đảo phụ và đá biển): trả true nếu chỗ này đã có thứ khác
 -- ===================================================================================================
-local function walkPoints(): { { number } }
-	local list: { { number } } = {}
-	local w = WorldLayout.NestWalk
-	for side = -1, 1, 2 do
-		for deg = w.fromDeg, w.toDeg, 4 do
-			local a = math.rad(deg) * side
-			table.insert(list, { math.sin(a) * w.radius, -math.cos(a) * w.radius })
-		end
-	end
-	return list
-end
-local WALK_POINTS = walkPoints()
+local WALK_POINTS = LEGACY_WALK
 
 local function blocked(x: number, z: number, r: number): boolean
 	local d = sqrt(x * x + z * z)
 	if d < WorldLayout.Plaza.EdgeRadius + r + 45 or d + r > WorldLayout.Radius - 140 then
 		return true
 	end
-	for _, n in WorldLayout.Nests do
-		if (x - n.x) ^ 2 + (z - n.z) ^ 2 < (n.radius + r + 16) ^ 2 then
+	for _, n in LEGACY_NESTS do
+		if (x - n[1]) ^ 2 + (z - n[2]) ^ 2 < (18 + r + 16) ^ 2 then
 			return true
 		end
 	end
@@ -955,11 +1061,10 @@ end
 
 -- ---- Rừng tre và bản nhà sàn ----
 do
-	local c = { x = 540, z = 700 }
-	WorldLayout.Bamboo = c
-	for i = 1, 9 do
-		local a = i / 9 * math.pi * 2 + 0.3
-		local r = 46 + (i % 3) * 18
+	local c = BAM.village
+	for i = 1, 7 do
+		local a = i / 7 * math.pi * 2 + 0.3
+		local r = 44 + (i % 2) * 14
 		local x, z = c.x + math.cos(a) * r, c.z + math.sin(a) * r * 0.8
 		put("WorldStiltHouse", x, z, faceTo(x, z, c.x, c.z), "RungTre")
 	end
@@ -1069,7 +1174,16 @@ WorldLayout.Trails = {
 	{ id = "DenCham", width = 9, pts = { { 540, 700 }, { 700, 650 }, { 830, 610 }, { 950, 640 } } },
 	{ id = "NamDong", width = 8, pts = { { 0, 850 }, { 250, 840 }, { 440, 780 }, { 540, 700 } } },
 	{ id = "DenMuiRong", width = 9, pts = { { -640, 535 }, { -820, 570 }, { -960, 520 }, { -1085, 430 } } },
-	{ id = "DinhTre", width = 7, pts = { { 540, 700 }, { 580, 800 }, { 580, 880 } } },
+	-- đường mòn trong rừng tre: bản làng -> Bìa Rừng -> Suối (qua cầu tre) -> Rừng Sâu -> sân Mộc Tinh
+	{ id = "BiaRung", width = 6, pts = { { 540, 700 }, { 566, 776 }, { 602, 817 }, { 640, 835 }, { 680, 805 } } },
+	{ id = "BiaNhanh1", width = 5, pts = { { 602, 817 }, { 575, 852 } } }, -- hai nhánh cụt: trảng cấp 2-3 và trảng khó nhất khu
+	{ id = "BiaNhanh2", width = 5, pts = { { 640, 835 }, { 618, 885 } } },
+	{ id = "BiaSuoi", width = 6, pts = { { 680, 805 }, { 725, 830 }, { 765, 850 }, { 775, 905 }, { 812, 882 } } },
+	{ id = "BenSuoi", width = 6, pts = { { 848, 880 }, { 890, 860 }, { 893, 915 }, { 940, 890 } } },
+	{ id = "LenRungSau", width = 6, pts = { { 775, 905 }, { 785, 960 }, { 795, 1015 }, { 750, 1050 }, { 765, 1105 } } },
+	{ id = "RungSauVong", width = 6, pts = { { 795, 1015 }, { 815, 1070 }, { 765, 1105 } } },
+	{ id = "RungSauNgang", width = 6, pts = { { 750, 1050 }, { 705, 1020 } } },
+	{ id = "VaoSan", width = 6, pts = { { 765, 1105 }, { 729, 1117 } } },
 	-- vòng Nam khép kín: từ cổng Nam thành cổ qua Làng Hoa, hồ, đồng hoa, rồi về
 	{ id = "VongNam", width = 8, pts = { { 0, 850 }, { -190, 930 }, { -205, 1075 }, { -170, 1105 }, { -10, 1060 }, { 120, 1090 }, { 310, 1090 }, { 360, 1010 }, { 200, 890 }, { 0, 850 } } },
 	{ id = "RungGia", width = 7, pts = { { -205, 1075 }, { -320, 1120 }, { -430, 1150 } } },
@@ -1107,8 +1221,8 @@ WorldLayout.Regions = {
 	{ id = "LangChai", vi = "Làng chài và chợ nổi", en = "Floating Village and Market", x = -500, z = 270, radius = 170 },
 	{ id = "RuongBacThang", vi = "Ruộng bậc thang Mù Cang Chải", en = "Mu Cang Chai Rice Terraces", x = -660, z = 880, radius = 330 },
 	{ id = "LangHoa", vi = "Làng Hoa và rừng già", en = "Flower Village and Old Forest", x = 0, z = 1110, radius = 190 },
-	{ id = "RungTre", vi = "Rừng tre và bản nhà sàn", en = "Bamboo Forest and Stilt Village", x = 580, z = 880, radius = 240 },
-	{ id = "ThapCham", vi = "Tháp Chăm trên đồi cát", en = "Cham Towers on the Dunes", x = 950, z = 590, radius = 170 },
+	{ id = "RungTre", vi = "Rừng tre và bản nhà sàn", en = "Bamboo Forest and Stilt Village", x = 720, z = 950, radius = 270 },
+	{ id = "ThapCham", vi = "Tháp Chăm trên đồi cát", en = "Cham Towers on the Dunes", x = 950, z = 590, radius = 150 },
 	{ id = "NuiRongMe", vi = "Núi Rồng Mẹ", en = "Mother Dragon Mountain", x = 255, z = -380, radius = 100 },
 	{ id = "DongNgoc", vi = "Động Ngọc", en = "Jade Cave", x = -36, z = -376, radius = 190 },
 	{ id = "HaiDang", vi = "Hải đăng Mũi Rồng", en = "Dragon Cape Lighthouse", x = -1050, z = 450, radius = 170 },
@@ -1118,7 +1232,6 @@ WorldLayout.Regions = {
 WorldLayout.Viewpoints = {
 	{ key = "ViewCape", vi = "Mũi Rồng", en = "Dragon Cape View", x = -1020, z = 480 },
 	{ key = "ViewTerrace", vi = "Đỉnh bậc thang", en = "Terrace Summit", x = WorldLayout.TerraceTop.x, z = WorldLayout.TerraceTop.z },
-	{ key = "ViewBamboo", vi = "Đỉnh đồi tre", en = "Bamboo Ridge", x = 580, z = 880 },
 }
 
 -- Thác nước: x, z, đỉnh, chân, hướng, độ rộng
@@ -1169,58 +1282,8 @@ WorldLayout.Sampans = {
 	{ x = 420, z = 360, yaw = 2.2 }, { x = -250, z = -80, yaw = 0.7 },
 }
 
--- ===================================================================================================
--- Châu ngọc ngoài sân (6 viên trên sân nằm ở YardBuilder): vùng 1 rải khắp thế giới
--- ===================================================================================================
-local function onLand(x: number, z: number): number
-	return (WorldLayout.landHeight(x, z)) + 0.8
-end
-WorldLayout.CrystalSpots = {
-	-- Đảo đá vịnh (mặt đỉnh trụ chính)
-	{ x = -352, z = -232, zone = 1, islet = "HonDua" },
-	{ x = -420, z = 150, zone = 1, islet = "HonKiem" },
-	{ x = -560, z = -60, zone = 1, islet = "HonRua" },
-	{ x = -420, z = -520, zone = 1, islet = "HonNgu" },
-	{ x = 540, z = -250, zone = 1, islet = "HonMay" },
-	{ x = 500, z = 170, zone = 1, islet = "HonDao" },
-	{ x = 330, z = 60, zone = 1, islet = "HonCanh" },
-	{ x = -230, z = 220, zone = 1, islet = "VomNam" },
-	{ x = 306, z = -92, zone = 1, islet = "VomDong" },
-	{ x = 255, z = -460, zone = 1, islet = "NuiRongMe" },
-	-- Bãi cát, gò
-	{ x = -320, z = 90, zone = 1, islet = "BaiCat" },
-	{ x = -640, z = 60, zone = 1, islet = "BaiSao" },
-	{ x = 255, z = -290, zone = 1, islet = "GoMe" },
-	-- Làng chài nổi
-	{ x = -480, z = 240, zone = 1, y = SEA + 2.6 },
-	{ x = -566, z = 330, zone = 1, y = SEA + 2.6 },
-	-- Đất liền
-	{ x = 0, z = 470, zone = 1, y = onLand(0, 470) }, -- ngay sau đầu cầu
-	{ x = 0, z = 560, zone = 1, y = onLand(0, 560) }, -- sân thành cổ
-	{ x = 600, z = 780, zone = 1, y = onLand(600, 780) }, -- bản nhà sàn
-	{ x = 580, z = 880, zone = 1, y = onLand(580, 880) }, -- đỉnh đồi tre
-	{ x = 920, z = 560, zone = 1, y = onLand(920, 560) }, -- đồi cát
-	{ x = -520, z = 760, zone = 1, y = onLand(-520, 760) }, -- chân núi bậc thang
-	{ x = WorldLayout.TerraceTop.x, z = WorldLayout.TerraceTop.z, zone = 1, y = onLand(WorldLayout.TerraceTop.x, WorldLayout.TerraceTop.z) }, -- đỉnh bậc thang
-	{ x = -1050, z = 450, zone = 1, y = onLand(-1050, 450) }, -- Mũi Rồng
-	{ x = 700, z = -700, zone = 1, y = onLand(700, -700) }, -- chân Núi Thiên (rừng)
-	-- Hang bí mật
-	{ x = -850, z = 880, zone = 1, y = 0.6 }, -- hang xuyên núi bậc thang
-	{ x = -1035, z = 460, zone = 1, y = 0.8 }, -- hang dưới vách Mũi Rồng
-	-- Vùng 2: Động Ngọc
-	{ x = 27, z = -322, zone = 2, islet = "NuiNgoc" },
-	{ x = -24, z = -330, zone = 2, islet = "NuiNgoc" },
-	{ x = 31, z = -386, zone = 2, islet = "NuiNgoc" },
-	{ x = -27, z = -358, zone = 2, islet = "NuiNgoc" },
-	{ x = -23, z = -400, zone = 2, islet = "NuiNgoc" },
-	{ x = 30, z = -428, zone = 2, islet = "NuiNgoc" },
-	{ x = -22, z = -452, zone = 2, islet = "NuiNgoc" },
-	{ x = 18, z = -466, zone = 2, islet = "NuiNgoc" },
-	{ x = -88, z = -388, zone = 2, islet = "NuiNgoc" },
-	{ x = -112, z = -382, zone = 2, islet = "NuiNgoc" },
-	{ x = -92, z = -412, zone = 2, islet = "NuiNgoc" },
-	{ x = -108, z = -402, zone = 2, islet = "NuiNgoc" },
-} :: { CrystalSpot }
+-- Châu ngọc đã bỏ ở Mốc 6 (hợp đồng mục 1). Giữ tên để mã cũ lặp rỗng.
+WorldLayout.CrystalSpots = {} :: { CrystalSpot }
 
 -- ===================================================================================================
 -- ĐƯỜNG BAY VÒNG SÁNG (đường chính qua mọi vùng, ngược chiều kim đồng hồ từ Tam quan)
@@ -1259,8 +1322,8 @@ WorldLayout.Places = {
 	{ key = "Plaza", vi = "Quảng trường Trống Đồng", en = "Bronze Drum Plaza", x = 0, y = 4, z = 20, yaw = 0 },
 	{ key = "EggShrine", vi = "Chùa Trứng Một Cột", en = "One-Pillar Egg Shrine", x = -41, y = 4, z = -41, yaw = math.pi / 4 },
 	{ key = "Handbook", vi = "Bia Sổ Tay Rồng", en = "Dragon Handbook Stele", x = 41, y = 4, z = -41, yaw = -math.pi / 4 },
-	{ key = "NestsWest", vi = "Xóm Tổ Tây", en = "West Nests", x = -180, y = 5, z = -4, yaw = math.pi / 2 },
-	{ key = "NestsEast", vi = "Xóm Tổ Đông", en = "East Nests", x = 180, y = 5, z = -4, yaw = -math.pi / 2 },
+	{ key = "NestsWest", vi = "Xóm Tổ Tây", en = "West Nests", x = (WorldLayout.NestBridges[5].ax + WorldLayout.NestBridges[5].bx) / 2, y = 5, z = (WorldLayout.NestBridges[5].az + WorldLayout.NestBridges[5].bz) / 2, yaw = math.pi / 2 },
+	{ key = "NestsEast", vi = "Xóm Tổ Đông", en = "East Nests", x = (WorldLayout.NestBridges[2].ax + WorldLayout.NestBridges[2].bx) / 2, y = 5, z = (WorldLayout.NestBridges[2].az + WorldLayout.NestBridges[2].bz) / 2, yaw = -math.pi / 2 },
 	{ key = "Mother", vi = "Rồng Mẹ say ngủ", en = "Sleeping Mother Dragon", x = 255, y = 12, z = -222, yaw = 0 },
 	{ key = "MotherMtn", vi = "Núi Rồng Mẹ", en = "Mother Dragon Mountain", x = 255, y = 250, z = -460, yaw = 0 },
 	{ key = "Cave", vi = "Động Ngọc", en = "Jade Cave", x = 0, y = 30, z = -205, yaw = 0 },
@@ -1275,7 +1338,10 @@ WorldLayout.Places = {
 	{ key = "HoaLu", vi = "Cố đô Hoa Lư", en = "Hoa Lu Ancient Capital", x = 0, y = 8, z = 470, yaw = math.pi },
 	{ key = "Pagoda", vi = "Tháp chùa Hoa Lư", en = "Hoa Lu Pagoda", x = 0, y = 8, z = 600, yaw = 0 },
 	{ key = "Bamboo", vi = "Rừng tre", en = "Bamboo Forest", x = 540, y = 20, z = 700, yaw = 0 },
-	{ key = "Stilt", vi = "Bản nhà sàn", en = "Stilt Village", x = 520, y = 20, z = 760, yaw = 0 },
+	{ key = "BiaRung", vi = "Bìa Rừng", en = "Forest Edge", x = 592, y = 20, z = 800, yaw = 0 },
+	{ key = "SuoiDomDom", vi = "Suối Đom Đóm", en = "Firefly Brook", x = 830, y = 20, z = 900, yaw = 0 },
+	{ key = "RungSau", vi = "Rừng Sâu", en = "Deep Forest", x = 765, y = 40, z = 1060, yaw = 0 },
+	{ key = "SanMocTinh", vi = "Sân Mộc Tinh", en = "Mộc Tinh Court", x = 650, y = 40, z = 1145, yaw = 0 },
 	{ key = "DuneRidge", vi = "Sống cát", en = "Dune Ridge", x = 800, y = 30, z = 560, yaw = 0 },
 	{ key = "Cham", vi = "Tháp Chăm", en = "Cham Towers", x = 950, y = 54, z = 660, yaw = 0 },
 	{ key = "Terraces", vi = "Ruộng bậc thang Mù Cang Chải", en = "Mu Cang Chai Rice Terraces", x = -520, y = 40, z = 780, yaw = 0 },

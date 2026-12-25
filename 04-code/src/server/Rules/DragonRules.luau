@@ -11,6 +11,13 @@ export type Dragon = {
 	locked: boolean,
 	zone: number,
 	trained: boolean,
+	stage: number,
+	stats: { hp: number, atk: number, skill: number, mana: number },
+	autoStats: boolean,
+	overflowXp: number,
+	kills: number,
+	elites: number,
+	sealId: string?,
 }
 
 function DragonRules.find(dragons: { Dragon }, id: string?): (Dragon?, number?)
@@ -24,10 +31,11 @@ end
 
 -- Rồng lần đầu làm rồng chính bắt đầu bằng nửa cấp con cũ, để đổi rồng không phải cày lại từ đầu.
 -- Đã từng làm rồng chính thì giữ đúng cấp của nó, nên đổi qua đổi lại không lên cấp miễn phí.
-function DragonRules.promote(dragon: Dragon, old: Dragon?)
+-- cap: cấp trần của giai đoạn hiện tại (chưa tiến hóa thì không vượt được).
+function DragonRules.promote(dragon: Dragon, old: Dragon?, cap: number)
 	if not dragon.trained then
 		dragon.trained = true
-		local half = if old then math.floor(old.level / 2) else 1
+		local half = if old then math.min(cap, math.floor(old.level / 2)) else 1
 		if half > dragon.level then
 			dragon.level = half
 			dragon.xp = 0
@@ -36,12 +44,14 @@ function DragonRules.promote(dragon: Dragon, old: Dragon?)
 end
 
 -- Chỉ thả được rồng trùng loài, không khóa và không phải rồng chính. Trả về lý do nếu không được.
-function DragonRules.canRelease(dragons: { Dragon }, id: string, mainId: string?): (boolean, string?)
+function DragonRules.canRelease(dragons: { Dragon }, id: string, mainId: string?, companionId: string?): (boolean, string?)
 	local dragon = DragonRules.find(dragons, id)
 	if not dragon then
 		return false, "missing"
 	elseif id == mainId then
 		return false, "main"
+	elseif id == companionId then
+		return false, "companion"
 	elseif dragon.locked then
 		return false, "locked"
 	end

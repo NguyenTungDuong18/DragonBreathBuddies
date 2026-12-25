@@ -140,9 +140,12 @@ rawset(Workspace, "BulkMoveTo", function(_, parts, frames)
 	assert(#parts == #frames, "lệch số part và CFrame")
 	fake.bulk += 1
 	fake.moved += #parts
+	local eye = fake.camera.CFrame
+	local park = eye.Position - eye.LookVector * 45 -- chỗ Common giấu mảnh, xem Common.finish
 	for i, part in parts do
 		assert(not rawget(part, "destroyed"), "di chuyển part đã huỷ")
 		part.CFrame = frames[i]
+		rawset(part, "parked", (frames[i].Position - park).Magnitude < 0.01)
 	end
 end)
 rawset(Workspace, "Raycast", function(_, origin, direction)
@@ -156,7 +159,9 @@ rawset(Workspace, "Raycast", function(_, origin, direction)
 	return { Position = roblox.Vector3.new(origin.X, y, origin.Z), Normal = roblox.Vector3.yAxis, Instance = ground }
 end)
 rawset(Workspace, "GetServerTimeNow", function() return fake.clock end)
+fake.players = service("Players")
 rawset(service("Players"), "GetPlayers", function() return {} end)
+rawset(service("Players"), "GetPlayerByUserId", function() return nil end)
 local camera = wrap("Camera")
 camera.CFrame = roblox.CFrame.new(0, 12, 60)
 Workspace.CurrentCamera = camera
@@ -224,7 +229,7 @@ local function module(name, parent, path, value)
 	local item = wrap("ModuleScript")
 	item.Name = name
 	rawset(item, "path", path)
-	if path and (path:find("/client/") or path:find("/Vfx%w*%.luau$") or path:find("DragonAdult") or path:find("SizeLadder")) then
+	if path and (path:find("/client/") or path:find("/Vfx%w*%.luau$") or path:find("DragonAdult") or path:find("DragonYouth") or path:find("SizeLadder")) then
 		sources[path] = fs.readFile(path)
 	end
 	rawset(item, "value", value)
@@ -241,6 +246,9 @@ for _, entry in fs.readDir(ROOT .. "src/shared/MeshData") do
 	module(entry:gsub("%.luau$", ""), meshData, ROOT .. "src/shared/MeshData/" .. entry)
 end
 module("SizeLadder", shared, ROOT .. "src/shared/SizeLadder.luau")
+-- Config giả: chỉ có bảng chiêu thật của LOI
+local balanceSkills = require("../../src/shared/Balance/Skills")
+module("Config", shared, nil, { Skills = balanceSkills.skills, Fusion2 = balanceSkills.fusion })
 fake.meshOf = {}
 module("MeshLoader", shared, nil, { create = function(data, kind)
 	local part = wrap("MeshPart")
@@ -262,9 +270,23 @@ client.Name = "DBB"
 local vfx = wrap("Folder")
 vfx.Name = "Vfx"
 vfx.Parent = client
-for _, entry in fs.readDir(ROOT .. "src/client/Vfx") do
-	module(entry:gsub("%.luau$", ""), vfx, ROOT .. "src/client/Vfx/" .. entry)
+local function addDir(dir, parent) -- thư mục con (Vfx/Skill) thành Folder, module bên trong nạp như thật
+	for _, entry in fs.readDir(dir) do
+		local full = dir .. "/" .. entry
+		if fs.isDir(full) then
+			local folder = wrap("Folder")
+			folder.Name = entry
+			folder.Parent = parent
+			addDir(full, folder)
+		else
+			module(entry:gsub("%.luau$", ""), parent, full)
+		end
+	end
 end
+fake.client = client
+addDir(ROOT .. "src/client/Vfx", vfx)
+fake.particles = 1 -- giá trị Settings.get("particles") của máy giả
+module("Settings", client, nil, { get = function(key) return if key == "particles" then fake.particles else nil end })
 for _, name in { "YouthAnimator", "AdultAnimator" } do
 	if fs.isFile(ROOT .. "src/client/" .. name .. ".luau") then
 		module(name, client, ROOT .. "src/client/" .. name .. ".luau")
@@ -315,7 +337,7 @@ function fake.visible()
 	local list = {}
 	local folder = Workspace:FindFirstChild("DBB_Vfx")
 	for _, part in if folder then folder._children else {} do
-		if part.ClassName == "MeshPart" and (part.Transparency or 0) < 0.99 then
+		if part.ClassName == "MeshPart" and (part.Transparency or 0) < 0.99 and not rawget(part, "parked") then
 			table.insert(list, part)
 		end
 	end

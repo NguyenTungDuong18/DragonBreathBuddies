@@ -7,6 +7,8 @@ local Workspace = game:GetService("Workspace")
 
 local ZoneRules = require(ReplicatedStorage.DBB.ZoneRules)
 local Bursts = require(script.Parent.Bursts)
+local Applier = require(script.Parent.Quality.Applier)
+local Settings = require(script.Parent.Settings)
 local Ambience = require(script.Parent.World.Ambience)
 local CaveLight = require(script.Parent.World.CaveLight)
 local NestDress = require(script.Parent.World.NestDress)
@@ -25,9 +27,18 @@ local mist = 0
 local clock = 0
 local started = false
 
-local function quality(): string
-	local value = player:GetAttribute("VfxQuality")
-	return if type(value) == "string" then value else "High"
+local bamboo: any = nil -- World/BambooDress của đội Rừng; thiếu thì bỏ qua
+
+-- Gọi hàm của module tùy chọn, lỗi cũng không làm hỏng vòng lặp chính
+local function optional(name: string, ...: any)
+	local fn = bamboo and bamboo[name]
+	if type(fn) == "function" then
+		local ok, err = pcall(fn, ...)
+		if not ok then
+			warn("[DBB] BambooDress." .. name .. ": " .. tostring(err))
+			bamboo = nil
+		end
+	end
 end
 
 -- Dựng cảnh ở nền sau khi vòng lặp đã chạy, để giao diện và rồng hiện trước
@@ -35,12 +46,15 @@ local function start()
 	started = true
 	task.spawn(function()
 		task.wait(0.3)
-		local level = quality()
+		local module = script.Parent.World:FindFirstChild("BambooDress")
+		local loaded, result = pcall(require :: any, module)
+		bamboo = if loaded and type(result) == "table" then result else nil
+		Applier.init(bamboo) -- cài đặt hình ảnh có hiệu lực trước khi dựng
 		local ok, err = pcall(function()
-			Scenery.build(level)
-			Ambience.build(level)
-			NestDress.buildEggs(level)
-			TerraceDress.build(level)
+			Scenery.build()
+			Ambience.build()
+			NestDress.build()
+			optional("build", Settings.level())
 		end)
 		if not ok then
 			warn("[DBB] Cảnh vật dựng dở: " .. tostring(err))
@@ -121,10 +135,12 @@ function WorldView.step(dt: number, riding: boolean, zone: ZoneRules.Zone?, posi
 	clock += dt
 	local camera = Workspace.CurrentCamera
 	local eye = if camera then camera.CFrame.Position else position or Vector3.zero
-	local level = quality()
-	CaveLight.step(dt, eye, level)
-	Scenery.setQuality(level)
+	Settings.step(dt, not Scenery.settled())
+	Applier.step()
+	CaveLight.step(dt, eye, Settings.level())
 	Scenery.step(eye)
+	TerraceDress.step(eye, Settings.get("viewDistance"))
+	optional("step", dt, eye)
 	Ambience.step(clock, eye, CaveLight.amount())
 	NestDress.step(dt, clock, eye)
 	scanTimer -= dt

@@ -48,7 +48,7 @@ Attribute trên Player là "sự thật" mà mọi client đọc: `Element, Stag
 | Đặt nhà, cây, đá, núi xa | `src/client/World/{SceneList,SceneDress,Scenery}.luau` |
 | Mẫu công trình | `art/world/{arch,towers,halls,lesser,field,far}.py`, bảng cỡ `art/world/CONG-TRINH.md` |
 | Nhạc, tiếng động | `src/client/Audio/*` (`Music` phối 3 lớp, `SoundBook` danh mục), `AudioIds.luau`, `art/audio/*`. Gọi tiếng: `AudioBridge.cue(tên, cframe)` |
-| Cài đặt người chơi | `SettingsPanel`, `Settings` (client), `DragonService.SaveSetting` (server) |
+| Cài đặt người chơi | `SettingsPanel`, `Settings` (client), `DragonService.SaveSettings` (server) |
 | Lệnh thử | `RemoteHandlers.debugAction`, chỉ chạy trong Studio |
 | Đo lag trong Studio | `src/client/Perf.luau` (dòng chữ nhỏ góc trái dưới) |
 
@@ -57,11 +57,11 @@ Bản đồ thế giới: `05-hinh-duyet/moc5/ban-do.png`.
 ## Đường đi của một lần Hợp Hơi
 
 ```text
-Giữ E -> BreathInput -> Remote BreathStart(targetId)
-      -> RemoteHandlers -> BreathService (trừ máu ngọc mỗi 0,25 giây)
-      -> FusionService (2 hơi thở khác hệ, cùng ngọc, lệch <= 1 giây, cách <= 30 stud)
-      -> Remote FusionFired -> EffectsController -> Vfx/FireTornado.play
-      -> CrystalService vỡ ngọc -> RewardService -> GrowthService (XP, cấp, tiến hóa)
+Bấm X -> CombatInput -> Combat.press("Fusion") -> Rules.fusionTarget chọn con (đang nhắm, hoặc gần nhất trong 45 stud)
+      -> Predict.castFusion diễn ngay -> Remote FusionCast(aim, targetId)
+      -> StoryHandlers -> FusionService.Cast (chọn lại con trên server, không có ai: SkillDenied NoTarget)
+      -> Remote FusionStarted -> EffectsController.playFusion -> Vfx/FusionScene.play
+      -> FusionService.Step trừ máu từ giây 1,6 -> RewardService -> GrowthService
 ```
 
 ## Quy trình ra một model rồng
