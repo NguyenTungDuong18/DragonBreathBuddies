@@ -140,9 +140,12 @@ rawset(Workspace, "BulkMoveTo", function(_, parts, frames)
 	assert(#parts == #frames, "lệch số part và CFrame")
 	fake.bulk += 1
 	fake.moved += #parts
+	local eye = fake.camera.CFrame
+	local park = eye.Position - eye.LookVector * 45 -- chỗ Common giấu mảnh, xem Common.finish
 	for i, part in parts do
 		assert(not rawget(part, "destroyed"), "di chuyển part đã huỷ")
 		part.CFrame = frames[i]
+		rawset(part, "parked", (frames[i].Position - park).Magnitude < 0.01)
 	end
 end)
 rawset(Workspace, "Raycast", function(_, origin, direction)
@@ -333,7 +336,7 @@ function fake.visible()
 	local list = {}
 	local folder = Workspace:FindFirstChild("DBB_Vfx")
 	for _, part in if folder then folder._children else {} do
-		if part.ClassName == "MeshPart" and (part.Transparency or 0) < 0.99 then
+		if part.ClassName == "MeshPart" and (part.Transparency or 0) < 0.99 and not rawget(part, "parked") then
 			table.insert(list, part)
 		end
 	end

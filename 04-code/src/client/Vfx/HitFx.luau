@@ -72,7 +72,7 @@ end
 local function drawShot(stage: Common.Stage, s: Shot, eye: Vector3)
 	local u = s.t / HIT_TIME
 	local head, tail = outCubic(min(1, u * 1.5)), smooth(u, 0.2, 1) -- đầu tia phóng ra trước, gốc tia đuổi theo rồi tắt
-	local tr = 0.6 * span(u, 0.6, 1)
+	local tr = 0.02 + 0.58 * span(u, 0.6, 1) -- không chạm 0: từ đặc sang trong là Roblox dựng lại cả cụm mesh
 	local face = eye - s.pos
 	face = if face.Magnitude > 0.1 then face.Unit else Vector3.zAxis
 	local right, above = Kit.basis(face)

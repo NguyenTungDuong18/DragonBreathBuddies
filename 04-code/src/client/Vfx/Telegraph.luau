@@ -85,7 +85,10 @@ function Telegraph.show(act: Act, opts: { strong: boolean, reduced: boolean }): 
 	local own = board :: Board
 	own.used = 0
 	own.part.CFrame = CFrame.new(origin)
-	own.part.Parent = Common.getFolder()
+	-- Bảng dùng xong vẫn nằm trong cảnh, chỉ tắt Beam: gắn/gỡ một Part có Beam là Roblox dựng lại cả cụm mesh có xương.
+	if own.part.Parent ~= Common.getFolder() then
+		own.part.Parent = Common.getFolder()
+	end
 
 	-- độ cao đất tại (x, z): tia dò, lệch quá 4 stud so với chân quái thì coi như trúng vật khác
 	local function at(angle: number, r: number): Vector3
@@ -269,7 +272,9 @@ function Telegraph.show(act: Act, opts: { strong: boolean, reduced: boolean }): 
 		end
 		return done < FADE
 	end, function()
-		own.part.Parent = nil
+		for i = 1, own.used do
+			own.strips[i].beam.Enabled = false
+		end
 		table.insert(boards, own)
 	end)
 

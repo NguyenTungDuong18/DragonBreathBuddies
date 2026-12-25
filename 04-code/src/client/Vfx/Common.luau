@@ -33,6 +33,8 @@ Common.TEXTURE = {
 Common.BIND_FOLLOWS_SIZE = true
 Common.pace = 1 -- chỉ khung xem trong Studio đổi (quay chậm, đóng băng để chụp hình duyệt)
 local STEP_NAME = "DBB_VfxStep"
+local PARK = 45 -- mảnh đang giấu nằm cách camera chừng này stud về phía sau
+local REST = 3 -- cả Stage không vẽ gì chừng này giây thì trả mảnh về kho
 local HIDDEN_CAP = 180 -- số MeshPart nhàn rỗi giữ lại cho mỗi loại mesh
 
 ----------------------------------------------------------------- chỗ chứa
@@ -207,6 +209,7 @@ Common.flush = flush -- hiệu ứng chạy ngoài Common.run (hào quang) phả
 function Common.newStage(): Stage
 	local pieces: { [string]: Piece } = {}
 	local stamp = 0
+	local lastLive = os.clock()
 	local ox, oy, oz, scale = 0, 0, 0, 1
 	local eye, gaze = Vector3.zero, -Vector3.zAxis
 
@@ -374,13 +377,25 @@ function Common.newStage(): Stage
 		end
 	end
 
-	-- giấu những mảnh không được nhắc tới trong khung này
+	-- Giấu những mảnh không được nhắc tới trong khung này: dời ra sau lưng camera, giữ nguyên độ trong.
+	-- KHÔNG đặt Transparency = 1: mỗi lần một mảnh ẩn hoặc hiện, Roblox dựng lại cả cụm mesh có xương (3-7 ms một lần).
+	-- Cũng không dời quá xa (đã đo 500 stud): sang vùng khác thì cụm vẫn bị dựng lại.
 	function stage.finish()
+		local away = CFrame.new(eye - gaze * PARK)
+		local live = false
 		for _, piece in pieces do
-			if piece.stamp ~= stamp and piece.shown then
-				piece.shown = false
-				piece.part.Transparency = 1
+			if piece.stamp ~= stamp then
+				table.insert(moveParts, piece.part)
+				table.insert(moveFrames, away)
+			else
+				live = true
 			end
+		end
+		local now = os.clock()
+		if live then
+			lastLive = now
+		elseif now - lastLive > REST then
+			stage.destroy() -- cả hiệu ứng nghỉ lâu (hào quang tắt, vệt bay khi đứng yên): trả hết về kho
 		end
 	end
 
