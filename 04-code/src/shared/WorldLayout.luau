@@ -3,7 +3,7 @@
 -- Server dựng khối theo đây, client đặt cảnh theo đây, bài kiểm tra tests/world.luau soi chồng lấn cũng ở đây.
 -- File thuần toán: không dùng API Roblox nên lune chạy được.
 -- Cấu trúc: (1) sân + tổ + Rồng Mẹ, (2) đảo đá vôi (cột) và Động Ngọc, (3) ĐẤT LIỀN bằng bản đồ cao độ (landHeight),
--- (4) công trình, cầu, đường mòn, (5) ngọc, vòng sáng, tên chỗ.
+-- (4) công trình, cầu, đường mòn, (5) ngọc, vòng sáng, tên chỗ, (6) dời thành các đảo (Islands.luau).
 local WorldLayout = {}
 
 export type Point = { x: number, y: number, z: number }
@@ -376,9 +376,13 @@ local function slopeWeight(u: number, v: number): number
 end
 
 -- Cao độ mặt đất (y thật) tại (x, z); trả thêm thành phần cao nhất để chọn chất liệu. Dưới đáy thì là Floor.
-function WorldLayout.landHeight(x: number, z: number): (number, Comp?)
+-- own: chỉ tính các thành phần này (Islands: đất của một đảo)
+function WorldLayout.landHeight(x: number, z: number, own: { [Comp]: boolean }?): (number, Comp?)
 	local best, owner, top = -100, nil :: Comp?, -100
 	for _, c in comps do
+		if own and not own[c] then
+			continue
+		end
 		local h = compHeight(c, x, z)
 		if h > best - 6 then
 			best = smoothMax(best, h, 6)
@@ -1368,4 +1372,8 @@ for _, p in WorldLayout.Places do
 	end
 end
 
-return WorldLayout
+-- Mọi số ở trên là tọa độ gốc (một khối đất liền). Bản đồ chơi thật là các đảo tách rời: Islands dời từng phần, một lần, tại đây.
+local Islands: any = if game
+	then require(game:GetService("ReplicatedStorage").DBB.Islands)
+	else (require :: any)("./Islands")
+return Islands.apply(WorldLayout) :: typeof(WorldLayout)

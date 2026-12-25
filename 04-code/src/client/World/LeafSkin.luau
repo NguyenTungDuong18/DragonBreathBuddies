@@ -11,14 +11,13 @@ local ImageIds: { [string]: string } = require(script.Parent.Parent.ImageIds)
 
 local LeafSkin = {}
 
--- color, normal: khóa trong ImageIds; small: module dự phòng của ảnh màu; cut: ảnh có nền trong
-type Info = { color: string?, small: string?, normal: string?, cut: boolean }
+-- color, normal: khóa trong ImageIds; small, smallNormal: module dự phòng trong MeshData; cut: ảnh có nền trong
+type Info = { color: string?, small: string?, normal: string?, smallNormal: string?, cut: boolean }
 local SKINS: { [string]: Info } = {
-	BambooLeaf = { color = "BambooLeaf", small = "TexLeaf", cut = true },
 	TreeLeaf = { color = "TreeLeaf", small = "TexTree", cut = true },
 	SceneTrim = { normal = "SceneTrimN", cut = false },
 	DrumFace = { color = "DrumFace", normal = "DrumFaceN", cut = false },
-	BambooBark = { color = "BambooBark", small = "TexBark", normal = "BambooBarkN", cut = false },
+	BambooAtlas = { color = "BambooAtlas", small = "TexBamboo", normal = "BambooAtlasN", smallNormal = "TexBambooN", cut = true },
 }
 LeafSkin.SKINS = SKINS
 local ready: { [string]: SurfaceAppearance | false } = {}
@@ -39,19 +38,27 @@ local function uploaded(key: string?): string?
 	return if good then uri else nil
 end
 
--- Bản nhúng: 15 màu và một ô trong suốt, mỗi byte hai điểm ảnh
-function LeafSkin.unpack(tex: { w: number, h: number, pal: string, px: string }, raw: buffer): buffer
-	local colors: { number } = table.create(16, 0)
-	for i = 0, 14 do
-		local r, g, b = tonumber(tex.pal:sub(i * 6 + 1, i * 6 + 2), 16), tonumber(tex.pal:sub(i * 6 + 3, i * 6 + 4), 16), tonumber(tex.pal:sub(i * 6 + 5, i * 6 + 6), 16)
-		colors[i + 1] = (r :: number) + (g :: number) * 256 + (b :: number) * 65536 + 0xFF000000
+-- Bản nhúng: 15 màu và một ô trong suốt, mỗi byte hai điểm ảnh. Có tile thì mỗi ô vuông tile điểm dùng một bảng màu riêng.
+function LeafSkin.unpack(tex: { w: number, h: number, pal: string, px: string, tile: number? }, raw: buffer): buffer
+	local colors: { number } = table.create(#tex.pal // 90 * 16, 0)
+	for p = 0, #tex.pal // 90 - 1 do
+		for i = 0, 14 do
+			local v = tonumber(tex.pal:sub(p * 90 + i * 6 + 1, p * 90 + i * 6 + 6), 16) :: number
+			colors[p * 16 + i + 1] = v // 65536 + v // 256 % 256 * 256 + v % 256 * 65536 + 0xFF000000
+		end
+		colors[p * 16 + 16] = 0x003A5A3A -- trong suốt, nền xanh sẫm để mép lá không viền sáng
 	end
-	colors[16] = 0x003A5A3A -- trong suốt, nền xanh sẫm để mép lá không viền sáng
-	local out = buffer.create(tex.w * tex.h * 4)
-	for i = 0, tex.w * tex.h / 2 - 1 do
-		local pair = buffer.readu8(raw, i)
-		buffer.writeu32(out, i * 8, colors[pair % 16 + 1])
-		buffer.writeu32(out, i * 8 + 4, colors[pair // 16 + 1])
+	local w, tile = tex.w, tex.tile or tex.w
+	local across = w // tile
+	local out = buffer.create(w * tex.h * 4)
+	for y = 0, tex.h - 1 do
+		local row = if tex.tile then y // tile * across * 16 else 0
+		for x = 0, w // 2 - 1 do
+			local i = y * w // 2 + x
+			local pair, base = buffer.readu8(raw, i), row + x * 2 // tile * 16
+			buffer.writeu32(out, i * 8, colors[base + pair % 16 + 1])
+			buffer.writeu32(out, i * 8 + 4, colors[base + pair // 16 + 1])
+		end
 	end
 	return out
 end
@@ -89,7 +96,7 @@ function LeafSkin.load(name: string): boolean
 					return false -- chưa có ảnh: mesh giữ màu đỉnh
 				end
 			else
-				skin = AssetService:CreateSurfaceAppearanceAsync({ ColorMap = embedded(info.small :: string) })
+				skin = AssetService:CreateSurfaceAppearanceAsync({ ColorMap = embedded(info.small :: string), NormalMap = if info.smallNormal then embedded(info.smallNormal) else nil })
 			end
 			skin.AlphaMode = if info.cut then Enum.AlphaMode.Transparency else Enum.AlphaMode.Overlay
 			return skin
@@ -103,7 +110,7 @@ function LeafSkin.load(name: string): boolean
 	return ready[name] ~= false
 end
 
--- Khoác ảnh lên mesh (đã load). tint nhân với màu ảnh. Không có ảnh thì trả về false: thẻ lá phải bị bỏ, thân cây vẫn dùng màu đỉnh.
+-- Khoác ảnh lên mesh (đã load). tint nhân với màu ảnh. Không có ảnh thì trả về false: thẻ lá phải bị bỏ.
 function LeafSkin.put(mesh: MeshPart, name: string, tint: Color3?): boolean
 	local skin = ready[name]
 	if not skin then

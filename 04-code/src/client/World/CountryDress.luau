@@ -74,9 +74,10 @@ function CountryDress.add(add: Add, lantern: Lantern)
 
 	-- 4. Thửa lúa quanh Hoa Lư, mỗi cánh bốn thửa 28 x 16 nghiêng theo mặt đất, một con trâu
 	for i, f in { { -300, 540 }, { 300, 520 }, { -330, 800 }, { 360, 830 }, { 0, 905 }, { 210, 1030 } } do
+		local fx, fz = WorldLayout.move(f[1], f[2])
 		local laid = 0
 		for _, o in { { -15, -9 }, { 15, -9 }, { -15, 9 }, { 15, 9 } } do
-			local x, z = f[1] + o[1], f[2] + o[2]
+			local x, z = fx + o[1], fz + o[2]
 			local g = WorldLayout.landHeight(x, z)
 			local dx = (WorldLayout.landHeight(x + 12, z) - WorldLayout.landHeight(x - 12, z)) / 24
 			local dz = (WorldLayout.landHeight(x, z + 7) - WorldLayout.landHeight(x, z - 7)) / 14
@@ -85,21 +86,25 @@ function CountryDress.add(add: Add, lantern: Lantern)
 				add(if i % 2 == 0 then "WorldPaddyGold" else "WorldPaddyGreen", CFrame.new(x, g, z) * CFrame.Angles(-math.atan(dz), 0, math.atan(dx)), 300, 1)
 			end
 		end
-		local bx, bz = f[1] + 40, f[2] + 4
+		local bx, bz = fx + 40, fz + 4
 		local bg = WorldLayout.landHeight(bx, bz)
 		if laid > 0 and bg > SEA + 2 then
 			add("WorldBuffalo", CFrame.new(bx, bg, bz) * CFrame.Angles(0, i * 1.3, 0), 240, 1.2, { tint = HIDE })
 		end
 	end
 
-	-- 5. Núi xa: ba vòng cung đá vôi, mỗi mesh một cung 45 độ quanh tâm vịnh; càng xa càng nhạt (đã nướng trong mesh)
-	for i = 0, 7 do
-		local function arc(mesh: string, turn: number, tall: number)
-			add(mesh, CFrame.new(0, SEA, 0) * CFrame.Angles(0, i * math.pi / 4 + turn, 0), math.huge, Vector3.new(1, tall, 1), { light = false })
+	-- 5. Núi xa: ba vòng cung đá vôi quanh đảo đang đứng, mỗi mesh một cung 45 độ; càng xa càng nhạt (đã nướng trong mesh).
+	-- Các đảo cách nhau trên 1700 stud, vòng của mỗi đảo chỉ hiện trong 1100 stud quanh tâm nên không bao giờ hiện hai vòng
+	for n, isle in WorldLayout.Islands do
+		local around = CFrame.new(isle.x, SEA, isle.z)
+		for i = 0, 7 do
+			local function arc(mesh: string, turn: number, tall: number)
+				add(mesh, around * CFrame.Angles(0, i * math.pi / 4 + turn + n * 1.3, 0), 1100, Vector3.new(1, tall, 1), { light = false })
+			end
+			arc(if i % 2 == 0 then "WorldFarA" else "WorldFarB", 0, ({ 1, 0.8, 1.15, 0.9 })[i % 4 + 1])
+			arc("WorldFarC", 0.39, ({ 1, 0.8, 1.1, 0.7 })[i % 4 + 1])
+			arc("WorldFarD", 0.2, ({ 0.85, 1.1, 0.7, 1 })[i % 4 + 1])
 		end
-		arc(if i % 2 == 0 then "WorldFarA" else "WorldFarB", 0, ({ 1, 0.8, 1.15, 0.9 })[i % 4 + 1])
-		arc("WorldFarC", 0.39, ({ 1, 0.8, 1.1, 0.7 })[i % 4 + 1])
-		arc("WorldFarD", 0.2, ({ 0.85, 1.1, 0.7, 1 })[i % 4 + 1])
 	end
 end
 

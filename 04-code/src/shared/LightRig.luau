@@ -56,11 +56,11 @@ LightRig.Looks = {
 		density = 0.42, offset = 0, haze = 2.6, glare = 0.15, air = { 124, 156, 158 }, decay = { 58, 72, 96 },
 		tint = { 234, 244, 255 }, saturation = -0.04, contrast = 0.17, bloom = 0.5, rays = 0.06, far = 0.16,
 	},
-	-- Sân Mộc Tinh khi còn bị ác mộng gặm: u ám, tím xám
+	-- Sân Mộc Tinh khi còn bị ác mộng gặm: u ám, xanh xám; màu tím chỉ đến từ gai và mắt boss, không nhuộm lên đất
 	SanMocTinh = {
-		ambient = { 92, 88, 108 }, outdoor = { 114, 112, 130 }, brightness = 2.4, diffuse = 0.7, exposure = 0.25,
-		density = 0.44, offset = 0, haze = 2.8, glare = 0.1, air = { 140, 136, 160 }, decay = { 76, 64, 98 },
-		tint = { 244, 238, 255 }, saturation = -0.08, contrast = 0.18, bloom = 0.45, rays = 0.04, far = 0.1,
+		ambient = { 90, 98, 100 }, outdoor = { 112, 122, 122 }, brightness = 2.4, diffuse = 0.7, exposure = 0.25,
+		density = 0.44, offset = 0, haze = 2.8, glare = 0.1, air = { 136, 150, 150 }, decay = { 66, 74, 86 },
+		tint = { 243, 247, 248 }, saturation = -0.08, contrast = 0.18, bloom = 0.45, rays = 0.04, far = 0.1,
 	},
 	-- Vùng rừng vừa được thanh tẩy: nắng vàng tràn xuống
 	ThanhTay = {

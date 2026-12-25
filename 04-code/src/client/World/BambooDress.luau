@@ -19,51 +19,48 @@ local LightRig = require(script.Parent.LightRig)
 
 local BambooDress = {}
 
-type Tints = { [string]: Color3 }
 type Spec = {
 	mesh: string,
-	far: string?, -- bản ít cạnh, dùng khi xa hơn NEAR stud
-	leaf: string?, -- mesh thẻ lá đi kèm, cùng gốc
-	skin: string?, -- ảnh khoác lên mesh (LeafSkin)
+	far: string?, -- bản gọn, dùng khi xa hơn NEAR stud
+	atlas: boolean?, -- khoác BambooAtlas, nhuốm theo khu
 	material: Enum.Material?,
 	range: number, -- xa hơn thì ẩn
 	decor: boolean?, -- chi tiết nhỏ: chế độ Máy yếu bỏ
-	tints: Tints?, -- màu theo khu
 	fades: boolean?, -- chen giữa camera và người thì mờ đi
-	low: boolean?, -- lá mọc sát đất: lá cũng phải mờ
+	big: boolean?, -- cây lớn: bản gọn vẫn đổ bóng
 }
-local NEAR = 66 -- co theo tầm nhìn của mức đồ họa
+local NEAR = 72 -- co theo tầm nhìn của mức đồ họa
 local WHITE = Color3.new(1, 1, 1)
-local BARK: Tints = { BiaRung = Color3.fromRGB(206, 222, 170), SuoiDomDom = Color3.fromRGB(176, 214, 170), RungSau = Color3.fromRGB(150, 180, 150) }
-local LEAF: Tints = { BiaRung = Color3.fromRGB(255, 255, 220), SuoiDomDom = Color3.fromRGB(204, 242, 222), RungSau = Color3.fromRGB(172, 208, 192) }
-local DEAD: Tints = { BiaRung = Color3.fromRGB(230, 220, 180), SuoiDomDom = Color3.fromRGB(214, 214, 184), RungSau = Color3.fromRGB(190, 188, 168) }
+local TINT: { [string]: Color3 } = { BiaRung = Color3.fromRGB(255, 250, 225), SuoiDomDom = Color3.fromRGB(214, 240, 226), RungSau = Color3.fromRGB(186, 212, 200) }
 local ROCK = Enum.Material.Slate
 local SPECS: { [string]: Spec } = {
-	Wall = { mesh = "BamWall", far = "BamWallFar", leaf = "BamWallLeaf", skin = "BambooBark", range = 300, tints = BARK, fades = true, low = true },
-	Tall = { mesh = "BamGiantB", far = "BamGiantBFar", leaf = "BamGiantBLeaf", skin = "BambooBark", range = 340, tints = BARK, fades = true },
-	Old = { mesh = "BamGiantA", far = "BamGiantAFar", leaf = "BamGiantALeaf", skin = "BambooBark", range = 360, tints = BARK, fades = true },
-	Broken = { mesh = "BamBroken", skin = "BambooBark", range = 220, tints = DEAD, fades = true },
-	Bush = { mesh = "BamBush", leaf = "BamBushLeaf", skin = "BambooBark", range = 150, decor = true, tints = BARK, fades = true, low = true },
-	Fern = { mesh = "BamFern", skin = "BambooLeaf", range = 110, decor = true, tints = LEAF },
-	Grass = { mesh = "BamGrass", skin = "BambooLeaf", range = 90, decor = true, tints = LEAF },
-	Litter = { mesh = "BamLitter", skin = "BambooLeaf", range = 80, decor = true },
-	RootLow = { mesh = "BamRootLow", material = ROCK, range = 130, decor = true },
-	Boulder = { mesh = "BamBoulder", material = ROCK, range = 300, fades = true },
-	Shoot = { mesh = "BamShoot", range = 130, decor = true },
-	Rock = { mesh = "BamRock", material = ROCK, range = 230, tints = { BiaRung = WHITE, SuoiDomDom = Color3.fromRGB(214, 232, 240), RungSau = Color3.fromRGB(190, 206, 204) } },
-	Thorn = { mesh = "BamThorn", leaf = "BamThornGlow", material = ROCK, range = 190, decor = true },
-	Lamp = { mesh = "BamLamp", range = 190 },
-	Fence = { mesh = "BamFence", range = 200 },
+	Lone = { mesh = "BamLone", far = "BamLoneFar", atlas = true, range = 560, fades = true, big = true },
+	Band = { mesh = "BamBand", atlas = true, range = 620 },
+	Shoot = { mesh = "BamShoot", range = 120, decor = true },
+	Thorn = { mesh = "BamThorn", material = ROCK, range = 170, decor = true },
+	Lamp = { mesh = "BamLamp", range = 160 },
+	Fence = { mesh = "BamFence", range = 160 },
 	Banyan = { mesh = "WorldBanyan", range = 520 },
 	TotemWarm = { mesh = "BamTotem", range = 900 },
 	TotemPurple = { mesh = "BamTotem", range = 900 },
 	Flower = { mesh = "BamFlower", range = 110, decor = true },
 }
+-- cảnh nhớ đời của từng khu (BambooLayout.Landmarks): cổng tre khổng lồ, nghê đá, miếu cổ, vách thác, thân cổ thụ quanh sân, thân tre bắc suối
+for _, mesh in { "BamGreatGate", "BamLog", "BamGuardian", "BamShrine", "BamBoulder", "BamPillar" } do
+	local bamboo = mesh == "BamGreatGate" or mesh == "BamLog"
+	SPECS[mesh] = { mesh = mesh, atlas = bamboo, material = if bamboo then nil else ROCK, range = 420, big = true }
+end
+for i = 1, 3 do
+	SPECS["Skirt" .. i] = { mesh = "BamSkirt" .. i, atlas = true, range = 95, decor = true }
+end
+for kind in BambooLayout.Clumps do
+	SPECS[kind] = { mesh = "BamClump" .. kind, far = `BamClump{kind}Far`, atlas = true, range = if kind == "Hep" then 170 else 290, fades = true }
+end
 local PETALS = { Color3.fromRGB(255, 150, 190), Color3.fromRGB(255, 232, 120), Color3.fromRGB(255, 255, 255), Color3.fromRGB(196, 150, 255), Color3.fromRGB(255, 160, 90) }
 local PURPLE = Color3.fromRGB(176, 110, 255)
 local LANTERNS = { Color3.fromRGB(255, 190, 70), Color3.fromRGB(255, 132, 100), Color3.fromRGB(255, 226, 150) }
 
-type Prop = { spec: Spec, kind: string, area: string, x: number, y: number, z: number, yaw: number, s: number, solidR: number, tint: Color3?, inst: Instance?, leaf: MeshPart?, far: boolean, wantFar: boolean }
+type Prop = { spec: Spec, kind: string, area: string, x: number, y: number, z: number, yaw: number, s: number, solids: { { number } }, tint: Color3?, inst: Instance?, far: boolean, wantFar: boolean, want: boolean }
 
 local folder: Folder? = nil
 local templates: { [string]: MeshPart | false } = {}
@@ -110,25 +107,21 @@ local function original(name: string): MeshPart?
 	return got or nil
 end
 
--- Mesh gốc đã khoác ảnh hoặc vật liệu, mỗi màu một bản để lúc rải chỉ còn nhân bản. Thẻ lá không có ảnh thì trả về nil.
+-- Mesh gốc đã khoác ảnh hoặc vật liệu, mỗi màu một bản để lúc rải chỉ còn nhân bản. Thiếu BambooAtlas thì trả về nil (thẻ lá sẽ thành tấm đặc).
 local dressed: { [string]: MeshPart | false } = {}
-local function outfit(name: string, skin: string?, material: Enum.Material?, tint: Color3?): MeshPart?
-	if not skin and not material then
+local function outfit(name: string, atlas: boolean?, material: Enum.Material?, tint: Color3?): MeshPart?
+	if not atlas and not material then
 		return original(name)
 	end
 	local key = `{name}|{tint}`
 	if dressed[key] == nil then
 		local base = original(name)
 		local copy: MeshPart? = if base then base:Clone() else nil
-		if copy and material then
+		if copy and atlas and not LeafSkin.put(copy, "BambooAtlas", tint) then
+			copy = nil
+		elseif copy and material then
 			copy.Material = material
 			copy.Color = tint or WHITE
-		elseif copy and skin and not LeafSkin.put(copy, skin, tint) then
-			if skin == "BambooLeaf" then
-				copy = nil
-			else
-				copy.Color = tint or WHITE
-			end
 		end
 		dressed[key] = copy or false
 	end
@@ -160,13 +153,13 @@ local function stamp(name: string, cf: CFrame, scale: number): MeshPart?
 	return place(original(name), cf, scale)
 end
 
--- Trụ chặn đường vô hình
-local function pillar(parent: Instance, x: number, y: number, z: number, radius: number, height: number)
+-- Khối vô hình chỉ để chặn đường
+local function hidden(parent: Instance, shape: Enum.PartType, size: Vector3, cf: CFrame)
 	local block = Instance.new("Part")
 	block.Name = "Chan"
-	block.Shape = Enum.PartType.Cylinder
-	block.Size = Vector3.new(height, radius * 2, radius * 2)
-	block.CFrame = CFrame.new(x, y + height / 2, z) * CFrame.Angles(0, 0, math.pi / 2)
+	block.Shape = shape
+	block.Size = size
+	block.CFrame = cf
 	block.Transparency = 1
 	block.Anchored = true
 	block.CanQuery = false
@@ -174,44 +167,52 @@ local function pillar(parent: Instance, x: number, y: number, z: number, radius:
 	block.CastShadow = false
 	block.Parent = parent
 end
+local function pillar(parent: Instance, x: number, y: number, z: number, radius: number, height: number)
+	hidden(parent, Enum.PartType.Cylinder, Vector3.new(height, radius * 2, radius * 2), CFrame.new(x, y + height / 2, z) * CFrame.Angles(0, 0, math.pi / 2))
+end
 
 local function glowColor(c: Color3): Color3
 	return Color3.new(c.R * 0.62, c.G * 0.62, c.B * 0.62) -- Neon nhân sáng màu đỉnh nên phải hãm
 end
 
 -- ===== Vật rải theo khoảng cách =====
-local function makeProp(p: BambooLayout.Prop): Prop?
+local function makeProp(p: any): Prop?
 	local spec = SPECS[p.kind]
 	if not spec then
 		return nil
 	end
 	local area = p.area or "BiaRung"
-	local colour = if spec.tints then spec.tints[area] else nil
+	local colour = if spec.atlas then TINT[area] or TINT.RungSau else nil
 	if p.kind == "Flower" then
 		colour = PETALS[1 + math.floor((p.x * 7 + p.z * 13) % #PETALS)]
+	end
+	local solids = BambooLayout.solidsOf(p)
+	local ground = BambooLayout.groundAt(p.x, p.z)
+	for _, k in if p.solids then {} else solids do
+		ground = math.min(ground, BambooLayout.groundAt(k[1], k[2])) -- nền dốc nhẹ: đứng theo chỗ thấp nhất để không lơ lửng
 	end
 	return {
 		spec = spec,
 		kind = p.kind,
 		area = area,
 		x = p.x,
-		y = BambooLayout.groundAt(p.x, p.z) - 0.3,
+		y = ground - 0.3,
 		z = p.z,
 		yaw = p.yaw,
 		s = p.s,
-		solidR = p.solid or 0,
+		solids = solids,
 		tint = colour,
 		inst = nil,
-		leaf = nil,
 		far = false,
 		wantFar = false,
+		want = false,
 	}
 end
 
 -- Bản xa thì phải lại gần thêm 8 stud mới đổi về bản gần, để đứng ngay ranh giới không đổi qua đổi lại
 local slack = 8
 local function isFar(prop: Prop, distance: number): boolean
-	return prop.spec.far ~= nil and distance > (if prop.far then NEAR - slack else NEAR) * options.view
+	return prop.spec.far ~= nil and distance > (if prop.wantFar then NEAR - slack else NEAR) * options.view
 end
 
 local function spawn(prop: Prop)
@@ -219,7 +220,7 @@ local function spawn(prop: Prop)
 	local dropY = if prop.kind == "Flower" then (blessAmount - 1) * 3.2 else 0
 	local cf = CFrame.new(prop.x, prop.y + dropY, prop.z) * CFrame.Angles(0, prop.yaw, 0)
 	local far = prop.wantFar
-	local mesh = place(outfit(if far then spec.far :: string else spec.mesh, spec.skin, spec.material, prop.tint), cf, prop.s)
+	local mesh = place(outfit(if far then spec.far :: string else spec.mesh, spec.atlas, spec.material, prop.tint), cf, prop.s)
 	if not mesh then
 		return
 	end
@@ -227,7 +228,7 @@ local function spawn(prop: Prop)
 	if prop.kind == "Flower" and prop.tint then
 		mesh.Color = prop.tint
 	end
-	mesh.CastShadow = not spec.decor and not far
+	mesh.CastShadow = spec.big or (not spec.decor and not far and prop.kind ~= "Band")
 	if prop.kind == "Lamp" then
 		-- đèn lồng treo ở đầu cần
 		local hook = cf * CFrame.new(3.1 * prop.s, 9 * prop.s, 0)
@@ -239,30 +240,40 @@ local function spawn(prop: Prop)
 			lantern.Parent = mesh
 		end
 	end
-	-- thân cây chỉ chặn đường khi ở gần
-	if prop.solidR > 0 and not far then
-		pillar(mesh, prop.x, prop.y, prop.z, prop.solidR, if spec.far or prop.kind == "Banyan" then 14 else 3.4 * prop.s)
+	-- chỉ chặn đường khi ở gần
+	local rings = BambooLayout.Clumps[prop.kind]
+	if rings and not far then
+		-- cả cụm một hộp, ôm các vòng chặn
+		local x0: number, x1: number, z0: number, z1: number = 1e9, -1e9, 1e9, -1e9
+		for _, k in rings do
+			x0 = math.min(x0, k[1] - k[3])
+			x1 = math.max(x1, k[1] + k[3])
+			z0 = math.min(z0, k[2] - k[3])
+			z1 = math.max(z1, k[2] + k[3])
+		end
+		local s = prop.s
+		hidden(mesh, Enum.PartType.Block, Vector3.new((x1 - x0) * 0.94, 16, (z1 - z0) * 0.94) * s, cf * CFrame.new((x0 + x1) / 2 * s, 7 * s, (z0 + z1) / 2 * s))
+	elseif not far then
+		for _, k in prop.solids do
+			pillar(mesh, k[1], prop.y, k[2], k[3], if prop.kind == "Lone" then 16 else 26)
+		end
+	end
+	if prop.kind == "BamLog" then -- đi được trên lưng thân tre
+		hidden(mesh, Enum.PartType.Cylinder, Vector3.new(44, 3.8, 3.8), cf * CFrame.new(0, 2.3, 0.5))
+	end
+	if prop.kind == "Thorn" then
+		local glow = stamp("BamThornGlow", cf, prop.s)
+		if glow then
+			glow.Material = Enum.Material.Neon
+			glow.Color = glowColor(WHITE)
+			glow.Parent = mesh
+		end
 	end
 	mesh.Parent = folder
 	if prop.inst then -- đổi giữa bản gần và bản xa: hiện bản mới rồi mới gỡ bản cũ
 		prop.inst:Destroy()
 	end
 	prop.inst, prop.far = mesh, far
-	if spec.leaf and not prop.leaf then
-		local glow = prop.kind == "Thorn"
-		local leaf = place(if glow then original(spec.leaf) else outfit(spec.leaf, "BambooLeaf", nil, LEAF[prop.area] or LEAF.BiaRung), cf, prop.s)
-		if leaf then
-			leaf.Name = "La"
-			if glow then
-				leaf.Material = Enum.Material.Neon
-				leaf.Color = glowColor(WHITE)
-			end
-			-- chỉ một phần tư vòm lá đổ bóng: nắng vẫn lọt xuống thành vệt
-			leaf.CastShadow = not spec.decor and math.floor(prop.x * 7 + prop.z * 13) % 4 == 0
-			leaf.Parent = folder
-			prop.leaf = leaf
-		end
-	end
 end
 
 local function despawn(prop: Prop)
@@ -270,15 +281,11 @@ local function despawn(prop: Prop)
 		prop.inst:Destroy()
 		prop.inst = nil
 	end
-	if prop.leaf then
-		prop.leaf:Destroy()
-		prop.leaf = nil
-	end
 	prop.far = false
 end
 
 -- Tre chen giữa camera và nhân vật (hoặc sát camera) thì mờ đi, để đứng sát vách vẫn thấy mình và quái
-local tall: { Prop } = {} -- tre cao đang hiện cách mắt dưới 45 stud
+local tall: { Prop } = {} -- tre cao đang hiện cách mắt dưới 60 stud
 local function fade(mesh: MeshPart, goal: number, step: number)
 	local now = mesh.LocalTransparencyModifier
 	if now ~= goal then
@@ -297,26 +304,32 @@ local function clearView(dt: number)
 	for _, prop in tall do
 		local mesh = prop.inst :: MeshPart?
 		if mesh then
-			local u = math.clamp(((prop.x - ex) * fx + (prop.z - ez) * fz) / len2, 0, 1)
-			local dx, dz = prop.x - ex - fx * u, prop.z - ez - fz * u
-			local d2 = dx * dx + dz * dz
-			local body = prop.solidR + 3
-			fade(mesh, if d2 < body * body then 0.85 else 0, dt * 5)
-			if prop.leaf and prop.spec.low then
-				local reach = 10 * prop.s
-				fade(prop.leaf, if d2 < reach * reach then 0.85 else 0, dt * 5)
+			local hide = false
+			for _, k in prop.solids do
+				local u = math.clamp(((k[1] - ex) * fx + (k[2] - ez) * fz) / len2, 0, 1)
+				local dx, dz = k[1] - ex - fx * u, k[2] - ez - fz * u
+				hide = hide or dx * dx + dz * dz < (k[3] + 2) ^ 2
 			end
+			fade(mesh, if hide then 0.85 else 0, dt * 5)
 		end
 	end
 end
 
--- Vật đang chờ dựng, xa trước gần sau (lấy từ cuối). Mỗi khung hình chỉ dựng trong hạn mức thời gian để bay nhanh không giật
-local BUDGET = 0.003
+-- Vật đang chờ dựng, đổi bản hoặc gỡ; xa trước gần sau (lấy từ cuối). Mỗi khung hình chỉ làm vài vật, trong hạn mức thời gian, để đi nhanh không giật
+local BUDGET, PER_FRAME = 0.002, 3
 local pending: { Prop } = {}
 local function spawnPending()
 	local started = os.clock()
-	while #pending > 0 and os.clock() - started < BUDGET do
-		spawn(table.remove(pending) :: Prop)
+	for _ = 1, PER_FRAME do
+		local prop = table.remove(pending)
+		if not prop or os.clock() - started > BUDGET then
+			return
+		end
+		if prop.want then
+			spawn(prop)
+		else
+			despawn(prop)
+		end
 	end
 end
 
@@ -337,12 +350,11 @@ local function refresh()
 			want = d2 < limit * limit
 		end
 		prop.wantFar = isFar(prop, math.sqrt((prop.x - ex) ^ 2 + (prop.z - ez) ^ 2))
-		if want and (not prop.inst or prop.wantFar ~= prop.far) then
+		prop.want = want
+		if want ~= (prop.inst ~= nil) or (want and prop.wantFar ~= prop.far) then
 			table.insert(pending, prop)
-		elseif not want and prop.inst then
-			despawn(prop)
 		end
-		if prop.inst and prop.spec.fades and (prop.x - ex) ^ 2 + (prop.z - ez) ^ 2 < 45 * 45 then
+		if prop.inst and prop.spec.fades and (prop.x - ex) ^ 2 + (prop.z - ez) ^ 2 < 60 * 60 then
 			table.insert(tall, prop)
 		end
 	end
@@ -414,45 +426,6 @@ local function rock(parent: Instance, name: string, mesh: string, cf: CFrame, sc
 	return made
 end
 
--- Cảnh nhớ đời của từng khu (BambooLayout.Landmarks): cổng tre khổng lồ, nghê đá, miếu cổ, vách thác, thân cổ thụ quanh sân, thân tre bắc suối
-local function buildLandmarks(parent: Instance)
-	for _, m in BambooLayout.Landmarks do
-		local cf = groundCF(m.x, m.z, m.yaw) * CFrame.new(0, -0.3, 0)
-		if m.leaf or m.mesh == "BamLog" then
-			local bark = place(outfit(m.mesh, "BambooBark", nil, BARK.BiaRung), cf, m.s)
-			if bark then
-				bark.Name = m.mesh
-				bark.CastShadow = true
-				bark.Parent = parent
-			end
-			local leaf = if m.leaf then place(outfit(m.leaf, "BambooLeaf", nil, LEAF.BiaRung), cf, m.s) else nil
-			if leaf then
-				leaf.Parent = parent
-			end
-		else
-			rock(parent, m.mesh, m.mesh, cf, m.s)
-		end
-		for _, k in m.solids do
-			local at = (cf * CFrame.new(k[1], 0, k[2])).Position
-			pillar(parent, at.X, at.Y - 1, at.Z, k[3] * 0.85, 26)
-		end
-		if m.mesh == "BamLog" then -- đi được trên lưng thân tre
-			local walk = Instance.new("Part")
-			walk.Name = "ThanCau"
-			walk.Shape = Enum.PartType.Cylinder
-			walk.Size = Vector3.new(44, 3.8, 3.8)
-			walk.CFrame = cf * CFrame.new(0, 2.3, 0.5)
-			walk.Transparency = 1
-			walk.Anchored = true
-			walk.CanQuery = false
-			walk.CanTouch = false
-			walk.CastShadow = false
-			walk.Parent = parent
-		end
-		task.wait()
-	end
-end
-
 local function buildArena(parent: Instance)
 	local arena = BambooLayout.Arena
 	local ent = BambooLayout.ArenaEntrance
@@ -460,16 +433,10 @@ local function buildArena(parent: Instance)
 	-- bậc đá cổ: lối vào ở phía -Z của mesh, xoay cho -Z hướng ra cổng
 	local entranceYaw = math.atan2(-ent.dx, -ent.dz)
 	rock(parent, "BacDa", "BamRing", CFrame.new(arena.x, floorY, arena.z) * CFrame.Angles(0, entranceYaw, 0), 1)
-	-- hai vòng rễ khổng lồ, chừa lối vào: vòng trong thấp sát bậc đá, vòng ngoài cao 18-24 stud thành khán đài gỗ
-	for _, row in { { 15, 16, 1.15, 0.93 }, { 27, 13, 2.3, 0.9 } } do
-		for i = 1, row[2] do
-			local a = i / row[2] * math.pi * 2 + 0.1
-			local dirx, dirz = math.sin(a), math.cos(a)
-			if dirx * ent.dx + dirz * ent.dz < row[4] then
-				local r = arena.radius + row[1]
-				rock(parent, "ReKhongLo", "BamRoot", groundCF(arena.x + dirx * r, arena.z + dirz * r, a) * CFrame.new(0, -0.5, 0), row[3] * (1 + 0.18 * ((i * 7) % 3)))
-			end
-		end
+	-- vành rễ khổng lồ: ba mảng 106 độ, chừa lối vào
+	local rimY = BambooLayout.groundAt(arena.x - ent.dx * 86, arena.z - ent.dz * 86)
+	for i = 1, 3 do
+		rock(parent, "ReKhongLo", "BamRootRing", CFrame.new(arena.x, rimY, arena.z) * CFrame.Angles(0, entranceYaw + (i - 2) * 1.85, 0), 1)
 	end
 	-- cổng vào có mặt gỗ
 	rock(parent, "CongMatGo", "BamArenaGate", groundCF(ent.x, ent.z, entranceYaw), 1)
@@ -818,13 +785,16 @@ function BambooDress.build(level: string?)
 			end
 		end
 	end
+	for _, m in BambooLayout.Landmarks do
+		table.insert(props, makeProp({ kind = m.mesh, area = "BiaRung", x = m.x, z = m.z, yaw = m.yaw, s = m.s, solids = m.solids }) :: Prop)
+	end
 	-- dựng sẵn mesh gốc, mỗi khung một cái, để vòng lặp khung hình chỉ còn nhân bản
 	original("WorldLanternA")
-	LeafSkin.load("BambooBark")
-	LeafSkin.load("BambooLeaf")
+	original("BamThornGlow")
+	LeafSkin.load("BambooAtlas")
 	for _, spec in SPECS do
-		for _, name in { spec.mesh, spec.far or spec.mesh, spec.leaf or spec.mesh } do
-			original(name)
+		for _, name in { spec.mesh, spec.far or spec.mesh } do
+			outfit(name, spec.atlas, spec.material, nil)
 			task.wait()
 		end
 	end
@@ -835,7 +805,6 @@ function BambooDress.build(level: string?)
 	end
 	buildArena(fixed)
 	task.wait()
-	buildLandmarks(fixed)
 	buildShafts(fixed)
 	buildGates(fixed)
 	buildAmbient(root)
