@@ -407,6 +407,19 @@ do
 			end
 		end
 	end
+	-- dải bụi viền trảng không có vòng chặn nên không được làm mờ: phải thấp hơn tầm mắt người đi bộ
+	local tallSkirt = nil
+	for i = 1, 3 do
+		local text = fs.readFile(`src/shared/MeshData/BamSkirt{i}.luau`)
+		local scale, pos = tonumber(text:match("scale=([%d%.e-]+)")), bytes(text:match('pos="([^"]*)"'))
+		for k = 0, tonumber(text:match("vertices=(%d+)")) - 1 do
+			local y = buffer.readi16(pos, k * 6 + 2) * scale
+			if y > 6 then
+				tallSkirt = `BamSkirt{i} cao {y}`
+			end
+		end
+	end
+	check("dải bụi viền trảng thấp hơn 6 stud", tallSkirt == nil, tallSkirt)
 	check("cụm rừng: lá thấp không vươn quá 4 stud ngoài vòng thân", out == nil, out)
 	-- 2. chỗ đặt: vòng thân nới 4 stud (vùng có lá thấp) cách mép trảng 12, cách tim đường 12, ngoài sân boss
 	local zones, near = {}, nil
