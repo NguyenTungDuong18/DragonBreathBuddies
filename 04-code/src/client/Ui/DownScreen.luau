@@ -9,6 +9,7 @@ local UiKit = require(script.Parent.Parent.UiKit)
 local Assign = require(script.Parent.Assign)
 local Data = require(script.Parent.Data)
 local Net = require(script.Parent.Net)
+local Notices = require(script.Parent.Notices)
 
 local DownScreen = {}
 
@@ -26,11 +27,13 @@ local function show(untilAt: number, by: string?)
 	if by then
 		lastBy = by
 	end
+	-- Thuộc tính DownUntil có thể tới trước remote PlayerDown: tên người hạ được điền sau
+	byLabel.Text = if lastBy == "" then Strings.get("DownByUnknown") else Strings.format("DownBy", Data.mobName(lastBy))
 	if untilAt == shownFor then
 		return
 	end
 	shownFor = untilAt
-	byLabel.Text = if lastBy == "" then Strings.get("DownByUnknown") else Strings.format("DownBy", Data.mobName(lastBy))
+	Notices.clear()
 	box.Visible = true
 	task.spawn(function()
 		while shownFor == untilAt do

@@ -89,7 +89,7 @@ for _, path in clientFiles do
 		for key in text:gmatch('Strings%.format%("([%w_]+)"[,%)]') do
 			used[key] = path
 		end
-		for key in text:gmatch('Strings%.bind%([%w_%.]+,%s*"([%w_]+)"') do
+		for key in text:gmatch('Strings%.bind%([%w_%.]+,%s*"([%w_]+)"[,%)]') do
 			used[key] = path
 		end
 		for key in text:gmatch('Strings%.bind%([%w_%.]+,%s*if [^"]-"([%w_]+)"%s*else%s*"([%w_]+)"') do
@@ -144,6 +144,28 @@ do
 	end
 	table.sort(lost)
 	check("lời nhắc của server và tên vật phẩm, Ấn, khu đều có chữ", count(list) > 25 and #lost == 0, table.concat(lost, ","))
+end
+
+-- Khóa thừa: không ai dùng thì phải xóa
+do
+	local all = {}
+	for _, dir in { "src/client", "src/server", "src/shared/Balance" } do
+		for _, path in walk(dir, {}) do
+			if not path:find("Lang/") then
+				table.insert(all, sourceOf(path))
+			end
+		end
+	end
+	local text = table.concat(all)
+	local idle = {}
+	for key in En do
+		local head = key:match("^(%a+_)") or key:match("^(SealDrop)%d")
+		if not text:find('"' .. key .. '"', 1, true) and not (head and text:find('"' .. head .. '"', 1, true)) and not key:match("Info$") then
+			table.insert(idle, key)
+		end
+	end
+	table.sort(idle)
+	check("không khóa chữ nào bỏ không", #idle == 0, table.concat(idle, ","))
 end
 
 -- ===== 2. Bố cục năm cỡ màn hình =====
@@ -507,6 +529,15 @@ localPlayer:SetAttribute("Skill2ReadyAt", 0)
 localPlayer:SetAttribute("FusionReadyAt", 0)
 localPlayer:SetAttribute("DashReadyAt", 0)
 
+local presses = {}
+loadedModules["src/client/Combat/Combat.luau"] = {
+	press = function(action)
+		table.insert(presses, "+" .. action)
+	end,
+	release = function(action)
+		table.insert(presses, "-" .. action)
+	end,
+}
 local ok, hudOrErr = pcall(function()
 	local hud = runModule(root.Ui.CombatHud)
 	local gui = newInstance("ScreenGui")
@@ -541,6 +572,14 @@ if ok then
 	end)
 	check("120 khung đứng yên: HUD không gán thừa", steady and Assign.writes == before, `{steadyErr} writes={Assign.writes - before}`)
 	local panel = hudOrErr.gui.HudDanh
+	-- Nhiều ngón: giữ phun, bấm chiêu bằng ngón khác, nhả chiêu trước, nhả phun sau
+	local one, two = { UserInputType = roblox.Enum.UserInputType.Touch }, { UserInputType = roblox.Enum.UserInputType.Touch }
+	local service = game:GetService("UserInputService")
+	panel.NutPhun.InputBegan:Fire(one)
+	panel.Skill1.InputBegan:Fire(two)
+	service.InputEnded:Fire(two)
+	service.InputEnded:Fire(one)
+	check("hai ngón cùng lúc: mỗi ngón giữ đúng nút của mình", table.concat(presses, " ") == "+Breath +Skill1 -Skill1 -Breath", table.concat(presses, " "))
 	hud.step(0, { active = true, down = true })
 	check("ngất: ẩn mọi nút đánh", not (panel.NutPhun.Visible or panel.Skill1.Visible or panel.Dash.Visible), "")
 	hud.step(0, { active = true })

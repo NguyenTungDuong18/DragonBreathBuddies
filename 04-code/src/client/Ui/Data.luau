@@ -85,8 +85,8 @@ function Data.preview(dragon: Types.Dragon, add: Types.Stats?, bonus: { [string]
 	return {
 		hp = StatRules.hpMax(level, stats, more.hp or 0, rules),
 		mana = StatRules.manaMax(stats, more.mana or 0, rules),
-		atk = math.floor(StatRules.power(base, level, "atk", stats, more.atk or 0, rules) + 0.5),
-		skill = math.floor(StatRules.power(base, level, "skill", stats, more.skill or 0, rules) + 0.5),
+		atk = StatRules.power(base, level, "atk", stats, more.atk or 0, rules),
+		skill = StatRules.power(base, level, "skill", stats, more.skill or 0, rules),
 		power = math.floor(ProfileStore.powerOf(dragon) + 0.5),
 	}
 end

@@ -163,7 +163,7 @@ function PanelKit.window(gui: ScreenGui, name: string, titleKey: string, width: 
 	local anim = Instance.new("UIScale") -- phóng nhẹ lúc mở, tách khỏi UIScale vừa màn hình
 	anim.Name = "Mo"
 	anim.Parent = panel
-	UiKit.drum(panel, UDim2.new(1, -6, 1, -6), Vector2.new(1, 1), 44)
+	UiKit.drum(panel, UDim2.new(1, -64, 0, 11), Vector2.new(1, 0), 40)
 
 	local title = UiKit.label(panel, "", 28, Palette.Brown, UDim2.new(1, -90, 0, HEADER), UDim2.fromOffset(20, 0))
 	Strings.bind(title, titleKey)
