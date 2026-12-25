@@ -48,7 +48,7 @@ function YardDress.nests(add: Add)
 			put("YardFar" .. level, CFrame.identity, FAR, level, level, { minRange = DETAIL })
 			for i = (if level == 1 then 0 else Plan.Levels[level - 1].pedestals) + 1, Plan.Levels[level].pedestals do
 				local a = math.rad(Plan.PedestalAngles[i])
-				put("YardPedestal", CFrame.new(math.sin(a) * Plan.PedestalRing, 0, math.cos(a) * Plan.PedestalRing), 190, level, 5)
+				put("YardPedestal", CFrame.new(math.sin(a) * Plan.PedestalRing, 0, math.cos(a) * Plan.PedestalRing), 150, level, 5)
 			end
 			for i = (if level == 1 then 0 else Plan.Levels[level - 1].slots) + 1, Plan.Levels[level].slots do
 				local v = Plan.Slots[i]
@@ -65,7 +65,8 @@ function YardDress.nests(add: Add)
 		for _, v in Plan.Statues do
 			put("YardStatue", facing(v, 0, 20), DETAIL, 4, 5)
 		end
-		add("YardIsle", at, 260, 1)
+		add("YardIsle", at, 230, 1)
+		add("YardIslePath", at, DETAIL, 1, { light = false })
 		local side = if nest.index % 4 < 2 then 1 else -1
 		add(if nest.index % 4 < 2 then "WorldBamboo" else "WorldPalm", at * CFrame.new(side * 2.5, 0, -36.6) * CFrame.Angles(0, nest.index, 0), 360, 1.15)
 	end

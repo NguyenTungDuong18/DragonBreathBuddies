@@ -87,10 +87,10 @@ local function gate(yard: Instance): Model
 	-- Thềm rồng phía sân (Nam) và bậc xuống bến (Bắc)
 	local edge = 8.5 * k
 	for i = 1, 5 do
-		part(model, "ThemNam", Vector3.new(30, 5, 1.7), at * CFrame.new(0, g.base - i * 0.9 - 2.5, edge + (i - 0.5) * 1.7), if i % 2 == 0 then C.Stone else C.StoneMid)
+		part(model, "ThemNam", Vector3.new(41, 5, 1.7), at * CFrame.new(0, g.base - i * 0.9 - 2.5, edge + (i - 0.5) * 1.7), if i % 2 == 0 then C.Stone else C.StoneMid)
 	end
 	for i = 1, 6 do
-		part(model, "ThemBac", Vector3.new(30, 6, 1.7), at * CFrame.new(0, g.base - i * 0.95 - 3, -edge - (i - 0.5) * 1.7), if i % 2 == 0 then C.Stone else C.StoneMid)
+		part(model, "ThemBac", Vector3.new(41, 6, 1.7), at * CFrame.new(0, g.base - i * 0.95 - 3, -edge - (i - 0.5) * 1.7), if i % 2 == 0 then C.Stone else C.StoneMid)
 	end
 	part(model, "Ben", Vector3.new(36, 1, 14), at * CFrame.new(0, -2.2, -edge - 16.9), C.Wood)
 	for _, x in { -17, 17 } do
@@ -337,7 +337,6 @@ function YardBuilder.build(): (Model, SpawnLocation)
 	floor(yard)
 	local spawnLocation = Instance.new("SpawnLocation")
 	spawnLocation.Name = "Spawn"
-	disc(yard, "SanXuatPhat", 4.5, 0.66, 0.4, C.BronzeDark, Vector3.new(Plaza.Spawn.x, 0, Plaza.Spawn.z))
 	spawnLocation.Size = Vector3.new(6, 0.2, 6)
 	spawnLocation.CFrame = CFrame.new(Plaza.Spawn.x, Plaza.Spawn.y, Plaza.Spawn.z) -- nhìn về -Z (giữa sân, cổng, Động Ngọc)
 	spawnLocation.Transparency = 1

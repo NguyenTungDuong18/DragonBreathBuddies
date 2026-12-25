@@ -59,8 +59,7 @@ function SceneList.build(): { Item }
 	local function lantern(at: Vector3, index: number, size: number, range: number)
 		add("WorldLantern" .. ({ "A", "B", "C" })[index % 3 + 1], CFrame.new(at) * CFrame.Angles(0, index, 0), range, size, {
 			tint = SceneList.LANTERNS[index % #SceneList.LANTERNS + 1],
-			glow = 0,
-			motion = "Lantern",
+			motion = "Lantern", -- không Neon: Neon nuốt sắc độ, đèn thành cục đỏ chói
 		})
 	end
 
@@ -78,7 +77,7 @@ function SceneList.build(): { Item }
 		for _, z in { -4.4, 4.4 } do
 			add("YardDragonPillar", gate * CFrame.new(x * k, 0, z * k) * CFrame.Angles(0, if z > 0 then 0 else math.pi, 0), 700, k, { shadow = true })
 		end
-		add("WorldStairDragon", gate * CFrame.new(x * 1.12, -4.5, 8.2 * k), 260, 1.1)
+		add("WorldStairDragon", gate * CFrame.new(x * 1.48, -4.5, 8.2 * k), 260, 1.1)
 	end
 	local s, h = Plaza.Shrine, Plaza.Handbook
 	local shrine = CFrame.new(s.x, APRON, s.z) * CFrame.Angles(0, math.atan2(-s.x, -s.z), 0)
@@ -112,7 +111,7 @@ function SceneList.build(): { Item }
 	for i, r in rings do
 		local a, b = rings[math.max(1, i - 1)], rings[math.min(#rings, i + 1)]
 		local at = CFrame.new(r.x, r.y, r.z) * CFrame.Angles(0, math.atan2(b.x - a.x, b.z - a.z), 0)
-		add("YardRing", at, 260, 1)
+		add("YardRing", at, 260, 1, { light = false }) -- máy yếu còn sợi lửa vàng
 		add("YardRingGlow", at, 900, 1, { glow = 0.15 })
 	end
 

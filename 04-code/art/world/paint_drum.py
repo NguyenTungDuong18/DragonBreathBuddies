@@ -1,4 +1,4 @@
-"""Mặt trống Đông Sơn đúc nổi -> art/world/tex/DrumFace{,N,R,M}.png (màu, pháp tuyến, nhám, kim loại).  Chạy: python art/world/paint_drum.py
+"""Mặt trống Đông Sơn đúc nổi -> art/world/tex/DrumFace{,N}.png (màu, pháp tuyến).  Chạy: python art/world/paint_drum.py
 Ảnh là một múi 45 độ trong toạ độ cực: u = góc trong múi, v = bán kính / 61,4 (v = 0 ở tâm). Mesh YardDrum lặp u tám lần quanh trống.
 Dùng lại hình hươu, hạc, chim Lạc, thuyền, nhà sàn của drum.py: ở đây mỗi mảng, nét là một lớp độ cao thay vì tam giác."""
 import math, os, sys
@@ -73,13 +73,11 @@ def draw():
     teeth(54.5, 34, 1.3); rope(55.5); eyes(56.8, 20, 1.05); rope(58.1); comb(58.9, 78, .9); rope(59.8, .5); band(60.2, R1, 226); rope(60.8, .3)
 
 def bake():
-    draw(); h = np.asarray(im.resize((W, W), Image.BOX), float) / 255
-    g = lambda s: nd.gaussian_filter(h, s, mode='wrap'); soft = g(1.0); cave = np.clip((g(7) - soft) * 2.4 + .1, 0, 1)      # cave: khe sâu cạnh gờ, nơi gỉ đọng
-    n1, n2, n3 = noise(W, W, 6, 5, 4, 41), noise(W, W, 40, 32, 3, 42), noise(W, W, 3, 2, 4, 43); pit = np.clip((noise(W, W, 90, 80, 2, 44) - .72) * 5, 0, 1); hi = np.clip((soft - .3) * 1.7, 0, 1)
-    rust = np.clip((n1 * .8 + n2 * .35 + cave * .8 - hi * .55 - .62) * 3, 0, 1); worn = np.clip(hi * (.5 + .8 * n3) - rust * .4, 0, 1)
-    col = np.array([88, 67, 44.]) * (1 - hi[..., None]) + np.array([142, 102, 58.]) * hi[..., None]; col = col * (1 - .45 * worn[..., None]) + np.array([204, 158, 94.]) * .45 * worn[..., None]
-    col *= (.8 + .34 * n2 * .6 + .2 * n3)[..., None] * (1 - .5 * cave * (1 - rust))[..., None] * (1 - .25 * pit)[..., None]; green = np.array([86, 104, 86.]) * (.62 + .7 * n2)[..., None]; col = col * (1 - rust[..., None] * .82) + green * rust[..., None] * .82
-    rough = .5 - .2 * worn + .42 * rust + .12 * pit; metal = np.clip(.72 * (1 - rust * 1.1), 0, 1); relief = soft * 5 + n2 * .7 + rust * .5 - pit * .9
-    g8 = lambda a: Image.fromarray(np.uint8((a * 255).clip(0, 255))); return Image.fromarray(np.uint8(col.clip(0, 255))), normal(relief, .6), g8(rough), g8(metal)
+    draw(); h = np.asarray(im.resize((W, W), Image.BOX), float) / 255; g = lambda s: nd.gaussian_filter(h, s, mode='wrap')
+    soft = g(1.0); cave = np.clip((g(7) - soft) * 2.4 + .1, 0, 1); hi = np.clip((soft - .3) * 1.7, 0, 1); r = (np.arange(W) + .5)[:, None] / W * R1; cloud = noise(W, W, 4, 3, 3, 41)
+    teal = np.interp(r, [5, 7, 17, 20, 34, 36, 43, 45], [0, 1, 1, 0, 0, 1, 1, 0])      # nền vành sao và vành hươu xanh cổ, vành chim và vành thuyền nâu đồng
+    brown, jade, gold, lit = (np.array(c, float) for c in ((96, 66, 44), (52, 98, 90), (206, 152, 78), (244, 204, 126)))
+    ground = brown + (jade - brown) * teal[..., None]; col = ground * (1 - hi[..., None]) + (gold + (lit - gold) * (np.clip(g(2) * 1.5 - .75, 0, 1) * .8)[..., None]) * hi[..., None]
+    col *= (1 - .42 * cave)[..., None] * (.92 + .16 * cloud)[..., None]; return Image.fromarray(np.uint8(col.clip(0, 255))), normal(soft * 5, .6)
 if __name__ == '__main__':
-    for k, i in zip(('', 'N', 'R', 'M'), bake()): i.save(os.path.join(HERE, 'tex', f'DrumFace{k}.png'))
+    for k, i in zip(('', 'N'), bake()): i.save(os.path.join(HERE, 'tex', f'DrumFace{k}.png'))

@@ -27,10 +27,7 @@ return {
 	-- Cảnh ngoài rừng: art/world/tex/<tên>.png, vẽ bằng art/world/paint_scene.py
 	TreeLeaf = "", -- atlas 4 ô: chùm lá rộng, kim thông, tàu cọ (và vỏ cây), khóm cỏ (dự phòng: MeshData/TexTree)
 	SceneTrimN = "", -- pháp tuyến 4 dải ngói, gạch, gỗ, đá; không có ảnh màu vì ColorMap xoá màu đỉnh của mesh
-	SceneTrimR = "", -- độ nhám cùng 4 dải
 	-- Mặt trống đồng: vẽ bằng art/world/paint_drum.py (thiếu thì mesh dùng màu đỉnh)
 	DrumFace = "",
 	DrumFaceN = "",
-	DrumFaceR = "",
-	DrumFaceM = "",
 } :: { [string]: string }
