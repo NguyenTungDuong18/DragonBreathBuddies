@@ -116,7 +116,16 @@ local function watch(seconds, each)
 	end
 	return peak, writes, t
 end
-local function empty() return fake.folder() == nil or #fake.folder():GetChildren() == 0 end
+-- bảng vệt báo nghỉ thì ở lại trong cảnh với mọi Beam đã tắt (gỡ ra là Roblox dựng lại cả cụm mesh)
+local function empty()
+	for _, part in fake.folder() and fake.folder():GetChildren() or {} do
+		if part.Name ~= "VetBao" then return false end
+		for _, beam in part:GetChildren() do
+			if beam.ClassName == "Beam" and beam.Enabled then return false end
+		end
+	end
+	return true
+end
 
 -- hình của hai chiêu: Cầu Lửa bật cao rồi nhường chỗ cho quái, Vườn Băng nở thành sóng và khóa chân
 print("== Hình Cầu Lửa, Vườn Băng ==")
@@ -229,7 +238,9 @@ for quality, cap in CAP do
 	local last = 0
 	local p2, _, off2 = watch(3, function(t)
 		for _, part in fake.folder() and fake.folder():GetChildren() or {} do
-			if part.Name == "DomDom" and part.Transparency < 1 then last = t end
+			for _, trail in if part.Name == "DomDom" then part:GetChildren() else {} do
+				if trail.ClassName == "Trail" and trail.Enabled then last = t end
+			end
 		end
 	end)
 	check(`purify {quality} gọn và dọn sạch`, p2 <= 20 and off2 < 1.6 and empty(), `{p2} mảnh, {off2} s`)

@@ -206,6 +206,14 @@ local function flush()
 end
 Common.flush = flush -- hiệu ứng chạy ngoài Common.run (hào quang) phải tự gọi sau stage.finish()
 
+-- Chỗ giấu mảnh: sau lưng camera, đặt lại mỗi khung, giữ nguyên độ trong.
+-- KHÔNG đặt Transparency = 1: mỗi lần một mảnh ẩn hoặc hiện, Roblox dựng lại cả cụm mesh có xương (3-7 ms một lần).
+-- Cũng không dời quá xa (đã đo 500 stud): sang vùng khác thì cụm vẫn bị dựng lại.
+function Common.hidden(): CFrame
+	local camera = Workspace.CurrentCamera
+	return if camera then CFrame.new(camera.CFrame.Position - camera.CFrame.LookVector * PARK) else CFrame.new(0, -PARK, 0)
+end
+
 function Common.newStage(): Stage
 	local pieces: { [string]: Piece } = {}
 	local stamp = 0
@@ -377,11 +385,9 @@ function Common.newStage(): Stage
 		end
 	end
 
-	-- Giấu những mảnh không được nhắc tới trong khung này: dời ra sau lưng camera, giữ nguyên độ trong.
-	-- KHÔNG đặt Transparency = 1: mỗi lần một mảnh ẩn hoặc hiện, Roblox dựng lại cả cụm mesh có xương (3-7 ms một lần).
-	-- Cũng không dời quá xa (đã đo 500 stud): sang vùng khác thì cụm vẫn bị dựng lại.
+	-- Giấu những mảnh không được nhắc tới trong khung này
 	function stage.finish()
-		local away = CFrame.new(eye - gaze * PARK)
+		local away = Common.hidden()
 		local live = false
 		for _, piece in pieces do
 			if piece.stamp ~= stamp then

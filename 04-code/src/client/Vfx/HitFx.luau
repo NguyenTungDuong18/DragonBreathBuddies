@@ -292,8 +292,8 @@ function HitFx.purify(position: Vector3, height: number, opts: Opts)
 			local done = v >= 1
 			local fly = item.fly
 			if fly then
-				fly.part.CFrame = CFrame.new(at)
-				fly.part.Transparency = if done then 1 else gone
+				fly.part.CFrame = if done then Common.hidden() else CFrame.new(at)
+				fly.part.Transparency = gone
 				if done and fly.trail.Enabled then
 					fly.trail.Enabled = false
 					arrived += 1
