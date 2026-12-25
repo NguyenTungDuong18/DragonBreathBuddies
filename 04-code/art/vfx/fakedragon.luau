@@ -1,5 +1,5 @@
--- Rồng Trưởng thành giả đúng giao diện CONTRACT, dùng khi chưa có AdultAnimator thật.
--- Sống lưng nghỉ lấy từ bản phác thảo (nếu có), chuyển động: đứng, chạy, bay thẳng/lượn, phun hơi.
+-- Rồng Trưởng thành giả đúng giao diện của AdultAnimator, nhẹ, cho bài kiểm tra và đo tốc độ hiệu ứng.
+-- Chuyển động: đứng, chạy, bay thẳng/lượn, phun hơi.
 local roblox = require("@lune/roblox")
 local CFrame, Vector3 = roblox.CFrame, roblox.Vector3
 local sin, cos, pi = math.sin, math.cos, math.pi

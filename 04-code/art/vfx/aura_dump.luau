@@ -1,11 +1,10 @@
 -- lune run art/vfx/aura_dump.luau <việc.json> <ra.json>: chạy MODULE THẬT trong Roblox giả, ghi lại từng MeshPart (Size, CFrame, màu, Transform của xương).
--- việc: { kind = "aura", element, rarity, quality, reduced, seconds, fps, warm, script = "show"|"idle"|"run"|"fly"|..., cam = {x,y,z} (so với rồng), rest }
+-- việc: { kind = "aura", element, rarity, quality, reduced, seconds, fps, warm, script = "show"|"idle"|"run"|"fly"|..., cam = {x,y,z} (so với rồng), dragon = có con rồng thật trong cảnh moment }
 --       { kind = "moment", call = "Mount"|"Crack"|"Burst"|"Pillar"|"Ascend", args..., seconds, fps, cam }
 local fs = require("@lune/fs")
 local serde = require("@lune/serde")
 local process = require("@lune/process")
 local fake = require("./fakeblox")
-local Fake = require("./fakedragon")
 local Real = require("./realdragon")
 local CFrame, Vector3 = fake.roblox.CFrame, fake.roblox.Vector3
 local jobs = serde.decode("json", fs.readFile(process.args[1]))
@@ -59,7 +58,7 @@ for _, job in jobs do
 	local total = math.floor((job.seconds + warm) * 60 + .5)
 	if job.kind == "aura" or job.kind == "trail" then
 		local module = fake.load(if job.kind == "trail" then "FlightTrail" else "Aura")
-		local dragon = (job.real and Real.new(job.element)) or Fake.new(job.rest)
+		local dragon = Real.new(job.element)
 		local position, yaw = Vector3.new(0, 0, 0), 0
 		local cf = CFrame.new()
 		dragon:step(H, 0, false, false, cf)
@@ -108,7 +107,7 @@ for _, job in jobs do
 				end, job.element, opts)
 			end
 		end
-		local beast = if job.rest then ((job.real and Real.new(job.element)) or Fake.new(job.rest)) else nil
+		local beast = if job.dragon then Real.new(job.element) else nil
 		start()
 		for i = 1, math.floor(job.seconds * 60 + .5) do
 			fake.frame(H)

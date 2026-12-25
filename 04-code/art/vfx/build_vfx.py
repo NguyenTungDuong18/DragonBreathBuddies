@@ -610,12 +610,9 @@ def puff(name, cols, ink, seed):
         a = math.pi * k + seed; r = np.array([math.cos(a), 0, math.sin(a)])
         tongue(m, r * .55 + np.array([0, .3 + .6 * k, 0]), r * .55 + np.array([0, 1.0, 0]), r, 2.6, .55, .5 * (1 if k % 2 else -1), cols=(ink, cols[5], cols[3]), segs=3, ink=.10, gap=.08)
     chain(m, 5, -1.2, 3.2)
-def gust(name, cols, W, jag=0.0):
-    """dải cong mảnh: 7 xương dọc thân + 1 xương cuộn ở đầu (jag > 0: mép răng cưa kiểu băng, đầu nhọn)"""
+def gust(name, cols, W):
+    """dải cong mảnh: 7 xương dọc thân + 1 xương cuộn ở đầu"""
     m = M(name); N = 14; L = 7.0; P = [np.array([0, L / 2 - L * i / N, 0]) for i in range(N + 1)]; NR = [np.array([1.0, 0, 0])] * (N + 1)
-    if jag:
-        W_ = [W * math.sin(math.pi * min(1, .03 + .97 * i / N) ** 1.3) ** .8 * (1 + jag * (1 if i % 2 else -.55)) for i in range(N + 1)]; W_[-1] = .01
-        m.tag = 'b'; ribbon_bands(m, P, NR, W_, (-.5, -.34, .10, .36, .5), cols, 'same'); return chain(m, 7, -L / 2, L / 2)
     W_ = [W * math.sin(math.pi * min(1, .04 + i / N * .75)) ** .8 for i in range(N + 1)]; curl_tail(P, NR, W_, .95, 1.3, 14, .5)
     ribbon_bands(m, P, NR, W_, (-.5, -.32, .22, .5), cols, 'same'); y = -L / 2
     for i, p in enumerate(m.v): m.t[i] = 'curl' if abs(p[2]) > W * .52 or p[1] < y - .01 else 'b'
@@ -623,7 +620,6 @@ def gust(name, cols, W, jag=0.0):
 def build_breath():
     puff('VfxPuffA', [F_CORE, F_CORE, F_LIGHT, F_MID, F_DARK, F_DARK], F_INK, 0.4); puff('VfxPuffB', [F_CORE, F_LIGHT, F_LIGHT, F_MID, F_MID, F_DARK], F_INK, 2.1)
     gust('VfxGustA', (W_INK, W_CORE, W_MID), .78); gust('VfxGustB', (W_INK, W_CORE, W_LIGHT), .70)
-    gust('VfxFrost', (I_INK, I_CORE, I_LIGHT, I_MID), .95, .45)
     # bông tuyết sáu cánh, hai mặt
     m = M('VfxFlake'); H6 = [np.array([math.cos(TAU * i / 6), 0, math.sin(TAU * i / 6)]) for i in range(6)]
     def bar(a, b, w0, w1, y, col):
@@ -641,7 +637,6 @@ def build_breath():
         for tr, c in (((a, q[i], q[(i+1) % 6]), (I_CORE, I_LIGHT, I_MID)[i % 3]), ((b, q[(i+1) % 6], q[i]), (I_LIGHT, I_MID, I_DARK)[i % 3])):
             n = np.cross(tr[1] - tr[0], tr[2] - tr[0]); m.tri(*(tr if np.dot(n, sum(tr) / 3) > 0 else tr[::-1]), c)
     m.hull(.10, I_INK); finish(m)
-    m = M('VfxMist'); cloud(m, (I_INK, I_LIGHT, I_CORE, I_MID)); finish(m)
     # tia sét: mỗi khớp là một xương nên gấp khúc sắc cạnh
     m = M('VfxBolt'); K = 10; rr = lambda i: .19 * min(1, .35 + i * .5, .35 + (K - 1 - i) * .35) if 0 < i < K - 1 else .02
     P = [np.array([0, i - (K - 1) / 2, 0]) for i in range(K)]; tube(m, P, [np.array([0, 0, 1.0])] * K, [rr(i) for i in range(K)], lambda i, k: S_CORE if k % 2 else S_LIGHT, 4)

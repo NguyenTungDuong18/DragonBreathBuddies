@@ -4,7 +4,7 @@ import numpy as np
 from numba import njit
 
 
-@njit(cache=True, fastmath=True)
+@njit(cache=True, fastmath=True, error_model='numpy')
 def _one(ax, ay, az, bx, by, bz, cx, cy, cz, r, g, b, al, W, H, f, zb, im):
     x = np.empty(3); y = np.empty(3); iz = np.empty(3)
     iz[0], iz[1], iz[2] = 1.0 / az, 1.0 / bz, 1.0 / cz
@@ -37,7 +37,7 @@ def _one(ax, ay, az, bx, by, bz, cx, cy, cz, r, g, b, al, W, H, f, zb, im):
                 im[j, i, 2] += (b - im[j, i, 2]) * al
 
 
-@njit(cache=True, fastmath=True)
+@njit(cache=True, fastmath=True, error_model='numpy')
 def raster(v, col, al, W, H, f, zb, im):
     N = np.float32(.4)
     n = v.shape[0] // 3

@@ -33,7 +33,7 @@ FAR = {'PagodaTower': 1, 'GateGrand': 1, 'WallTower': 1, 'ChamTower': 1, 'Lighth
 VIEW = {'PagodaTower': 1400, 'GateGrand': 1400, 'WallSeg': 600, 'WallTower': 700, 'CommunalHouse': 800, 'Temple': 1000, 'StoneBridge': 700, 'StiltHouse': 450, 'MarketStall': 300, 'ChamTower': 1000, 'Lighthouse': 1500,
         'DragonStatue': 900, 'DrumMonument': 800, 'WaterPavilion': 700, 'StoneLantern': 260, 'PineTree': 450, 'GateRuin': 450, 'CliffStairs': 600}
 NEAR = {k: max(150, VIEW[k] // 3) for k in FAR}
-OLD = {'GateTop': (5598, 237), 'Shrine': (2852, 122), 'NestRoof': (832, 34), 'Tower': (1936, 81), 'RaftRoof': (150, 6), 'Junk': (818, 36), 'Stele': (649, 45), 'StairDragon': (1586, 98), 'Brazier': (264, 10), 'TreeA': (164, 9), 'TreeB': (238, 12), 'Banyan': (1676, 78), 'Mother': (8874, 795),
+OLD = {'GateTop': (5598, 237), 'RaftRoof': (150, 6), 'Junk': (818, 36), 'Stele': (649, 45), 'StairDragon': (1586, 98), 'Brazier': (264, 10), 'TreeA': (164, 9), 'TreeB': (238, 12), 'Banyan': (1676, 78), 'Mother': (8874, 795),
        'DrumStar': (192, 8), 'DrumLac': (364, 14), 'DrumDeer': (336, 12), 'DrumBoat': (702, 26), 'DrumGeo': (153, 6)}
 o = ['# Công trình Việt Nam (nhóm congtrinh)', '', 'Sinh tự động bằng `art/world/cong_doc.py` từ file MeshData thật. Đơn vị stud. Toạ độ mesh: gốc ở chân giữa vật (x, z giữa hộp bao, y thấp nhất = 0), mặt trước +Z. Hộp va chạm ghi theo toạ độ mesh `(tâm x, tâm y, tâm z, rộng x, cao y, sâu z)`, sai số khoảng 1 stud.',
      '', 'Lưu ý MeshLoader đặt gốc MeshPart ở TÂM hộp bao, không phải ở chân: khi đặt vào cảnh phải cộng nửa chiều cao (cột "tâm hộp bao y") hoặc dùng phần `center` MeshLoader trả về.', '',

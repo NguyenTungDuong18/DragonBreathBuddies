@@ -64,25 +64,6 @@ def ly_dragon(P, r, m=None, up=(0, 1, 0), cols=STONE, crest=RED, eye=GILT, fins=
         b = pos(0, .9, 2.6 - i * .9); m.blade(b, b + q * r * (2.6 - i * .3) - f * r * (.6 + i * .9), r * .55, r * .22, [crest[1], crest[0], GILT], bend=f * r * .6, side=f, n=4)
     return m
 
-def tower():
-    m = M(); y = 0
-    m.lathe([(5.4, 0), (5.4, 1), (4.8, 1), (4.8, 1.6)], 8, STONE[2])
-    for i in range(5):
-        w = 6.6 - i * 1.02; h = 4 - i * .35; m.box((0, y + 1.6 + h / 2, 0), (w, h, w), [CREAM, (250, 222, 176)][i % 2]); m.box((0, y + 1.6 + h * .45, 0), (w * .34, h * .6, w + .12), BRZ); m.box((0, y + 1.6 + h * .45, 0), (w + .12, h * .6, w * .34), BRZ)
-        roof(w * 1.6, w * 1.6, 1.5, .1, .8, m=m, y0=y + 1.5 + h, lift=.7, ns=4, nv=1); y += h + 1.1
-    m.lathe([(.5, y + 2), (.9, y + 2.8), (.3, y + 3.6), (.5, y + 4.2), (.05, y + 6)], 6, GILT); return m
-
-def shrine():
-    """Chùa Một Cột: đấu sen đỡ sàn, mái đao, đôi rồng nhỏ trên nóc. Gốc tại mặt sân giữa hồ"""
-    m = M()
-    for i in range(8):                                    # tám thanh chống như cuống sen
-        a = i / 8 * 2 * math.pi + math.pi / 8; o = V3(math.sin(a), 0, math.cos(a)); m.tube(curve([o * 1.6 + V3(0, 3.4, 0), o * 3 + V3(0, 6.2, 0), o * 6.4 + V3(0, 9.2, 0)], 5), .42, lambda i, j: WOOD[1] if j % 2 else WOOD[2], 5)
-        p = V3(math.sin(a), 0, math.cos(a)); m.blade(p * 2.2 + V3(0, 3, 0), p * 5 + V3(0, 6.4, 0), 1.3, .3, [PINK[2], PINK[1], PINK[0]], side=np.cross(p, (0, 1, 0)), bend=V3(0, -.8, 0) + p * .9, n=3)
-    roof(18.5, 18.5, 6.4, 2.6, 1.15, m=m, y0=17.2)
-    for a in (-1, 1): ly_dragon(curve([(a * 6, 23.4, 0), (a * 5.2, 24.6, 0), (a * 4.2, 24.1, 0), (a * 3.2, 25.4, 0), (a * 2.3, 26, 0)], 10), .34, m, cols=[GILT, GILTD, GILTD], crest=RED, eye=WHITE)
-    m.lathe([(.1, 24.2), (1, 25), (1, 25.8), (.1, 26.6)], 8, RED[0])                                             # mặt nguyệt
-    return m
-
 def gate_top():
     """Mái Tam quan: hai tầng giữa, hai mái bên, lưỡng long chầu nguyệt. Gốc tại (cổng, y = mặt bệ)"""
     m = M(); roof(41, 18, 6.2, 13, 1.1, m=m, y0=29.0); roof(30, 14.5, 7, 7, 1.2, m=m, y0=40.6)
@@ -115,14 +96,6 @@ def stele():
     P = [(math.cos(a) * 3.5, 13.4 + math.sin(a) * 2.6) for a in np.linspace(0, math.pi, 9)]; m.plate(P, 1.7, STONE[0], STONE[2], o=(0, 0, -.85)); m.add([(-3.5, 13.4, -.86), (3.5, 13.4, -.86), (0, 16, -.86)], [(0, 1, 2), (2, 1, 0)], STONE[2], False)
     m.lathe([(.9, -.2), (1, .1), (.9, .3)], 10, GILT, c=(0, 14.3, .9), k=(1, 1, 1)); return m
 
-def nest_roof(): return roof(20.5, 12.5, 6, 5.4, 1.15, y0=0, ns=8, nv=3)
-def nest_bed():
-    m = M(); S = [(255, 226, 142), (236, 192, 104), (196, 146, 76)]
-    for i in range(26):
-        a = i / 26 * 6.283; r = 4.4 + .4 * rnd(i, 1); p = V3(math.sin(a) * r, .5 + .5 * rnd(i, 2), math.cos(a) * r); t = V3(math.cos(a), .12 * (rnd(i, 3) - .5), -math.sin(a)); m.blade(p - t * 1.7, p + t * 1.9, .85, .6, [S[i % 3], S[(i + 1) % 3]], bend=(0, .5, 0), side=(math.sin(a), .4, math.cos(a)), n=3)
-    m.lathe([(4.2, 0), (4.4, .5), (3, .75), (.1, .85)], 12, lambda i, j: RED[0] if j % 2 else RED[1]); m.lathe([(2.6, .8), (2.7, 1.1), (.1, 1.25)], 10, lambda i, j: GILT if j % 2 else CREAM)
-    for a in (.6, 2.7, 4.8): m.blob((math.sin(a) * 2.6, 1.5, math.cos(a) * 2.4), (1.3, .7, .9), (JADE[0], JADE[1], JADE[2]), a, .04, 6, 3, rotY(a))
-    return m
 def nest_rock():
     """Chân đảo đá quanh sân tổ, đặt ở mặt sân"""
     m = M()
@@ -240,12 +213,6 @@ def bamboo():
         m.tube(P, [.34, .32, .3, .26, .2, .1], lambda a, j: (178, 214, 92) if a % 2 else (128, 180, 78), 5)
         for k in range(4): b = P[3 + k % 3]; a = rnd(i, k, 5) * 6.283; o = V3(math.sin(a), -.35, math.cos(a)); m.blade(b, b + o * 3, .55, .1, [LEAF[1], LEAF[0]], bend=(0, .7, 0), side=np.cross(o, (0, 1, 0)), n=2)
     return m
-def vine():
-    """Dây leo rủ dọc vách: mặt dán vào vách ở z = 0, thả xuống từ gốc"""
-    m = M()
-    for i in range(5):
-        x = (i - 2) * 1.7; L = 9 + 9 * rnd(i, 11); m.blade((x, .8, .2), (x + rnd(i, 3) - .5, -L, .5), 1.05, .5, [LEAF[2], LEAF[1], LEAF[1], LEAF[0]], bend=(0, 0, .9), n=5)
-    m.blob((0, .8, .2), (4.6, 1.4, 1.5), LEAF, 5, .14, 7, 3); return m
 def banyan():
     m = M(); W = lambda i, j: WOOD[1] if (i + j) % 2 else (128, 80, 56)
     m.tube(curve([(0, -1, 0), (.6, 5, .4), (-.6, 10, 0), (0, 15, 0)], 8), [3.4, 2.6, 2.2, 2.2, 2, 1.8, 1.4, .8], W, 9)
@@ -484,10 +451,10 @@ def cave_eyes():
 
 L4 = [('B0', None, (0, 0, 0)), ('B1', 'B0', (0, -3.33, 0)), ('B2', 'B1', (0, -6.66, 0)), ('B3', 'B2', (0, -9.4, 0))]
 JOBS = {
-    'WorldGateTop': (gate_top, {}), 'WorldShrine': (shrine, {}), 'WorldStele': (stele, {'outline': .1}), 'WorldRoofBia': (lambda: roof(21, 21, 7.4, 2.4, 1.15), {}), 'WorldTower': (tower, {}),
-    'WorldStairDragon': (stair_dragon, {'outline': .09}), 'WorldNestRoof': (nest_roof, {}), 'WorldNestBed': (nest_bed, {}), 'WorldNestRock': (nest_rock, {}), 'WorldLotusStand': (lotus_stand, {}),
+    'WorldGateTop': (gate_top, {}), 'WorldStele': (stele, {'outline': .1}), 'WorldRoofBia': (lambda: roof(21, 21, 7.4, 2.4, 1.15), {}),
+    'WorldStairDragon': (stair_dragon, {'outline': .09}), 'WorldNestRock': (nest_rock, {}), 'WorldLotusStand': (lotus_stand, {}),
     'WorldBanner': (banner, {'bones': L4}), 'WorldDrumLac': (drum_lac, {}), 'WorldDrumDeer': (drum_deer, {}), 'WorldDrumBoat': (drum_boat, {}), 'WorldDrumGeo': (drum_geo, {}), 'WorldDrumStar': (drum_star, {}),
-    'WorldTreeA': (tree_a, {}), 'WorldTreeB': (tree_b, {}), 'WorldPalm': (palm, {}), 'WorldBamboo': (bamboo, {}), 'WorldVine': (vine, {}), 'WorldBanyan': (banyan, {}), 'WorldLotus': (lotus, {}),
+    'WorldTreeA': (tree_a, {}), 'WorldTreeB': (tree_b, {}), 'WorldPalm': (palm, {}), 'WorldBamboo': (bamboo, {}), 'WorldBanyan': (banyan, {}), 'WorldLotus': (lotus, {}),
     'WorldBrazier': (brazier, {}), 'WorldFlame': (flame, {}), 'WorldStack': (stack, {}), 'WorldFarA': (lambda: far(3), {}), 'WorldFarB': (lambda: far(8), {}), 'WorldCloud': (cloud, {}),
     'WorldJunk': (junk, {}), 'WorldSampan': (sampan, {}), 'WorldRaftRoof': (raft_roof, {}), 'WorldBird': (bird, {'bones': [('Body', None, (0, 0, 0)), ('WingL', 'Body', (-.3, .15, 0)), ('WingR', 'Body', (.3, .15, 0))]}),
     'WorldStalactite': (stalactite, {}), 'WorldStalagmite': (stalagmite, {}), 'WorldCluster': (cluster, {}), 'WorldShroom': (shroom, {}), 'WorldShaft': (shaft, {}), 'WorldFall': (fall, {}), 'WorldRice': (rice, {}), 'WorldBuffalo': (buffalo, {'outline': .07}),

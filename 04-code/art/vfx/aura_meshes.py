@@ -1,6 +1,6 @@
 """Mesh cho hào quang rồng Trưởng thành (linh khí không viền mực, xem khối LINH KHÍ cuối tệp) và vài mesh dùng chung cho tiến hóa, lên rồng, trứng nở. Gọi từ build_vfx.py (dùng lại M, finish, tongue...).
 Quy ước: vầng/vòng nằm trong mặt XZ, nhìn về -Y (trong Roblox: mặt XY, nhìn về -Z). Dải dài nằm dọc Y, b1 ở phía đầu rồng (-Y),
-bề rộng theo Z. Mesh "trắng" (VfxPillar, VfxRays, VfxChip, VfxShade, VfxHoop...) để nhuộm màu bằng MeshPart.Color."""
+bề rộng theo Z. Mesh "trắng" (VfxPillar, VfxRays, VfxShade, VfxHoop...) để nhuộm màu bằng MeshPart.Color."""
 import math, numpy as np
 TAU = 2 * math.pi
 # mesh hào quang kiểu cũ (vầng đặc có viền mực...) không còn dùng: aura_build.py xóa file và dòng VfxMeta
@@ -59,21 +59,6 @@ def build(V):
     def e_storm(s):
         n = 24; x = s * n; k = int(min(x, n - 1e-6)); q = x - k; zz = lambda j: (.62 if j % 2 else -.62) * (.55 + .8 * rnd(j, 2.2)); c = (zz(k) + (zz(k + 1) - zz(k)) * q) * env(s, .06, .4); w = .52 * env(s, .10, .55); ink = .13 * min(1, 3 * env(s)); return [c - w - ink * 1.4, c - w - ink * .5, c - w * .42, c + w * .42, c + w + ink * .5, c + w + ink * 1.4]
     strand('VfxRibbonStorm', e_storm, [S[4], S[2], S[1], S[2], S[4]], 48)
-    # ============ VÒNG MÂY xuyên thân (đai quanh trục Y, bán kính 1.0 -> phóng theo thân)
-    m = M('VfxCloudHoop'); Rn = 3.0; cy = lambda a, y, o=0.0: np.array([(Rn + o) * math.cos(a), y, (Rn + o) * math.sin(a)])
-    def wrap(pts, col, o):                                                           # đa giác trên mặt trụ, hai mặt
-        q = [cy(a, y, o) for a, y in pts]; n = np.cross(q[1] - q[0], q[2] - q[0]); out = np.dot(n, q[0] * [1, 0, 1]) > 0; q = q if out else q[::-1]; m.poly(q, col); m.poly([cy(a, y, -o) for a, y in (pts if out else pts[::-1])][::-1], col)
-    for w0, col, o in ((.27, W[4], 0), (.16, W[0], .05)):
-        for i in range(30): a, b = TAU * i / 30, TAU * (i + 1) / 30; f = lambda x: .16 * math.sin(3 * x); wrap([(a, f(a) - w0), (a, f(a) + w0), (b, f(b) + w0), (b, f(b) - w0)], col, o)
-    for k in range(6):
-        a0 = TAU * k / 6; sg = 1 if k % 2 else -1; r = .80 if k % 2 else .62; n = 13
-        for w0, col, o in ((.40, W[4], .02), (.23, W[1], .07)):
-            for i in range(n):
-                q = []
-                for t in (i / n, (i + 1) / n): a = -math.pi / 2 + TAU * 1.25 * t; rr = r * (1 - .80 * t); h = w0 * (1 - .45 * t) / 2; q.append((a, rr - h, rr + h))
-                pt = lambda a, rr: (a0 + rr * math.cos(a) / Rn, sg * (r + .10 + rr * math.sin(a)) + .16 * math.sin(3 * a0)); wrap([pt(q[0][0], q[0][1]), pt(q[0][0], q[0][2]), pt(q[1][0], q[1][2]), pt(q[1][0], q[1][1])], col, o)
-    finish(m)
-
     # ============ VÀNG HUYỀN THOẠI: vành chim Lạc thưa
     m = M('VfxCrown'); band(m, 9.35, 9.62, G[4], 0, 48); band(m, 9.41, 9.56, G[1], .05, 48)
     for i in range(24): a = TAU * i / 24; two(m, [P(9.6, a - .045), P(10.05 if i % 2 else 10.35, a), P(9.6, a + .045)], G[1] if i % 2 else G[0], .02)
@@ -99,10 +84,6 @@ def build(V):
     m = M('VfxHoop')                                                                # vòng sáng mảnh nằm ngang, bán kính 1
     for r0, r1, z0, z1, c in ((.93, 1.0, .0, .05, w0), (1.0, 1.05, .05, 0, w2)):
         for i in range(40): a, b = TAU * i / 40, TAU * (i + 1) / 40; Q = [(r0 * math.cos(a), r0 * math.sin(a), z0), (r1 * math.cos(a), r1 * math.sin(a), z1), (r1 * math.cos(b), r1 * math.sin(b), z1), (r0 * math.cos(b), r0 * math.sin(b), z0)]; m.poly(Q, c); m.poly(Q[::-1], c)
-    finish(m)
-    m = M('VfxChip')                                                                # mảnh vỏ trứng cong, viền răng cưa
-    o = [(-.5, -.35), (.05, -.55), (.5, -.3), (.42, .2), (.15, .12), (-.05, .5), (-.45, .3)]; f = lambda x, y, k, z: (x * k, y * k, z - .5 * (x * x + y * y) * k)
-    for k, c, z in ((1.18, (.25, .20, .26), 0), (1, w0, .05)): m.poly([f(x, y, k, z) for x, y in o], c); m.poly([f(x, y, k, z - .1) for x, y in o][::-1], c if k > 1 else w1)
     finish(m)
     # ============ GAI BĂNG mọc quanh chân
     m = M('VfxSpikes')

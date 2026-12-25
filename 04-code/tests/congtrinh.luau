@@ -89,7 +89,7 @@ local NEW: { [string]: { number } } = {
 local FAR = { "PagodaTower", "GateGrand", "WallTower", "ChamTower", "Lighthouse", "DragonStatue", "DrumMonument", "CommunalHouse", "Temple", "StoneBridge", "WaterPavilion" }
 -- Mesh cũ nâng cấp: hộp bao cũ (rộng, cao, sâu) và trần tam giác (bằng bản gốc; riêng Stele chỉ có một bản trong cảnh nên cho tới 1100), vì cảnh nhìn từ sân đã gần giới hạn 200 nghìn
 local OLD: { [string]: { number } } = {
-	GateTop = { 73.2, 39.9, 22.7, 5598 }, Shrine = { 23.4, 24.7, 24.0, 2852 }, NestRoof = { 25.7, 8.6, 16.8, 832 }, Tower = { 12.0, 28.0, 12.0, 1936 }, RaftRoof = { 16.0, 7.7, 18.0, 150 },
+	GateTop = { 73.2, 39.9, 22.7, 5598 }, RaftRoof = { 16.0, 7.7, 18.0, 150 },
 	Stele = { 11.1, 16.7, 16.2, 1100 }, StairDragon = { 5.7, 11.9, 19.2, 1586 }, Brazier = { 4.4, 3.8, 4.7, 264 }, TreeA = { 9.9, 6.8, 9.7, 164 }, TreeB = { 11.3, 11.4, 6.8, 238 }, Banyan = { 35.8, 26.1, 33.2, 1676 },
 }
 

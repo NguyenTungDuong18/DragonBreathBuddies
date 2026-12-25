@@ -3,7 +3,7 @@
 --!optimize 2
 -- MomentChoreo: biên đạo thuần toán của các khoảnh khắc ngắn: lên rồng, trứng nở, tiến hóa. KHÔNG dùng API Roblox.
 -- Mỗi hàm nhận t (giây) và vẽ một khung bằng put/skin/rigid; toạ độ tương đối với gốc của hiệu ứng.
--- Mesh trắng (VfxHoop, VfxRays, VfxPillar, VfxChip, VfxShade) được nhuộm theo hệ hoặc độ hiếm.
+-- Mesh trắng (VfxHoop, VfxRays, VfxPillar, VfxShade) được nhuộm theo hệ hoặc độ hiếm.
 local AuraChoreo = require(script.Parent.AuraChoreo)
 local Choreo = require(script.Parent.Choreo)
 

@@ -4,7 +4,7 @@ from arch import *
 import build_world as bw
 
 OLD = {  # hộp bao cũ (lo, hi) đo từ bản gốc
-    'GateTop': ((-36.6, 17.1, -11.3), (36.6, 57.0, 11.3)), 'Shrine': ((-11.7, 2.7, -12.0), (11.7, 27.4, 12.0)), 'NestRoof': ((-12.8, -.5, -8.4), (12.8, 8.1, 8.4)), 'Tower': ((-6.0, 0, -6.0), (6.0, 28.0, 6.0)),
+    'GateTop': ((-36.6, 17.1, -11.3), (36.6, 57.0, 11.3)),
     'RaftRoof': ((-8.0, -.4, -9.0), (8.0, 7.4, 9.0)), 'Stele': ((-5.5, -.7, -6.1), (5.6, 16.0, 10.1)), 'StairDragon': ((-2.9, -3.0, -3.2), (2.8, 8.9, 16.0)), 'Brazier': ((-2.2, .5, -2.3), (2.2, 4.3, 2.4)),
     'TreeA': ((-4.6, -1.9, -5.2), (5.3, 4.9, 4.6)), 'TreeB': ((-5.1, -1.3, -3.4), (6.3, 10.1, 3.5)), 'Banyan': ((-17.3, -1.5, -16.8), (18.5, 24.6, 16.5)), 'Junk': ((-5.3, -.6, -17.1), (5.3, 29.0, 17.4)),
 }
@@ -24,31 +24,6 @@ def gate_top():
         for z in (-1, 1): m.blade((s * 14.6, 26, z * 6.2), (s * 9.5, 28.8, z * 6.4), 1.2, .3, [GILT, GILTD], side=(0, 1, 0), bend=(0, -.6, 0), n=3)
     m.lathe([(.1, 49.4), (1.6, 50.4), (2.0, 51.8), (1.6, 53.2), (.1, 54.2)], 10, RED[0]); m.blade((0, 53.4, 0), (0, 57, 0), 1, .5, [RED[1], RED[0], GILT], n=3)
     return fit_to(finish(m, 0, 0, 1, 0, tone=True), 'GateTop')
-def shrine():
-    """Chùa Một Cột: tám thanh chống như cuống sen, cánh sen hai lớp, mái đao, đôi rồng trên nóc. Sàn, cột, lan can do server dựng bằng Part"""
-    arch.set_lod(0); m = M()
-    for i in range(8):
-        a = i / 8 * 2 * math.pi + math.pi / 8; o = V3(math.sin(a), 0, math.cos(a))
-        m.tube(curve([o * 1.6 + V3(0, 3.4, 0), o * 3 + V3(0, 6.2, 0), o * 6.4 + V3(0, 9.2, 0)], 5), .46, lambda i, j: WOOD[1] if j % 2 else WOOD[2], 5)
-        m.blade(o * 2.2 + V3(0, 3, 0), o * 5 + V3(0, 6.4, 0), 1.4, .3, [PINK[2], PINK[1], PINK[0]], side=np.cross(o, (0, 1, 0)), bend=V3(0, -.8, 0) + o * .9, n=3)
-        m.blade(o * 1.4 + V3(0, 3.0, 0), o * 3.6 + V3(0, 5.6, 0), 1.0, .22, [PINK[1], PINK[0]], side=np.cross(o, (0, 1, 0)), bend=V3(0, -.5, 0) + o * .5, n=2)
-    roof(m, 18.5, 18.5, 6.4, 2.6, y0=17.2, curl=1.15, colw=2.4, rows=4, seed=4, orn=True, dragon_r=.55)
-    return fit_to(finish(m, 0, 0, 2, 0), 'Shrine')
-def nest_roof():
-    arch.set_lod(0); m = M(); roof(m, 20.5, 12.5, 6, 5.4, y0=0, curl=1.15, colw=2.6, rows=3, seed=1, orn=False); return fit_to(finish(m, 0, 0, 3, 0), 'NestRoof')
-def tower():
-    """Tháp năm tầng nhỏ: đế bát giác, thân gạch, mái chồng, chóp sen vàng"""
-    arch.set_lod(0); m = M()
-    m.lathe([(5.8, 0), (5.8, 1.0), (5.0, 1.4), (4.6, 1.8)], 8, lambda i, j: STONE[1 + j % 2], phase=.5); y = 1.8
-    for i in range(5):
-        w = 6.4 - i * .98; h = 3.9 - i * .3
-        block(m, (0, y, 0), (w, h, w), lambda f, j, i=i: [CREAM, CREAMD][i % 2] if f != 't' else STONE[0], 0, 1)
-        for sx in (-1, 1):
-            for sz in (-1, 1): column(m, sx * (w / 2 - .1), sz * (w / 2 - .1), y, h, .26, 4)
-        block(m, (0, y + h * .1, 0), (w * .34, h * .62, w + .1), BRZ, 0, 1); block(m, (0, y + h * .1, 0), (w + .1, h * .62, w * .34), BRZ, 0, 1)
-        ya, _ = roof(m, w * 1.62, w * 1.62, 1.5, 0, y0=y + h - .1, curl=.9, colw=2.4, rows=2, seed=i, ridge=False); y = ya + .3
-    m.lathe([(.6, y), (.9, y + .8), (.5, y + 1.6), (.8, y + 2.2), (.3, y + 3.4), (.05, y + 5.0)], 6, lambda i, j: GILT if i % 2 else GILTD)
-    return fit_to(finish(m, 1.6, .35, 4, 0), 'Tower')
 def raft_roof():
     arch.set_lod(0); m = M(); r = M(); saddle_roof(r, 12.6, 12.4, 4.4, 0.6, 1.2, THATCH, 3, 1.2, 1.9, 2, light=True)
     m.join(r, rotY(math.pi / 2))
@@ -114,6 +89,6 @@ def banyan():
     return fit_to(finish(m, 0, 0, 11, 0, tone=False), 'Banyan')
 
 JOBS = {
-    'WorldGateTop': (gate_top, {}), 'WorldShrine': (shrine, {}), 'WorldNestRoof': (nest_roof, {}), 'WorldTower': (tower, {}), 'WorldRaftRoof': (raft_roof, {}), 'WorldJunk': (junk, {}),
+    'WorldGateTop': (gate_top, {}), 'WorldRaftRoof': (raft_roof, {}), 'WorldJunk': (junk, {}),
     'WorldStele': (stele, {'outline': .1}), 'WorldStairDragon': (stair_dragon, {'outline': .09}), 'WorldBrazier': (brazier, {}), 'WorldTreeA': (tree_a, {}), 'WorldTreeB': (tree_b, {}), 'WorldBanyan': (banyan, {}),
 }

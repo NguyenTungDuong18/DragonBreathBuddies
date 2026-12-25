@@ -171,9 +171,6 @@ Mesh xa `<Tên>Far`: cùng cỡ bao, cùng dáng và màu, không có hộp va c
 | Tên | Tam giác trước | sau | KB trước | sau | Cỡ bao |
 |---|---|---|---|---|---|
 | WorldGateTop | 5598 | 2620 | 237 | 111 | 73.2 x 39.9 x 22.6 |
-| WorldShrine | 2852 | 1968 | 122 | 84 | 23.4 x 24.7 x 24.0 |
-| WorldNestRoof | 832 | 378 | 34 | 16 | 25.6 x 8.6 x 16.8 |
-| WorldTower | 1936 | 1874 | 81 | 78 | 12.0 x 28.0 x 12.0 |
 | WorldRaftRoof | 150 | 120 | 6 | 4 | 16.0 x 7.8 x 18.0 |
 | WorldJunk | 818 | 880 | 36 | 39 | 10.7 x 30.7 x 36.3 |
 | WorldStele | 649 | 1009 | 45 | 68 | 11.1 x 16.7 x 16.2 |
