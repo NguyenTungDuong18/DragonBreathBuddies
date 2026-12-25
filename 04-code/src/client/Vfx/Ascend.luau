@@ -67,7 +67,7 @@ function Ascend.play(getCFrame: () -> CFrame, element: string, opts: Options): R
 						local out = Vector3.new(cos(a), 0, sin(a))
 						local at = ground + out * r + UP * (0.6 + (height + 13) * h)
 						local along = Vector3.new(-sin(a), 0.35, cos(a)) - out * 0.35
-						scene.body(at, along, 34 * dt * storm, 16 + 10 * k, 10, 0.95)
+						scene.body(at, along, 52 * dt * storm, 16 + 10 * k, 10, 1.15)
 						scene.spark(at, along, 22 * dt * storm, 22, 16, 1.3)
 						if i == 1 then
 							scene.puff(at, along, 14 * dt * storm, 10, 20, 1)
@@ -79,7 +79,7 @@ function Ascend.play(getCFrame: () -> CFrame, element: string, opts: Options): R
 					end
 					-- kén sáng phồng theo nhịp tim rồi nuốt trọn thân để đổi model
 					local cocoon = smooth(t, 0.9, 2.8)
-					scene.emit(el .. "Halo", mid, UP, 26 * dt * cocoon, 1, 180, (1.1 + 2.6 * cocoon + 0.3 * sin(5.5 * t)) * (1 + 0.8 * tight))
+					scene.emit(el .. "Cocoon", mid, UP, (10 + 34 * tight) * dt * cocoon, 1, 180, (1.1 + 2.6 * cocoon + 0.3 * sin(5.5 * t)) * (1 + 0.8 * tight))
 					scene.emit(el .. "Haze", mid, UP, 20 * dt * cocoon, 5, 180, 1.1 + tight)
 					-- c. bóng rồng lớn bằng ánh sáng bơi quanh kén, cuối cùng lao vào
 					if t > 1.15 then
@@ -114,6 +114,7 @@ function Ascend.play(getCFrame: () -> CFrame, element: string, opts: Options): R
 						scene.body(ground + out * 4 + UP * 1.2, out, 3, 52, 12, 1.5)
 						scene.emit("Dust", ground + out * 6 + UP * 0.6, out, 1.5, 38, 14, 1.6)
 					end
+					scene.emit(el .. "Cocoon", mid, UP, 5, 1, 180, 6)
 					scene.core(mid, UP, 8, 8, 180, 4.5)
 					scene.emit(el .. "Haze", mid, UP, 16, 26, 180, 1.8)
 					scene.spark(mid, UP, 80, 60, 180, 2)

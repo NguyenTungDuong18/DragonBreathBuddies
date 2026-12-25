@@ -89,8 +89,9 @@ def beam(img, dep, b):
         w0, w1 = (b["w0"] + (b["w1"] - b["w0"]) * v for v in (u0, u1)); s0, s1 = side(p0, i) * w0 / 2, side(p1, i + 1) * w1 / 2
         q, z = proj(np.array([p0 + s0, p1 + s1, p1 - s1, p0 - s0]))
         if z.min() < 1: continue
-        for j in range(4): # chia nho de do trong hai dau muot
-            a0, a1 = j / 4, (j + 1) / 4; x0 = ((u0 + (u1 - u0) * a0) * b["rep"] + b["off"]) % 1 * w; span = (u1 - u0) / 4 * b["rep"] * w
+        cut = 4 if b["face"] else 1
+        for j in range(cut): # chia nho de do trong hai dau muot
+            a0, a1 = j / cut, (j + 1) / cut; x0 = ((u0 + (u1 - u0) * a0) * b["rep"] + b["off"]) % 1 * w; span = (u1 - u0) / cut * b["rep"] * w
             k = [c for c in b["clear"]]; c = np.interp(u0 + (u1 - u0) * (a0 + a1) / 2, [v[0] for v in k], [v[1] for v in k])
             m = 1
             while span > w: span /= 2; m *= 2

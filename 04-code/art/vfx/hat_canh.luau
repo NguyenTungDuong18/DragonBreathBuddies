@@ -120,4 +120,25 @@ function M.hatch(fake, o)
 		end
 	end
 end
+-- chỉ phần chiêu của cặp Hợp Hơi, nổ tại (0, 0, -24)
+function M.pair(fake, o, actors)
+	local CFrame, Vector3 = fake.roblox.CFrame, fake.roblox.Vector3
+	local d = dragonAt(fake, actors, o.e or "Storm", o.look)
+	for _ = 1, 40 do d:step(1 / 60, 0, false, false, CFrame.new()) end
+	local g, done = Vector3.new(0, 0, -(o.z or 24)), false
+	return function(t, dt)
+		d:step(dt, 0, false, t > 0.7, CFrame.new())
+		if t <= 0.7 or done then return end
+		done = true
+		if o.id == "FireTornado" then
+			fake.load("FireTornado").play(g, { quality = o.q or "High", reduced = false, from = { d:GetMouth().Position, d:GetMouth().Position + Vector3.new(3, 3, 0) } })
+			return
+		end
+		local Kit = fake.kit()
+		local pair = fake.fusion()[o.id]
+		fake.load("Common").need(pair.meshes)
+		Kit.run({ origin = g, aim = g, element = o.e or "Storm", quality = o.q or "High", reduced = false, mine = true, seed = 5, getMouth = function() return d:GetMouth() end, getTargets = function() return { g + Vector3.new(2, 2, 3), g + Vector3.new(-6, 2, -4) } end },
+			{ meshes = pair.meshes, start = function(scene) return pair.start(scene, { ground = g, size = 1, look = function() return Vector3.new(0, 0, -1) end }) end })
+	end
+end
 return M

@@ -338,6 +338,8 @@ function fake.load(name) -- "Aura" trong Vfx, hoặc "AdultAnimator" ở client
 	local item = vfx:FindFirstChild(name) or client:FindFirstChild(name)
 	return item and env.require(item)
 end
+function fake.kit() return env.require(vfx:FindFirstChild("Kit", true)) end
+function fake.fusion() return env.require(vfx:FindFirstChild("Fusion", true)) end
 function fake.has(name)
 	return (meshData:FindFirstChild(name) or client:FindFirstChild(name)) ~= nil
 end

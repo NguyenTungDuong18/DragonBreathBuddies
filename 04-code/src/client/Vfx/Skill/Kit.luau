@@ -249,8 +249,8 @@ function Kit.run(ctx: Ctx, spec: Spec, cleanup: (() -> ())?): Handle
 			local h, a = rng:NextNumber(), rng:NextNumber() * pi * 2
 			local p, along, r = at(h, a)
 			local axis = Vector3.new(base.X, p.Y, base.Z) + tilt * h * h
-			scene.emit("WindWall", axis, Vector3.yAxis, 30 * scene.dt * alpha, 4, 5, r)
-			scene.emit(element .. "Body", p, along + Vector3.new(0, 0.5, 0), 26 * scene.dt * alpha, 7, 10, 0.45 + 0.5 * h)
+			scene.emit("WindWall", axis, Vector3.yAxis, 40 * scene.dt * alpha, 4, 5, r * 1.1)
+			scene.emit(element .. "Body", p, along + Vector3.new(0, 0.5, 0), 34 * scene.dt * alpha, 7, 10, 0.5 + 0.07 * r + 0.4 * h)
 			if h < 0.55 then
 				scene.emit("WindSmoke", p, along + Vector3.new(0, 0.3, 0), 14 * scene.dt * alpha, 8, 14, 0.6 + 0.5 * h)
 			end
@@ -261,9 +261,9 @@ function Kit.run(ctx: Ctx, spec: Spec, cleanup: (() -> ())?): Handle
 			local h0, h1 = lap * 0.8, min(1, lap * 0.8 + 0.2)
 			local a0 = 8.5 * t + k * 2.4 + h0 * 5
 			local p, d0, r = at(h0, a0)
-			local q, d1 = at(h1, a0 + 1.9)
-			local pull = r * 0.8
-			soft.beam("coil" .. k, p, q, { tex = "Stream", w0 = 1.6 + 2 * h0, w1 = 1.8 + 2.6 * h1, clear = 1 - 0.75 * alpha * fade * sin(pi * lap), color = tint or colors[1], bright = 1.2, repeats = 12, offset = -t * 3 + k * 0.3, bow0 = d0 * pull, bow1 = d1 * pull, soft0 = true, soft1 = true })
+			local q, d1 = at(h1, a0 + 2.3)
+			local pull = r * 1.1
+			soft.beam("coil" .. k, p, q, { tex = "Stream", w0 = 1.6 + 2 * h0, w1 = 1.8 + 2.6 * h1, clear = 1 - 0.75 * alpha * fade * sin(pi * lap), color = tint or colors[1], bright = 1.2, repeats = 12, offset = -t * 3 + k * 0.3, bow0 = d0 * pull, bow1 = d1 * pull, soft0 = true, soft1 = true, z = 1 })
 		end
 	end
 	scene.pillar = function(slot, base, height, radius, alpha, hues)
