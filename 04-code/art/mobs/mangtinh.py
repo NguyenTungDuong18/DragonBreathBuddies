@@ -86,5 +86,5 @@ def build(M):
     for a, z, r in ((2.35, 2.35, .24), (2.62, 2.15, .17), (4.2, 1.2, .2)):
         p, d = on(a, z, 1.); c = p + d * .14; M.tube([c - [0, 0, .05], c, c + [0, 0, .06], c + [0, 0, .10]], [r * .4, r, r * .75, .0], 'Head' if z > 1.8 else 'Chest', S.shroom, u=8, n=5, caps=(False, False), small=True, hard=70, chart='nam')
 
-META = dict(kind='MangTinh', scale=1.5, height=4.1, radius=1.5, eyes=[('Head', (EYES[0][0], -.84, EYES[0][1]), (.40, .12, .15), -28), ('Head', (EYES[1][0], -.84, EYES[1][1]), (.40, .12, .15), 28)],
+META = dict(kind='MangTinh', scale=1.9, height=4.1, radius=1.5, eyes=[('Head', (EYES[0][0], -.84, EYES[0][1]), (.40, .12, .15), -28), ('Head', (EYES[1][0], -.84, EYES[1][1]), (.40, .12, .15), 28)],
             anchors=dict(Head=('Head', (0, -.4, 2.3)), Center=('Belly', (0, 0, 1.4)), Mouth=('Head', (0, -1.1, 1.35)), Foot=('Root', (0, 0, 0))))

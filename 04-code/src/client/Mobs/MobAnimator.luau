@@ -91,8 +91,8 @@ Mob.__index = Mob
 export type Mob = typeof(setmetatable({} :: Fields, Mob))
 
 local SPAWN_TIME, PURIFY_TIME, FLASH_TIME = 0.9, 1.2, 0.08
-local LOD_FAR = 150
-local SHINE, SHINE_PURE = 1.5, 5 -- EmissiveStrength của vết nứt: thường, lúc vỏ vỡ
+local LOD_FAR, LOD_CALM = 75, 30 -- xa hơn thì hai khung mới tính tư thế một lần; mốc sau cho con đang đứng hoặc đi
+local SHINE, SHINE_PURE = 3, 6 -- EmissiveStrength của vết nứt: thường, lúc vỏ vỡ
 local WHITE = Color3.new(1, 1, 1)
 local LITE_IN, LITE_OUT = 56, 62 -- xa hơn 62 stud dùng bản gọn, về dưới 56 mới trở lại bản đầy đủ
 local SHADE = Color3.fromRGB(24, 16, 26)
@@ -104,7 +104,7 @@ local MAX_HIGHLIGHTS = 20
 local highlights = 0
 local seed = 0
 -- giờ chạy giả của mắt: tím ác mộng tối -> sáng, và ấm lên khi được thanh tẩy
-local EYE_DIM, EYE_HOT, EYE_PURE = Color3.fromRGB(86, 40, 158), Color3.fromRGB(206, 142, 255), Color3.fromRGB(255, 214, 132)
+local EYE_DIM, EYE_HOT, EYE_PURE = Color3.fromRGB(176, 70, 255), Color3.fromRGB(236, 196, 255), Color3.fromRGB(255, 214, 132)
 
 -- ====================================================================== tiện ích số
 local function smooth(a: number, b: number, x: number): number
@@ -221,7 +221,7 @@ local function poseCuMoc(self: Mob)
 	local p = sinceHit(self)
 	local dive = smooth(-0.2, 0.05, p) * (1 - smooth(0.32, 0.9, p))
 	local flutter = stg * 0.7 * sin(self.rt * 22)
-	T[I.Root] = AT(lx * 0.4, hover - 0.14 * fl + 0.7 * ch - 4.4 / size * dive + sq * 0.2, lz * 0.4 + 0.6 * ch - 1.6 * st)
+	T[I.Root] = AT(lx * 0.4, hover - 0.14 * fl + 0.7 * ch - 4.8 / size * dive + sq * 0.2, lz * 0.4 + 0.6 * ch - 1.6 * st)
 		* euler(pitch + 0.06 * sin(ph - 1), 0.1 * sin(t * 0.9) * (1 - calm), stg * 0.5 * sin(t * 8 + self.p0) + 0.03 * fl)
 	T[I.Body] = lean(self, 0.8) * euler(0.12 * af, 0, 0)
 	T[I.Head] = lean(self, 0.4) * euler(-0.55 * pitch + 0.1 * sin(t * 1.1) - 0.25 * ch + 0.3 * af, sin(t * 0.7 + self.p0) * 0.35 * (1 - calm) + 0.5 * stg * sin(t * 6), 0.42 * tic(t + self.p0, 4.1) * (1 - calm))
@@ -372,7 +372,7 @@ local function newState(kind: string, bones: { any }, meta: any): Mob
 		T = table.create(n, IDENT),
 		W = table.create(n, IDENT),
 		stamp = table.create(n, -1),
-		frame = 0,
+		frame = math.random(0, 1), -- lệch nhau để các con không cùng tính một khung
 		state = "Idle",
 		speed = 0,
 		cf = IDENT,
@@ -568,8 +568,8 @@ local function modules(): any
 end
 
 -- Biến thể màu: MeshPart.Color nhân với màu đỉnh, nên đổi màu mà không phải dựng thêm mesh nào.
--- 0 = gốc, 1 = rêu lạnh, 2 = tre khô
-local TINTS: { Color3 } = { Color3.fromRGB(196, 236, 224), Color3.fromRGB(255, 218, 172) }
+-- 0 = gốc, 1 = xanh lạnh, 2 = tím ác mộng (màu tre khô lẫn vào nền lá)
+local TINTS: { Color3 } = { Color3.fromRGB(150, 235, 225), Color3.fromRGB(222, 176, 255) }
 local FROZEN, GHOST = Color3.fromRGB(140, 205, 255), Color3.fromRGB(150, 96, 255)
 
 -- nhuộm cả con: thân có ảnh thì nhuộm qua SurfaceAppearance, không thì qua màu mảnh
@@ -672,7 +672,7 @@ function MobAnimator.new(kind: string, parent: Instance, quality: string, varian
 		if name == "mesh" and m.skin then
 			-- ảnh chưa về thì thân mang màu đỉnh: gắn ColorMap chưa tải xong là cả con hiện thành khối nhạt
 			task.spawn(function()
-				local skin = m.skin.get(m.data:FindFirstChild("Tex" .. data.meta.skin), data.meta.skin)
+				local skin = m.skin.get(data.meta.skin)
 				if skin and not self.dead then
 					skin.Color = mp.Color
 					skin.EmissiveStrength = if self.fadeOn then SHINE_PURE else SHINE
@@ -887,10 +887,12 @@ local function present(self: Mob, dt: number)
 		end)
 	end
 	local hidden = if camera then CF(camera.CFrame.Position - camera.CFrame.LookVector * PARK) else CF(0, -5000, 0)
-	local fade = if fading then smooth(0.8, 1.2, pu) else clear
+	-- đang mờ vì che người chơi mà bị hạ: giữ độ mờ, bỏ vỏ tím, không thì vỏ phủ kín màn hình
+	local veiled = (self :: any).veil or 0
+	local fade = if fading then max(smooth(0.8, 1.2, pu), 0.75 * veiled) else clear
 	for _, item in self.parts do
 		local part = item.part
-		local ghost = fading and item.lite and not self.gone
+		local ghost = fading and item.lite and not self.gone and veiled == 0
 		if item.lite ~= self.gone and not ghost then
 			place(part, hidden)
 			continue
@@ -964,6 +966,21 @@ local function present(self: Mob, dt: number)
 	end
 end
 
+-- khung không tính tư thế: chỉ dời chỗ, để con quái đi vẫn trơn
+local function follow(self: Mob)
+	for _, item in self.parts do
+		if item.lite == self.gone then
+			place(item.part, self.cf)
+		end
+	end
+	for _, e in self.eyes do
+		e.part.CFrame = self.cf * self.W[e.bone] * e.at
+	end
+	for _, s in self.shades do
+		s.part.CFrame = self.cf * self.W[s.bone] * s.at
+	end
+end
+
 function Mob.Update(self: Mob, dt: number)
 	if self.dead or not self.placed or dt ~= dt then
 		return
@@ -971,13 +988,17 @@ function Mob.Update(self: Mob, dt: number)
 	-- ở xa thì tính cách khung nhưng gộp dt, nên chuyển động vẫn đúng tốc độ
 	local camera = (workspace :: any).CurrentCamera
 	local away = if camera then (camera.CFrame.Position - self.cf.Position).Magnitude else 0
-	local far = away > LOD_FAR
+	local calm = (self.state == "Idle" or self.state == "Walk") and not self.act and self.flashT <= 0 and self.spawnT >= SPAWN_TIME and ((self :: any).veil or 0) == 0
+	local was = self.gone
 	if #self.parts > 1 and self.purifyT < 0 then
 		self.gone = away > (if self.gone then LITE_IN else LITE_OUT)
 	end
 	self.accum += dt
-	if far and self.frame % 2 == 0 then
+	if self.frame > 1 and self.frame % 2 == 0 and (away > LOD_FAR or (calm and away > LOD_CALM)) and self.gone == was then
 		self.frame += 1
+		if calm then
+			follow(self)
+		end
 		return
 	end
 	dt = clamp(self.accum, 0, 0.1)

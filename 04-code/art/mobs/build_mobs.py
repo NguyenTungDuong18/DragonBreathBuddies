@@ -1,7 +1,7 @@
 """Dựng 4 quái Rừng tre: blender -b --python build_mobs.py -- [MangTinh CuMoc TreGay TreTramDot] [--fast]
 Mỗi con ra src/shared/MeshData/Mob<Tên>.luau gồm: mesh (bản đầy đủ, có UV), lite (bản gọn tô màu đỉnh), xương, meta;
-Ba con thường dùng chung tờ ảnh MobNho, tinh anh có tờ riêng MobTreTramDot (SHEETS). Mỗi tờ ra Tex<Tờ>.luau: bản nhúng dự phòng 512, có mã ảnh trong
-src/client/World/Skins/<Tờ>.model.json và đã thấy ảnh hiện trong Studio thì xóa được bằng một lệnh: rm src/shared/MeshData/TexMob*.luau; và art/tai-len/<Tờ>.png 1024 và <Tờ>E.png 512 để tải lên. Dựng một con là dựng cả tờ.
+Ba con thường dùng chung tờ ảnh MobNho, tinh anh có tờ riêng MobTreTramDot (SHEETS). Mỗi tờ ra art/tai-len/<Tờ>.png 1024 (màu)
+và <Tờ>E.png 512 (phát sáng); tải lên rồi điền mã vào src/client/World/Skins/<Tờ>.model.json. Dựng một con là dựng cả tờ.
 --fast: chỉ đếm tam giác. Hạn: 7.000 tam giác (tinh anh 12.000), bản gọn dưới một phần ba."""
 import os, sys, time
 from types import SimpleNamespace
@@ -12,6 +12,7 @@ import mobkit as K
 
 BUDGET = dict(MangTinh=(7000, 2300), CuMoc=(7000, 2300), TreGay=(7000, 2300), TreTramDot=(12000, 3900))
 SIZE = dict(MangTinh=512, CuMoc=512, TreGay=512, TreTramDot=768); REACH = dict(MangTinh=1.1, CuMoc=1.1, TreGay=1.2, TreTramDot=2.4)
+GAIN = dict(MobNho=(1.18, .27), MobTreTramDot=(1.04, .2))  # quái nhỏ sáng hơn để từ 60 stud vẫn nổi trên nền lá khô; tinh anh đủ to, sáng nữa là nhạt mất vẻ dữ
 KINDS = list(BUDGET); SHEETS = dict(MobNho=KINDS[:3], MobTreTramDot=KINDS[3:])
 
 def order(bones):
@@ -44,16 +45,9 @@ def facing(M):
                 if k is not None: a, b, c = V[F[k]]; hit[own[k]] += 1; back[own[k]] += np.cross(b - a, c - a) @ f < 0
     bad = [(ps[i]['name'], int(back[i]), int(hit[i])) for i in np.flatnonzero((hit > 20) & (back > hit / 2))]; assert not bad, ('mặt lật ngược', bad)
 
-def skin_bytes(B):
-    """ảnh thô xếp theo lớp để nén gọn: R, G, B, phát sáng (mỗi lớp S×S byte, hiệu với điểm bên trái)"""
-    q = lambda a, bits: (np.round(np.clip(a, 0, 1) * (2 ** bits - 1)) * (255 / (2 ** bits - 1))).astype(np.uint8); lay = [q(B['col'][..., i], 5) for i in range(3)] + [q(B['emi'], 4)]
-    return b''.join(np.diff(l.astype(np.int16), axis=1, prepend=0).astype(np.uint8).tobytes() for l in lay)
-
 def sheet(name, small, big):
-    import base64, zstandard
-    z = zstandard.ZstdCompressor(level=19).compress(skin_bytes(small)); open(os.path.join(K.ROOT, 'src', 'shared', 'MeshData', f'Tex{name}.luau'), 'w', encoding='utf-8', newline='\n').write(f'-- Tự sinh bởi art/mobs/build_mobs.py, đừng sửa tay\nreturn {{size={small["S"]},data="{base64.b64encode(z).decode()}"}}\n')
     out = lambda k, a: K.png(os.path.join(K.ROOT, 'art', 'tai-len', name + k + '.png'), a)
-    out('', big['col']); out('E', np.repeat(small['emi'][..., None], 3, 2)); print(name, 'bản nhúng', len(z) // 1024, 'KB')
+    out('', big['col']); out('E', np.repeat(small['emi'][..., None], 3, 2)); print('  ảnh', name)
 
 def export(kind, name, ms, mod, B):
     sys.path.insert(0, os.path.join(K.ROOT, 'art', 'lib')); import meshpack
@@ -73,7 +67,7 @@ def main(argv):
         if '--fast' in argv: continue
         assert all(b[2] for b in built), 'quá hạn tam giác'
         for ms, *_ in built: [facing(M) for M in ms]
-        bake = lambda S: [K.bake(b[0][0], S, REACH[k], lay) for k, b, lay in zip(kinds, built, K.layout([b[0][0] for b in built], S))]
+        bake = lambda S: [K.bake(b[0][0], S, REACH[k], lay, GAIN[name]) for k, b, lay in zip(kinds, built, K.layout([b[0][0] for b in built], S))]
         big = bake(1024); sheet(name, K.merge(bake(512)), K.merge(big))
         for k, (ms, mod, _), B in zip(kinds, built, big): print('  mật độ %.0f điểm ảnh/stud' % (B['density'] / mod.META['scale'])); export(k, name, ms, mod, B)
 if __name__ == '__main__': main(sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else [])

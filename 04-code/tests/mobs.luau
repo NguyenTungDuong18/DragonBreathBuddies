@@ -26,15 +26,12 @@ local mod = luau.load(luau.compile(fs.readFile(R .. "client/Mobs/MobAnimator.lua
 local T = mod._test
 local KINDS = mod.KINDS
 local serde = require("@lune/serde")
-local skins = luau.load(luau.compile(fs.readFile(R .. "client/Mobs/MobSkin.luau")), { debugName = "skin" })()
 local LIMIT = { MangTinh = { 7000, 2300 }, CuMoc = { 7000, 2300 }, TreGay = { 7000, 2300 }, TreTramDot = { 12000, 3900 } }
--- nới trần ngày 25/12: Dương chê quái "con nít", nhìn từ 40 stud không đọc ra hình, nên phóng to 1,2-1,5 lần (META.scale)
-local HEIGHT = { MangTinh = { 5.5, 6.5 }, CuMoc = { 6.5, 7.5 }, TreGay = { 9, 10 }, TreTramDot = { 17, 19 } }
-local data, tex = {}, {}
+-- nới trần ngày 25/12: Dương chê quái "con nít", nhìn từ 40 stud không đọc ra hình, nên phóng to 1,2-1,9 lần (META.scale)
+local HEIGHT = { MangTinh = { 7, 8.5 }, CuMoc = { 8, 9.5 }, TreGay = { 9, 10 }, TreTramDot = { 17, 19 } }
+local data = {}
 for _, k in KINDS do
 	data[k] = luau.load(luau.compile(fs.readFile(R .. "shared/MeshData/Mob" .. k .. ".luau")), { debugName = k })()
-	local sheet = data[k].meta.skin
-	tex[k] = tex[k] or luau.load(luau.compile(fs.readFile(R .. "shared/MeshData/Tex" .. sheet .. ".luau")), { debugName = sheet })()
 end
 
 -- ---- MeshLoader giả: MeshPart có cây Bone như thật
@@ -86,22 +83,9 @@ local function decode(s: string): { number }
 	return out
 end
 
--- chuỗi base64 -> chuỗi byte (ảnh nén lớn: đi qua buffer cho nhanh)
-local function base64(text: string): string
-	local out = buffer.create(#text // 4 * 3)
-	for i = 0, #text // 4 - 1 do
-		local a, b, c, e = string.byte(text, i * 4 + 1, i * 4 + 4)
-		local v = B64[a] * 262144 + B64[b] * 4096 + (B64[c] or 0) * 64 + (B64[e] or 0)
-		buffer.writeu8(out, i * 3, v // 65536)
-		buffer.writeu8(out, i * 3 + 1, v // 256 % 256)
-		buffer.writeu8(out, i * 3 + 2, v % 256)
-	end
-	return string.sub(buffer.tostring(out), 1, #text // 4 * 3 - #string.match(text, "=*$") :: string)
-end
-
 print("== Ảnh da đã tải ==")
 do
-	-- mẫu phải có mã và ảnh tải được mới dùng; không thì trả nil để dựng từ bản nhúng. Không bao giờ ghi vào mẫu (game không có quyền)
+	-- mẫu phải có mã và ảnh tải được mới dùng; không thì trả nil, quái giữ màu đỉnh. Không bao giờ ghi vào mẫu (game không có quyền)
 	local fetched, asked = "Success", {}
 	local kit = luau.load(luau.compile(fs.readFile(R .. "client/Mobs/MobSkin.luau")), {
 		environment = {
@@ -137,20 +121,6 @@ for _, k in KINDS do
 	local lim = LIMIT[k]
 	check(k .. " tam giác thân <= " .. lim[1], d.mesh.triangles <= lim[1], d.mesh.triangles)
 	check(k .. " bản gọn <= " .. lim[2], d.lite.triangles <= lim[2], d.lite.triangles)
-	-- ảnh nướng: giải nén ra đúng 4 lớp, có màu, có chỗ phát sáng, MobSkin tách ra ảnh đặc (alpha 255)
-	do
-		local size = tex[k].size
-		local raw = buffer.fromstring(serde.decompress("zstd", base64(tex[k].data)))
-		check(k .. " ảnh nướng đủ 4 lớp", buffer.len(raw) == size * size * 4, size)
-		local color, glow = skins.unpack(raw, size)
-		local lit, dark, solid, n = 0, 0, true, size * size
-		for i = 0, n - 1 do
-			if buffer.readu8(glow, i * 4) > 120 then lit += 1 end
-			if buffer.readu8(color, i * 4) + buffer.readu8(color, i * 4 + 1) + buffer.readu8(color, i * 4 + 2) < 60 then dark += 1 end
-			solid = solid and buffer.readu8(color, i * 4 + 3) == 255
-		end
-		check(k .. " ảnh nướng: đặc, có vết sáng (0,2-20%), không chìm trong đen (dưới 25%)", solid and lit / n > 0.002 and lit / n < 0.2 and dark / n < 0.25, string.format("sáng %.1f%%, đen %.1f%%", lit / n * 100, dark / n * 100))
-	end
 	check(k .. " có ít nhất 10 xương", #d.bones >= 10, #d.bones)
 	for _, part in { "mesh", "lite" } do
 		local p = d[part]
@@ -560,6 +530,54 @@ do
 		m:Destroy()
 	end
 	ws.CurrentCamera = kept
+end
+
+print("== Cách 30 stud: tính tư thế hai khung một lần, vị trí vẫn dời mỗi khung ==")
+do
+	local root, kept = holder(), ws.CurrentCamera
+	local function moves(z: number, act: boolean): (number, number)
+		local m = newMob("MangTinh", root)
+		ws.CurrentCamera = { CFrame = CF.new(0, 7, z) }
+		m:SetState("Walk")
+		for _ = 1, 4 do m:Update(H) end
+		local posed, slid = 0, 0
+		if act then m:Act("Attack", 0.6) end
+		for i = 1, 20 do
+			local t0, p0 = m.t, m.parts[1].part.CFrame.Position
+			m:SetPose(CF.new(0, 0, i * 0.1))
+			m:Update(H)
+			if m.t ~= t0 then posed += 1 end
+			if m.parts[1].part.CFrame.Position ~= p0 then slid += 1 end
+		end
+		m:Destroy()
+		return posed, slid
+	end
+	local p1, s1 = moves(20, false)
+	local p2, s2 = moves(45, false)
+	local p3 = moves(45, true)
+	check("gần: đủ 20 khung", p1 == 20 and s1 == 20, p1)
+	check("xa: 10 khung tính, 20 khung dời", p2 == 10 and s2 == 20, `{p2} / {s2}`)
+	check("xa mà đang ra đòn: đủ 20 khung", p3 == 20, p3)
+	ws.CurrentCamera = kept
+end
+
+print("== Đang mờ vì che người chơi mà bị hạ: vỏ tím không bung trước camera ==")
+do
+	local root, kept = holder(), ws.CurrentCamera
+	local m = newMob("MangTinh", root)
+	veilPlayer.LocalPlayer = { Character = { FindFirstChild = function() return { Position = V3.new(0, 3, 8) } end } }
+	ws.CurrentCamera = { CFrame = CF.lookAt(V3.new(0, 6, -5), V3.new(0, 3, 8)) }
+	for _ = 1, 40 do m:Update(H) end
+	m:SetState("Purify")
+	local clear, near = 1, false
+	for _ = 1, 20 do
+		m:Update(H)
+		clear = math.min(clear, m.parts[1].part.Transparency)
+		near = near or (m.parts[2].part.CFrame.Position - m.cf.Position).Magnitude < 20
+	end
+	check("thân vẫn mờ, vỏ vẫn cất", clear > 0.7 and not near, clear)
+	m:Destroy()
+	veilPlayer.LocalPlayer, ws.CurrentCamera = nil, kept
 end
 
 print("== Hiệu năng: 16 con mỗi khung ==")

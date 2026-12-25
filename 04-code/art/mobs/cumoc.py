@@ -72,5 +72,5 @@ def build(M):
         h = np.array([sx * .38, -.06, 1.42]); f = h + [sx * .04, -.14, -.62]; M.tube([h, h + [0, .04, -.3], f], [.20, .13, .13], b, rt, u=7, n=6, caps=(False, True), lite=(3, 4), chart='chan')
         for a, ln in ((-.55, .82), (0, .95), (.55, .82), (math.pi, .6)): d = np.array([math.sin(a), -math.cos(a), 0]); M.horn([f, f + d * ln * .45 + [0, 0, .02], f + d * ln * .8 + [0, 0, -.2], f + d * ln * .72 + [0, 0, -.48]], .12, b, S.claw('4A3426', 'E0CC98', '6B5236'), u=5, n=6, chart='vuot')
 
-META = dict(kind='CuMoc', scale=1.45, height=5.0, radius=2.2, eyes=[('Head', (EYES[0][0], -1.12, EYES[0][1]), (.40, .14, .19), -26), ('Head', (EYES[1][0], -1.12, EYES[1][1]), (.40, .14, .19), 26)],
+META = dict(kind='CuMoc', scale=1.8, height=5.0, radius=2.2, eyes=[('Head', (EYES[0][0], -1.12, EYES[0][1]), (.40, .14, .19), -26), ('Head', (EYES[1][0], -1.12, EYES[1][1]), (.40, .14, .19), 26)],
             anchors=dict(Head=('Head', (0, -1.0, 3.0)), Center=('Body', (0, 0, 2.1)), Mouth=('Beak', (0, -1.55, 2.75)), Foot=('Root', (0, 0, 0))))
