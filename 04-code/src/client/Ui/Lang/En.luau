@@ -1,7 +1,6 @@
 --!strict
 -- Chữ tiếng Anh. Mọi khóa phải có ở Vi.luau (tests/ui.luau kiểm).
 return {
-	Quality = "Effects quality",
 	PickTitle = "Choose your first egg",
 	PickSubtitle = "It is free! You can hatch more later",
 	Fire = "Fire",
@@ -27,10 +26,6 @@ return {
 	RingsAgain = "All rings cleared! Rest a moment for the next prize",
 	RingsTimeout = "Ring run over. Start again from the first ring!",
 	Settings = "Settings",
-	High = "High",
-	Medium = "Medium",
-	Light = "Light",
-	Reduced = "Reduce effects",
 	On = "On",
 	Off = "Off",
 	Close = "Close",
@@ -72,8 +67,6 @@ return {
 	BookTitle = "Dragon Book",
 	BookProgress = "%d of %d found",
 	BookHint = "Hatch %s eggs to find it",
-	Music = "Music",
-	Sound = "Sounds",
 	WelcomeNest = "Welcome home!",
 	LevelShort = "Lv %d",
 	BossLow = "%s is down to 30%% health!",

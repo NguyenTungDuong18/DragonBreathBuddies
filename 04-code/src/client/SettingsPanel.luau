@@ -263,6 +263,18 @@ function SettingsPanel.init(gui: ScreenGui)
 		capturing = nil
 	end
 	UserInputService.InputBegan:Connect(capture)
+	-- Đổi ngôn ngữ: chữ các trang viết sẵn lúc dựng nên dựng lại trang đang mở, trang khác dựng lại khi mở
+	Settings.onChanged("language", function()
+		for name, button in tabButtons do
+			button.Text = Text.get("Set_" .. name)
+		end
+		for _, page in pages do
+			page:Destroy()
+		end
+		table.clear(pages)
+		table.clear(items)
+		SettingsPanel.select(current)
+	end)
 	Settings.onChanged("*", function()
 		if PanelKit.isOpen(window) then
 			refresh()

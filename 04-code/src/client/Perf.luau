@@ -10,6 +10,7 @@ local Perf = {}
 
 local on = RunService:IsStudio()
 local total: { [string]: number } = {}
+local peak: { [string]: number } = {} -- khung hình nặng nhất của từng phần kể từ lần in trước
 local frames = 0
 
 function Perf.start(): number
@@ -23,6 +24,7 @@ function Perf.lap(name: string, from: number): number
 	end
 	local now = os.clock()
 	total[name] = (total[name] or 0) + now - from
+	peak[name] = math.max(peak[name] or 0, now - from)
 	return now
 end
 
@@ -79,7 +81,7 @@ function Perf.frame()
 	end
 end
 
--- "Rồng 2.1 · Aura 1.4": mili giây trung bình mỗi khung hình, lớn trước
+-- "Rồng 2.1/5 · Aura 1.4/3": mili giây trung bình / khung nặng nhất, lớn trước
 function Perf.report(): string
 	local list: { { name: string, ms: number } } = {}
 	for name, seconds in total do
@@ -90,9 +92,10 @@ function Perf.report(): string
 	end)
 	local parts = {}
 	for i = 1, math.min(9, #list) do
-		table.insert(parts, string.format("%s %.1f", list[i].name, list[i].ms))
+		table.insert(parts, string.format("%s %.1f/%.0f", list[i].name, list[i].ms, (peak[list[i].name] or 0) * 1000))
 	end
 	table.clear(total)
+	table.clear(peak)
 	frames = 0
 	-- Thứ hay phình dần: số Instance, bộ nhớ mesh, bộ nhớ Lua.
 	-- Không dùng Stats.InstanceCount: khi chơi thử trong Studio nó cộng thêm khoảng 57 nghìn Instance của chính Roblox

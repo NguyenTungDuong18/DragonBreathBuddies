@@ -1,7 +1,6 @@
 --!strict
 -- Chữ tiếng Việt. Mọi khóa phải có ở En.luau (tests/ui.luau kiểm).
 return {
-	Quality = "Chất lượng hiệu ứng",
 	PickTitle = "Chọn quả trứng đầu tiên",
 	PickSubtitle = "Miễn phí! Sau này bạn ấp thêm được nhiều con nữa",
 	Fire = "Lửa",
@@ -27,10 +26,6 @@ return {
 	RingsAgain = "Qua hết vòng rồi! Nghỉ một chút để có thưởng tiếp",
 	RingsTimeout = "Hết giờ rồi. Bay lại từ vòng đầu nhé!",
 	Settings = "Cài đặt",
-	High = "Cao",
-	Medium = "Vừa",
-	Light = "Nhẹ",
-	Reduced = "Giảm hiệu ứng",
 	On = "Bật",
 	Off = "Tắt",
 	Close = "Đóng",
@@ -72,8 +67,6 @@ return {
 	BookTitle = "Sổ Tay Rồng",
 	BookProgress = "Đã gặp %d trên %d loài",
 	BookHint = "Ấp trứng %s để tìm nhé",
-	Music = "Nhạc",
-	Sound = "Âm thanh",
 	WelcomeNest = "Mừng bạn về tổ!",
 	LevelShort = "Cấp %d",
 	BossLow = "%s còn 30%% máu!",

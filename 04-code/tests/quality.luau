@@ -63,7 +63,7 @@ local function machine(options)
 		services = {
 			Players = { LocalPlayer = player, GetPlayers = function() return {} end, PlayerAdded = signal() },
 			UserInputService = { PreferredInput = options.input or roblox.Enum.PreferredInput.KeyboardAndMouse, InputBegan = signal(), InputChanged = signal(), InputEnded = signal() },
-			GuiService = { ReducedMotionEnabled = false, GetGuiInset = function() return roblox.Vector2.zero, roblox.Vector2.zero end },
+			GuiService = { ReducedMotionEnabled = false, TopbarInset = roblox.Rect.new(0, 0, 844, 58), GetPropertyChangedSignal = signal, GetGuiInset = function() return roblox.Vector2.zero, roblox.Vector2.zero end },
 			LocalizationService = { RobloxLocaleId = "en-us" },
 			RunService = { IsStudio = function() return false end, IsServer = function() return true end },
 			CollectionService = {
@@ -511,6 +511,21 @@ test("bảng Cài đặt: sáu trang đều dựng được, trang Hình ảnh c
 		end
 	end
 	assert(first and first:IsA("TextButton") and first.Size.Y.Offset >= 80, "nút lớn Máy yếu phải ở đầu trang")
+end)
+test("đổi ngôn ngữ: mọi chữ trên bảng đổi ngay, trang đang mở được dựng lại", function()
+	local m = panelMachine()
+	m.S.set("language", "en")
+	m.Panel.toggle()
+	m.Panel.select("Video")
+	m.S.set("language", "vi")
+	local texts = {}
+	for _, item in m.gui:GetDescendants() do
+		if item:IsA("TextLabel") or item:IsA("TextButton") then
+			texts[item.Text] = true
+		end
+	end
+	assert(texts["Hình ảnh"] and texts["Bóng đổ"], "chưa sang tiếng Việt")
+	assert(not texts["Shadows"] and not texts["Graphics"], "còn chữ tiếng Anh")
 end)
 test("đổi phím: nhận phím mới, báo trùng và giữ nguyên, về mặc định thì bỏ khỏi bảng", function()
 	local m = panelMachine()
