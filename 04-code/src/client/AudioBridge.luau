@@ -34,7 +34,7 @@ function AudioBridge.step(dt: number)
 	call("step", dt)
 end
 
-function AudioBridge.ui(name: "Click" | "Open" | "Close" | "Error" | "Buy" | "Points" | "Merge")
+function AudioBridge.ui(name: "Hover" | "Click" | "Open" | "Close" | "Error" | "Buy" | "Points" | "Merge")
 	call("ui", name)
 end
 

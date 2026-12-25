@@ -314,7 +314,7 @@ check("tiếng sóng nền đang chạy", w.active("SeaLoop") == 1, w.active("Se
 local missing = {}
 for name, entry in w.book.entries do
 	local isFight = w.fight[name] ~= nil or w.fight[name .. "1"] ~= nil
-	local isNew = table.find({ "BreathReady", "BreathEmpty", "XpTick", "EvolveReveal", "FlightSwoosh" }, name) ~= nil -- cue Mốc 7B, chỉ có trong công thức
+	local isNew = table.find({ "UiHover", "BreathReady", "BreathEmpty", "XpTick", "EvolveReveal", "FlightSwoosh" }, name) ~= nil -- cue Mốc 7B, chỉ có trong công thức
 	if entry.group ~= "Music" and not isFight and not isNew and not w.recipes.of(name) and not string.find(name, "^BreathEnd") and not w.pool.sourceOf(if entry.variants > 1 then name .. "1" else name) then
 		table.insert(missing, name)
 	end

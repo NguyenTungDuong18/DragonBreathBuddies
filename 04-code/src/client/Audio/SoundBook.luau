@@ -84,6 +84,7 @@ add("XpTick", 0.3, 10, 50, { group = "Ui", gap = 0.05, voices = 3 })
 
 -- Giao diện
 local uiVolumes: { [string]: { number } } = { UiClick = { 0.35, 3 }, UiOpen = { 0.4, 2 }, UiClose = { 0.35, 1 }, UiError = { 0.4, 1 }, UiBuy = { 0.5, 1 } }
+add("UiHover", 0.12, 10, 60, { group = "Ui", gap = 0.05, priority = 0 }) -- rê chuột lên nút
 for name, info in uiVolumes do
 	add(name, info[1], 10, 60, { group = "Ui", vary = 0.02, variants = info[2], priority = 2 })
 end

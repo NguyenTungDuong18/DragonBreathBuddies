@@ -124,6 +124,7 @@ return {
 	TornadoLoop = { 56.2800, 60.2800, "Loop" },
 	BreathEmpty = { 65.1800, 65.8799, "Sfx" }, -- mượn tạm BreathEndWind1 tới khi có công thức
 	BreathReady = { 154.4098, 155.2098, "Fight" }, -- mượn tạm SkillReady1 tới khi có công thức
+	UiHover = { 188.2694, 188.4094, "Sfx" }, -- mượn tạm UiClick2 tới khi có công thức
 	XpTick = { 187.8294, 187.9694, "Sfx" }, -- mượn tạm UiClick1 tới khi có công thức
 	FlightSwoosh = { 73.4799, 74.0799, "Sfx" }, -- mượn tạm BreathStartWind1 tới khi có công thức
 	EvolveReveal = { 183.1294, 185.9294, "Sfx" }, -- mượn tạm TornadoBurst tới khi có công thức
