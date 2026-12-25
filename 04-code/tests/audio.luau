@@ -227,7 +227,7 @@ local function build(ids, packs)
 		end
 		return loaded[item]
 	end
-	for _, name in { "AudioIds", "AudioPack", "AudioPackFast", "AudioPackFight", "Fallback", "SoundBook", "SoundPool", "Music", "AudioController" } do
+	for _, name in { "AudioIds", "Library", "Recipes", "AudioPack", "AudioPackFast", "AudioPackFight", "Fallback", "SoundBook", "SoundPool", "Music", "AudioController" } do
 		local item = module(name, audio, nil)
 		-- "script.Parent.X" cần tra con theo tên
 		rawset(audio, name, item)
@@ -245,6 +245,8 @@ local function build(ids, packs)
 	W.book = env.require(audio.SoundBook)
 	W.pool = env.require(audio.SoundPool)
 	W.fallback = env.require(audio.Fallback)
+	W.recipes = env.require(audio.Recipes)
+	W.library = env.require(audio.Library)
 	W.fight = env.require(audio.AudioPackFight)
 	W.packOld = env.require(audio.AudioPack)
 	W.env.cleanup = nil
@@ -312,7 +314,8 @@ check("tiếng sóng nền đang chạy", w.active("SeaLoop") == 1, w.active("Se
 local missing = {}
 for name, entry in w.book.entries do
 	local isFight = w.fight[name] ~= nil or w.fight[name .. "1"] ~= nil
-	if entry.group ~= "Music" and not isFight and not string.find(name, "^BreathEnd") and not w.pool.sourceOf(if entry.variants > 1 then name .. "1" else name) then
+	local isNew = table.find({ "UiHover", "BreathReady", "BreathEmpty", "XpTick", "EvolveReveal", "FlightSwoosh" }, name) ~= nil -- cue Mốc 7B, chỉ có trong công thức
+	if entry.group ~= "Music" and not isFight and not isNew and not w.recipes.of(name) and not string.find(name, "^BreathEnd") and not w.pool.sourceOf(if entry.variants > 1 then name .. "1" else name) then
 		table.insert(missing, name)
 	end
 end
@@ -457,18 +460,18 @@ print("== Biến thể, giới hạn số tiếng ==")
 w = build()
 local last, repeats, kinds, speeds = "", 0, {}, {}
 for _ = 1, 40 do
+	w.controller.play("HitFireLight", Vector3.new(0, 4, 5)) -- chưa có mã thì im: chỉ để chắc không lỗi
 	w.controller.play("AdultRoar", Vector3.new(0, 4, 5))
-	local item = w.sounds[#w.sounds]
-	for i = #w.played, #w.played do
-		local name = w.played[i]
-		if name == last then
-			repeats += 1
+	for _, item in w.sounds do
+		if item.Name == "AdultRoar" and item.Playing and item.TimePosition < 0.02 then
+			repeats += if item.SoundId == last then 1 else 0
+			last = item.SoundId
+			kinds[last] = true
+			speeds[item.PlaybackSpeed] = true
+			item.TimePosition = 0.5
 		end
-		last = name
-		kinds[name] = true
 	end
-	speeds[item.PlaybackSpeed] = true
-	w.advance(0.5)
+	w.advance(8) -- đợi tiếng gầm dài kêu hết
 end
 local kindCount, speedCount = 0, 0
 for _ in kinds do
@@ -477,7 +480,7 @@ end
 for _ in speeds do
 	speedCount += 1
 end
-check("tiếng gầm có 4 biến thể, không lặp liền bản vừa kêu", kindCount == 4 and repeats == 0, `{kindCount} bản, {repeats} lần lặp liền`)
+check("tiếng gầm đổi bản thu, không lặp liền bản vừa kêu", kindCount == #w.recipes.of("AdultRoar")[1].sources and repeats == 0, `{kindCount} bản, {repeats} lần lặp liền`)
 check("cao độ biến thiên nhẹ từng lần", speedCount > 5, speedCount)
 local crowd = { "Heart", "Gold", "MountRunStep", "FootHeavy", "FootYouth", "FootBaby", "BabyChirp", "BabyPeek", "BabyShake", "EggShake", "CaveDrip", "BirdCall", "LanternBell", "MountLeap", "MountFlip", "DismountLand", "AdultGrowl", "AdultBreathe", "BreathStartFire", "BreathStartIce", "BreathStartWind", "BreathStartStorm" }
 w.advance(2)
@@ -485,13 +488,12 @@ local plays = w.plays
 for _, name in crowd do
 	w.controller.play(name, Vector3.new(0, 3, 4))
 end
-local started = w.plays - plays
-check("đang đông tiếng thì không quá giới hạn cùng lúc", started <= w.book.MAX_ACTIVE, started)
+check("đang đông tiếng thì không quá giới hạn cùng lúc", w.pool.activeCount() <= w.book.MAX_ACTIVE and w.plays > plays, w.pool.activeCount())
 local plays2 = w.plays
 w.controller.play("AdultRoar", Vector3.new(0, 4, 5))
-w.controller.play("StingLevelUp")
+w.controller.play("LevelUp")
 w.controller.ui("Click")
-check("khoảnh khắc lớn và giao diện vẫn kêu khi đông tiếng", w.plays - plays2 == 3, w.plays - plays2)
+check("khoảnh khắc lớn và giao diện vẫn kêu khi đông tiếng", w.plays - plays2 >= 3, w.plays - plays2)
 
 print("== Đã dán mã ==")
 local IDS = {
@@ -680,9 +682,8 @@ w.addMob("m1", "MangTinh", 6, 6)
 w.remotes.SkillFired.Fire(w.remotes.SkillFired, { key = "p7", skill = "FireBall", origin = Vector3.new(0, 3, 0), aim = Vector3.new(0, 3, -40), at = 0, seed = 1 })
 w.remotes.Hits:Fire({ { id = "m1", amount = 5, kind = "Breath", strong = false }, { id = "m1", amount = 9, kind = "Skill", strong = true } })
 w.remotes.PlayerHit:Fire({ amount = 20, from = Vector3.zero, kind = "Mob", hp = 80 })
-w.controller.cue("Dash", CFrame.new(0, 3, 0))
 w.advance(2)
-check("chưa có mã: chiêu, trúng, bị trúng, lướt không kêu và không lỗi", w.count("FireBall") + w.count("HitFire") + w.count("PlayerHurt") + w.count("Dash") == 0, w.count("FireBall"))
+check("chưa có mã: chiêu, trúng, bị trúng không kêu và không lỗi", w.count("FireBall") + w.count("HitFire") + w.count("PlayerHurt") == 0, w.count("FireBall"))
 check("tiếng thiếu mã được ghi log (tên và trạng thái)", w.pool.fallbackLog.FireBallCast1 == "thiếu" or w.pool.fallbackLog.FireBallCast2 == "thiếu" or w.pool.fallbackLog.FireBallCast3 == "thiếu", "")
 local seen, doubled = {}, 0
 for _, text in w.warns do
@@ -702,7 +703,7 @@ w = build({ FightPack = "801", Fast1Pack = "901", Fast2Pack = "902", Fast3Pack =
 check("có mã gói nhanh thì tiếng trúng lấy từ gói nhanh, tiếng hẹn giờ vẫn ở gói chiến đấu", string.find(w.pool.sourceOf("HitFireLight1").id, "90%d") ~= nil and w.pool.sourceOf("BossSlam1").id == "rbxassetid://801", w.pool.sourceOf("HitFireLight1").id)
 
 print("== Chiến đấu: đã dán mã gói ==")
-local FIGHT_IDS = { FightPack = "801" }
+local FIGHT_IDS = { FightPack = "801", SfxPack = "701" }
 local function fight()
 	local f = build(FIGHT_IDS, nil)
 	f.me:SetAttribute("Element", "Ice")
@@ -797,7 +798,7 @@ w.advance(1)
 w.remotes.Hits:Fire({ { id = "m1", amount = 3, kind = "Breath", strong = false } })
 w.advance(0.2)
 check("hết cửa sổ cue thì Remote Hits lại kêu", w.count("HitIceLight") == 2, w.count("HitIceLight"))
-for cue, name in { HitSkill = "HitIceHeavy", HitStrong = "HitIceHeavy", MobPurify = "MobPurify", PlayerHurt = "PlayerHurt", PlayerDown = "PlayerDown", PlayerUp = "PlayerUp", Dash = "Dash", DashPerfect = "DashPerfect", Deny = "NoMana", CastFusion = "FusionScene", CastWind2 = "WindVortexCast", CastStorm2 = "StormStepCast" } do
+for cue, name in { HitSkill = "HitIceHeavy", HitStrong = "HitIceHeavy", MobPurify = "MobPurify", PlayerHurt = "PlayerHurt", PlayerDown = "PlayerDown", PlayerUp = "PlayerUp", BreathEmpty = "BreathEmpty", BreathReady = "BreathReady", XpTick = "XpTick", LevelUp = "LevelUp", EvolveStart = "EvolveStart", EvolveReveal = "EvolveReveal", Deny = "NoMana", CastFusion = "FusionScene", CastWind2 = "WindVortexCast", CastStorm2 = "StormStepCast" } do
 	w = fight()
 	w.controller.cue(cue, CFrame.new(5, 3, 5))
 	w.advance(0.2)
@@ -813,7 +814,7 @@ w.controller.cue("HitSkill", CFrame.new(8, 3, 8))
 w.remotes.Hits:Fire({ { id = "m1", amount = 9, kind = "Skill", strong = false } })
 w.advance(0.1)
 check("đã có cue trúng: quái vẫn kêu đau", w.count("HitIceHeavy") == 1 and w.count("MangHurt") == 1, w.count("MangHurt"))
-w.controller.cue("StingLevelUp", CFrame.new(0, 3, 0))
+w.controller.cue("GongKhongCo", CFrame.new(0, 3, 0))
 w.me:SetAttribute("Stage", "Adult")
 w.me:SetAttribute("Mounted", true)
 w.advance(2.6)
@@ -824,17 +825,6 @@ local function strikeIn(f, seconds)
 	act.at, act.hitAt = f.clock, f.clock + seconds
 	f.remotes.MobAct:Fire(act)
 end
-w = fight()
-strikeIn(w, 0.6)
-w.advance(0.4)
-w.controller.cue("Dash", CFrame.new(0, 3, 0))
-w.advance(0.5)
-check("lướt ngay trước lúc đòn giáng, chỗ cũ trong tầm: tiếng né sát", w.count("DashPerfect") == 1, w.count("DashPerfect"))
-w = fight()
-w.controller.cue("Dash", CFrame.new(0, 3, 0))
-strikeIn(w, 0.9)
-w.advance(1.2)
-check("lướt quá sớm thì không tính né sát", w.count("DashPerfect") == 0, w.count("DashPerfect"))
 w = fight()
 strikeIn(w, 0.6)
 w.advance(0.2)
@@ -924,7 +914,7 @@ w.remotes.LevelUp:Fire({ userId = 7, level = 5, points = 3 })
 w.me:SetAttribute("Level", 4)
 w.me:SetAttribute("Level", 5)
 w.advance(0.3)
-check("lên cấp: một khúc hiệu (Remote LevelUp thay cách đoán theo attribute)", w.count("StingLevelUp") == 1, w.count("StingLevelUp"))
+check("lên cấp: một khúc hiệu (Remote LevelUp thay cách đoán theo attribute)", w.count("LevelUp") == 1, w.count("LevelUp"))
 w = fight()
 w.me:SetAttribute("DownUntil", w.clock + 15)
 w.advance(0.3)
@@ -954,12 +944,6 @@ local ready0 = w.count("SkillReady")
 w.advance(1.3)
 check("chiêu hồi xong thì kêu sẵn sàng đúng lúc", ready0 == 0 and w.count("SkillReady") == 1, `{ready0} {w.count("SkillReady")}`)
 w = fight()
-w.me:SetAttribute("DashReadyAt", w.clock + 3)
-w.advance(0.2)
-w.controller.cue("Dash", CFrame.new(0, 3, 0))
-w.advance(0.2)
-check("lướt: attribute của server kêu một lần, cue đứng trước thì không kêu đôi", w.count("Dash") == 2, w.count("Dash"))
-w = fight()
 local speeds = {}
 for i = 1, 6 do
 	w.remotes.Reward:Fire({ gold = 5, xp = 1 })
@@ -976,7 +960,7 @@ print("== Chiến đấu: trần 24 tiếng có ưu tiên ==")
 w = fight()
 local worst = 0
 for i = 1, 120 do
-	for _, name in { "HitIceLight", "HitFireLight", "MangWindup", "CuMocHurt", "BossStep", "IceLanceCast", "MobPurify", "Dash" } do
+	for _, name in { "HitIceLight", "HitFireLight", "MangWindup", "CuMocHurt", "BossStep", "IceLanceCast", "MobPurify", "PlayerHurt" } do
 		w.controller.play(name, Vector3.new(3, 3, 3 + i % 5))
 	end
 	w.advance(0.01)
@@ -986,7 +970,7 @@ check("bão tiếng: không bao giờ quá 24 tiếng cùng lúc", worst <= 24 a
 local before2 = w.count("BossRoar")
 w.controller.play("BossRoar", Vector3.new(0, 3, -30))
 check("tiếng tối quan trọng (rống) giật chỗ tiếng thường khi đã đầy", w.count("BossRoar") == before2 + 1 and w.pool.activeCount() <= 24, w.pool.activeCount())
-for _, name in { "HitIceLight", "HitFireLight", "MangWindup", "CuMocHurt", "BossStep", "IceLanceCast", "MobPurify", "Dash", "CuMocStrike", "TreGayWindup" } do
+for _, name in { "HitIceLight", "HitFireLight", "MangWindup", "CuMocHurt", "BossStep", "IceLanceCast", "MobPurify", "PlayerHurt", "CuMocStrike", "TreGayWindup" } do
 	w.controller.play(name, Vector3.new(4, 3, 3))
 end
 local dropped = w.count("BirdCall")
@@ -1013,6 +997,130 @@ w.settings.values.muteUnfocused = false
 w.advance(0.3)
 check("muteUnfocused tắt thì rời cửa sổ vẫn nghe", g.Sfx.Volume > 0.2 and g.Dragon.Volume > 0.4, g.Sfx.Volume)
 check("tiếng rồng thuộc nhóm Dragon, hơi thở cũng vậy, boss thuộc tiếng động", w.book.entries.AdultRoar.group == "Dragon" and w.book.entries.BreathLoopFire.group == "Dragon" and w.book.entries.BossRoar.group == "Sfx" and w.book.entries.UiClick.group == "Ui", "")
+
+print("== Công thức nhiều lớp (tiếng thu thật) ==")
+w = build()
+local badTake, idSeen = {}, {}
+for key, take in w.library do
+	if not string.find(take.id, "^%d+$") or idSeen[take.id] or (take.by ~= "ProSoundEffects" and take.by ~= "Roblox") or not (take.seconds > 0)
+		or (take.from or 0) < 0 or (take.to or take.seconds) > take.seconds + 0.05 or (take.to or take.seconds) <= (take.from or 0) then
+		table.insert(badTake, key)
+	end
+	idSeen[take.id] = true
+end
+check("mọi bản thu trong Library: mã số, không trùng, đúng người đăng được phép, đoạn cắt nằm trong file", #badTake == 0, table.concat(badTake, ", "))
+local badRecipe, used, dashy = {}, {}, {}
+for name, both in w.recipes.book do
+	if not (w.book.entries[name] or w.book.entries[(string.gsub(name, "%d$", ""))]) or not table.find(w.recipes.GROUPS, both.group) then
+		table.insert(badRecipe, name .. " (sách hoặc nhóm)")
+	end
+	for pick, layers in { A = both.A, B = both.B } do
+		if #layers < 1 or #layers > 4 or layers[1].at ~= 0 then
+			table.insert(badRecipe, name .. pick .. " (số lớp, lớp đầu phải kêu ngay)")
+		end
+		for _, layer in layers do
+			for _, source in layer.sources do
+				used[string.match(source.id, "%d+")] = true
+				if not idSeen[string.match(source.id, "%d+")] or source.to <= source.from or source.speed < 0.3 or source.speed > 2 then
+					table.insert(badRecipe, name .. pick .. " (nguồn)")
+				end
+			end
+		end
+	end
+end
+check("mọi công thức: có trong SoundBook, có nhóm A/B, lớp đầu kêu ngay, mã thuộc Library", #badRecipe == 0, table.concat(badRecipe, ", "))
+-- Hạ cao độ làm tiếng dài ra: gầm kéo cả chục giây là chiếm chỗ và nghe lê thê
+local tooLong = {}
+for name, both in w.recipes.book do
+	local entry = w.book.entries[name] or w.book.entries[(string.gsub(name, "%d$", ""))]
+	for pick, layers in { A = both.A, B = both.B } do
+		for _, layer in layers do
+			for _, source in layer.sources do
+				if not entry.loop and layer.at + (source.to - source.from) / source.speed > 4.5 then
+					table.insert(tooLong, name .. pick)
+				end
+			end
+		end
+	end
+end
+check("không tiếng ngắn nào kéo quá 4,5 giây sau khi hạ cao độ", #tooLong == 0, table.concat(tooLong, ", "))
+local spare = {}
+for key, take in w.library do
+	if not used[take.id] then
+		table.insert(spare, key)
+	end
+end
+check("Library không giữ bản thu thừa", #spare == 0, table.concat(spare, ", "))
+for _, group in w.recipes.GROUPS do
+	local sample = w.recipes.SAMPLE[group]
+	if not sample or not w.recipes.book[sample] or w.recipes.book[sample].group ~= group then
+		table.insert(dashy, group)
+	end
+end
+check("mỗi nhóm A/B có tiếng nghe thử thuộc nhóm đó", #dashy == 0, table.concat(dashy, ", "))
+-- Lớp đầu kêu ngay trong khung hình gọi, lớp sau kêu đúng độ trễ
+w = build()
+w.controller.play("AdultRoar", Vector3.new(0, 4, 5))
+local atOnce, layers = w.count("AdultRoar"), #w.recipes.of("AdultRoar")
+local later0 = w.count("%+AdultRoar")
+w.advance(0.3)
+check("lớp đầu kêu ngay lúc gọi, các lớp sau vào trong 0,3 giây", atOnce == 1 and later0 == 0 and w.count("%+AdultRoar") == layers - 1, `{atOnce} {later0} {w.count("%+AdultRoar")}`)
+w = build()
+w.controller.abSet("Roar", "B")
+w.controller.play("AdultGrowl", Vector3.new(0, 4, 5))
+local growlB = sound(w, "AdultGrowl")
+check("đổi Âm A/B: tiếng lấy theo phương án B, nghe thử một tiếng", growlB ~= nil and (growlB.SoundId == w.recipes.book.AdultGrowl.B[1].sources[1].id or growlB.SoundId == w.recipes.book.AdultGrowl.B[1].sources[2].id) and w.count("AdultRoar") == 1, growlB and growlB.SoundId)
+-- Tiếng bị cắt giữa file phải nhỏ dần, không tắt phụt
+w = build()
+w.controller.play("AdultBreathe", Vector3.new(0, 4, 5))
+local breathe = sound(w, "AdultBreathe")
+local top, quiet = breathe.Volume, math.huge
+frames(w, 5, function()
+	if breathe.TimePosition < breathe.PlaybackRegion.Max / breathe.PlaybackSpeed - 0.05 then
+		quiet = math.min(quiet, breathe.Volume)
+	end
+end)
+check("cuối đoạn cắt thì nhỏ dần", quiet < top * 0.2, `{quiet} / {top}`)
+-- Không còn lướt
+local ghost = {}
+for name in w.book.entries do
+	if string.find(name, "Dash") then
+		table.insert(ghost, name)
+	end
+end
+for name in w.fight do
+	if string.find(name, "Dash") then
+		table.insert(ghost, name)
+	end
+end
+for _, file in { "AudioController", "SoundBook", "AudioPackFast" } do
+	if string.find(fs.readFile("src/client/Audio/" .. file .. ".luau"), "Dash") then
+		table.insert(ghost, file)
+	end
+end
+check("không còn tiếng và mã của lướt", #ghost == 0, table.concat(ghost, ", "))
+-- Lên cấp, tiến hóa: cue và Remote cùng việc chỉ kêu một lần
+w = fight()
+w.controller.cue("LevelUp", CFrame.new(0, 3, 0))
+w.advance(0.1)
+w.remotes.LevelUp:Fire({ userId = 7, level = 5, points = 3 })
+w.advance(0.2)
+check("cue LevelUp rồi Remote LevelUp: một khúc hiệu", w.count("LevelUp") == 1, w.count("LevelUp"))
+w = fight()
+w.controller.cue("EvolveStart", CFrame.new(0, 3, 0))
+w.remotes.Evolved:Fire({ userId = 7, stage = "Youth" })
+w.advance(1.8)
+w.controller.cue("EvolveReveal", CFrame.new(0, 3, 0))
+w.advance(2)
+check("tiến hóa theo cue: dâng một lần, bùng một lần, rồi rồng cất tiếng", w.count("EvolveStart") == 1 and w.count("EvolveReveal") == 1 and w.count("YouthCall") == 1, `{w.count("EvolveStart")} {w.count("EvolveReveal")} {w.count("YouthCall")}`)
+w = fight()
+w.ride = { flying = true, velocity = Vector3.new(40, 0, 0), yawRate = 2 }
+w.me:SetAttribute("Mounted", true)
+w.advance(3)
+local turns = w.count("FlightSwoosh")
+w.ride.yawRate = 0
+w.advance(3)
+check("bay nhanh mà ngoặt gấp: có tiếng vút, bay thẳng thì không", turns >= 2 and turns <= 3 and w.count("FlightSwoosh") == turns, `{turns} {w.count("FlightSwoosh")}`)
 
 print("== Nhạc chiến đấu: Rừng tre, Mộc Tinh ==")
 local MUSIC_IDS = { MusicBambooNen = "111", MusicBambooGiaiDieu = "112", MusicBambooTrong = "113", MusicBoss1 = "121", MusicBoss2 = "122", MusicPlazaNen = "101", MusicPlazaGiaiDieu = "102", MusicPlazaTrong = "103", MusicBayNen = "201", MusicBayGiaiDieu = "202", MusicBayTrong = "203", FightPack = "801" }

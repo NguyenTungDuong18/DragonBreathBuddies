@@ -34,7 +34,7 @@ function AudioBridge.step(dt: number)
 	call("step", dt)
 end
 
-function AudioBridge.ui(name: "Click" | "Open" | "Close" | "Error" | "Buy" | "Points" | "Merge")
+function AudioBridge.ui(name: "Hover" | "Click" | "Open" | "Close" | "Error" | "Buy" | "Points" | "Merge")
 	call("ui", name)
 end
 
@@ -43,11 +43,25 @@ end
 --   Trứng nở: EggShake, EggCrack1, EggCrack2, EggCrack3, EggHold, EggBurst, BabyPeek, BabyShake,
 --             HatchReveal_Common, HatchReveal_Rare, HatchReveal_Epic, HatchReveal_Legendary, HatchReveal_Mythic
 --   Chiến đấu (phát NGAY trên máy mình; Remote tới sau của cùng việc tự im để khỏi kêu đôi): HitBreath, HitSkill, HitStrong, MobPurify,
---             BreathOn, BreathOff (hơi của mình), PlayerHurt, PlayerDown, PlayerUp, Dash, DashPerfect (né sát), Deny (hết mana, hồi chiêu), CastFire1|2, CastWind1|2, CastIce1|2, CastStorm1|2, CastFusion,
+--             BreathOn, BreathOff (hơi của mình), PlayerHurt, PlayerDown, PlayerUp, BreathEmpty (cạn hơi), BreathReady (hồi xong), Deny (hết mana, hồi chiêu), CastFire1|2, CastWind1|2, CastIce1|2, CastStorm1|2, CastFusion,
+--             XpTick (mỗi hạt kinh nghiệm vào thanh), LevelUp, EvolveStart, EvolveReveal,
 --             PointsAdd, SealMerge (giao diện; hoặc AudioBridge.ui("Points") và ui("Merge"))
 --   Tên cũ vẫn dùng được: YouthHop, YouthSit, AdultLeap, AdultLand, AdultRoar, Dismount
 function AudioBridge.cue(kind: string, at: CFrame)
 	call("cue", kind, at)
+end
+
+-- Bảng admin "Âm A/B": mỗi nhóm tiếng có hai cách phối để nghe rồi chọn. Danh sách rỗng khi âm thanh chưa nạp
+function AudioBridge.abGroups(): { string }
+	return if controller then controller.abGroups else {}
+end
+
+function AudioBridge.abGet(group: string): "A" | "B"
+	return if controller then controller.abGet(group) else "A"
+end
+
+function AudioBridge.abSet(group: string, pick: "A" | "B")
+	call("abSet", group, pick)
 end
 
 function AudioBridge.setMusic(on: boolean)
