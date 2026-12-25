@@ -1,4 +1,0 @@
-phụ kiện Baby: 601 micro giây mỗi rồng mỗi khung (trung bình 20 loài, lune)
-phụ kiện Youth: 554 micro giây mỗi rồng mỗi khung (trung bình 20 loài, lune)
-phụ kiện Adult: 686 micro giây mỗi rồng mỗi khung (trung bình 20 loài, lune)
-LOÀI: 691 đạt, 0 hỏng

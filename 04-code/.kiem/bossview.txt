@@ -1,3 +1,0 @@
-  vòng gai: nhiều nhất 88 gai cùng lúc
-  boss + 4 gốc + 8 rễ: 1.15 ms mỗi khung (nhân CFrame 0.39 µs)
-bossview: 309 đạt, 0 hỏng
