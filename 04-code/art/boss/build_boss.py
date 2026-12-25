@@ -9,7 +9,7 @@ import numpy as np, zstandard
 import boss_moc as M, boss_small as Sm, skin as K
 
 TEX = os.path.join(HERE, 'tex')
-SKIN = dict(BossMocTinhHigh=dict(mesh=('BossBody', 0, 0, 1024), limbs=('BossLimbs', 0, 0, 1024), crown=('BossMix', 0, 0, 704)), BossStump=dict(mesh=('BossMix', 704, 0, 320)), BossRoot=dict(mesh=('BossMix', 704, 320, 320)))      # khóa ảnh, góc trên trái, cạnh
+SKIN = dict(BossMocTinhHigh=dict(mesh=('BossBody', 0, 0, 1024, 1), limbs=('BossLimbs', 0, 0, 1024, 1), crown=('BossMix', 0, 0, 512, 2)), BossStump=dict(mesh=('BossMix', 0, 512, 512, 1)), BossRoot=dict(mesh=('BossMix', 512, 512, 512, 1)))      # khóa ảnh, góc trên trái, cao, rộng mấy lần cao
 def rbx(P): return np.stack([-P[..., 0], P[..., 2], P[..., 1]], -1).astype(np.float32)
 
 DRAFT = {}
@@ -24,7 +24,7 @@ def layer(g, bones, spot=None, field=None):
     """một lớp -> chuỗi Luau; bỏ xương không dính tới lớp này (giữ xương cha)"""
     V, F, N, C, W = (np.concatenate(x) for x in (g.V, g.F, g.N, g.C, g.W)); UV = np.zeros((len(F), 3, 2)); extra = ''; B = None
     if spot:
-        key, x, y, S = spot; UV, B = K.bake_skin(g, S, field); extra = f',skin="{key}"'; K.paste(TEX, key, x, y, B); UV = np.stack([(x+UV[..., 0]*S)/1024, 1-(y+(1-UV[..., 1])*S)/1024], -1); B = key
+        key, x, y, S, wide = spot; UV, col = K.bake_skin(g, S, field, wide); extra = f',skin="{key}"'; K.paste(TEX, key, x, y, col); UV = np.stack([(x+UV[..., 0]*S*wide)/1024, 1-(y+(1-UV[..., 1])*S)/1024], -1); B = key
     DRAFT['last'] = (V, F, N, C, W, UV, B); names = [b[0] for b in bones]; use = set(np.nonzero(W.max(0) > 0)[0]); skinned = len(names) > 1
     for i in sorted(use, reverse=True):
         while bones[i][1]: i = names.index(bones[i][1]); use.add(i)

@@ -29,7 +29,7 @@ def helix2(r0, r1, z0, z1, turns, n=24):
 
 class Stump:
     """Gốc tre ma cao 9: bụi tre khổng lồ gãy, mặt nứt vỡ trong đốt giữa. Xương: Root, S1-S3, Lid, ShootA-C, Rt1-Rt4"""
-    TRIS = (4700, 900); FACE = np.array([0, -2.1, 5.2])
+    TRIS = (3400, 900); FACE = np.array([0, -2.1, 5.2])
     @staticmethod
     def bones():
         B = [('Root', None, (0, 0, .4)), ('S1', 'Root', (0, 0, 2.2)), ('S2', 'S1', (0, 0, 4.6)), ('S3', 'S2', (0, 0, 7.0)), ('Lid', 'S2', (0, -2.2, 5.9)),

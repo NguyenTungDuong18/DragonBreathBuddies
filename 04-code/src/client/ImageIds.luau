@@ -24,11 +24,8 @@ return {
 	BambooBarkN = "", -- pháp tuyến của vỏ tre
 	LightShaft = "", -- vệt nắng, cho Beam (dự phòng: ảnh khói có sẵn)
 	LeafFall = "", -- 2x2 khung lá rơi, cho ParticleEmitter (thiếu thì không có lá rơi)
-	-- Mộc Tinh: art/boss/tex/<tên>.png, nướng bằng art/boss/build_boss.py (dự phòng: màu đỉnh trên vân gỗ). Đuôi N = pháp tuyến
+	-- Mộc Tinh: art/boss/tex/<tên>.png, nướng bằng art/boss/build_boss.py (dự phòng: màu đỉnh)
 	BossBody = "", -- thân, đầu
-	BossBodyN = "",
 	BossLimbs = "", -- tay, chân
-	BossLimbsN = "",
 	BossMix = "", -- sừng, râu rễ, lá; gốc tre ma; rễ trói
-	BossMixN = "",
 } :: { [string]: string }

@@ -19,9 +19,7 @@ def flat(name, c):
 def mat(name, neon=False, B=None):
     m = bpy.data.materials.new(name); m.use_nodes = True; t = m.node_tree; b = next(n for n in t.nodes if n.type == 'BSDF_PRINCIPLED'); a = t.nodes.new('ShaderNodeVertexColor'); a.layer_name = 'Col'; b.inputs['Roughness'].default_value = .82
     if B is not None:
-        T = {}
-        for k, f in (('mau', B), ('pt', B+'N')): im = bpy.data.images.load(os.path.join(HERE, 'tex', f+'.png'), check_existing=True); im.colorspace_settings.name = 'sRGB' if k == 'mau' else 'Non-Color'; T[k] = t.nodes.new('ShaderNodeTexImage'); T[k].image = im
-        n = t.nodes.new('ShaderNodeNormalMap'); n.uv_map = 'UV'; t.links.new(T['pt'].outputs[0], n.inputs['Color']); t.links.new(n.outputs[0], b.inputs['Normal']); t.links.new(T['mau'].outputs[0], b.inputs['Base Color']); return m
+        T = t.nodes.new('ShaderNodeTexImage'); T.image = bpy.data.images.load(os.path.join(HERE, 'tex', B+'.png'), check_existing=True); t.links.new(T.outputs[0], b.inputs['Base Color']); return m
     if neon: t.links.new(a.outputs[0], b.inputs['Emission Color']); b.inputs['Emission Strength'].default_value = 3.; b.inputs['Base Color'].default_value = (0, 0, 0, 1)
     else: t.links.new(a.outputs[0], b.inputs['Base Color'])
     return m

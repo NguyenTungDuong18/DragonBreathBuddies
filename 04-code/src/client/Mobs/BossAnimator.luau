@@ -11,7 +11,7 @@
 --  * Tay và chân giải bằng IK hai đoạn (aim từng xương), chân bám đất theo nhịp đi hai nhóm ba chân, không trượt.
 --  * Đòn đánh là đường cong theo thời gian: gồng đến đúng `seconds` thì tay ở giữa vòng quét, rồi quất tiếp và thu về.
 --  * Tóc, râu, ngón: lò xo tắt dần, bị đẩy bởi gia tốc thân và bước chân. Dưới nửa máu: hai cành gãy gục (SnapL, SnapR), mạch tím hiện trong khe nứt.
---  * Lớp lưới (art/boss/build_boss.py): mesh, limbs, crown = thân (ảnh nướng ở ImageIds, chưa có mã thì màu đỉnh trên vân gỗ); dark = dây gai ác mộng; eyes, cracks = Neon; bloom = hoa.
+--  * Lớp lưới (art/boss/build_boss.py): mesh, limbs, crown = thân (ảnh màu ở ImageIds, chưa có mã thì màu đỉnh); dark = dây gai ác mộng; eyes, cracks = Neon; bloom = hoa.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("DBB")
 local MeshLoader = require(Shared:WaitForChild("MeshLoader") :: any) :: any
@@ -1084,6 +1084,22 @@ local function imageId(key: string): string
 	return if module then (require :: any)(module)[key] or "" else ""
 end
 
+-- Khoác ảnh da khi đã về máy (mesh mang ảnh chưa tải xong hiện thành khối xám); chưa có mã hoặc tải hỏng thì giữ màu đỉnh, cùng bộ màu
+local function wear(part: MeshPart, id: string)
+	if id == "" then
+		return
+	end
+	local fetched = false;
+	(game:GetService("ContentProvider") :: any):PreloadAsync({ id }, function(_, status)
+		fetched = status == Enum.AssetFetchStatus.Success
+	end)
+	if fetched and part.Parent then
+		local surface = Instance.new("SurfaceAppearance") :: any
+		surface.ColorMap = id
+		surface.Parent = part
+	end
+end
+
 -- Hạt: ảnh tự vẽ nếu đã tải lên (ImageIds), không thì ảnh có sẵn; "" = không có gì thay được
 local function particles(key: string, cells: number, spare: string): (string, Enum.ParticleFlipbookLayout?)
 	local id = imageId(key)
@@ -1213,15 +1229,10 @@ function BossAnimator.new(kind: string, parent: Instance, quality: string): Mob
 					bones[self.index[item.Name]] = item
 				end
 			end
-			local color, normal = if low or not layer.skin then "" else imageId(layer.skin), if layer.skin then imageId(layer.skin .. "N") else ""
 			if NEON[name] then
 				part.Material, part.CastShadow = Enum.Material.Neon, false
-			elseif color ~= "" then
-				local surface = Instance.new("SurfaceAppearance") :: any
-				surface.ColorMap, surface.NormalMap = color, normal
-				surface.Parent = part
-			elseif SOLID[name] then
-				part.Material = Enum.Material.Wood
+			elseif not low and layer.skin then
+				task.spawn(wear, part, imageId(layer.skin))
 			end
 			part.Transparency = FADED[name] or 0
 			part.Parent = model

@@ -8,10 +8,10 @@ from boss_geo import unit, sstep, bez
 def hexc(h): return np.array([int(h[i:i+2], 16)/255 for i in (0, 2, 4)])
 # (khe sâu, thân, mặt vỏ, cạnh mòn)
 MAT = {k: np.array([hexc(c) for c in v]) for k, v in dict(
-    bark=('0B0807', '2F2722', '54473A', '94866E'), dark=('080606', '241C1A', '3D322B', '6E5E4C'), root=('100B09', '3C3128', '66563F', 'A8946F'),
-    pale=('33261A', '8A7350', 'B79C6E', 'DCC596'), bamboo=('12110B', '38382A', '5E5C40', '938C68'), void=('08050D', '1B1226', '32204A', '5C3C86'),
-    bronze=('0B1715', '20423C', '4A7A69', 'B5A468'), shelf=('3A2618', '8B6137', 'BC9156', 'E4CB96')).items()}
-MOSS = np.array([hexc('171D12'), hexc('2F3A20'), hexc('566036')]); LICHEN = hexc('8B9478'); WET = hexc('1D1815')
+    bark=('191219', '3E3133', '675346', 'AE9268'), dark=('130D15', '30262C', '4E3F3B', '80694F'), root=('1C141A', '483736', '776048', 'C2A472'),
+    pale=('4A3430', '8C6C4C', 'BC9864', 'E8CC94'), bamboo=('171A14', '343C2A', '575F38', '949559'), void=('120A1E', '2C1A48', '4E2F80', '9A62E0'),
+    bronze=('12302F', '2A6A62', '4FA78E', 'E2CB78'), shelf=('5A3420', 'B0713A', 'E09C52', 'FFDC9A')).items()}
+MOSS = np.array([hexc('1C3222'), hexc('345C32'), hexc('6C9644')]); GLOW = hexc('6A32B8')
 
 # ---------------------------------------------------------------- nhiễu
 _T = {}
@@ -123,7 +123,7 @@ def ao(P, N, field, reach=1., seed=0):
     return out/np.maximum(tot, 1e-6)
 
 class Chunk:
-    def __init__(s, h=.17): s.h, s.add, s.cut, s.veins = h, [], [], []
+    def __init__(s, h=.17): s.h, s.add, s.cut, s.veins, s.glow = h, [], [], [], []      # glow: (tâm, bán kính) hắt tím vào khe quanh hốc ngực, mắt
     def tube(s, *a, **k): s.add.append(Tube(*a, **k)); return s.add[-1]
     def ball(s, *a, **k): s.add.append(Ball(*a, **k)); return s.add[-1]
     def crack(s, path, r, W):
@@ -159,20 +159,18 @@ class Chunk:
         a, b, c = V[F[:, 0]], V[F[:, 1]], V[F[:, 2]]; fn = np.cross(b-a, c-a); N = np.zeros_like(V); [np.add.at(N, F[:, i], fn) for i in range(3)]; N = unit(N); E = [p.eval(V) for p in s.add]; D = np.array([e[0] for e in E]); own = D.argmin(0)
         w = np.exp(-(D-D.min(0))/.22); w[w < .02] = 0; w /= w.sum(0); W = sum(w[i][:, None]*soup.weights(p.W, V) for i, p in enumerate(s.add) if w[i].any())
         ow = own[F]; maj = np.where(ow[:, 1] == ow[:, 2], ow[:, 1], ow[:, 0])                                    # tam giác nằm giữa hai thớ: theo đa số
-        occ = ao(V, N, field); C = s.paint(V, N, own)*(.22+.86*sstep(occ*1.12))[:, None]
+        occ = ao(V, N, field); C = s.paint(V, N, own)*(.38+.68*sstep(occ*1.12))[:, None]
         soup.add(V, F, np.clip(C, 0, 1), W, None, 62., unit(N*.55+s.normal(V)), (s, maj, occ))
     def normal(s, V, e=.12): return unit(np.stack([s.g.at(V+d*e)-s.g.at(V-d*e) for d in np.eye(3)], 1))
     def paint(s, V, N, own, grain=None):
-        """màu gỗ tại điểm bất kỳ trên mặt (đỉnh lưới hoặc điểm ảnh). grain 0..1: thớ mịn, chỉ có khi nướng ảnh"""
+        """màu vẽ tay: ba mảng sáng tối rõ theo chỗ lồi lõm, viền sáng ở cạnh, rêu thành mảng lớn. grain 0..1: vệt cọ dọc thớ, chỉ có khi nướng ảnh"""
         if not hasattr(s, 'soft'): s.soft, s.wide = s.g.blur(max(2, round(.32/s.h))), s.g.blur(max(3, round(.9/s.h)))
-        cav = np.clip(-s.soft.at(V)/.16, -1, 1); big = np.clip(-s.wide.at(V)/.5, -1, 1)
-        x = .5-cav*.8-big*.15+(noise3(V, .5, 5)-.5)*.35; x = np.clip(x if grain is None else x+(grain-.55)*.85, 0, 1); C = np.zeros_like(V); mats = np.array([p.mat for p in s.add])[own]
-        for mt in set(mats): m = mats == mt; C[m] = ramp(MAT[mt], np.interp(x[m], [0, .38, .68, 1], [0, 1/3, 2/3, 1]))
-        n1, n2, n3, n4 = noise3(V, .33, 11), noise3(V, 1.3, 21), noise3(V*[1, 1, .16], 1.5, 31), noise3(V, 2.7, 51); fz = 0 if grain is None else (noise3(V, 7., 53)-.5)*.5+(grain-.5)*.25; mk = np.array([p.moss for p in s.add])[own]
-        C = C*(.72+.62*(noise3(V, .16, 41)-.15))[:, None]; cool = sstep((noise3(V, .22, 61)-.45)/.2)*.5; C = C*(1-cool[:, None]*np.array([.22, .06, -.06]))              # mảng đậm nhạt, mảng xám lạnh
-        lick = sstep((n1-.55)/.1)*sstep((n2+fz-.5)/.1)*sstep((N[:, 2]*.4+.5))*.24*(mk > 0); C = C*(1-lick[:, None])+LICHEN*(.55+.5*x)[:, None]*lick[:, None]
-        wet = sstep((n3-.52)/.1)*sstep((.35-N[:, 2])/.4)*.45; C = C*(1-wet[:, None])+WET*wet[:, None]
-        ms = np.clip(sstep((N[:, 2]+(n1-.5)*1.6+(n2-.5)*.9-.5+(n4-.5)*.9+fz)/.16)*(1+.35*np.clip(-cav, 0, 1)), 0, 1)*np.clip(mk, 0, 1); C = C*(1-ms[:, None])+ramp(MOSS, np.clip(n2*1.4-.4+(x-.5)*1.1, 0, 1))*ms[:, None]
+        cav = np.clip(-s.soft.at(V)/.16, -1, 1); big = np.clip(-s.wide.at(V)/.5, -1, 1); band = lambda x, a, w=.16: sstep((x-a)/w+.5)
+        x = .52-cav*.75-big*.22+N[:, 2]*.1+(noise3(V, .3, 5)-.5)*.16+(0 if grain is None else (grain-.6)*.16); lum = (.55*band(x, .3)+1.*band(x, .52, .2)+.75*band(x, .82, .14)+.35*x)/2.65; C = np.zeros_like(V); mats = np.array([p.mat for p in s.add])[own]
+        for mt in set(mats): m = mats == mt; C[m] = ramp(MAT[mt], lum[m])
+        warm = sstep((noise3(V, .15, 61)-.4)/.2)[:, None]; C = C*(1+(warm-.5)*np.array([.07, .0, -.08]))                  # nửa ấm, nửa lạnh, chuyển rất chậm
+        mk = np.array([p.moss for p in s.add])[own]; ms = band(N[:, 2]+(noise3(V, .42, 11)-.5)*1.9+(0 if grain is None else (grain-.5)*.12), .84, .16)*np.clip(mk, 0, 1); C = C*(1-ms[:, None])+ramp(MOSS, np.clip(lum*1.1, 0, 1))*ms[:, None]
+        for c, r in s.glow: t = (np.exp(-((V-c)**2).sum(1)/r**2)*np.clip(1.1-lum*1.3, 0, 1))[:, None]; C = C*(1-t)+GLOW*t
         return C
 def largest(V, F, keep=60):
     """bỏ mảnh vụn trôi nổi dưới `keep` tam giác"""

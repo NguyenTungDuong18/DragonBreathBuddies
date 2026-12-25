@@ -64,7 +64,7 @@ class Boss:
     def C(s, names, end, blend=1.2): return Chain(s.g, names, end, blend)
     # ---------------------------------------------------------------- thân
     def trunk(s):
-        c = Chunk(.15*s.q); W = s.trunkW; path = [(0, .8, 7.0), (0, .6, 9.4), (0, .4, 12.0), (0, .3, 15.2), (0, -.3, 18.6), (0, -.9, 21.8), (0, -1.4, 24.2)]; R = [3.0, 4.1, 3.9, 3.9, 4.9, 4.7, 3.6]
+        c = Chunk(.15*s.q); c.glow = [(CAV, 5.5)]; W = s.trunkW; path = [(0, .8, 7.0), (0, .6, 9.4), (0, .4, 12.0), (0, .3, 15.2), (0, -.3, 18.6), (0, -.9, 21.8), (0, -1.4, 24.2)]; R = [3.0, 4.1, 3.9, 3.9, 4.9, 4.7, 3.6]
         c.tube(path, np.array(R)*.62, W, 'dark', bark=.1); braid(c, path, R, W, 8, .42, 3, .66, .43, bark=.2, k=.3)
         for x, n in SIDES:                                                       # cơ ngực, bả vai: rễ lớn bám từ thân lên vai
             sh = s.H[f'Arm{n}1']; ws = lambda V, n=n: (lambda t: W(V)*(1-t[:, None])+s.armW[n](V)*t[:, None])(.75*sstep((np.abs(V[:, 0])-3.6)/3.2))
@@ -92,7 +92,7 @@ class Boss:
         return c
     # ---------------------------------------------------------------- đầu: gỗ khắc, không phải mặt người
     def head(s):
-        c = Chunk(.115*s.q); H = 'Head'; c.ball((0, -1.8, 26.4), (4.5, 4.0, 5.0), H, 'dark', bark=.12, seed=3); c.ball((0, -.4, 23.4), (3.9, 3.4, 3.0), {'Head': .7, 'Trunk3': .3}, 'dark', bark=.12)
+        c = Chunk(.115*s.q); c.glow = [(EYE*[x, 1, 1], 2.4) for x in (1, -1)]; H = 'Head'; c.ball((0, -1.8, 26.4), (4.5, 4.0, 5.0), H, 'dark', bark=.12, seed=3); c.ball((0, -.4, 23.4), (3.9, 3.4, 3.0), {'Head': .7, 'Trunk3': .3}, 'dark', bark=.12)
         for x, n in SIDES:
             m = lambda *P: [np.array(q, float)*[x, 1, 1] for q in P]
             for P, r, sd in ((((.7, -3.0, 31.0), (1.3, -5.6, 29.6), (1.0, -6.6, 28.0), (.75, -7.0, 26.4)), (.8, .85, .7, .55), 61), (((2.2, -2.0, 31.2), (3.4, -4.4, 30.0), (4.5, -4.6, 28.0), (5.0, -3.6, 25.0), (4.4, -2.0, 22.0)), (.9, .95, .9, .9, .6), 63), (((3.4, .4, 31.0), (4.9, -1.2, 28.8), (5.2, -.8, 25.4), (4.4, .4, 21.8)), (1., 1.05, 1.05, .7), 65), (((2.0, 1.8, 31.0), (3.4, 2.4, 28.0), (3.0, 2.6, 24.0)), (1.2, 1.3, 1.1), 67)):
@@ -204,7 +204,7 @@ class Boss:
                 u = rng.uniform(-1.9, .5); v = unit(d*.5+rng.normal(size=3)*.75+[0, 0, -droop*rng.uniform(.3, 1.2)]); b = tip+d*u+rng.normal(size=3)*.22; l = ln*rng.uniform(.6, 1.35); c = cols[rng.integers(len(cols))]*rng.uniform(.75, 1.2); frond(g, b, b+v*l, l*.3, unit(np.cross(v, rng.normal(size=3))), [c*.55, c, c*1.15], W)
     def rags(s, g, n, rng):
         """rêu rủ thành dải rách dưới sừng, cành, tay"""
-        src = [s.chunks['horns'].add[i] for i in (0, 1)]+[t for t in s.chunks['horns'].add if t.r[0] > 1.5]+[t for x in 'LR' for t in s.chunks[f'arm{x}'].add[:2]]; cols = [hexc('4A5530'), hexc('6C774A'), hexc('8D9468')]
+        src = [s.chunks['horns'].add[i] for i in (0, 1)]+[t for t in s.chunks['horns'].add if t.r[0] > 1.5]+[t for x in 'LR' for t in s.chunks[f'arm{x}'].add[:2]]; cols = [hexc('4A6A30'), hexc('6F9440'), hexc('A0B858')]
         for i in range(n):
             t = src[i % len(src)]; j = rng.integers(2, len(t.p)-3); b = t.p[j]-[0, 0, t.r[j]*.75]; ln = rng.uniform(1.4, 4.2); a = rng.uniform(0, 3.14); f = rng.uniform(.7, 1.1); frond(g, b+[0, 0, .3], b+[rng.uniform(-.4, .4), rng.uniform(-.3, .3), -ln], rng.uniform(.35, .85), (np.cos(a), np.sin(a), .1), [c*f for c in cols], t.W, k=3)
     def bamboo(s, g, few=False):
@@ -258,9 +258,9 @@ class Boss:
         V, F = ellipsoid(CAV+[0, .1, 0], (.42, .35, .6), None, 6, 8); g.add(V, F, np.tile(hot[0], (len(V), 1)), 'Core')
     def cracks(s, g):
         for c in s.chunks.values():
-            for p, r, W in c.veins: rope(g, p+c.normal(p)*.12, np.array(r)*.85, [hexc('4A17A8')*.6, hexc('A650FF')*.6, hexc('D9A8FF')*.6, hexc('5A1FC0')*.6], W, 3, 13)
+            for p, r, W in c.veins: rope(g, p+c.normal(p)*.12, np.array(r)*1.3, [hexc('4A17A8')*.6, hexc('A650FF')*.6, hexc('D9A8FF')*.6, hexc('5A1FC0')*.6], W, 3, 13)
     def bloom(s, g):
-        rng = np.random.default_rng(31); s.leaves(g, 10, [hexc('4B7A34'), hexc('678F40'), hexc('8DAA55')], rng, 1.9, .5)
+        rng = np.random.default_rng(31); s.leaves(g, 7, [hexc('4B8A34'), hexc('6FAA40'), hexc('A2CC55')], rng, 2.5, .5)
         def flower(c, nrm, W, r=.9):
             nrm = unit(nrm); u = unit(np.cross(nrm, [.2, .1, 1.])); v = np.cross(nrm, u)
             for i in range(5): a = 2*np.pi*i/5; d = u*np.cos(a)+v*np.sin(a); frond(g, c+d*.08, c+d*r+nrm*.3*r, r*.75, np.cross(d, nrm), [hexc('F2B8C6'), hexc('FFF2EC'), hexc('FFFFFF')], W)
@@ -272,14 +272,14 @@ class Boss:
     # ---------------------------------------------------------------- các mức
     def layers(s, lv):
         """High: ba lưới gỗ; Low (mức Vừa có ảnh, mức Nhẹ dùng màu đỉnh) và Potato: gộp thành một lưới"""
-        B = dict(High=(6900, 8000, 1900, 3950, 1780, 4000, 1700, 2400), Low=(1700, 2600, 480, 1000, 420, 1000, 360, 500), Potato=(950, 1500, 260, 480, 250, 580, 160, 260))[lv]; big = lv == 'High'; S = lambda: Soup(s.b); rng = np.random.default_rng(9); body = S(); limbs, crown = (S(), S()) if big else (body, body)
+        B = dict(High=(5000, 6600, 1300, 3000, 1150, 3200, 1100, 1500), Low=(1700, 2600, 480, 1000, 420, 1000, 360, 500), Potato=(950, 1500, 260, 480, 250, 580, 160, 260))[lv]; big = lv == 'High'; S = lambda: Soup(s.b); rng = np.random.default_rng(9); body = S(); limbs, crown = (S(), S()) if big else (body, body)
         def put(g, name, tris, focus=None): c = s.chunks[name]; V, F = c.lod(tris, focus) if hasattr(c, 'full') else c.mesh(tris, focus); c.bake(g, V, F, s.field)
         put(body, 'trunk', B[0]); put(body, 'head', B[1]); put(body, 'jaw', B[2]); s.drum(body, 44 if big else 16); s.teeth(body); s.moving(body)
         for n in 'LR': put(limbs, f'arm{n}', B[3], lambda V, y=s.H[f'Arm{n}3'][1]: .7*sstep((y+.8-V[:, 1])/1.2))      # giữ chi tiết cho bàn tay
         for k in 'FMB':
             for n in 'LR': put(limbs, f'leg{k}{n}', B[4])
-        put(crown, 'horns', B[5]); put(crown, 'beard', B[6]); put(crown, 'belly', B[7]); s.leaves(crown, dict(High=14, Low=4, Potato=3)[lv], [hexc('3F4C22'), hexc('566128'), hexc('6B7038'), hexc('6A5230')], rng, 1.8 if big else 2.4); s.bamboo(crown, not big)
-        if lv != 'Potato': s.rags(crown, 40 if big else 8, rng)
+        put(crown, 'horns', B[5]); put(crown, 'beard', B[6]); put(crown, 'belly', B[7]); s.leaves(crown, dict(High=8, Low=4, Potato=3)[lv], [hexc('4E7A2A'), hexc('6E9A34'), hexc('9AB846'), hexc('B8863C')], rng, 2.6); s.bamboo(crown, not big)
+        if lv != 'Potato': s.rags(crown, 20 if big else 8, rng)
         if big: s.fungi(crown); s.vines(crown)
         out = dict(mesh=body, limbs=limbs, crown=crown) if big else dict(mesh=body)
         out['eyes'] = S(); s.eyes(out['eyes'])
