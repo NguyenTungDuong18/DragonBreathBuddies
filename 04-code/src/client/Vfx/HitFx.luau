@@ -75,7 +75,6 @@ function HitFx.hit(element: string, position: Vector3, normal: Vector3, kind: st
 	end
 	if k.flash then -- đòn nặng: vòng khí xé ra và mảnh vỏ bay
 		soft.emit(el .. "Shock", at, spray, 1, 0.1, 0, size * 2.6, true)
-		soft.emit("Rubble", at, spray, k.bits * 0.25, 24, 60, 0.6)
 	end
 	if k.flash and not opts.reduced and Common.allowFlash() then
 		soft.emit(el .. "Flash", at, spray, 1, 0.1, 0, size * 0.8, true)
@@ -255,6 +254,7 @@ function HitFx.heal(getCFrame: () -> CFrame, opts: Opts)
 	Kit.run({ origin = origin, aim = origin, element = "Wind", quality = opts.quality, reduced = opts.reduced == true, mine = true, seed = random:NextInteger(1, 90) }, {
 		meshes = {},
 		start = function(scene: Kit.Scene)
+			scene.soft.emit("WindMote", origin + up, up, 5, 14, 50, 2, true) -- mức nào cũng thấy được hồi máu
 			return function(t: number): boolean
 				local dt = scene.dt
 				local g, k = base()

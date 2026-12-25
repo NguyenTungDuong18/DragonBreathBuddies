@@ -71,7 +71,6 @@ Wind.WindBlade = {
 						scene.soft.beam("rut" .. i, soil(3, side * 0.4), soil(d, side), { tex = "Stream", w0 = 0.8, w1 = 1.7, clear = 1 - 0.85 * gone * scene.fade, color = EARTH, glow = 0, repeats = 20, soft0 = true })
 						if lt < fly then
 							scene.emit("Roll", soil(d - 2, side), UP - dir * 0.4, 34 * dt, 9, 40, 0.6)
-							scene.emit("Rubble", soil(d - 1, side), UP, 26 * dt, 24, 35, 0.9)
 						end
 					end
 					if lt < fly then
@@ -152,7 +151,6 @@ Wind.WindVortex = {
 				local a, h = scene.rng:NextNumber() * tau, scene.rng:NextNumber()
 				local rim = center + Vector3.new(cos(a), 0, sin(a)) * (3 + R * 0.6 * h) + UP * (1 + 18 * h)
 				local round = Vector3.new(-sin(a), 0.5, cos(a))
-				scene.emit("Rubble", rim, round, 12 * dt, 34, 8, 1.2)
 				scene.spark(rim, round, 22 * dt, 32, 10, 1.4)
 				scene.emit("Roll", center + Vector3.new(cos(a), 0.06, sin(a)) * R * 0.45, round, 22 * dt, 20, 14, 1)
 			elseif not freed then -- lốc bung: khí nén tỏa ra một vòng rồi lặng

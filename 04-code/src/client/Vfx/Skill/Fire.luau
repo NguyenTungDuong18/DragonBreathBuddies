@@ -77,7 +77,6 @@ Fire.FireBall = {
 				scene.emit("FireBoom", ground + UP * 2, UP, 16, 26, 42, 1.25)
 				scene.emit("FireBoom", ground + UP * 3, UP, 9, 46, 14, 1.35)
 				scene.spark(ground + UP, UP, 40, 52, 75, 1.9)
-				scene.emit("Ash", ground + UP * 6, UP, 18, 22, 80, 1.3)
 				scene.emit("FirePlume", ground + UP * 4, UP, 10, 26, 40, 1.1)
 			end
 			scene.flat("sun", "Drum", ground + UP * 0.05, R, s * 1.2, 0.7 * smooth(s, 0, 0.06) * (1 - smooth(s, 0.35, 0.95)), HOT)

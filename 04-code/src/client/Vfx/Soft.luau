@@ -258,7 +258,7 @@ export type Soft = {
 local random = Random.new()
 
 -- Trần chung cho mọi hiệu ứng: quá FULL hạt sống thì bớt dần, tới CAP thì thôi bắn thêm (hạt exact vẫn ra)
-local FULL, CAP, SLOT = 560, 960, 0.1
+local FULL, CAP, SLOT = 360, 560, 0.1
 local dying: { [number]: number } = {} -- số hạt hết đời trong từng khoảng 0,1 giây
 local crowd, swept = 0, 0
 local NEAR = 26 -- gần ống kính hơn chừng này stud thì hạt nhỏ lại, không lấp màn hình

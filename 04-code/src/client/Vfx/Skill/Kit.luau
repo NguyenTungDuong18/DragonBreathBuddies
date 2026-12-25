@@ -209,9 +209,10 @@ function Kit.run(ctx: Ctx, spec: Spec, cleanup: (() -> ())?): Handle
 			soft.emit(recipe, pos, dir, n * fade, speed, spread, size)
 		end
 	end
-	for key, layer in { body = "Body", core = "Core", spark = "Bit", puff = "Smoke" } :: { [string]: string } do
+	-- ít mà to: { tên hạt, nhân số lượng, nhân cỡ }
+	for key, layer in { body = { "Body", 0.7, 1.15 }, core = { "Core", 0.7, 1.1 }, spark = { "Bit", 0.45, 1.4 }, puff = { "Smoke", 0.45, 1.2 } } :: { [string]: { any } } do
 		scene[key] = function(pos: Vector3, dir: Vector3, n: number, speed: number, spread: number, size: number?)
-			scene.emit(element .. layer, pos, if dir.Magnitude < 1e-3 then Vector3.yAxis else dir, n, speed, spread, size)
+			scene.emit(element .. layer[1], pos, if dir.Magnitude < 1e-3 then Vector3.yAxis else dir, n * layer[2], speed, spread, (size or 1) * layer[3])
 		end
 	end
 	-- Va chạm đủ tầng: chớp, hai vòng xung kích (sát đất và đứng), đất đá văng, bụi cuộn ra sát mép vùng trúng
@@ -222,16 +223,16 @@ function Kit.run(ctx: Ctx, spec: Spec, cleanup: (() -> ())?): Handle
 		soft.emit(element .. "GroundRing", pos + Vector3.new(0, 0.25, 0), Vector3.yAxis, 1, 0.1, 0, radius / 0.84, true)
 		if level.detail >= 2 then
 			soft.emit(element .. "Shock", pos + Vector3.new(0, radius * 0.25, 0), Vector3.yAxis, 1, 0.1, 0, radius * 0.9, true)
-			local spokes = if level.detail >= 3 then 10 else 6
+			local spokes = if level.detail >= 3 then 8 else 5
 			for i = 1, spokes do
 				local a = i / spokes * pi * 2 + seed
 				local out = Vector3.new(cos(a), 0.06, sin(a))
-				scene.emit("Roll", pos + out * radius * 0.25 + Vector3.new(0, 0.8, 0), out, 1.6, radius * 1.9, 8, radius / 9)
+				scene.emit("Roll", pos + out * radius * 0.25 + Vector3.new(0, 0.8, 0), out, 1, radius * 1.9, 8, radius / 7)
 			end
 		else
 			scene.emit("Roll", pos + Vector3.new(0, 0.6, 0), Vector3.yAxis, 8, radius * 1.6, 85, radius / 8)
 		end
-		scene.emit("Rubble", pos + Vector3.new(0, 0.4, 0), Vector3.yAxis, 14, 22 + radius * 1.6, 48, 0.8 + radius / 14)
+		scene.emit("Rubble", pos + Vector3.new(0, 0.4, 0), Vector3.yAxis, 7, 22 + radius * 1.6, 48, 1.4 + radius / 9)
 	end
 	scene.flat = function(slot: string, tex: string, center: Vector3, radius: number, turn: number, alpha: number, color: Color3?, glow: number?)
 		soft.flat(slot, tex, center, radius, turn, color or colors[2], 1 - alpha * fade, glow)

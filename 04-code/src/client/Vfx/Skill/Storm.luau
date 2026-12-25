@@ -84,9 +84,6 @@ Storm.StormChain = {
 						scene.body(b, UP, 5, 14, 180, 1)
 						scene.puff(b, UP, 3, 8, 70, 1)
 						scene.soft.emit("StormShock", b, UP, 1, 0.1, 0, 4, true)
-						if not aimless then
-							scene.emit("Rubble", feet[k + 1], UP, 4, 26, 45, 1)
-						end
 						if k == 1 and scene.flash() then
 							scene.soft.emit("StormFlash", b, UP, 1, 0.1, 0, 0.8, true)
 						end
@@ -187,7 +184,6 @@ Storm.StormStep = {
 					if not hit[k] then
 						hit[k] = true
 						scene.spark(at + UP * 0.4, UP, 12, 34, 60, 1.4)
-						scene.emit("Rubble", at, UP, 3, 26, 40, 1)
 						scene.puff(at + UP * 0.6, UP, 1, 9, 60, 1)
 					end
 				end
