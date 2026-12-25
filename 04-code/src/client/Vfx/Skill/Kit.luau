@@ -234,7 +234,7 @@ function Kit.run(ctx: Ctx, spec: Spec, cleanup: (() -> ())?): Handle
 		soft.flat(slot, tex, center, radius, turn, color or colors[2], 1 - alpha * fade, glow)
 	end
 	scene.flow = function(slot: string, a: Vector3, b: Vector3, w0: number, w1: number, alpha: number, color: Color3, slide: number)
-		soft.beam(slot, a, b, { tex = "Stream", w0 = w0, w1 = w1, clear = 1 - alpha * fade, color = color, bright = 1.3, repeats = 16, offset = -slide, soft0 = true, soft1 = true })
+		soft.beam(slot, a, b, { tex = "Stream", w0 = w0, w1 = w1, clear = 1 - alpha * fade, color = color, bright = 0.9, repeats = 16, offset = -slide, soft0 = true, soft1 = true })
 	end
 	scene.bolt = function(slot: string, a: Vector3, b: Vector3, width: number, alpha: number, id: number, bow: number?, color: Color3?)
 		local d = b - a
@@ -248,9 +248,9 @@ function Kit.run(ctx: Ctx, spec: Spec, cleanup: (() -> ())?): Handle
 			local a0 = hash(beat + n, id) * pi * 2
 			return (side * cos(a0) + lift * sin(a0)) * min(4, far * 0.16) + Vector3.new(0, bow or 0, 0) * (if n == 1 then 1 else -1)
 		end
-		soft.beam(slot, a, b, { tex = "Bolt", w0 = width, w1 = width, clear = 1 - alpha * fade * (0.7 + 0.3 * hash(beat, id + 5)), color = color or colors[1], bright = 3, repeats = 24,
+		soft.beam(slot, a, b, { tex = "Bolt", w0 = width, w1 = width, clear = 1 - alpha * fade * (0.7 + 0.3 * hash(beat, id + 5)), color = color or colors[1], bright = 1.8, repeats = 24,
 			offset = hash(beat, id + 9), bow0 = d / 3 + kink(1), bow1 = d / 3 + kink(2) })
-		soft.beam(slot .. "h", a, b, { tex = "Stream", w0 = width * 0.7, w1 = width * 0.7, clear = 1 - 0.3 * alpha * fade, color = colors[4], bright = 1.4, repeats = 18, offset = scene.t * 3 + id, bow0 = d / 3 + kink(1) * 0.5, bow1 = d / 3 + kink(2) * 0.5 })
+		soft.beam(slot .. "h", a, b, { tex = "Stream", w0 = width * 0.7, w1 = width * 0.7, clear = 1 - 0.3 * alpha * fade, color = colors[4], bright = 0.9, repeats = 18, offset = scene.t * 3 + id, bow0 = d / 3 + kink(1) * 0.5, bow1 = d / 3 + kink(2) * 0.5 })
 	end
 	-- Phễu: nhiều vòng khí xoáy xếp từ gốc lên ngọn, thành phễu là sương và bụi, vài dải khí cuộn quanh làm nét xoáy liền
 	scene.funnel = function(base: Vector3, height: number, r0: number, r1: number, alpha: number, t: number, lean: Vector3?, tint: Color3?)
@@ -283,7 +283,7 @@ function Kit.run(ctx: Ctx, spec: Spec, cleanup: (() -> ())?): Handle
 	scene.pillar = function(slot: string, base: Vector3, height: number, radius: number, alpha: number, hues: { Color3 })
 		for i, w in { 0.34, 0.75, 1.3 } do
 			soft.beam(slot .. i, base, base + Vector3.new(0, height * (1.1 - 0.12 * i), 0), { tex = "Stream", w0 = radius * w * 2, w1 = radius * w * 1.4, clear = 1 - (0.62 - 0.17 * i) * alpha * fade,
-				color = hues[i], bright = 1.5, repeats = max(8, height * 0.8), offset = -scene.t * (2.4 - 0.4 * i), soft1 = true })
+				color = hues[i], bright = 1, repeats = max(8, height * 0.8), offset = -scene.t * (2.4 - 0.4 * i), soft1 = true })
 		end
 	end
 	scene.glow = function(pos: Vector3, power: number, range: number?)

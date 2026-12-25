@@ -8,6 +8,7 @@
 --   soft.light(pos, power, color, range)       soft.finish() cuối mỗi khung       soft.close() trả về kho, hạt đang bay tự tan
 -- Mọi thứ bám vào MỘT Part không bao giờ gỡ khỏi cảnh, tắt bằng Enabled: gắn hay gỡ Part mang Beam là Roblox dựng lại cả cụm mesh có xương.
 -- Mỗi lần emit trong cùng một khung dùng một vòi (Attachment) riêng: engine chỉ đọc chỗ đứng của vòi một lần mỗi khung.
+local ContentProvider = game:GetService("ContentProvider")
 local Workspace = game:GetService("Workspace")
 
 local Soft = {}
@@ -43,6 +44,47 @@ local function image(tex: string): (string, number?)
 	return BUILTIN .. TEX[tex].spare, nil
 end
 
+-- Tải trước mọi ảnh. Beam mang ảnh chưa tới nơi hiện thành mảng trắng đặc, nên chưa tới thì chưa vẽ; ba lần vẫn hỏng thì dùng ảnh có sẵn.
+local late: { [string]: boolean } = {}
+function Soft.fetch()
+	for tex in TEX do
+		local id = Soft.own(tex)
+		if id then
+			late[id] = true
+		end
+	end
+	for try = 1, 3 do
+		local list = {}
+		for id in late do
+			table.insert(list, id)
+		end
+		if #list == 0 then
+			return
+		end
+		local ok = pcall(function()
+			(ContentProvider :: any):PreloadAsync(list, function(id: string, status: Enum.AssetFetchStatus)
+				if status == Enum.AssetFetchStatus.Success then
+					late[id] = nil
+				end
+			end)
+		end)
+		if not ok then
+			break
+		end
+		if try < 3 and next(late) then
+			task.wait(4)
+		end
+	end
+	for tex in TEX do
+		local id = Soft.own(tex)
+		if id and late[id] then
+			ids = table.clone(ids)
+			ids["Vfx" .. tex] = ""
+		end
+	end
+	table.clear(late)
+end
+
 -- mã ảnh tự vẽ, nil nếu chưa tải lên
 function Soft.own(tex: string): string?
 	local id, _ = image(tex)
@@ -50,6 +92,7 @@ function Soft.own(tex: string): string?
 end
 
 ----------------------------------------------------------------- công thức hạt
+-- glow, bright chỉnh theo ảnh Studio với bloom của game: cao hơn là cháy trắng, mất vân lửa
 -- size, alpha (độ trong): các mốc { giây 0..1, giá trị, biên }. glow = LightEmission, lit = ăn ánh sáng cảnh (khói, bụi, lá)
 export type Recipe = {
 	tex: string, size: { { number } }, clear: { { number } }, color: { Color3 }, life: { number },
@@ -61,47 +104,47 @@ local WHITE = Color3.new(1, 1, 1)
 
 local RECIPES: { [string]: Recipe } = {
 	-- LỬA: lõi trắng vàng, cụm lửa cuộn, lưỡi lửa, tàn, khói
-	FireCore = { tex = "Glow", size = { { 0, 1.1 }, { 0.4, 2.6, 0.4 }, { 1, 1.2 } }, clear = { { 0, 0.25 }, { 0.4, 0.45 }, { 1, 1 } }, color = { hex("FFF6D8"), hex("FFD873"), hex("FF8A2A") }, life = { 0.2, 0.3 }, glow = 1, drag = 1 },
-	FireBody = { tex = "Fire", size = { { 0, 1.2, 0.2 }, { 0.35, 4.2, 0.8 }, { 1, 6.4, 1.1 } }, clear = { { 0, 0.5 }, { 0.12, 0.05 }, { 0.5, 0.22 }, { 0.75, 0.6 }, { 1, 1 } }, color = { WHITE, WHITE, hex("FFB58A") }, life = { 0.42, 0.6 }, glow = 0.55, bright = 1.6, drag = 1.2, rise = 9, spin = 180, turn = 90, play = "OneShot" },
-	FireTrail = { tex = "Fire", size = { { 0, 3.2, 0.5 }, { 0.5, 3, 0.6 }, { 1, 1 } }, clear = { { 0, 0.15 }, { 0.6, 0.35 }, { 1, 1 } }, color = { WHITE, hex("FFC08A"), hex("FF7A3A") }, life = { 0.14, 0.24 }, glow = 0.6, bright = 1.6, drag = 1, rise = 4, spin = 180, turn = 120, play = "OneShot" },
-	FireLick = { tex = "Flame", size = { { 0, 1.6, 0.3 }, { 0.4, 3.4, 0.6 }, { 1, 2.4, 0.4 } }, clear = { { 0, 1 }, { 0.15, 0.08 }, { 0.6, 0.25 }, { 1, 1 } }, color = { WHITE, hex("FFC79A") }, life = { 0.4, 0.7 }, glow = 0.6, bright = 1.5, drag = 2, rise = 7, spin = 12, turn = 20, play = "Loop", rate = 24 },
+	FireCore = { tex = "Glow", size = { { 0, 1.1 }, { 0.4, 2.6, 0.4 }, { 1, 1.2 } }, clear = { { 0, 0.25 }, { 0.4, 0.45 }, { 1, 1 } }, color = { hex("FFF6D8"), hex("FFD873"), hex("FF8A2A") }, life = { 0.2, 0.3 }, glow = 0.5, bright = 0.55, drag = 1 },
+	FireBody = { tex = "Fire", size = { { 0, 1.2, 0.2 }, { 0.35, 4.2, 0.8 }, { 1, 6.4, 1.1 } }, clear = { { 0, 0.5 }, { 0.12, 0.05 }, { 0.5, 0.22 }, { 0.75, 0.6 }, { 1, 1 } }, color = { WHITE, WHITE, hex("FFB58A") }, life = { 0.42, 0.6 }, glow = 0.25, bright = 1.28, drag = 1.2, rise = 9, spin = 180, turn = 90, play = "OneShot" },
+	FireTrail = { tex = "Fire", size = { { 0, 3.2, 0.5 }, { 0.5, 3, 0.6 }, { 1, 1 } }, clear = { { 0, 0.15 }, { 0.6, 0.35 }, { 1, 1 } }, color = { WHITE, hex("FFC08A"), hex("FF7A3A") }, life = { 0.14, 0.24 }, glow = 0.27, bright = 1.28, drag = 1, rise = 4, spin = 180, turn = 120, play = "OneShot" },
+	FireLick = { tex = "Flame", size = { { 0, 1.6, 0.3 }, { 0.4, 3.4, 0.6 }, { 1, 2.4, 0.4 } }, clear = { { 0, 1 }, { 0.15, 0.08 }, { 0.6, 0.25 }, { 1, 1 } }, color = { WHITE, hex("FFC79A") }, life = { 0.4, 0.7 }, glow = 0.27, bright = 1.2, drag = 2, rise = 7, spin = 12, turn = 20, play = "Loop", rate = 24 },
 	FireSmoke = { tex = "Smoke", size = { { 0, 1.8 }, { 0.5, 4.6, 1 }, { 1, 7, 1 } }, clear = { { 0, 1 }, { 0.2, 0.62 }, { 0.6, 0.78 }, { 1, 1 } }, color = { hex("5A3A2C"), hex("3A3230"), hex("2B2A2B") }, life = { 0.8, 1.3 }, lit = 0.6, drag = 1.6, rise = 7, spin = 180, turn = 35, play = "OneShot", z = -1 },
-	FireBoom = { tex = "Fire", size = { { 0, 2 }, { 0.25, 5.4, 1 }, { 1, 7.6, 1.2 } }, clear = { { 0, 0.1 }, { 0.45, 0.08 }, { 0.75, 0.5 }, { 1, 1 } }, color = { WHITE, hex("FFE2C4"), hex("FF9A66") }, life = { 0.55, 0.9 }, glow = 0.5, bright = 1.6, drag = 3.4, rise = 12, spin = 180, turn = 60, play = "OneShot" }, -- cầu lửa nổ
+	FireBoom = { tex = "Fire", size = { { 0, 2 }, { 0.25, 5.4, 1 }, { 1, 7.6, 1.2 } }, clear = { { 0, 0.1 }, { 0.45, 0.08 }, { 0.75, 0.5 }, { 1, 1 } }, color = { WHITE, hex("FFE2C4"), hex("FF9A66") }, life = { 0.55, 0.9 }, glow = 0.23, bright = 1.28, drag = 3.4, rise = 12, spin = 180, turn = 60, play = "OneShot" }, -- cầu lửa nổ
 	FirePlume = { tex = "Smoke", size = { { 0, 2.4 }, { 0.4, 6, 1 }, { 1, 9.5, 1.4 } }, clear = { { 0, 1 }, { 0.25, 0.5 }, { 0.6, 0.72 }, { 1, 1 } }, color = { hex("6A4030"), hex("38302D"), hex("2A2829") }, life = { 1.2, 1.9 }, lit = 0.6, drag = 2, rise = 11, spin = 180, turn = 30, play = "OneShot", z = -2 }, -- cột khói sau vụ nổ
-	FireBit = { tex = "Glow", size = { { 0, 0.34, 0.14 }, { 0.6, 0.26, 0.1 }, { 1, 0 } }, clear = SPARK, color = { hex("FFF1B8"), hex("FFA53A"), hex("E0401C") }, life = { 0.5, 1.1 }, glow = 1, bright = 1.8, drag = 1.4, rise = 5, squash = 0.9, along = true },
-	Ash = { tex = "Glow", size = { { 0, 0.4, 0.2 }, { 0.7, 0.32, 0.15 }, { 1, 0 } }, clear = SPARK, color = { hex("FFD98A"), hex("FF7A2F"), hex("7A1E10") }, life = { 1.2, 1.9 }, glow = 1, bright = 1.6, drag = 1.2, rise = -4 }, -- tàn lửa rơi chậm
+	FireBit = { tex = "Glow", size = { { 0, 0.34, 0.14 }, { 0.6, 0.26, 0.1 }, { 1, 0 } }, clear = SPARK, color = { hex("FFF1B8"), hex("FFA53A"), hex("E0401C") }, life = { 0.5, 1.1 }, glow = 1, bright = 1.44, drag = 1.4, rise = 5, squash = 0.9, along = true },
+	Ash = { tex = "Glow", size = { { 0, 0.4, 0.2 }, { 0.7, 0.32, 0.15 }, { 1, 0 } }, clear = SPARK, color = { hex("FFD98A"), hex("FF7A2F"), hex("7A1E10") }, life = { 1.2, 1.9 }, glow = 1, bright = 1.28, drag = 1.2, rise = -4 }, -- tàn lửa rơi chậm
 	-- BĂNG: sương đặc, lõi lạnh, mảnh băng nhỏ, bụi lấp lánh, sương trôi sát đất
-	IceCore = { tex = "Glow", size = { { 0, 0.8 }, { 0.5, 2.2, 0.3 }, { 1, 1 } }, clear = { { 0, 0.4 }, { 0.5, 0.72 }, { 1, 1 } }, color = { hex("EAFBFF"), hex("7FD0FF"), hex("3E95E0") }, life = { 0.22, 0.32 }, glow = 0.95, drag = 1 },
-	IceBody = { tex = "Mist", size = { { 0, 1.4, 0.2 }, { 0.4, 4.6, 0.8 }, { 1, 7.4, 1 } }, clear = { { 0, 0.7 }, { 0.15, 0.2 }, { 0.6, 0.5 }, { 1, 1 } }, color = { hex("E6F7FF"), hex("9CD3F0"), hex("5F9FCB") }, life = { 0.5, 0.75 }, glow = 0.15, bright = 1, drag = 1.2, rise = -3, spin = 180, turn = 50 },
-	IceSmoke = { tex = "Smoke", size = { { 0, 1.6 }, { 0.5, 4.8, 1 }, { 1, 7.5, 1 } }, clear = { { 0, 1 }, { 0.2, 0.5 }, { 0.6, 0.74 }, { 1, 1 } }, color = { hex("E2F2FA"), hex("A9CBDD") }, life = { 0.9, 1.5 }, glow = 0.15, lit = 0.2, drag = 2, rise = -2, spin = 180, turn = 25, play = "OneShot", z = -1 },
-	IceBit = { tex = "Shard", size = { { 0, 0.9, 0.4 }, { 0.8, 1.1, 0.5 }, { 1, 0.2 } }, clear = { { 0, 0.05 }, { 0.8, 0.15 }, { 1, 1 } }, color = { WHITE }, life = { 0.45, 0.9 }, glow = 0.3, bright = 1.3, drag = 0.8, rise = -22, spin = 180, turn = 420 },
-	IceGlint = { tex = "Star", size = { { 0, 0.1 }, { 0.3, 0.55, 0.3 }, { 1, 0 } }, clear = SPARK, color = { WHITE, hex("BFEFFF") }, life = { 0.3, 0.8 }, glow = 1, bright = 2, drag = 2, rise = -4, spin = 45 },
+	IceCore = { tex = "Glow", size = { { 0, 0.8 }, { 0.5, 2.2, 0.3 }, { 1, 1 } }, clear = { { 0, 0.4 }, { 0.5, 0.72 }, { 1, 1 } }, color = { hex("EAFBFF"), hex("7FD0FF"), hex("3E95E0") }, life = { 0.22, 0.32 }, glow = 0.47, bright = 0.55, drag = 1 },
+	IceBody = { tex = "Mist", size = { { 0, 1.4, 0.2 }, { 0.4, 4.6, 0.8 }, { 1, 7.4, 1 } }, clear = { { 0, 0.7 }, { 0.15, 0.2 }, { 0.6, 0.5 }, { 1, 1 } }, color = { hex("E6F7FF"), hex("9CD3F0"), hex("5F9FCB") }, life = { 0.5, 0.75 }, glow = 0.07, bright = 0.8, drag = 1.2, rise = -3, spin = 180, turn = 50 },
+	IceSmoke = { tex = "Smoke", size = { { 0, 1.6 }, { 0.5, 4.8, 1 }, { 1, 7.5, 1 } }, clear = { { 0, 1 }, { 0.2, 0.5 }, { 0.6, 0.74 }, { 1, 1 } }, color = { hex("E2F2FA"), hex("A9CBDD") }, life = { 0.9, 1.5 }, glow = 0.07, bright = 0.8, lit = 0.2, drag = 2, rise = -2, spin = 180, turn = 25, play = "OneShot", z = -1 },
+	IceBit = { tex = "Shard", size = { { 0, 0.9, 0.4 }, { 0.8, 1.1, 0.5 }, { 1, 0.2 } }, clear = { { 0, 0.05 }, { 0.8, 0.15 }, { 1, 1 } }, color = { WHITE }, life = { 0.45, 0.9 }, glow = 0.3, bright = 1.04, drag = 0.8, rise = -22, spin = 180, turn = 420 },
+	IceGlint = { tex = "Star", size = { { 0, 0.1 }, { 0.3, 0.55, 0.3 }, { 1, 0 } }, clear = SPARK, color = { WHITE, hex("BFEFFF") }, life = { 0.3, 0.8 }, glow = 1, bright = 1.6, drag = 2, rise = -4, spin = 45 },
 	-- SÉT: lõi trắng, khói điện tím, nhánh điện ngắn đổi hình liên tục, tia lửa điện
-	StormCore = { tex = "Glow", size = { { 0, 0.9 }, { 0.5, 2, 0.4 }, { 1, 0.8 } }, clear = { { 0, 0.4 }, { 0.5, 0.7 }, { 1, 1 } }, color = { hex("FFFDEB"), hex("FFE88A"), hex("9C74F2") }, life = { 0.14, 0.22 }, glow = 1, drag = 1 },
-	StormBody = { tex = "Mist", size = { { 0, 1.2 }, { 0.4, 3.6, 0.7 }, { 1, 5.4, 1 } }, clear = { { 0, 0.8 }, { 0.2, 0.42 }, { 0.6, 0.65 }, { 1, 1 } }, color = { hex("B79BFF"), hex("6F4BD8"), hex("38248C") }, life = { 0.35, 0.55 }, glow = 0.5, bright = 1.1, drag = 1.2, spin = 180, turn = 90 },
-	StormSmoke = { tex = "Smoke", size = { { 0, 1.4 }, { 0.5, 4, 1 }, { 1, 6, 1 } }, clear = { { 0, 1 }, { 0.2, 0.66 }, { 0.6, 0.8 }, { 1, 1 } }, color = { hex("6F62A0"), hex("35304F") }, life = { 0.7, 1.1 }, glow = 0.1, lit = 0.4, drag = 1.8, rise = 4, spin = 180, turn = 35, play = "OneShot", z = -1 },
-	StormArc = { tex = "Arc", size = { { 0, 2.6, 0.8 }, { 1, 3.4, 1 } }, clear = { { 0, 0 }, { 0.6, 0.15 }, { 1, 1 } }, color = { hex("FFFFFF"), hex("FFEFA0"), hex("B08CFF") }, life = { 0.09, 0.17 }, glow = 1, bright = 1.8, spin = 180, play = "Random", rate = 24, z = 0.5 },
-	StormBit = { tex = "Glow", size = { { 0, 0.3, 0.1 }, { 1, 0 } }, clear = SPARK, color = { WHITE, hex("FFE45C"), hex("B08CFF") }, life = { 0.25, 0.55 }, glow = 1, bright = 3, drag = 2, rise = -30, squash = 1.6, along = true },
+	StormCore = { tex = "Glow", size = { { 0, 0.9 }, { 0.5, 2, 0.4 }, { 1, 0.8 } }, clear = { { 0, 0.4 }, { 0.5, 0.7 }, { 1, 1 } }, color = { hex("FFFDEB"), hex("FFE88A"), hex("9C74F2") }, life = { 0.14, 0.22 }, glow = 0.5, bright = 0.55, drag = 1 },
+	StormBody = { tex = "Mist", size = { { 0, 1.2 }, { 0.4, 3.6, 0.7 }, { 1, 5.4, 1 } }, clear = { { 0, 0.8 }, { 0.2, 0.42 }, { 0.6, 0.65 }, { 1, 1 } }, color = { hex("B79BFF"), hex("6F4BD8"), hex("38248C") }, life = { 0.35, 0.55 }, glow = 0.23, bright = 0.88, drag = 1.2, spin = 180, turn = 90 },
+	StormSmoke = { tex = "Smoke", size = { { 0, 1.4 }, { 0.5, 4, 1 }, { 1, 6, 1 } }, clear = { { 0, 1 }, { 0.2, 0.66 }, { 0.6, 0.8 }, { 1, 1 } }, color = { hex("6F62A0"), hex("35304F") }, life = { 0.7, 1.1 }, glow = 0.05, bright = 0.8, lit = 0.4, drag = 1.8, rise = 4, spin = 180, turn = 35, play = "OneShot", z = -1 },
+	StormArc = { tex = "Arc", size = { { 0, 2.6, 0.8 }, { 1, 3.4, 1 } }, clear = { { 0, 0 }, { 0.6, 0.15 }, { 1, 1 } }, color = { hex("FFFFFF"), hex("FFEFA0"), hex("B08CFF") }, life = { 0.09, 0.17 }, glow = 0.45, bright = 1.44, spin = 180, play = "Random", rate = 24, z = 0.5 },
+	StormBit = { tex = "Glow", size = { { 0, 0.3, 0.1 }, { 1, 0 } }, clear = SPARK, color = { WHITE, hex("FFE45C"), hex("B08CFF") }, life = { 0.25, 0.55 }, glow = 1, bright = 2.4, drag = 2, rise = -30, squash = 1.6, along = true },
 	-- GIÓ: khí mờ, vệt xoáy, lá, bụi
-	WindCore = { tex = "Glow", size = { { 0, 0.7 }, { 0.5, 1.8, 0.3 }, { 1, 0.9 } }, clear = { { 0, 0.6 }, { 0.5, 0.75 }, { 1, 1 } }, color = { hex("F4FFFB"), hex("B4F2DE") }, life = { 0.2, 0.3 }, glow = 0.9, drag = 1 },
-	WindBody = { tex = "Mist", size = { { 0, 1.4 }, { 0.4, 4.2, 0.8 }, { 1, 6.6, 1 } }, clear = { { 0, 0.85 }, { 0.15, 0.42 }, { 0.6, 0.62 }, { 1, 1 } }, color = { hex("D8F5E8"), hex("93CDB7"), hex("5C9C88") }, life = { 0.42, 0.62 }, glow = 0.18, bright = 1, drag = 1, spin = 180, turn = 160 },
-	WindGust = { tex = "Gust", size = { { 0, 1.6 }, { 0.4, 4.6, 0.8 }, { 1, 7, 1 } }, clear = { { 0, 0.8 }, { 0.15, 0.2 }, { 0.6, 0.45 }, { 1, 1 } }, color = { hex("FFFFFF"), hex("B9F5E0") }, life = { 0.35, 0.5 }, glow = 0.6, bright = 1, drag = 1, spin = 180, turn = 620, across = true },
-	WindWall = { tex = "Gust", size = { { 0, 2 }, { 1, 2.3 } }, clear = { { 0, 1 }, { 0.25, 0.3 }, { 0.65, 0.4 }, { 1, 1 } }, color = { hex("E8FFF6"), hex("A5E3CC") }, life = { 0.4, 0.55 }, glow = 0.55, bright = 1.2, spin = 180, turn = 700, across = true }, -- cỡ 1 = bán kính 1 stud, một vòng của phễu gió
+	WindCore = { tex = "Glow", size = { { 0, 0.7 }, { 0.5, 1.8, 0.3 }, { 1, 0.9 } }, clear = { { 0, 0.6 }, { 0.5, 0.75 }, { 1, 1 } }, color = { hex("F4FFFB"), hex("B4F2DE") }, life = { 0.2, 0.3 }, glow = 0.45, bright = 0.55, drag = 1 },
+	WindBody = { tex = "Mist", size = { { 0, 1.4 }, { 0.4, 4.2, 0.8 }, { 1, 6.6, 1 } }, clear = { { 0, 0.85 }, { 0.15, 0.42 }, { 0.6, 0.62 }, { 1, 1 } }, color = { hex("D8F5E8"), hex("93CDB7"), hex("5C9C88") }, life = { 0.42, 0.62 }, glow = 0.08, bright = 0.8, drag = 1, spin = 180, turn = 160 },
+	WindGust = { tex = "Gust", size = { { 0, 1.6 }, { 0.4, 4.6, 0.8 }, { 1, 7, 1 } }, clear = { { 0, 0.8 }, { 0.15, 0.2 }, { 0.6, 0.45 }, { 1, 1 } }, color = { hex("FFFFFF"), hex("B9F5E0") }, life = { 0.35, 0.5 }, glow = 0.27, bright = 0.8, drag = 1, spin = 180, turn = 620, across = true },
+	WindWall = { tex = "Gust", size = { { 0, 2 }, { 1, 2.3 } }, clear = { { 0, 1 }, { 0.25, 0.3 }, { 0.65, 0.4 }, { 1, 1 } }, color = { hex("E8FFF6"), hex("A5E3CC") }, life = { 0.4, 0.55 }, glow = 0.25, bright = 0.96, spin = 180, turn = 700, across = true }, -- cỡ 1 = bán kính 1 stud, một vòng của phễu gió
 	WindSmoke = { tex = "Smoke", size = { { 0, 1.6 }, { 0.5, 5, 1 }, { 1, 8, 1 } }, clear = { { 0, 1 }, { 0.2, 0.62 }, { 0.6, 0.8 }, { 1, 1 } }, color = { hex("A9A892"), hex("7F8270") }, life = { 0.8, 1.3 }, lit = 0.7, drag = 1.8, rise = 3, spin = 180, turn = 60, play = "OneShot", z = -1 },
 	WindBit = { tex = "Leaf", size = { { 0, 1.2, 0.4 }, { 0.8, 1.6, 0.5 }, { 1, 0.4 } }, clear = { { 0, 0 }, { 0.8, 0.1 }, { 1, 1 } }, color = { WHITE }, life = { 0.7, 1.3 }, lit = 0.6, drag = 1.6, rise = -8, spin = 180, turn = 460 },
 	-- CHUNG: lóe, vòng khí đứng (quay về camera), vòng khí sát đất, bụi đất, hạt thanh tẩy
-	Flash = { tex = "Flash", size = { { 0, 2.4 }, { 0.3, 6.4, 1 }, { 1, 7.5, 1 } }, clear = { { 0, 0 }, { 0.35, 0.3 }, { 1, 1 } }, color = { WHITE }, life = { 0.14, 0.2 }, glow = 1, bright = 1.6, spin = 180, z = 1 },
-	GroundRing = { tex = "Ring", size = { { 0, 0.5 }, { 0.3, 1.36 }, { 0.6, 1.85 }, { 1, 2.1 } }, clear = { { 0, 0.15 }, { 0.4, 0.4 }, { 1, 1 } }, color = { WHITE }, life = { 0.5, 0.5 }, glow = 0.9, spin = 180, across = true },
-	Shock = { tex = "Ring", size = { { 0, 0.4 }, { 0.35, 1.5 }, { 1, 2.1 } }, clear = { { 0, 0.1 }, { 0.5, 0.5 }, { 1, 1 } }, color = { WHITE }, life = { 0.26, 0.3 }, glow = 1, spin = 180, z = 1 }, -- vòng khí đứng, quay về camera
+	Flash = { tex = "Flash", size = { { 0, 2.4 }, { 0.3, 6.4, 1 }, { 1, 7.5, 1 } }, clear = { { 0, 0 }, { 0.35, 0.3 }, { 1, 1 } }, color = { WHITE }, life = { 0.14, 0.2 }, glow = 0.45, bright = 1.28, spin = 180, z = 1 },
+	GroundRing = { tex = "Ring", size = { { 0, 0.5 }, { 0.3, 1.36 }, { 0.6, 1.85 }, { 1, 2.1 } }, clear = { { 0, 0.15 }, { 0.4, 0.4 }, { 1, 1 } }, color = { WHITE }, life = { 0.5, 0.5 }, glow = 0.9, bright = 0.8, spin = 180, across = true },
+	Shock = { tex = "Ring", size = { { 0, 0.4 }, { 0.35, 1.5 }, { 1, 2.1 } }, clear = { { 0, 0.1 }, { 0.5, 0.5 }, { 1, 1 } }, color = { WHITE }, life = { 0.26, 0.3 }, glow = 1, bright = 0.8, spin = 180, z = 1 }, -- vòng khí đứng, quay về camera
 	Rubble = { tex = "Rubble", size = { { 0, 0.9, 0.5 }, { 0.85, 0.9, 0.5 }, { 1, 0 } }, clear = { { 0, 0 }, { 0.85, 0 }, { 1, 1 } }, color = { WHITE }, life = { 0.8, 1.2 }, lit = 0.9, drag = 0.4, rise = -78, spin = 180, turn = 420 }, -- đất đá văng
 	Roll = { tex = "Smoke", size = { { 0, 1.6 }, { 0.3, 4.2, 0.8 }, { 1, 6.4, 1 } }, clear = { { 0, 0.7 }, { 0.12, 0.35 }, { 0.6, 0.72 }, { 1, 1 } }, color = { hex("A08E70"), hex("6B6250") }, life = { 0.7, 1.1 }, lit = 0.8, drag = 3.4, rise = 2, spin = 180, turn = 70, play = "OneShot", z = -0.5 }, -- bụi cuộn sát đất theo sóng xung kích
 	Dust = { tex = "Smoke", size = { { 0, 1.4 }, { 0.4, 4.4, 1 }, { 1, 7, 1.4 } }, clear = { { 0, 1 }, { 0.15, 0.5 }, { 0.6, 0.75 }, { 1, 1 } }, color = { hex("8B7A5E"), hex("5F5747") }, life = { 0.8, 1.4 }, lit = 0.8, drag = 3, rise = 1.5, spin = 180, turn = 25, play = "OneShot", z = -0.5 },
-	Mote = { tex = "Glow", size = { { 0, 0.4, 0.15 }, { 0.6, 0.32, 0.12 }, { 1, 0 } }, clear = SPARK, color = { WHITE }, life = { 0.6, 1.2 }, glow = 1, bright = 1.4, drag = 1.8, rise = 4, squash = 0.5, along = true },
-	Haze = { tex = "Mist", size = { { 0, 2 }, { 0.5, 4.6, 0.8 }, { 1, 6.6, 1 } }, clear = { { 0, 1 }, { 0.2, 0.55 }, { 0.6, 0.7 }, { 1, 1 } }, color = { WHITE }, life = { 0.6, 1 }, glow = 0.6, bright = 1.2, drag = 2, rise = 3, spin = 180, turn = 60 },
-	Halo = { tex = "Glow", size = { { 0, 1.5 }, { 0.4, 4 }, { 1, 4.6 } }, clear = { { 0, 0.7 }, { 0.4, 0.45 }, { 1, 1 } }, color = { WHITE }, life = { 0.25, 0.35 }, glow = 1, z = 2 },
-	Cocoon = { tex = "Glow", size = { { 0, 3 }, { 0.4, 4.4 }, { 1, 4.8 } }, clear = { { 0, 0.8 }, { 0.4, 0.4 }, { 1, 1 } }, color = { WHITE }, life = { 0.25, 0.35 }, glow = 0.9, z = 9 }, -- kén sáng phủ trước thân rồng lúc đổi hình
-	Pure = { tex = "Glow", size = { { 0, 0.75, 0.2 }, { 0.3, 0.5, 0.15 }, { 1, 0 } }, clear = SPARK, color = { hex("FFFBE0"), hex("FFE08A"), hex("A9DB7A") }, life = { 0.2, 0.34 }, glow = 1, bright = 2, drag = 3 }, -- đốm sáng thanh tẩy, kéo đuôi
-	Night = { tex = "Smoke", size = { { 0, 2 }, { 0.5, 5, 1 }, { 1, 7.5, 1.4 } }, clear = { { 0, 0.8 }, { 0.2, 0.5 }, { 0.6, 0.72 }, { 1, 1 } }, color = { hex("8A5FC0"), hex("4A3668"), hex("2C2140") }, life = { 0.7, 1.1 }, glow = 0.15, drag = 2, rise = 6, spin = 180, turn = 50, play = "OneShot" },
+	Mote = { tex = "Glow", size = { { 0, 0.4, 0.15 }, { 0.6, 0.32, 0.12 }, { 1, 0 } }, clear = SPARK, color = { WHITE }, life = { 0.6, 1.2 }, glow = 1, bright = 1.12, drag = 1.8, rise = 4, squash = 0.5, along = true },
+	Haze = { tex = "Mist", size = { { 0, 2 }, { 0.5, 4.6, 0.8 }, { 1, 6.6, 1 } }, clear = { { 0, 1 }, { 0.2, 0.55 }, { 0.6, 0.7 }, { 1, 1 } }, color = { WHITE }, life = { 0.6, 1 }, glow = 0.27, bright = 0.96, drag = 2, rise = 3, spin = 180, turn = 60 },
+	Halo = { tex = "Glow", size = { { 0, 1.5 }, { 0.4, 4 }, { 1, 4.6 } }, clear = { { 0, 0.7 }, { 0.4, 0.45 }, { 1, 1 } }, color = { WHITE }, life = { 0.25, 0.35 }, glow = 0.5, bright = 0.55, z = 2 },
+	Cocoon = { tex = "Glow", size = { { 0, 3 }, { 0.4, 4.4 }, { 1, 4.8 } }, clear = { { 0, 0.8 }, { 0.4, 0.4 }, { 1, 1 } }, color = { WHITE }, life = { 0.25, 0.35 }, glow = 0.45, bright = 0.55, z = 9 }, -- kén sáng phủ trước thân rồng lúc đổi hình
+	Pure = { tex = "Glow", size = { { 0, 0.75, 0.2 }, { 0.3, 0.5, 0.15 }, { 1, 0 } }, clear = SPARK, color = { hex("FFFBE0"), hex("FFE08A"), hex("A9DB7A") }, life = { 0.2, 0.34 }, glow = 1, bright = 1.6, drag = 3 }, -- đốm sáng thanh tẩy, kéo đuôi
+	Night = { tex = "Smoke", size = { { 0, 2 }, { 0.5, 5, 1 }, { 1, 7.5, 1.4 } }, clear = { { 0, 0.8 }, { 0.2, 0.5 }, { 0.6, 0.72 }, { 1, 1 } }, color = { hex("8A5FC0"), hex("4A3668"), hex("2C2140") }, life = { 0.7, 1.1 }, glow = 0.07, bright = 0.8, drag = 2, rise = 6, spin = 180, turn = 50, play = "OneShot" },
 }
 Soft.RECIPES = RECIPES
 -- Hạt loé, vòng khí của từng hệ: cùng công thức, khác màu
@@ -258,6 +301,7 @@ local random = Random.new()
 local FULL, CAP, SLOT = 560, 960, 0.1
 local dying: { [number]: number } = {} -- số hạt hết đời trong từng khoảng 0,1 giây
 local crowd, swept = 0, 0
+local NEAR = 26 -- gần ống kính hơn chừng này stud thì hạt nhỏ lại, không lấp màn hình
 local function room(): number
 	local now = floor(os.clock() / SLOT)
 	if now - swept > 50 then
@@ -290,6 +334,8 @@ function Soft.open(fx: number, reduced: boolean): Soft
 	local lit = false
 	local dead = 0
 	local calm = if reduced then 0.6 else 1
+	local camera = Workspace.CurrentCamera
+	local lens = if camera then camera.CFrame.Position else Vector3.new(0, 1e6, 0)
 	local soft = { fx = fx, big = math.clamp(fx, 0.12, 1) ^ -0.22 }
 
 	function soft.emit(recipe: string, pos: Vector3, dir: Vector3, n: number, speed: number, spread: number, scale: number?, exact: boolean?)
@@ -298,7 +344,8 @@ function Soft.open(fx: number, reduced: boolean): Soft
 			return
 		end
 		-- cỡ theo bậc 20%: ít bậc thì kho vòi dùng lại được nhiều
-		local size = 1.2 ^ floor(math.log((scale or 1) * (if exact then 1 else soft.big), 1.2) + 0.5)
+		local near = if exact then 1 else math.clamp((pos - lens).Magnitude / NEAR, 0.4, 1)
+		local size = 1.2 ^ floor(math.log((scale or 1) * near * (if exact then 1 else soft.big), 1.2) + 0.5)
 		local key = recipe .. size
 		local list = held[key]
 		if not list then
@@ -372,7 +419,7 @@ function Soft.open(fx: number, reduced: boolean): Soft
 
 	function soft.beam(slot: string, a: Vector3, b: Vector3, style: Style)
 		local d = b - a
-		if style.clear >= 0.98 or d.Magnitude < 0.05 then
+		if style.clear >= 0.98 or d.Magnitude < 0.05 or late[(image(style.tex))] then
 			return
 		end
 		local s = band(slot, style)
@@ -391,7 +438,7 @@ function Soft.open(fx: number, reduced: boolean): Soft
 
 	-- ảnh vuông nằm trong mặt phẳng (right, up), mặc định trải trên đất
 	function soft.flat(slot: string, tex: string, center: Vector3, radius: number, turn: number, color: Color3, clear: number, glow: number?, right: Vector3?, up: Vector3?)
-		if clear >= 0.98 or radius < 0.05 then
+		if clear >= 0.98 or radius < 0.05 or late[(image(tex))] then
 			return
 		end
 		local s = band(slot, { tex = tex, w0 = radius * 2, w1 = radius * 2, clear = clear, color = color, glow = glow or 0.85 })
@@ -431,7 +478,7 @@ function Soft.open(fx: number, reduced: boolean): Soft
 		on.at.WorldPosition = pos
 		on.light.Color = color
 		on.light.Range = range or 20
-		on.light.Brightness = power * calm
+		on.light.Brightness = power * 0.45 * calm
 		on.light.Enabled = power > 0.02
 		lit = true
 	end
@@ -448,6 +495,9 @@ function Soft.open(fx: number, reduced: boolean): Soft
 		end
 		lit = false
 		frame += 1
+		if camera then
+			lens = camera.CFrame.Position
+		end
 	end
 	frame = 1
 

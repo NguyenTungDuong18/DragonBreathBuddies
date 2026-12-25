@@ -57,14 +57,14 @@ Wind.WindBlade = {
 					local vis = smooth(lt, 0, 0.04) * (1 - smooth(lt, fly - 0.03, fly + 0.14))
 					local roll = (i - (blades + 1) / 2) * 0.85
 					local axis = up * cos(roll) + right * sin(roll)
-					local half = P.width * 1.05
+					local half = P.width * 1.3 -- vùng trúng: width mỗi bên cộng thân quái
 					-- lưỡi: hai dải khí nén cong ra sau, lõi sáng mảnh và quầng khí dày
 					local tipA, tipB = pos + axis * half - dir * half * 0.9, pos - axis * half - dir * half * 0.9
 					local lead0, lead1 = (dir * 1.3 - axis * 0.55) * half * 0.75, (-dir * 1.3 - axis * 0.55) * half * 0.75
 					-- lưỡi: lõi trắng mảnh, thân khí đặc, quầng ngọc dày phía sau
-					scene.soft.beam("edge" .. i, tipA, tipB, { tex = "Stream", w0 = 1.8, w1 = 1.8, clear = 1 - vis * scene.fade, color = PALE, bright = 2.6, repeats = 12, offset = t * 5, bow0 = lead0, bow1 = lead1, soft0 = true, soft1 = true, z = 0.3 })
-					scene.soft.beam("body" .. i, tipA - dir * 0.6, tipB - dir * 0.6, { tex = "Stream", w0 = 4, w1 = 4, clear = 1 - 0.85 * vis * scene.fade, color = PALE, bright = 1.4, repeats = 10, offset = t * 4, bow0 = lead0, bow1 = lead1, soft0 = true, soft1 = true })
-					scene.soft.beam("haze" .. i, tipA - dir * 1.8, tipB - dir * 1.8, { tex = "Stream", w0 = 8, w1 = 8, clear = 1 - 0.75 * vis * scene.fade, color = JADE, bright = 1.2, repeats = 9, offset = t * 3, bow0 = lead0, bow1 = lead1, soft0 = true, soft1 = true })
+					scene.soft.beam("edge" .. i, tipA, tipB, { tex = "Stream", w0 = 1.8, w1 = 1.8, clear = 1 - vis * scene.fade, color = PALE, bright = 1.5, repeats = 12, offset = t * 5, bow0 = lead0, bow1 = lead1, soft0 = true, soft1 = true, z = 0.3 })
+					scene.soft.beam("body" .. i, tipA - dir * 0.6, tipB - dir * 0.6, { tex = "Stream", w0 = 5, w1 = 5, clear = 1 - 0.85 * vis * scene.fade, color = PALE, bright = 1, repeats = 10, offset = t * 4, bow0 = lead0, bow1 = lead1, soft0 = true, soft1 = true })
+					scene.soft.beam("haze" .. i, tipA - dir * 1.8, tipB - dir * 1.8, { tex = "Stream", w0 = 10, w1 = 10, clear = 1 - 0.75 * vis * scene.fade, color = JADE, bright = 0.9, repeats = 9, offset = t * 3, bow0 = lead0, bow1 = lead1, soft0 = true, soft1 = true })
 					if low then -- rãnh đất sẫm, bụi hất lên hai bên
 						local side = (i - (blades + 1) / 2) * 1.6
 						local gone = 1 - smooth(lt, fly + 0.25, fly + 0.6)

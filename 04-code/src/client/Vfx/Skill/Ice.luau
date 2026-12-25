@@ -22,7 +22,7 @@ Ice.IceLance = {
 		local dir = Kit.aimFrom(origin, ctx.aim, P.range)
 		local right, up = Kit.basis(dir)
 		local gather, fly = P.windup or 0.18, P.range / P.speed
-		local w = P.width * 0.85
+		local w = P.width * 1.15
 		local hits = scene.hits(origin, dir, P.range + 4)
 		local ended = false
 		local tEnd = gather + fly + 1.3
@@ -31,11 +31,11 @@ Ice.IceLance = {
 		local count = ({ [0] = 0, 2, 5, 8 })[scene.detail]
 		for i = 1, count do
 			local d = 8 + (P.range - 8) * i / count
-			local side = right * ((i % 2) * 2 - 1) * (0.6 + 1.2 * hash(i, 4))
+			local side = right * ((i % 2) * 2 - 1) * (1.4 + 2 * hash(i, 4))
 			local p = origin + dir * d + side
 			local y = Kit.ground(p, 99)
 			if p.Y - y < 14 then
-				table.insert(trail, { at = Vector3.new(p.X, y, p.Z), lean = (UP + dir * 0.45 + side * 0.2).Unit, turn = i * 2.1, size = if i == count then 1.25 else 0.5 + 0.3 * hash(i, 8), from = gather + d / P.speed })
+				table.insert(trail, { at = Vector3.new(p.X, y, p.Z), lean = (UP + dir * 0.45 + side * 0.2).Unit, turn = i * 2.1, size = if i == count then 1.8 else 0.75 + 0.45 * hash(i, 8), from = gather + d / P.speed })
 			end
 		end
 		local grown, crushed = {} :: { [number]: boolean }, false

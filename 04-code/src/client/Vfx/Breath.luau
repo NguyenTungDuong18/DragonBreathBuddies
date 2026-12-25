@@ -173,7 +173,7 @@ function Breath.start(element: string, getMouth: () -> CFrame, getTarget: () -> 
 				local swing = (if i == 1 then 0.8 else 2.6) * scale
 				soft.beam("bolt" .. i, vent, tip + around(h2 * tau, 1.3 * (i - 1)), {
 					tex = "Bolt", w0 = (if i == 1 then 2 else 1.1) * scale, w1 = (if i == 1 then 5.2 else 3.2) * scale, clear = if i == 1 then 0.02 else 0.2 + 0.4 * h3,
-					color = if i == 1 then look.hot else look.veil, bright = 3, repeats = 26, offset = h1,
+					color = if i == 1 then look.hot else look.veil, bright = 1.8, repeats = 26, offset = h1,
 					bow0 = dir * far / 3 + around(h1 * tau, swing), bow1 = dir * far / 3 + around(h3 * tau, swing),
 				})
 			end
@@ -193,11 +193,11 @@ function Breath.start(element: string, getMouth: () -> CFrame, getTarget: () -> 
 		end
 		-- dải sáng nối liền trong lòng luồng: áp lực, không đứt quãng
 		soft.beam("heart", vent, vent + dir * far * (0.7 * rush), {
-			tex = "Stream", w0 = 0.9 * scale, w1 = (if kind == "Storm" then 2.4 else 3.4) * scale, clear = look.heart, color = look.hot, bright = 1.6, repeats = 14, offset = -t * 4.2, soft1 = true, z = 0.4,
+			tex = "Stream", w0 = 0.9 * scale, w1 = (if kind == "Storm" then 2.4 else 3.4) * scale, clear = look.heart, color = look.hot, bright = 1.1, repeats = 14, offset = -t * 4.2, soft1 = true, z = 0.4,
 		})
 		if detail >= 2 then
 			soft.beam("veil", vent, vent + dir * far * rush, {
-				tex = "Stream", w0 = 1.3 * scale, w1 = 7 * scale, clear = 0.5 + look.heart * 0.42, color = look.veil, bright = 1.2, repeats = 20, offset = -t * 2.9 + 0.4, soft1 = true,
+				tex = "Stream", w0 = 1.3 * scale, w1 = 7 * scale, clear = 0.5 + look.heart * 0.42, color = look.veil, bright = 0.9, repeats = 20, offset = -t * 2.9 + 0.4, soft1 = true,
 			})
 		end
 		-- đầu luồng bung ra khi đập vào đất, đá
