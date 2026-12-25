@@ -68,7 +68,7 @@ function UiKit.button(parent: Instance, text: string, textSize: number, size: UD
 	styleText(button, text, textSize, textColor)
 	button.Parent = parent
 	UiKit.corner(button, 16)
-	UiKit.stroke(button, Palette.Brown, 3)
+	UiKit.stroke(button, Palette.Brown, 2)
 	UiKit.pressFeedback(button)
 	return button
 end

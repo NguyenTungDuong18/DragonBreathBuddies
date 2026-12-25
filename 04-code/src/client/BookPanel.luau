@@ -1,5 +1,5 @@
 --!strict
--- BookPanel: Sổ Tay Rồng, ba trang: Loài (4 hệ x 5 độ hiếm, loài chưa gặp chỉ hiện bóng), Quái, Boss.
+-- BookPanel: Sổ Tay Rồng, hai trang: Loài (4 hệ x 5 độ hiếm, loài chưa gặp chỉ hiện bóng), Quái và boss.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage.DBB.Config)
@@ -19,12 +19,7 @@ local Data = require(script.Parent.Ui.Data)
 
 local BookPanel = {}
 
-local MOBS = { "MangTinh", "CuMoc", "TreGay", "TreTramDot" }
-local BOSSES = { "MocTinh", "NguTinh", "TrauDa", "ChanTinh", "HoTinh", "DaiBang" } -- thứ tự theo vùng (06 mục 6)
-local SEAL_OF_BOSS: { [string]: string } = {}
-for kind, seal in Items.seals do
-	SEAL_OF_BOSS[seal.boss] = kind
-end
+local MOBS = { "MangTinh", "CuMoc", "TreGay", "TreTramDot", "MocTinh" }
 
 local window: PanelKit.Window
 local pages: { Frame } = {}
@@ -35,8 +30,8 @@ local nameLabel: TextLabel
 local infoLabel: TextLabel
 local progressLabel: TextLabel
 local progressFill: Frame
-local mobList: ScrollingFrame
-local bossList: ScrollingFrame
+local mobPage: Frame
+local pictures: { any } = {} -- quái đang dựng trong trang 2
 local selected = Species.list[1].id
 local page = 1
 
@@ -61,57 +56,75 @@ local function refreshDetail()
 	end
 end
 
-local function clearList(list: ScrollingFrame)
-	for _, child in list:GetChildren() do
-		if child:IsA("Frame") then
-			child:Destroy()
+local function clearPictures()
+	for _, mob in pictures do
+		pcall(mob.Destroy, mob)
+	end
+	table.clear(pictures)
+	mobPage:ClearAllChildren()
+end
+
+-- Hình quái thật trong khung nhỏ, đứng yên; không dựng được thì khung trống
+local function picture(parent: Instance, kind: string, boss: boolean)
+	local view = Instance.new("ViewportFrame")
+	view.Size = UDim2.fromOffset(52, 48)
+	view.Position = UDim2.fromOffset(6, 2)
+	view.BackgroundTransparency = 1
+	view.Ambient = Color3.fromRGB(190, 186, 200)
+	view.LightColor = Color3.fromRGB(255, 246, 228)
+	view.LightDirection = Vector3.new(-1, -1.4, 0.8)
+	view.Parent = parent
+	local world = Instance.new("WorldModel")
+	world.Parent = view
+	local camera = Instance.new("Camera")
+	camera.FieldOfView = 30
+	camera.Parent = view
+	view.CurrentCamera = camera
+	task.spawn(function()
+		local ok, mob = pcall(function(): any
+			local animator = (require :: any)((script.Parent :: any).Mobs[if boss then "BossAnimator" else "MobAnimator"])
+			local new = animator.new(kind, world, "Light")
+			new:SetPose(CFrame.identity)
+			new:Update(0.1)
+			return new
+		end)
+		if not ok then
+			return
+		elseif not view.Parent then -- đóng bảng trong lúc đang dựng
+			pcall(mob.Destroy, mob)
+			return
 		end
-	end
+		table.insert(pictures, mob)
+		local tall = mob.height
+		camera.CFrame = CFrame.lookAt(Vector3.new(tall * 0.9, tall * 0.8, -tall * 2.1), Vector3.new(0, tall * 0.5, 0))
+	end)
 end
 
--- Một dòng của danh sách quái hoặc boss: hình, tên, ghi chú, và dòng phụ bên phải
-local function listRow(list: ScrollingFrame, order: number, title: string, note: string, right: string, known: boolean)
-	local row = UiKit.frame(list, UDim2.new(1, -12, 0, 56), UDim2.new(), if known then Palette.Sand else Palette.Cream, 12)
-	row.LayoutOrder = order
-	UiKit.stroke(row, Palette.Brown, 2)
-	UiKit.icon(row, if known then "Shield" else "Lock", 32, UDim2.fromOffset(10, 12))
-	local name = UiKit.label(row, title, 19, Palette.Brown, UDim2.new(1, -220, 0, 26), UDim2.fromOffset(52, 3))
-	name.TextXAlignment = Enum.TextXAlignment.Left
-	local sub = UiKit.label(row, note, 16, Palette.Brown, UDim2.new(1, -220, 0, 22), UDim2.fromOffset(52, 29))
-	sub.TextXAlignment = Enum.TextXAlignment.Left
-	sub.TextTruncate = Enum.TextTruncate.AtEnd
-	sub.TextWrapped = false
-	local extra = UiKit.label(row, right, 16, Palette.Brown, UDim2.fromOffset(160, 56), UDim2.new(1, -168, 0, 0))
-	extra.TextXAlignment = Enum.TextXAlignment.Right
-end
-
-local function dropsOf(kind: string): string
-	local names: { string } = {}
-	for _, drop in Items.mobDrops[kind] or {} do
-		table.insert(names, Strings.get("Item_" .. drop.id))
-	end
-	return if #names > 0 then Strings.format("Drops", table.concat(names, ", ")) else ""
-end
-
-local function refreshLists(view: Types.ProfileView)
-	clearList(mobList)
+-- Năm dòng: hình, tên, cấp và đồ rớt, bậc hoặc số lần đã hạ
+local function showMobs(view: Types.ProfileView)
+	clearPictures()
 	for i, kind in MOBS do
 		local mob = (Mobs :: any)[kind]
-		listRow(mobList, i, Data.mobName(kind), Strings.format("MobLevels", mob.level.min, mob.level.max) .. "  " .. dropsOf(kind), Strings.get(if mob.tier == "elite" then "TierElite" else "TierNormal"), true)
-	end
-	clearList(bossList)
-	for i, boss in BOSSES do
-		local live = (Mobs :: any)[boss] ~= nil
-		local kills = view.bossKills[boss] or 0
-		local seal = SEAL_OF_BOSS[boss]
-		listRow(
-			bossList,
-			i,
-			if live then Data.mobName(boss) else "???",
-			if live and seal then Strings.format("DropsSeal", Strings.get("Seal_" .. seal)) else Strings.get("ComingSoon"),
-			if live then Strings.format("BossKills", kills) else "",
-			live
-		)
+		local boss = mob.tier == "boss"
+		local row = UiKit.frame(mobPage, UDim2.new(1, 0, 0, 52), UDim2.fromOffset(0, (i - 1) * 58), if boss then Palette.Gold else Palette.Sand, 12)
+		picture(row, kind, boss)
+		local names: { string } = {}
+		for _, drop in Items.mobDrops[kind] or {} do
+			table.insert(names, Strings.get("Item_" .. drop.id))
+		end
+		if boss then
+			table.insert(names, Strings.get("Seal_RenThieng"))
+			table.insert(names, Strings.get("Item_NhuaThieng"))
+		end
+		local name = UiKit.label(row, Data.mobName(kind), 19, Palette.Brown, UDim2.new(1, -220, 0, 26), UDim2.fromOffset(66, 2))
+		name.TextXAlignment = Enum.TextXAlignment.Left
+		local note = `{Data.levels(mob.level.min, mob.level.max)} · {Strings.format("Drops", table.concat(names, ", "))}`
+		local sub = UiKit.label(row, note, 16, Palette.Brown, UDim2.new(1, -190, 0, 22), UDim2.fromOffset(66, 27))
+		sub.TextXAlignment = Enum.TextXAlignment.Left
+		sub.TextWrapped = false
+		local right = if boss then Strings.format("BossKills", view.bossKills[kind] or 0) else Strings.get(if mob.tier == "elite" then "TierElite" else "TierNormal")
+		local extra = UiKit.label(row, right, 16, Palette.Brown, UDim2.fromOffset(110, 52), UDim2.new(1, -122, 0, 0))
+		extra.TextXAlignment = Enum.TextXAlignment.Right
 	end
 end
 
@@ -146,25 +159,14 @@ local function refresh()
 	progressLabel.Text = Strings.format("BookProgress", found, #Species.list)
 	progressFill.Size = UDim2.new(found / #Species.list, -6 * found / #Species.list, 1, -6)
 	refreshDetail()
-	refreshLists(view)
-end
-
-local function newList(parent: Instance): ScrollingFrame
-	local list = PanelKit.grid(parent, UDim2.fromScale(1, 1), UDim2.new(), Vector2.new(0, 0), 6)
-	local grid = list:FindFirstChildOfClass("UIGridLayout")
-	if grid then
-		grid:Destroy()
+	if page == 2 then
+		showMobs(view)
 	end
-	local layout = Instance.new("UIListLayout")
-	layout.Padding = UDim.new(0, 6)
-	layout.SortOrder = Enum.SortOrder.LayoutOrder
-	layout.Parent = list
-	return list
 end
 
 function BookPanel.init(gui: ScreenGui)
 	window = PanelKit.window(gui, "BangSoTay", "BookTitle", 640, 358)
-	for i = 1, 3 do
+	for i = 1, 2 do
 		local frame = Instance.new("Frame")
 		frame.Name = "Trang" .. i
 		frame.BackgroundTransparency = 1
@@ -172,8 +174,13 @@ function BookPanel.init(gui: ScreenGui)
 		frame.Parent = window.body
 		pages[i] = frame
 	end
-	showPage = PanelKit.tabs(window, { "TabSpecies", "TabMobs", "TabBosses" }, 104, pages, function(index)
+	showPage = PanelKit.tabs(window, { "TabSpecies", "TabMobs" }, 150, pages, function(index)
 		page = index
+		clearPictures()
+		local view = ProfileStore.get()
+		if index == 2 and view then
+			showMobs(view)
+		end
 	end)
 	local body = pages[1]
 	scroll = PanelKit.grid(body, UDim2.fromOffset(330, 286), UDim2.new(), Vector2.new(98, 104), 8)
@@ -194,14 +201,14 @@ function BookPanel.init(gui: ScreenGui)
 	progressLabel = UiKit.label(body, "", 17, Palette.Brown, UDim2.fromOffset(266, 24), UDim2.fromOffset(x, 246))
 	local bar = UiKit.frame(body, UDim2.fromOffset(266, 20), UDim2.fromOffset(x, 270), Palette.Brown, -1)
 	progressFill = UiKit.frame(bar, UDim2.new(0, 0, 1, -6), UDim2.fromOffset(3, 3), Palette.Gold, -1)
-	mobList = newList(pages[2])
-	bossList = newList(pages[3])
+	mobPage = pages[2]
 	window.onOpen = function()
 		showPage(1)
 		refresh()
 	end
 	window.onClose = function()
 		preview:Clear()
+		clearPictures()
 	end
 	ProfileStore.onChanged(refresh)
 	Strings.onChanged(refresh)

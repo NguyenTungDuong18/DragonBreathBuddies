@@ -81,7 +81,7 @@ local function compare(dragon: Types.Dragon, seal: Types.Seal?): string
 	local before, after = Data.preview(dragon, nil, bonusOf(equipped)), Data.preview(dragon, nil, bonusOf(seal))
 	local parts: { string } = {}
 	for _, stat in { "hp", "mana", "atk", "skill" } do
-		local from, to = (before :: any)[stat], (after :: any)[stat]
+		local from, to = math.round((before :: any)[stat] * 10) / 10, math.round((after :: any)[stat] * 10) / 10
 		if from ~= to then
 			local color = if to > from then "#1E9C94" else "#D93A2B"
 			table.insert(parts, `{Strings.get(STAT_KEY[stat])} {from} <font color="{color}">{if to > from then "▲" else "▼"} {to}</font>`)
@@ -119,14 +119,11 @@ local function refresh()
 		card.Parent = scroll
 		UiKit.corner(card, 12)
 		UiKit.stroke(card, TIER_COLOR[seal.tier], 4)
-		UiKit.icon(card, "Shield", 34, UDim2.fromScale(0.5, 0.34), Vector2.new(0.5, 0.5))
+		UiKit.icon(card, "Shield", 34, UDim2.fromScale(0.5, 0.4), Vector2.new(0.5, 0.5))
 		for p = 1, seal.tier do -- bậc đếm bằng chấm, không chỉ bằng màu
-			local pip = UiKit.frame(card, UDim2.fromOffset(9, 9), UDim2.new(0.5, (p - (seal.tier + 1) / 2) * 12 - 4, 0, 52), TIER_COLOR[seal.tier], -1)
+			local pip = UiKit.frame(card, UDim2.fromOffset(9, 9), UDim2.new(0.5, (p - (seal.tier + 1) / 2) * 13 - 4, 1, -17), TIER_COLOR[seal.tier], -1)
 			UiKit.stroke(pip, Palette.Brown, 1)
 		end
-		local caption = UiKit.label(card, Strings.get("Seal_" .. seal.kind), 16, Palette.Brown, UDim2.new(1, -4, 0, 20), UDim2.new(0, 2, 1, -24))
-		caption.TextTruncate = Enum.TextTruncate.AtEnd
-		caption.TextWrapped = false
 		if seal.id == dragon.sealId then
 			UiKit.icon(card, "Check", 20, UDim2.new(1, -22, 0, 2))
 		end
@@ -139,7 +136,13 @@ local function refresh()
 	local seal = sealOf(selectedId)
 	local worn = seal ~= nil and seal.id == dragon.sealId
 	nameLabel.Text = if seal then `{Strings.get("Seal_" .. seal.kind)} · {Strings.get("Tier_" .. seal.tier)}` else Strings.get("SealNone")
-	statLabel.Text = if seal then describe(seal) else ""
+	local owner = ""
+	for _, other in view.dragons do
+		if seal and other.sealId == seal.id and other.id ~= dragon.id then
+			owner = " · " .. Strings.format("SealWornBy", ProfileStore.nameOf(other))
+		end
+	end
+	statLabel.Text = if seal then describe(seal) .. owner else ""
 	compareLabel.Text = if seal then compare(dragon, if worn then nil else seal) else ""
 	Strings.bind(equipButton, if worn then "SealTake" else "SealWear")
 	UiKit.enable(equipButton, seal ~= nil)

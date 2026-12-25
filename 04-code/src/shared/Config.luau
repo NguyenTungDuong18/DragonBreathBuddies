@@ -52,18 +52,19 @@ export type Skill = {
 	pull: number?, -- Bão Cuốn: tốc độ hút (stud/giây)
 }
 
-export type Shape = "Circle" | "Cone" | "Line" | "Ring"
+export type Shape = "Circle" | "Cone" | "Line"
 
 -- Quái: số ở cấp 1; cấp L nhân LevelGrowth^(L-1). Xem Balance/Mobs.luau.
 export type Attack = {
 	range: number, -- bắt đầu gồng khi mục tiêu trong tầm này (stud)
-	windup: number, -- giây báo trước, vệt đỏ vẽ trong khoảng này; Ring lan từ tâm ra hết bán kính trong đúng khoảng này
+	windup: number, -- giây báo trước, vệt đỏ vẽ trong khoảng này
 	cooldown: number, -- nghỉ giữa hai đòn (giây)
 	shape: Shape,
-	radius: number?, -- Circle, Ring: bán kính ngoài
+	act: string?, -- tên động tác gửi cho client, bỏ trống là "Attack"
+	radius: number?, -- Circle: bán kính
+	onSelf: boolean?, -- Circle: tâm ở chính con quái thay vì chỗ mục tiêu đứng
 	angle: number?, -- Cone: góc cả nón (độ)
-	width: number?, -- Line: bề rộng; Ring: bề dày vòng
-	gaps: { { angle: number, width: number } }?, -- Ring: khe hở (độ so với hướng quái)
+	width: number?, -- Line: bề rộng
 	dive: boolean?, -- lao tới cuối vạch rồi mới trúng (Cú Mộc)
 }
 export type MobDef = {
@@ -190,12 +191,19 @@ local Config = {
 		MaxAimDistance = 400, -- aim xa hơn thì bỏ
 		LagCompensation = 0.2, -- bù trễ tối đa (giây)
 		Dash = { distance = 14, seconds = 0.28, immune = 0.35, cooldown = 3 },
-		MaxAttackersPerPlayer = 3, -- tối đa số quái cùng ra đòn vào một người
+		-- Dưới cấp `below`: tối đa `strike` con cùng ra đòn và `chase` con cùng đuổi một người.
+		-- Con nào bị chính người đó đánh thì luôn được đánh lại, không tính vào chase.
+		Crowd = {
+			{ below = 5, strike = 1, chase = 2 },
+			{ below = 11, strike = 2, chase = 4 },
+			{ below = math.huge, strike = 3, chase = math.huge },
+		},
+		GateSafe = 25, -- quanh cổng vùng quái không vào, không nhắm; ra đòn từ trong đó thì mất che chở
+		ArriveGrace = 3, -- giây miễn thương sau khi tỉnh lại hoặc dịch chuyển, mất khi ra đòn
 		HighAltitude = 25, -- bay cao hơn thì quái bắn trả
 		MaxHeight = 30, -- lệch cao hơn thì phun và chiêu không tới
 		MobActiveRange = 160, -- chỉ chạy AI cho quái có người trong tầm này
 		MobMoveRange = 260,
-		MobSeparation = 1.1, -- khoảng cách tách nhau tính theo tổng bán kính
 		Respawn = { 6, 10 },
 		MaxMobs = 120,
 		Purify = 1.2, -- giây ở trạng thái Purify trước khi xóa

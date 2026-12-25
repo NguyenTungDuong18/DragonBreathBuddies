@@ -89,7 +89,7 @@ for _, path in clientFiles do
 		for key in text:gmatch('Strings%.format%("([%w_]+)"[,%)]') do
 			used[key] = path
 		end
-		for key in text:gmatch('Strings%.bind%([%w_%.]+,%s*"([%w_]+)"') do
+		for key in text:gmatch('Strings%.bind%([%w_%.]+,%s*"([%w_]+)"[,%)]') do
 			used[key] = path
 		end
 		for key in text:gmatch('Strings%.bind%([%w_%.]+,%s*if [^"]-"([%w_]+)"%s*else%s*"([%w_]+)"') do
@@ -146,8 +146,30 @@ do
 	check("lời nhắc của server và tên vật phẩm, Ấn, khu đều có chữ", count(list) > 25 and #lost == 0, table.concat(lost, ","))
 end
 
+-- Khóa thừa: không ai dùng thì phải xóa
+do
+	local all = {}
+	for _, dir in { "src/client", "src/server", "src/shared/Balance" } do
+		for _, path in walk(dir, {}) do
+			if not path:find("Lang/") then
+				table.insert(all, sourceOf(path))
+			end
+		end
+	end
+	local text = table.concat(all)
+	local idle = {}
+	for key in En do
+		local head = key:match("^(%a+_)") or key:match("^(SealDrop)%d")
+		if not text:find('"' .. key .. '"', 1, true) and not (head and text:find('"' .. head .. '"', 1, true)) and not key:match("Info$") then
+			table.insert(idle, key)
+		end
+	end
+	table.sort(idle)
+	check("không khóa chữ nào bỏ không", #idle == 0, table.concat(idle, ","))
+end
+
 -- ===== 2. Bố cục năm cỡ màn hình =====
-local SIZES = { { 667, 317 }, { 749, 332 }, { 1024, 710 }, { 1366, 710 }, { 1920, 1022 } } -- 5 cỡ của đặc tả, trừ dải thanh Roblox 58 và tai thỏ (đo thật trong Device Simulator)
+local SIZES = { { 686, 281 }, { 667, 317 }, { 749, 332 }, { 1024, 710 }, { 1366, 710 }, { 1920, 1022 } } -- 5 cỡ của đặc tả, trừ dải thanh Roblox 58 và tai thỏ (đo thật trong Device Simulator)
 local BUTTONS = { "fire", "Skill1", "Skill2", "Fusion", "Dash", "ride", "down", "questNav", "menuEgg", "menuDragons", "menuMap", "menuBook", "menuNest", "menuSettings" }
 for _, size in SIZES do
 	for _, input in { "Touch", "Keyboard", "Gamepad" } do
@@ -482,7 +504,7 @@ env = {
 	ColorSequence = roblox.ColorSequence, ColorSequenceKeypoint = roblox.ColorSequenceKeypoint, CFrame = roblox.CFrame, Rect = roblox.Rect,
 	TweenInfo = { new = function() return {} end },
 	typeof = function(value)
-		return roblox.typeof(value)
+		return typeof(value)
 	end,
 	warn = function() end, print = print, os = os, math = math, string = string, table = table, pairs = pairs, ipairs = ipairs, next = next,
 	pcall = pcall, error = error, select = select, tostring = tostring, tonumber = tonumber, type = type, setmetatable = setmetatable,
@@ -507,6 +529,15 @@ localPlayer:SetAttribute("Skill2ReadyAt", 0)
 localPlayer:SetAttribute("FusionReadyAt", 0)
 localPlayer:SetAttribute("DashReadyAt", 0)
 
+local presses = {}
+loadedModules["src/client/Combat/Combat.luau"] = {
+	press = function(action)
+		table.insert(presses, "+" .. action)
+	end,
+	release = function(action)
+		table.insert(presses, "-" .. action)
+	end,
+}
 local ok, hudOrErr = pcall(function()
 	local hud = runModule(root.Ui.CombatHud)
 	local gui = newInstance("ScreenGui")
@@ -541,6 +572,30 @@ if ok then
 	end)
 	check("120 khung đứng yên: HUD không gán thừa", steady and Assign.writes == before, `{steadyErr} writes={Assign.writes - before}`)
 	local panel = hudOrErr.gui.HudDanh
+	-- Nhiều ngón: giữ phun, bấm chiêu bằng ngón khác, nhả chiêu trước, nhả phun sau
+	local one, two = { UserInputType = roblox.Enum.UserInputType.Touch }, { UserInputType = roblox.Enum.UserInputType.Touch }
+	local service = game:GetService("UserInputService")
+	panel.NutPhun.InputBegan:Fire(one)
+	panel.Skill1.InputBegan:Fire(two)
+	service.InputEnded:Fire(two)
+	service.InputEnded:Fire(one)
+	check("hai ngón cùng lúc: mỗi ngón giữ đúng nút của mình", table.concat(presses, " ") == "+Breath +Skill1 -Skill1 -Breath", table.concat(presses, " "))
+	-- Tay cầm và bàn phím: chữ trên nút đổi theo kiểu nhập
+	local function chips(kind)
+		service.PreferredInput = roblox.Enum.PreferredInput[kind]
+		propertySignal(service, "PreferredInput"):Fire()
+		local list = {}
+		for _, name in { "NutPhun", "Skill1", "Skill2", "Fusion", "Dash" } do
+			for _, item in panel[name]:GetChildren() do
+				if item.ClassName == "TextLabel" and item.BackgroundTransparency < 1 then
+					table.insert(list, if item.Visible then item.Text else "-")
+				end
+			end
+		end
+		return table.concat(list, " ")
+	end
+	local pad, keys, touch = chips("Gamepad"), chips("KeyboardAndMouse"), chips("Touch")
+	check("nút hiện đúng nút tay cầm, phím, và không hiện khi chạm", pad == "R2 X Y R1 B" and keys == "E R V X Q" and touch == "- - - - -", `{pad} | {keys} | {touch}`)
 	hud.step(0, { active = true, down = true })
 	check("ngất: ẩn mọi nút đánh", not (panel.NutPhun.Visible or panel.Skill1.Visible or panel.Dash.Visible), "")
 	hud.step(0, { active = true })
@@ -624,6 +679,17 @@ do
 				PanelKit.close(true)
 			end
 		end
+		local doubled = {}
+		for _, item in gui:GetDescendants() do
+			local n = 0
+			for _, child in item:GetChildren() do
+				n += if child.ClassName == "UIScale" then 1 else 0
+			end
+			if n > 1 then
+				table.insert(doubled, item.Name)
+			end
+		end
+		check("không khung nào có hai UIScale (Roblox chỉ dùng một)", #doubled == 0, table.concat(doubled, ","))
 		-- Tiến hóa: đủ dòng, rồng còn thiếu thì nút mờ
 		ui.EvolvePanel.toggle("d1")
 		local body = gui.BangTienHoa.Khung.Than

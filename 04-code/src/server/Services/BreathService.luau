@@ -139,7 +139,7 @@ local function tick(self: BreathService, userId: number, stream: Stream, now: nu
 		end
 	end
 	if first then -- phun vào không khí thì không tính là đang đánh
-		self.combat:MarkCombat(userId, now)
+		self.combat:MarkAttack(userId, now)
 	end
 end
 

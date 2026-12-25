@@ -19,7 +19,9 @@ export type Fighter = {
 	immuneUntil: number,
 	stunUntil: number,
 	readyAt: { [Slot]: number },
-	lastCombatAt: number,
+	lastCombatAt: number, -- ra đòn hoặc bị trúng
+	lastAttackAt: number, -- chỉ tính lúc mình ra đòn
+	graceUntil: number, -- miễn thương sau khi tỉnh lại, dịch chuyển; mất khi ra đòn
 	downSeconds: number?, -- ghi đè thời gian ngất (trong sân boss)
 }
 export type Denied = "Down" | "Cooldown" | "Mana" | "Locked"
@@ -34,6 +36,8 @@ function Fighter.new(hpMax: number, manaMax: number, now: number): Fighter
 		stunUntil = 0,
 		readyAt = { skill1 = 0, skill2 = 0, fusion = 0, dash = 0 },
 		lastCombatAt = now - 100,
+		lastAttackAt = now - 100,
+		graceUntil = 0,
 	}
 end
 
@@ -61,7 +65,7 @@ end
 
 -- Nhận sát thương. Trả về số máu thật bị trừ và có vừa ngất hay không. Miễn thương, đang ngất thì không nhận.
 function Fighter.damage(f: Fighter, amount: number, now: number, rules: Rules): (number, boolean)
-	if amount ~= amount or amount <= 0 or Fighter.isDown(f, now) or now < f.immuneUntil then
+	if amount ~= amount or amount <= 0 or Fighter.isDown(f, now) or now < f.immuneUntil or now < f.graceUntil then
 		return 0, false
 	end
 	local dealt = math.min(f.hp, amount)
@@ -74,6 +78,10 @@ function Fighter.damage(f: Fighter, amount: number, now: number, rules: Rules): 
 	return dealt, false
 end
 
+function Fighter.attacked(f: Fighter, now: number)
+	f.lastCombatAt, f.lastAttackAt, f.graceUntil = now, now, 0
+end
+
 function Fighter.heal(f: Fighter, amount: number, now: number)
 	if amount > 0 and not Fighter.isDown(f, now) then
 		f.hp = math.min(f.hpMax, f.hp + amount)
@@ -81,12 +89,12 @@ function Fighter.heal(f: Fighter, amount: number, now: number)
 end
 
 -- Tỉnh lại: đầy máu, nửa mana, miễn thương ngắn để không bị đánh ngay
-function Fighter.revive(f: Fighter, now: number)
+function Fighter.revive(f: Fighter, now: number, grace: number?)
 	f.downUntil = nil
 	f.hp = f.hpMax
 	f.mana = math.max(f.mana, f.manaMax * 0.5)
-	f.immuneUntil = now + 2
-	f.lastCombatAt = now
+	f.graceUntil = now + (grace or 0)
+	f.lastCombatAt, f.lastAttackAt = now - 100, now - 100
 end
 
 -- Trói (Rễ Trói): không đi, không tung chiêu cho tới hết giờ
@@ -115,7 +123,7 @@ end
 function Fighter.spend(f: Fighter, slot: Slot, cost: number, cooldown: number, now: number)
 	f.mana -= cost
 	f.readyAt[slot] = now + cooldown
-	f.lastCombatAt = now
+	Fighter.attacked(f, now)
 end
 
 -- Lướt: miễn thương trong rules.Dash.immune giây. Trả về false nếu đang hồi, ngất hoặc bị trói.

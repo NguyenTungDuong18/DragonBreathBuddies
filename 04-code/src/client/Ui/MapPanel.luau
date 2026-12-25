@@ -16,8 +16,7 @@ local MapPanel = {}
 
 local player = Players.LocalPlayer
 local window: PanelKit.Window
-local hereLabel: TextLabel
-local list: ScrollingFrame
+local order = 0
 local rows: { [string]: { button: TextButton, note: TextLabel, frame: Frame } } = {}
 local bossAt = 0 -- giờ boss kế tiếp xuất hiện (từ BossEvent "Soon"); 0 nếu chưa biết
 local bossKind = "MocTinh"
@@ -38,53 +37,43 @@ local function bossNote(): string
 end
 
 local function refresh()
-	if not PanelKit.isOpen(window) then
-		return
-	end
-	local here = player:GetAttribute("Area")
-	hereLabel.Text = Strings.format("MapHere", if type(here) == "string" then Strings.get("Area_" .. here) else Strings.get("Area_Plaza"))
+	local here = tostring(player:GetAttribute("Area") or "Plaza")
 	for id, row in rows do
-		local area = id == tostring(here) or (id == "Plaza" and here == nil)
-		row.frame.BackgroundColor3 = if area then Palette.Gold else Palette.Sand
-		if id == "SanMocTinh" then
-			row.note.Text = bossNote()
-		end
+		row.frame.BackgroundColor3 = if id == here then Palette.Gold else Palette.Sand
+		UiKit.enable(row.button, id ~= here)
 	end
+	rows.SanMocTinh.note.Text = bossNote()
 end
 
 local function build()
-	local order = 0
-	local function add(id: string, title: string, note: string)
+	local function add(id: string, note: () -> string)
+		local frame = UiKit.frame(window.body, UDim2.new(1, 0, 0, 52), UDim2.fromOffset(0, order * 58), Palette.Sand, 12)
 		order += 1
-		local frame = UiKit.frame(list, UDim2.new(1, -12, 0, 56), UDim2.new(), Palette.Sand, 12)
-		frame.LayoutOrder = order
-		UiKit.stroke(frame, Palette.Brown, 2)
-		UiKit.icon(frame, if id == "SanMocTinh" then "Shield" else "Map", 32, UDim2.fromOffset(10, 12))
-		local name = UiKit.label(frame, title, 19, Palette.Brown, UDim2.new(1, -230, 0, 26), UDim2.fromOffset(52, 3))
+		local name = UiKit.label(frame, "", 19, Palette.Brown, UDim2.new(1, -190, 0, 26), UDim2.fromOffset(16, 2))
+		Strings.bind(name, "Area_" .. id)
 		name.TextXAlignment = Enum.TextXAlignment.Left
-		name.TextWrapped = false
-		local sub = UiKit.label(frame, note, 16, Palette.Brown, UDim2.new(1, -230, 0, 22), UDim2.fromOffset(52, 29))
+		local sub = UiKit.label(frame, note(), 16, Palette.Brown, UDim2.new(1, -190, 0, 22), UDim2.fromOffset(16, 27))
 		sub.TextXAlignment = Enum.TextXAlignment.Left
-		sub.TextWrapped = false
-		sub.TextTruncate = Enum.TextTruncate.AtEnd
-		local go = UiKit.button(frame, "", 17, UDim2.fromOffset(150, 48), UDim2.new(1, -156, 0, 4), Palette.Elements.Wind.light, Palette.Brown)
+		local go = UiKit.button(frame, "", 17, UDim2.fromOffset(150, 48), UDim2.new(1, -154, 0, 2), Palette.Elements.Wind.light, Palette.Brown)
 		Strings.bind(go, "Travel")
-		go.Activated:Connect(function()
-			if PanelKit.busy() then
-				AudioBridge.ui("Error")
-				hereLabel.Text = Strings.get("TravelBlocked")
-				return
-			end
+		go.Activated:Connect(function() -- vừa đánh xong thì server từ chối và gửi lời nhắc TravelBlocked
 			AudioBridge.ui("Click")
 			PanelKit.close()
 			Net.fire("Travel", id)
 			Guide.clear()
 		end)
 		rows[id] = { button = go, note = sub, frame = frame }
+		Strings.onChanged(function()
+			sub.Text = note()
+		end)
 	end
-	add("Plaza", Strings.get("Area_Plaza"), Strings.get("PlazaNote"))
+	add("Plaza", function()
+		return Strings.get("PlazaNote")
+	end)
 	for _, area in Data.areas() do
-		add(area.id, Strings.get("Area_" .. area.id), Strings.format("LevelRange", area.levelMin, area.levelMax))
+		add(area.id, function()
+			return Data.levels(area.levelMin, area.levelMax)
+		end)
 	end
 end
 
@@ -92,18 +81,7 @@ function MapPanel.init(gui: ScreenGui)
 	if window then
 		return
 	end
-	window = PanelKit.window(gui, "BangDo", "MapTitle", 600, 330)
-	hereLabel = UiKit.label(window.body, "", 18, Palette.Brown, UDim2.new(1, 0, 0, 24), UDim2.new())
-	hereLabel.TextXAlignment = Enum.TextXAlignment.Left
-	list = PanelKit.grid(window.body, UDim2.new(1, 0, 1, -28), UDim2.fromOffset(0, 28), Vector2.new(0, 0), 6)
-	local grid = list:FindFirstChildOfClass("UIGridLayout")
-	if grid then
-		grid:Destroy()
-	end
-	local layout = Instance.new("UIListLayout")
-	layout.Padding = UDim.new(0, 6)
-	layout.SortOrder = Enum.SortOrder.LayoutOrder
-	layout.Parent = list
+	window = PanelKit.window(gui, "BangDo", "MapTitle", 600, 358)
 	build()
 	window.focus = rows.Plaza.button
 	window.onOpen = function()
