@@ -10,16 +10,6 @@ export type BreathBegan = {
 
 export type BreathEnded = { key: string, readyAt: number }
 
-export type FusionFired = {
-	recipe: string,
-	position: Vector3, -- điểm trên mặt đất, chân cơn lốc
-	elements: { string }, -- hai nguyên tố, cùng thứ tự với from
-	from: { Vector3 }, -- vị trí hai rồng, lửa trước gió sau
-	keys: { string }, -- khóa hai rồng, cùng thứ tự với from
-	at: number,
-	scale: number, -- 1 = đầy đủ, 0.6 = làm cùng Bé Khói
-}
-
 export type Reward = { gold: number, xp: number, items: { { id: string, count: number } }?, position: Vector3?, source: string }
 
 export type Evolved = { userId: number, stage: string }

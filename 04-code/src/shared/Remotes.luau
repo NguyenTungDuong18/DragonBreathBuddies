@@ -9,14 +9,12 @@ local NAMES = {
 	"BreathStart", -- (targetId: string)
 	"BreathStop", -- ()
 	"Mount", -- (want: boolean) lên hoặc xuống rồng
-	"UnlockZone", -- (zoneId: string)
 	"HatchEgg", -- (element: string, zone: number?) ấp trứng; quả đầu tiên miễn phí
 	"SelectDragon", -- (dragonId: string) đổi rồng chính
 	"ReleaseDragon", -- (dragonId: string) thả rồng trùng lấy XP
 	"LockDragon", -- (dragonId: string, on: boolean)
 	"NameDragon", -- (dragonId: string, nameKey: string)
 	"GoToNest", -- ()
-	"SaveSetting", -- (key: string, value: boolean | string)
 	"DebugAction", -- (action: string), chỉ có tác dụng trong Studio
 	-- Mốc 6 (client -> server)
 	"SkillCast", -- (slot: 1 | 2, aim: Vector3, targetId: string?)
@@ -39,7 +37,6 @@ local NAMES = {
 	-- server -> client
 	"BreathBegan", -- Types.BreathBegan
 	"BreathEnded", -- Types.BreathEnded
-	"FusionFired", -- Types.FusionFired
 	"Reward", -- Types.Reward
 	"Evolved", -- Types.Evolved
 	"Hatched", -- Types.Hatched, gửi cho mọi người
