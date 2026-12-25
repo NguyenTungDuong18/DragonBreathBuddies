@@ -34,7 +34,7 @@ function FireTornado.play(position: Vector3, opts: Options)
 		meshes = {},
 		start = function(scene: Kit.Scene)
 			local seed = scene.seed
-			local hits, burst = 0, false
+			local hits, burst, ended = 0, false, false
 			-- trục lốc uốn sóng từ gốc lên ngọn
 			local function axis(h: number, t: number): Vector3
 				return ground + Vector3.new(sin(3.1 * t - 3.6 * h + seed) * 3 * h, 38 * h, cos(2.7 * t - 3.2 * h + seed) * 3 * h) * k
@@ -122,11 +122,15 @@ function FireTornado.play(position: Vector3, opts: Options)
 					scene.spark(at, UP, 14, 36, 50, 1.6)
 					scene.soft.emit("FireGroundRing", at, UP, 1, 0.1, 0, 7 * k, true)
 				end
+				if t >= BODY_END and not ended then
+					ended = true
+					scene.finale(ground, 16 * k, "Fire", "Wind")
+				end
 				-- dư âm: tàn lửa rơi chậm
 				if t > 2.3 and t < 3.5 then
 					local h, a = scene.rng:NextNumber(), scene.rng:NextNumber() * tau
 					local out = Vector3.new(cos(a), 0, sin(a))
-					scene.emit("Ash", ground + out * (4 + 14 * hash(floor(t * 60), 2)) * k + UP * (6 + 26 * h) * k, out - UP * 0.4, 70 * dt, 5, 40, 1.4)
+					scene.emit("Ash", ground + out * (4 + 14 * hash(floor(t * 60), 2)) * k + UP * (6 + 26 * h) * k, out - UP * 0.4, 30 * dt, 5, 40, 2)
 				end
 				scene.glow(axis(0.25, t), (1.5 + 0.2 * sin(19 * t)) * span(t, IMPACT, IMPACT + 0.15) * (1 - smooth(t, 2.4, 3.6)), 48 * k)
 				return t < TOTAL

@@ -17,14 +17,14 @@ local nests: { [number]: Nest } = {}
 local props: { [number]: { Scenery.Prop } } = {} -- mesh theo cấp của từng chuồng (YardDress)
 local scanIn = 0
 local REACH, SEEN = 150, 420 -- cờ gợn trong REACH, xa hơn SEEN thì gỡ khỏi cảnh
--- Màu cờ từng hệ; chuồng trống thì cờ vải mộc
+-- Màu cờ từng hệ; chuồng trống thì cờ vàng đất
 local BANNER: { [string]: Color3 } = {
 	Fire = Color3.fromRGB(178, 54, 38),
 	Ice = Color3.fromRGB(104, 168, 200),
 	Storm = Color3.fromRGB(88, 64, 152),
 	Wind = Color3.fromRGB(44, 134, 124),
 }
-local EMPTY = Color3.fromRGB(196, 180, 152)
+local EMPTY = Color3.fromRGB(176, 122, 62)
 local clockLabels: { TextLabel } = {}
 local clockModel: Instance? = nil
 
@@ -89,11 +89,11 @@ local function scan()
 				Scenery.configure({}) -- lọc lại danh sách ngay, không chờ người chơi đi sang ô khác
 			end
 			local element = nest.model:GetAttribute("Element")
+			for _, flag in nest.flags do -- mỗi lượt: lụa có thể dựng xong sau khi chuồng đã có chủ
+				flag.silk.Color = BANNER[tostring(element)] or EMPTY
+			end
 			if element ~= nest.element then
 				nest.element = element
-				for _, flag in nest.flags do
-					flag.silk.Color = BANNER[element] or EMPTY
-				end
 				if nest.emblem then
 					nest.emblem:Destroy()
 					nest.emblem = nil

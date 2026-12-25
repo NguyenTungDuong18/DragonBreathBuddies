@@ -148,6 +148,13 @@ local function service(name)
 end
 local Workspace, RunService = service("Workspace"), service("RunService")
 local steps = {}
+-- như Roblox thật: truyền chuỗi thì báo Failure, phải truyền ImageLabel
+rawset(service("ContentProvider"), "PreloadAsync", function(_, list, done)
+	for _, item in list do
+		local plain = type(item) == "string"
+		done(if plain then item else item.Image, roblox.Enum.AssetFetchStatus[if plain then "Failure" else "Success"])
+	end
+end)
 rawset(RunService, "BindToRenderStep", function(_, name, _priority, fn) steps[name] = fn end)
 rawset(RunService, "UnbindFromRenderStep", function(_, name) steps[name] = nil end)
 rawset(RunService, "IsStudio", function() return true end)

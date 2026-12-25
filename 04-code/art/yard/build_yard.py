@@ -442,4 +442,4 @@ if __name__ == '__main__':
     if not want or 'YardDrum' in want: drum_face()
     for name, fn in LIST.items():
         if want and name not in want: continue
-        m = finish(fn(), moss_h=1.4, amount=0 if name in ('YardPlaza', 'YardIsle', 'YardIslePath') else .25, seed=len(name)); t = m.tris(); print('TRIS', name, t); assert t <= 9000 or print("VUOT", name, t); export(m, name)
+        m = finish(fn(), moss_h=1.4, amount=0 if name in ('YardPlaza', 'YardIsle', 'YardIslePath') else .25, seed=len(name)); t = m.tris(); print('TRIS', name, t); assert t <= 9000 or print("VUOT", name, t); export(m, name, smooth=name == 'YardIsle')

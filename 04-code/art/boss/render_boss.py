@@ -1,97 +1,48 @@
-"""Ảnh duyệt trong Blender. blender -b --python art/boss/render_boss.py -- <chế độ> [thư mục ra]
- views: 4 góc + khuôn mặt + so cỡ với người cao 5 stud          pose <json>: tư thế từ dump_pose.luau (bone.Transform của Roblox)"""
-import sys, os, math, json
+"""Ảnh duyệt trong Blender, ánh sáng theo LightRig.Looks.SanMocTinh. Cần bản nháp <tên>.pkl của build_boss.py --nhap.
+ blender -b --python art/boss/render_boss.py -- <tệp.pkl> <thư mục ra> <góc,góc> [lớp,lớp] [json tư thế của dump_pose.luau]
+ Có json: mỗi tư thế một ảnh <tên>-<góc>.png."""
+import sys, os, math, json, pickle
 HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.abspath(os.path.join(HERE, '../..')); sys.path[:0] = [HERE]
 import bpy, numpy as np
 from mathutils import Matrix, Vector
-import boss_geo as G, boss_moc as M, boss_small as Sm
-from build_boss import make
 lin = lambda c: np.where(np.asarray(c) <= .04045, np.asarray(c)/12.92, ((np.clip(c, 0, 1)+.055)/1.055)**2.4)
+VIEWS = dict(truoc=((0, -70, 14), (0, 0, 19), 50), ba=((34, -52, 9), (0, -1, 19), 42), sau=((-40, 48, 18), (0, 0, 19), 42), mat=((9, -30, 21), (0, -4, 26), 50), mat2=((0, -26, 25), (0, -4, 26), 45), ben=((70, -4, 14), (0, 0, 19), 50), nguoi=((6, -44, 8.5), (0, 0, 17), 25.7), xa=((20, -130, 9), (0, 0, 16), 50), nguc=((8, -26, 13), (0, -3, 15), 50), chan=((26, -30, 5), (4, -4, 8), 45), thap=((5, -46, 5), (0, 0, 17), 32), tay=((22, -26, 11), (9, -12, 7), 50), nho=((9, -20, 7), (0, 0, 4.6), 50), nhomat=((3, -11, 6), (0, 0, 5), 50), cong=((0, -95, 6), (0, 0, 19), 35))
 
-def mat(name, outline=False, soft=.16):
-    """màu đỉnh gần phẳng, thêm chút sáng mềm; viền chỉ thấy mặt sau như trong Roblox"""
-    m = bpy.data.materials.new(name); m.use_nodes = True; t = m.node_tree; t.nodes.clear(); N = t.nodes.new; o = N('ShaderNodeOutputMaterial'); e = N('ShaderNodeEmission'); a = N('ShaderNodeVertexColor'); a.layer_name = 'Col'; mx = N('ShaderNodeMixShader')
-    t.links.new(a.outputs[0], e.inputs[0]); g = N('ShaderNodeNewGeometry'); tr = N('ShaderNodeBsdfTransparent')
-    if outline: t.links.new(e.outputs[0], mx.inputs[1])
-    else:
-        d = N('ShaderNodeBsdfDiffuse'); t.links.new(a.outputs[0], d.inputs[0]); x2 = N('ShaderNodeMixShader'); x2.inputs[0].default_value = soft
-        t.links.new(e.outputs[0], x2.inputs[1]); t.links.new(d.outputs[0], x2.inputs[2]); t.links.new(x2.outputs[0], mx.inputs[1])
-    t.links.new(g.outputs['Backfacing'], mx.inputs[0]); t.links.new(tr.outputs[0], mx.inputs[2]); t.links.new(mx.outputs[0], o.inputs[0]); m.use_backface_culling = True; return m
+def scene(res=(900, 800), samples=24):
+    bpy.ops.wm.read_factory_settings(use_empty=True); s = bpy.context.scene; s.render.engine = 'CYCLES'; p = bpy.context.preferences.addons['cycles'].preferences; p.compute_device_type = 'OPTIX'; p.get_devices(); [setattr(d, 'use', d.type == 'OPTIX') for d in p.devices]; s.cycles.device = 'GPU'; s.cycles.samples = samples; s.cycles.use_denoising = True; s.cycles.max_bounces = 2
+    s.render.resolution_x, s.render.resolution_y = res; s.view_settings.view_transform = 'Standard'; w = bpy.data.worlds.new('W'); s.world = w; w.use_nodes = True; b = w.node_tree.nodes['Background']; b.inputs[0].default_value = (.30, .29, .36, 1); b.inputs[1].default_value = 1.15
+    c = bpy.data.cameras.new('Cam'); c.clip_end = 500; co = bpy.data.objects.new('Cam', c); s.collection.objects.link(co); s.camera = co
+    for n, e, col, r in (('Key', 3.4, (1., .93, .84), (55, 0, 40)), ('Fill', .5, (.7, .75, 1.), (30, 0, -120))): l = bpy.data.lights.new(n, 'SUN'); l.energy = e; l.angle = .03; l.color = col; o = bpy.data.objects.new(n, l); o.rotation_euler = [math.radians(a) for a in r]; s.collection.objects.link(o)
+    bpy.ops.mesh.primitive_circle_add(vertices=64, fill_type='NGON', radius=200, location=(0, 0, 0)); bpy.context.object.data.materials.append(flat('Ground', (.20, .23, .15)))
 def flat(name, c):
-    m = bpy.data.materials.new(name); m.use_nodes = True; t = m.node_tree; t.nodes.clear(); e = t.nodes.new('ShaderNodeEmission'); o = t.nodes.new('ShaderNodeOutputMaterial'); e.inputs[0].default_value = (*lin(np.array(c)), 1); t.links.new(e.outputs[0], o.inputs[0]); return m
+    m = bpy.data.materials.new(name); m.use_nodes = True; b = next(n for n in m.node_tree.nodes if n.type == 'BSDF_PRINCIPLED'); b.inputs['Base Color'].default_value = (*lin(np.array(c)), 1); b.inputs['Roughness'].default_value = .9; return m
+def mat(name, neon=False, B=None):
+    m = bpy.data.materials.new(name); m.use_nodes = True; t = m.node_tree; b = next(n for n in t.nodes if n.type == 'BSDF_PRINCIPLED'); a = t.nodes.new('ShaderNodeVertexColor'); a.layer_name = 'Col'; b.inputs['Roughness'].default_value = .82
+    if B is not None:
+        T = t.nodes.new('ShaderNodeTexImage'); T.image = bpy.data.images.load(os.path.join(HERE, 'tex', B+'.png'), check_existing=True); t.links.new(T.outputs[0], b.inputs['Base Color']); return m
+    if neon: t.links.new(a.outputs[0], b.inputs['Emission Color']); b.inputs['Emission Strength'].default_value = 3.; b.inputs['Base Color'].default_value = (0, 0, 0, 1)
+    else: t.links.new(a.outputs[0], b.inputs['Base Color'])
+    return m
+def obj(name, d, neon=False):
+    V, F, N, K, _, UV, B = d; me = bpy.data.meshes.new(name); me.from_pydata(V.tolist(), [], F.tolist()); me.polygons.foreach_set('use_smooth', np.ones(len(F), bool)); a = me.color_attributes.new('Col', 'FLOAT_COLOR', 'CORNER'); c = lin(K.reshape(-1, 3)); a.data.foreach_set('color', np.c_[c, np.ones(len(c))].astype(np.float32).ravel())
+    me.uv_layers.new(name='UV').data.foreach_set('uv', UV.astype(np.float32).ravel()); me.normals_split_custom_set(N.reshape(-1, 3).tolist()); me.materials.append(bpy.data.materials.get(name) or mat(name, neon, B)); o = bpy.data.objects.new(name, me); bpy.context.scene.collection.objects.link(o); return o
+def view(v, path):
+    p, t, l = VIEWS[v]; c = bpy.context.scene.camera; c.location = p; c.rotation_euler = (Vector(t)-Vector(p)).to_track_quat('-Z', 'Y').to_euler(); c.data.lens = l; bpy.context.scene.render.filepath = path; bpy.ops.render.render(write_still=True)
+def posed(d, bones, it):
+    """áp tư thế (bone.Transform của Roblox) lên một lớp: trộn tuyến tính theo trọng số, như Roblox"""
+    A = np.array([[-1, 0, 0], [0, 0, 1], [0, 1, 0]], float); names = [b[0] for b in bones]; W = []
+    for n, p, h in bones: c = it['pose'][n]; m = np.eye(4); m[:3, :3] = A.T@np.array(c[3:]).reshape(3, 3)@A; m[:3, 3] = np.array(h)-(np.array(bones[names.index(p)][2]) if p else 0)+A.T@np.array(c[:3]); W.append(W[names.index(p)]@m if p else m)
+    S = []
+    for m, b in zip(W, bones): q = np.eye(4); q[:3, 3] = -np.array(b[2], float); S.append(m@q)
+    S = np.array(S); S[:, 2, 3] += it.get('sink') or 0; V, F, N, K, w, UV, B = d; T = np.einsum('vb,bij->vij', w, S); return np.einsum('vij,vj->vi', T[:, :3, :3], V)+T[:, :3, 3], F, np.einsum('fcij,fcj->fci', T[:, :3, :3][F], N), K, w, UV, B
+def human(at=(16, -20, 0)):
+    m = flat('Human', (.42, .45, .5))
+    for sx, sy, sz, ox, z in ((2, 1, 2, 0, 3.0), (1.15, 1.15, 1, 0, 4.5), (.9, .9, 2, .5, 1.0), (.9, .9, 2, -.5, 1.0)): bpy.ops.mesh.primitive_cube_add(size=1, location=(at[0]+ox, at[1], z)); o = bpy.context.object; o.scale = (sx, sy, sz); o.data.materials.append(m)
 
-def obj_from(name, g, material, hull=False, col=None):
-    V, F, N, K, B, W, O = g.out()
-    if hull:
-        vn = np.zeros_like(V); np.add.at(vn, F.reshape(-1), N.reshape(-1, 3)); vn = G.unit(vn); V = V+vn*O[:, None]; F = F[:, ::-1]; N = (-vn)[F]; K = np.tile(G.INK, (len(F), 1))
-    me = bpy.data.meshes.new(name); me.from_pydata(V.tolist(), [], F.tolist()); me.polygons.foreach_set('use_smooth', np.ones(len(F), bool))
-    a = me.color_attributes.new('Col', 'FLOAT_COLOR', 'CORNER'); c = np.repeat(lin(K), 3, 0); a.data.foreach_set('color', np.c_[c, np.ones(len(c))].astype(np.float32).ravel())
-    me.normals_split_custom_set(N.reshape(-1, 3).tolist()); me.materials.append(material); o = bpy.data.objects.new(name, me); bpy.context.scene.collection.objects.link(o); return o, (V, F, B, W)
-
-def scene(res=(900, 700), samples=10, bg=(.80, .87, .82)):
-    bpy.ops.wm.read_factory_settings(use_empty=True); s = bpy.context.scene; s.render.engine = 'CYCLES'; s.cycles.device = 'CPU'; s.cycles.samples = samples; s.cycles.use_denoising = False; s.cycles.max_bounces = 2; s.cycles.transparent_max_bounces = 16
-    s.render.resolution_x, s.render.resolution_y = res; s.view_settings.view_transform = 'Standard'; w = bpy.data.worlds.new('W'); s.world = w; w.use_nodes = True; w.node_tree.nodes['Background'].inputs[0].default_value = (*lin(np.array(bg)), 1)
-    c = bpy.data.cameras.new('Cam'); co = bpy.data.objects.new('Cam', c); s.collection.objects.link(co); s.camera = co; l = bpy.data.lights.new('Key', 'SUN'); l.energy = 2.2; l.angle = .4
-    lo = bpy.data.objects.new('Key', l); lo.rotation_euler = (math.radians(38), 0, math.radians(-30)); s.collection.objects.link(lo); return s
-def aim(pos, target, lens=50):
-    c = bpy.context.scene.camera; c.location = pos; c.rotation_euler = (Vector(target)-Vector(pos)).to_track_quat('-Z', 'Y').to_euler(); c.data.lens = lens
-def shot(path): bpy.context.scene.render.filepath = path; bpy.ops.render.render(write_still=True)
-
-def human(at=(18, -24, 0)):
-    m = flat('Human', (.42, .45, .5)); parts = ((2, 1, 2, 0, 0, 3.0), (1.15, 1.15, 1, 0, 0, 4.5), (.9, .9, 2, .5, 0, 1.0), (.9, .9, 2, -.5, 0, 1.0))
-    for sx, sy, sz, ox, oy, z in parts:
-        bpy.ops.mesh.primitive_cube_add(size=1, location=(at[0]+ox, at[1]+oy, z)); o = bpy.context.object; o.scale = (sx, sy, sz); o.data.materials.append(m)
-def ground(r=60):
-    bpy.ops.mesh.primitive_circle_add(vertices=64, fill_type='NGON', radius=r, location=(0, 0, -.02)); bpy.context.object.data.materials.append(flat('Ground', (.55, .70, .52)))
-
-def rig(g, name='Rig'):
-    """bộ xương Blender từ đầu xương; trục xương song song trục mesh như trong Roblox"""
-    ar = bpy.data.armatures.new(name); o = bpy.data.objects.new(name, ar); bpy.context.scene.collection.objects.link(o); bpy.context.view_layer.objects.active = o; bpy.ops.object.mode_set(mode='EDIT'); kids = {}
-    for n, p in zip(g.names, g.parent): kids.setdefault(p, []).append(n)
-    for n, p in zip(g.names, g.parent):
-        e = ar.edit_bones.new(n); e.head = Vector(g.head[n]); k = kids.get(n)
-        e.tail = Vector(g.head[k[0]]) if k and (Vector(g.head[k[0]])-e.head).length > 1e-3 else e.head+Vector((0, 0, .5))
-        if p: e.parent = ar.edit_bones[p]
-    bpy.ops.object.mode_set(mode='OBJECT'); return o
-def skin(o, arm, g, V, B, W):
-    for i, n in enumerate(g.names): o.vertex_groups.new(name=n)
-    for v in range(len(V)):
-        for k in range(4):
-            if W[v, k] > 1e-3: o.vertex_groups[g.names[B[v, k]]].add([v], float(W[v, k]), 'REPLACE')
-    o.parent = arm; m = o.modifiers.new('Rig', 'ARMATURE'); m.object = arm
-def pose(arm, P):
-    """P[xương] = (R 3x3, t) trong hệ mesh Blender: xoay quanh đầu xương, y như bone.Transform"""
-    for b in arm.pose.bones:
-        R, t = P.get(b.name, (Matrix.Identity(3), Vector())); r = b.bone.matrix_local.to_3x3(); M_ = (r.inverted()@R@r).to_4x4(); M_.translation = r.inverted()@t; b.matrix_basis = M_
-    bpy.context.view_layer.update()
-
-def views(out, res=(900, 700), samples=10, layers=('mesh', 'outline')):
-    os.makedirs(out, exist_ok=True); s = scene(res, samples); ground(); human()
-    g = make(M); h = make(M, hull=True); a, _ = obj_from('mesh', g, mat('body')); b, _ = obj_from('outline', h, mat('ol', True), True); b.visible_shadow = False
-    if 'dark' in layers: d, _ = obj_from('dark', make(M, 'dark'), mat('dark'))
-    if 'bloom' in layers: d, _ = obj_from('bloom', make(M, 'bloom'), mat('bloom'))
-    for name, cam in (('truoc', ((0, -100, 18), (0, 0, 15.5), 62)), ('ben', ((100, 0, 16), (0, 0, 15), 62)), ('ba-phan-tu', ((70, -72, 28), (0, 0, 14.5), 62)), ('sau', ((-62, 70, 24), (0, 0, 15), 62)),
-                      ('mat', ((12, -34, 25.5), (0, -4, 24), 55)), ('nguc-tay', ((26, -40, 14), (3, -4, 13), 60)), ('xa-150', ((0, -150, 14), (0, 0, 15), 38))):
-        aim(*cam); shot(os.path.join(out, name+'.png'))
-    print('xong views', out)
-
-def poses(js, out, res=(640, 560), samples=6):
-    """mỗi mục trong JSON của dump_pose.luau ra một ảnh; hiện lớp ác mộng, hoa theo độ rõ"""
-    os.makedirs(out, exist_ok=True); C = np.array([[-1, 0, 0], [0, 0, 1], [0, 1, 0]], float)                  # Blender -> Roblox, tự nghịch đảo
-    for it in json.load(open(js, encoding='utf8')):
-        mod = dict(MocTinh=M, GocTreMa=Sm.Stump, ReTroi=Sm.Root)[it['kind']]; scene(res, samples); ground(); big = it['kind'] == 'MocTinh'; human((13, -17, 0) if big else (5, -3, 0))
-        g = make(mod); arm = rig(g); lays = [('mesh', g, False)]+[('outline', make(mod, hull=True), True)]
-        if big: lays += [(k, make(mod, k), False) for k in ('dark', 'bloom') if it[k] > .5]
-        for nm, gg, hull in lays:
-            o, (V, F, B, W) = obj_from(nm, gg, mat(nm, hull), hull); skin(o, arm, gg, V, B, W); o.visible_shadow = not hull
-        P = {}
-        for n, c in it['pose'].items(): P[n] = (Matrix((C.T@np.array(c[3:]).reshape(3, 3)@C).tolist()), Vector((C.T@np.array(c[:3])).tolist()))
-        pose(arm, P); arm.location.z = it['sink'] or 0
-        if big: aim((42, -92, 24), (0, -2, 17), 74)
-        else: aim((14, -26, 10), (0, 0, 5), 50)
-        shot(os.path.join(out, it['name']+'.png'))
-
-if __name__ == '__main__':
-    a = sys.argv[sys.argv.index('--')+1:]
-    if a[0] == 'views': views(a[1], layers=tuple(a[2].split(',')) if len(a) > 2 else ('mesh', 'outline'))
-    else: poses(a[1], a[2])
+def main(a):
+    bones, L = pickle.load(open(a[0], 'rb')); out, views = a[1], a[2].split(','); show = a[3].split(',') if len(a) > 3 and a[3] else [k for k in L if k not in ('cracks', 'bloom')]; poses = json.load(open(a[4], encoding='utf8')) if len(a) > 4 else [None]; scene(); human((3, -30, 0)); os.makedirs(out, exist_ok=True)
+    for it in poses:
+        lay = show if it is None else [k for k in L if k not in ('dark', 'eyes', 'cracks', 'bloom') or it.get(k, k in ('dark', 'eyes')) > .3]; made = [obj(k, L[k] if it is None else posed(L[k], bones, it), k in ('eyes', 'cracks')) for k in lay if k in L]
+        for v in views: view(v, os.path.join(out, (it['name']+'-' if it else '')+v+'.png'))
+        for o in made: bpy.data.objects.remove(o)
+if __name__ == '__main__': main(sys.argv[sys.argv.index('--')+1:])

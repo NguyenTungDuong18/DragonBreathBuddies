@@ -1,5 +1,5 @@
 """Vẽ ảnh cho rừng tre -> art/bamboo/tex/*.png và bản dự phòng nhúng -> src/shared/MeshData/Tex*.luau.  Chạy: python art/bamboo/paint_tex.py
-BambooAtlas 1024 + BambooAtlasN: MỘT ảnh cho cả cụm tre (có ColorMap thì Roblox bỏ màu đỉnh, nên mọi sẫm nhạt nằm trong ảnh). Ô tính theo điểm ảnh:
+BambooAtlas 1024: MỘT ảnh cho cả cụm tre (có ColorMap thì Roblox bỏ màu đỉnh, nên mọi sẫm nhạt nằm trong ảnh). Ô tính theo điểm ảnh:
   nửa trái là các cột lặp khít theo chiều dọc (hai lóng tre): x 0-128 vỏ sáng, 128-256 vỏ khuất nắng, 256-352 gốc sẫm phủ rêu; 352-512 đá (trên) và đá rêu (dưới)
   nửa phải: y 0-288 cành lá ngoài nắng, 288-576 cành lá trong bóng; dưới cùng x 512-704 chùm lá rủ, 704-896 dương xỉ, 896-1024 bẹ khô
 ForestFloor 1024 + ForestFloorN: đất ẩm phủ lá mục, lặp khít.  LightShaft 256x512: vệt nắng.  LeafFall 256: 2x2 khung lá rơi."""
@@ -147,23 +147,20 @@ def husk(W=128, H=448):
     return (col * (1 - dark) + np.array([62, 44, 34.]) * dark) * (.55 + .6 * (1 - y))[..., None], fib + .4 * spot
 
 def atlas():
-    B = 1024; out = Image.new('RGBA', (B, B), (0, 0, 0, 0)); hh = np.full((B, B), .5)
+    B = 1024; out = Image.new('RGBA', (B, B), (0, 0, 0, 0))
     rgb = lambda c: Image.fromarray(np.uint8(np.clip(c, 0, 255))).convert('RGBA')
-    col, h = bark(); g = noise(B, 512, 8, 6, 5, 51)[..., None]; f = noise(B, 512, 60, 40, 2, 52)[..., None]
+    col, _ = bark(); g = noise(B, 512, 8, 6, 5, 51)[..., None]; f = noise(B, 512, 60, 40, 2, 52)[..., None]
     shade = col * np.array([.56, .66, .6]) * (.8 + .3 * g)                                                                  # khuất nắng: sẫm, ngả lam
     m = np.clip((g - .38) * 4, 0, 1) * .85; foot = shade * .78 * (1 - m) + np.array([72, 94, 42.]) * (.4 + .85 * f) * m           # gốc: rêu bò lên
-    hm = h * (1 - m[..., 0]) + (.5 + 1.3 * f[..., 0]) * m[..., 0]
-    for c, q, x, w in ((col * np.array([.96, 1, .9]), h, 0, 128), (shade, h, 128, 128), (foot, hm, 256, 96)):
-        out.paste(rgb(c).resize((w, B), Image.LANCZOS), (x, 0)); hh[:, x:x + w] = np.asarray(Image.fromarray(q.astype(np.float32)).resize((w, B), Image.BOX))
-    for k, (moss, y) in enumerate(((.12, 0), (.62, 512))): c, q = rock(moss=moss, seed=31 + 7 * k); out.paste(rgb(c), (352, y)); hh[y:y + 512, 352:512] = q
-    c, q = husk(); out.paste(rgb(c), (896, 576)); hh[576:, 896:] = q
+    for c, x, w in ((col * np.array([.96, 1, .9]), 0, 128), (shade, 128, 128), (foot, 256, 96)):
+        out.paste(rgb(c).resize((w, B), Image.LANCZOS), (x, 0))
+    for k, (moss, y) in enumerate(((.12, 0), (.62, 512))): out.paste(rgb(rock(moss=moss, seed=31 + 7 * k)[0]), (352, y))
+    out.paste(rgb(husk()[0]), (896, 576))
     for im, k, box in ((spray(1024, True), (1, 1, .94), (512, 0, 512, 288)), (spray(1024, True), (.42, .54, .5), (512, 288, 512, 288)), (spray(1024, False), (.74, .82, .72), (512, 576, 192, 448)), (fern(1024), (.84, .92, .74), (704, 576, 192, 448))):
         a = np.asarray(im).astype(float).copy(); a[..., :3] *= k; ys, xs = np.nonzero(a[..., 3] > 40); im = Image.fromarray(np.uint8(a.clip(0, 255)))
         if box[2] == 512: im = im.crop((0, int(ys.min()), 1024, int(ys.max()) + 1))                                        # bỏ phần trống trên dưới, gốc cành vẫn ở mép trái
         x, y, w, t = box; out.paste(im.resize((w - 4, t - 4), Image.LANCZOS), (x + 2, y + 2))
-    n = np.asarray(normal(nd.gaussian_filter(hh, .7), 2.2)).copy(); n[:, 512:896] = n[:576, 896:] = (128, 128, 255)
-    for x in (0, 128, 256, 352, 512): n[:, max(0, x - 1):x + 1] = (128, 128, 255)
-    return bleed(out), Image.fromarray(n)
+    return bleed(out)
 
 def pack(im, name, size, T=64):
     """bản nhúng: mỗi ô vuông T điểm một bảng 15 màu + 1 ô trong suốt, 4 bit mỗi điểm"""
@@ -177,5 +174,5 @@ def pack(im, name, size, T=64):
     open(os.path.join(DATA, name + '.luau'), 'w', newline='\n', encoding='utf8').write('-- Tự sinh bởi art/bamboo/paint_tex.py, đừng sửa tay\nreturn {w=%d,h=%d,tile=%d,pal="%s",px="%s"}\n' % (W, H, T, pal, base64.b64encode(b.tobytes()).decode()))
 
 if __name__ == '__main__':
-    os.makedirs(TEX, exist_ok=True); a, n = atlas(); a.save(TEX + '/BambooAtlas.png'); n.save(TEX + '/BambooAtlasN.png'); pack(a, 'TexBamboo', (1024, 1024)); pack(n, 'TexBambooN', (512, 512))
+    os.makedirs(TEX, exist_ok=True); a = atlas(); a.save(TEX + '/BambooAtlas.png'); pack(a, 'TexBamboo', (1024, 1024))
     f, n = floor(); f.save(TEX + '/ForestFloor.png'); n.save(TEX + '/ForestFloorN.png'); shaft().save(TEX + '/LightShaft.png'); fall().save(TEX + '/LeafFall.png')

@@ -43,7 +43,7 @@ class Chain:
     """Trọng số theo chuỗi xương: mỗi đỉnh chiếu lên đường gấp khúc nối các đầu xương; blend mượt quanh mỗi khớp (bề rộng ±blend)."""
     def __init__(self, geo, names, end, blend=1.2):
         self.g = geo; self.names = names; self.blend = blend
-        self.P = np.array([geo.head[n] for n in names]+[np.asarray(end, float)+geo.off]); d = np.linalg.norm(np.diff(self.P, axis=0), axis=1); self.S = np.r_[0, np.cumsum(d)]
+        self.P = np.array([geo.head[n] for n in names]+[np.asarray(end, float)]); d = np.linalg.norm(np.diff(self.P, axis=0), axis=1); self.S = np.r_[0, np.cumsum(d)]
     def __call__(self, V):
         P, S = self.P, self.S; best = np.full(len(V), 1e9); s = np.zeros(len(V))
         for i in range(len(P)-1):
@@ -55,42 +55,14 @@ class Chain:
             hi = 0.0 if k == len(self.names)-1 else sstep((s-(S[k+1]-self.blend))/(2*self.blend))
             W[:, self.g.names.index(n)] = lo-hi
         return W
-class Geo:
-    def __init__(self, bones, hull=False, lod=1.0):
-        self.names = [b[0] for b in bones]; self.parent = [b[1] for b in bones]; self.head = {b[0]: np.array(b[2], float) for b in bones}
-        self.off = np.zeros(3); self.hull = hull; self.lod = lod; self.V = []; self.F = []; self.fc = []; self.N = []; self.W = []; self.O = []; self.n = 0; self.tag = {}
-    def seg(self, n, lo=6):
-        """số đoạn ở chế độ hull ít hơn; luôn chẵn"""
-        return max(lo, int(round(n*self.lod/2))*2) if self.hull else n
-    def w(self, W, V, s=None):
+class Bones:
+    """bảng xương: tên, cha, đầu xương; w() đổi tên xương thành ma trận trọng số"""
+    def __init__(self, bones): self.names = [b[0] for b in bones]; self.parent = [b[1] for b in bones]; self.head = {b[0]: np.array(b[2], float) for b in bones}
+    def w(self, W, V):
         if callable(W): return W(V)
         R = np.zeros((len(V), len(self.names)))
         for k, x in ({W: 1.} if isinstance(W, str) else W).items(): R[:, self.names.index(k)] += x
         return R
-    def add(self, V, F, pal, W, ol=0., bias=0, color=None, smooth=True, tag='x', orient=True):
-        """pal: tên bảng màu, hoặc list tên cho từng mặt. bias: số nguyên cộng vào tông (mảng theo mặt cũng được). color: màu cố định."""
-        if self.hull and ol <= 0: return
-        V = np.asarray(V, float)+self.off; F = np.asarray(F, int)
-        assert not isinstance(pal, list) or len(pal) == len(F), (tag, len(pal), len(F))
-        if orient: F = orient_out(V, F)
-        a, b, c = V[F[:, 0]], V[F[:, 1]], V[F[:, 2]]; fn = np.cross(b-a, c-a); ar = np.linalg.norm(fn, axis=1); k = ar > 1e-8
-        F, fn, ar = F[k], fn[k]/ar[k][:, None], ar[k]
-        if isinstance(pal, list): pal = [p for p, kk in zip(pal, k) if kk]
-        if not isinstance(bias, (int, float)): bias = np.asarray(bias)[k]
-        N = vnorm(V, F, smooth)
-        self.V.append(V); self.F.append(F+self.n); self.N.append(N[F] if smooth else np.repeat(fn[:, None], 3, 1)); self.W.append(self.w(W, V)); self.O.append(np.full(len(V), ol)); self.n += len(V)
-        if self.hull: self.fc.append(np.zeros((len(F), 3))); self.tag[tag] = self.tag.get(tag, 0)+len(F); return
-        if color is not None: cols = np.broadcast_to(np.asarray(color, float), (len(F), 3)).copy()
-        else:
-            t = fn@LIGHT; tone = np.where(t > .28, 0, np.where(t > -.2, 1, 2))+bias; tone = np.clip(tone, 0, 2)
-            names = pal if isinstance(pal, list) else [pal]*len(F); cols = np.array([PAL[n][i] for n, i in zip(names, tone)])
-        self.fc.append(cols); self.tag[tag] = self.tag.get(tag, 0)+len(F)
-    def ntri(self): return sum(len(f) for f in self.F)
-    def out(self):
-        """đỉnh theo góc (mỗi tam giác 3 góc) cho meshpack._pack: P, N, K, U, B, W, T"""
-        V = np.concatenate(self.V); F = np.concatenate(self.F); N = np.concatenate(self.N); W = np.concatenate(self.W); NB = W.shape[1]
-        W = np.pad(W, ((0, 0), (0, max(0, 4-NB)))); top = np.argsort(-W, 1)[:, :4]; Wt = np.take_along_axis(W, top, 1); Wt /= np.maximum(Wt.sum(1, keepdims=True), 1e-9)
-        return V, F, N, np.concatenate(self.fc) if self.fc and not self.hull else None, top.astype(np.uint8), Wt.astype(np.float32), np.concatenate(self.O)
 
 def orient_out(V, F):
     c = V[np.unique(F)].mean(0); a, b, d = V[F[:, 0]], V[F[:, 1]], V[F[:, 2]]

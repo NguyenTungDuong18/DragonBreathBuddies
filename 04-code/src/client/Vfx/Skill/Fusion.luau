@@ -16,7 +16,8 @@ local WHITE, STEAM, EMBER, COLD, VIOLET, GOLD, PALE = Color3.new(1, 1, 1), hex("
 
 -- ground: điểm rơi trên đất; size: 1,4 khi Song Hợp; look: hướng nhìn hiện tại của người tung
 export type Cast = { ground: Vector3, size: number, look: () -> Vector3 }
-type Def = { meshes: { string }, start: (scene: Kit.Scene, cast: Cast) -> (number) -> boolean }
+-- bang: { giây, bán kính } của cú kết
+type Def = { bang: { number }?, meshes: { string }, start: (scene: Kit.Scene, cast: Cast) -> (number) -> boolean }
 local Fusion: { [string]: Def } = {}
 
 local function ringPoint(scene: Kit.Scene, center: Vector3, r: number): (Vector3, Vector3)
@@ -26,6 +27,7 @@ local function ringPoint(scene: Kit.Scene, center: Vector3, r: number): (Vector3
 end
 
 Fusion.SteamSpring = {
+	bang = { 1.7, 14 },
 	meshes = {},
 	start = function(scene: Kit.Scene, cast: Cast)
 		local g, k = cast.ground, cast.size
@@ -70,6 +72,7 @@ Fusion.SteamSpring = {
 }
 
 Fusion.PlasmaCannon = {
+	bang = { 1.2, 13 },
 	meshes = {},
 	start = function(scene: Kit.Scene, cast: Cast)
 		local target = cast.ground + UP * 3
@@ -121,6 +124,7 @@ Fusion.PlasmaCannon = {
 }
 
 Fusion.CrystalRain = {
+	bang = { 1.6, 20 },
 	meshes = { "VfxCrystal" },
 	start = function(scene: Kit.Scene, cast: Cast)
 		local g, k = cast.ground, cast.size
@@ -181,6 +185,7 @@ Fusion.CrystalRain = {
 }
 
 Fusion.AuroraSnow = {
+	bang = { 1.9, 22 },
 	meshes = {},
 	start = function(scene: Kit.Scene, cast: Cast)
 		local g, k = cast.ground, cast.size
@@ -218,6 +223,7 @@ Fusion.AuroraSnow = {
 }
 
 Fusion.ThunderSpout = {
+	bang = { 2.35, 13 },
 	meshes = {},
 	start = function(scene: Kit.Scene, cast: Cast)
 		local at, k = cast.ground, cast.size
@@ -227,6 +233,7 @@ Fusion.ThunderSpout = {
 			local dt = scene.dt
 			look = look:Lerp(cast.look(), min(1, 5 * dt))
 			at += look * (12 * dt) -- cùng tốc độ với server
+			cast.ground = at -- cú kết nổ ở chỗ vòi đang đứng
 			local alive = smooth(t, 0, 0.15) * (1 - smooth(t, 2.35, 2.75))
 			local grow = outCubic(min(1, t / 0.35))
 			local lean = look * -2.6 -- đỉnh vòi nghiêng về sau vì đang lao tới

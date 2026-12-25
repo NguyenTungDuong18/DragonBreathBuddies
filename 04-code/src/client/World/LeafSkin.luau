@@ -92,7 +92,7 @@ function LeafSkin.load(name: string): boolean
 			if skin or not info.small then
 				return skin or false
 			end
-			skin = AssetService:CreateSurfaceAppearanceAsync({ ColorMap = embedded(info.small) })
+			skin = AssetService:CreateSurfaceAppearanceAsync({ ColorMap = embedded(info.small :: string) })
 			skin.AlphaMode = if info.cut then Enum.AlphaMode.Transparency else Enum.AlphaMode.Overlay
 			return skin
 		end)
