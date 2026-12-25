@@ -11,7 +11,7 @@ def crystal(g, base, axis, L, w, tri, sides=6):
     rings = [ring(0, .72, 0), ring(.38, 1, .03), ring(.70, .86, .07)]; tip = base + axis * L + (a * g.uniform(-1, 1) + b * g.uniform(-1, 1)) * w * .25; foot = base - axis * L * .06
     tone = g.uniform(.84, 1.08, (4, sides))
     def face(p, h, k): # h: do cao 0..1 tung dinh de pha mau
-        tri.append((np.array(p), [np.clip(np.array([.30, .56, .78]) * (1 - v) + np.array([.90, .98, 1]) * v, 0, 1) * k for v in h]))
+        tri.append((np.array(p), [np.clip(np.array([.58, .82, .97]) * (1 - v) + np.array([.90, .98, 1]) * v, 0, 1) * k for v in h]))
     H = [.05, .40, .72]
     for i in range(sides):
         j = (i + 1) % sides

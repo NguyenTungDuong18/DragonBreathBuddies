@@ -48,19 +48,23 @@ Wind.WindBlade = {
 					local vis = smooth(lt, 0, 0.04) * (1 - smooth(lt, fly - 0.03, fly + 0.14))
 					local roll = (i - (blades + 1) / 2) * 0.85
 					local axis = up * cos(roll) + right * sin(roll)
-					local half = P.width * 0.62
+					local half = P.width * 0.85
 					-- lưỡi: hai dải khí nén cong ra sau, lõi sáng mảnh và quầng khí dày
 					local tipA, tipB = pos + axis * half - dir * half * 0.9, pos - axis * half - dir * half * 0.9
 					local lead0, lead1 = (dir * 1.3 - axis * 0.55) * half * 0.75, (-dir * 1.3 - axis * 0.55) * half * 0.75
-					scene.soft.beam("edge" .. i, tipA, tipB, { tex = "Stream", w0 = 0.7, w1 = 0.7, clear = 1 - 0.95 * vis * scene.fade, color = PALE, bright = 2, repeats = 12, offset = t * 5, bow0 = lead0, bow1 = lead1, soft0 = true, soft1 = true, z = 0.3 })
-					scene.soft.beam("haze" .. i, tipA - dir * 0.9, tipB - dir * 0.9, { tex = "Stream", w0 = 3, w1 = 3, clear = 1 - 0.55 * vis * scene.fade, color = JADE, bright = 1.2, repeats = 9, offset = t * 3, bow0 = lead0, bow1 = lead1, soft0 = true, soft1 = true })
+					scene.soft.beam("edge" .. i, tipA, tipB, { tex = "Stream", w0 = 1.3, w1 = 1.3, clear = 1 - 0.95 * vis * scene.fade, color = PALE, bright = 2, repeats = 12, offset = t * 5, bow0 = lead0, bow1 = lead1, soft0 = true, soft1 = true, z = 0.3 })
+					scene.soft.beam("haze" .. i, tipA - dir * 0.9, tipB - dir * 0.9, { tex = "Stream", w0 = 5, w1 = 5, clear = 1 - 0.75 * vis * scene.fade, color = JADE, bright = 1.2, repeats = 9, offset = t * 3, bow0 = lead0, bow1 = lead1, soft0 = true, soft1 = true })
 					if lt < fly then
-						local r = (scene.rng:NextNumber() * 2 - 1) * half
-						local at = pos + axis * r - dir * (0.9 * half * (r / half) ^ 2 + 0.6)
-						scene.body(at, dir, 110 * dt, P.speed * 0.25, 20, 0.45)
+						local at = pos
+						for _ = 1, 3 do
+							local r = (scene.rng:NextNumber() * 2 - 1) * half
+							at = pos + axis * r - dir * (0.9 * half * (r / half) ^ 2 + 1 + P.speed * dt * scene.rng:NextNumber())
+							scene.body(at, dir, 60 * dt, P.speed * 0.3, 14, 0.7)
+						end
+						scene.emit("WindGust", pos - dir, dir, 26 * dt, P.speed * 0.3, 4, 0.9)
 						scene.puff(at, UP, 16 * dt, 3, 80, 0.5)
-						scene.spark(pos - dir, -dir, 12 * dt, 12, 50)
-						scene.flow("wake" .. i, pos - dir, pos - dir * min(d, 14), 1.8, 0.8, 0.35 * vis, JADE, t * 4)
+						scene.spark(pos - dir, -dir, 24 * dt, 14, 50, 1.2)
+						scene.flow("wake" .. i, pos - dir, pos - dir * min(d, 16), 3, 1.2, 0.5 * vis, JADE, t * 4)
 					end
 					scene.strike(lanes[i], d, function(p) -- cắt: khí tóe ra hai phía theo nhát chém
 						scene.body(p, axis, 3, 20, 16, 0.45)

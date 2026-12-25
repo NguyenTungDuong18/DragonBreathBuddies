@@ -113,10 +113,16 @@ def sprite(img, dep, s):
     f0 = s["f"]; k = f0 - int(f0) if g else 0; al = s["a"]
     src = t if not g else (cell(t, g, f0) * (1 - k) + cell(t, g, min(g * g - 1, int(f0) + 1)) * k if s["tex"] in ("Smoke", "Fire", "Flame", "smoke", "fire", "flame") else cell(t, g, f0))
     quad(img, dep, Q, src, col, al, s["le"], s["b"], z - s["z"] - (.4 if flat else 0), .5 if flat else 1.5)
+def laid(s): return s["o"] == "VelocityPerpendicular" and abs(s["v"][1]) > .9 * np.linalg.norm(s["v"]) and s["p"][1] < 1.2
 def frame(F):
     img, dep = BG[0].copy(), BG[1].copy(); P, ok = BG[2], BG[3]
     for l in F["lamps"]:
         d = np.linalg.norm(P - np.array(l["p"]), axis=2); img += (np.clip(1 - d / l["r"], 0, 1) ** 2 * l["b"] * .55 * ok)[..., None] * np.array(l["c"])[::-1] * (img + .10)
+    dep0 = np.full_like(dep, 1e6) # hoa van trai dat: ve ngay tren dat, truoc moi vat
+    for b in F["beams"]:
+        if not b["face"] and abs(b["side"][1]) < .5: beam(img, dep0, b)
+    for s in F["sprites"]:
+        if laid(s): sprite(img, dep0, s)
     for q in A.get("quai", "").split(";"):
         if q: v = q.split(","); mob(float(v[0]), float(v[1]), img, dep, F["lamps"], v[2] if len(v) > 2 else "MobTreGay")
     for d in F["dragons"]:
@@ -135,8 +141,10 @@ def frame(F):
             V = V + c[:3]
         else: V = (V0 - ct) * k @ R3.T + c[:3]
         tris(V, np.clip(C * np.array(m["c"]) / (.6 if m["neon"] else 1), 0, 1), T, img, dep, F["lamps"], m["neon"], m["tr"])
-    for s in F["sprites"]: items.append((((np.array(s["p"]) - EYE) @ f) - s["z"], 0, s))
-    for b in F["beams"]: items.append(((((np.array(b["pts"]).mean(0) - EYE) @ f) - b["z"]) if b["face"] else 1e4, 1, b))
+    for s in F["sprites"]:
+        if not laid(s): items.append((((np.array(s["p"]) - EYE) @ f) - s["z"], 0, s))
+    for b in F["beams"]:
+        if b["face"] or abs(b["side"][1]) >= .5: items.append(((((np.array(b["pts"]).mean(0) - EYE) @ f) - b["z"]) if b["face"] else 1e4, 1, b))
     for z, k, i in sorted(items, key=lambda v: -v[0]): (beam if k else sprite)(img, dep, i)
     glow = cv2.GaussianBlur(np.clip(img - .85, 0, 2), (0, 0), W / 60); img = img + glow * .5
     return np.clip(img, 0, 1)

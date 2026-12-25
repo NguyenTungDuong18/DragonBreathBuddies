@@ -22,7 +22,7 @@ Ice.IceLance = {
 		local dir = Kit.aimFrom(origin, ctx.aim, P.range)
 		local right, up = Kit.basis(dir)
 		local gather, fly = P.windup or 0.18, P.range / P.speed
-		local w = P.width * 0.32
+		local w = P.width * 0.46
 		local hits = scene.hits(origin, dir, P.range + 4)
 		local ended = false
 		local tEnd = gather + fly + 0.45
@@ -50,14 +50,16 @@ Ice.IceLance = {
 			local pos = origin + dir * d
 			local flying = lt < fly
 			if flying then
-				scene.solid("spear", "VfxCrystal", pos, dir, up, lt * 7, w, w, w * 1.7, 0.05)
+				scene.solid("spear", "VfxCrystal", pos, dir, up, lt * 7, w, w, w * 1.25, 0.05)
 				for k = 1, 2 do
 					local a = 14 * lt + k * tau / 2
 					scene.solid("sat" .. k, "VfxCrystal", pos - dir * (2.2 + k * 0.6) + (right * cos(a) + up * sin(a)) * 1.3, dir, up, a, w * 0.34, w * 0.34, w * 0.5, CLEAR)
 				end
 				local back = pos - dir * (P.speed * dt * 0.5 + 1.4)
-				scene.body(back, -dir, 90 * dt, 8, 40, 0.5)
-				scene.puff(back, UP, 26 * dt, 3, 90, 0.6)
+				for _ = 1, 3 do
+					scene.body(back - dir * P.speed * dt * scene.rng:NextNumber(), -dir, 55 * dt, 6, 50, 0.62)
+				end
+				scene.puff(back, UP, 40 * dt, 3, 90, 0.7)
 				scene.spark(back, -dir, 60 * dt, 10, 50, 0.8)
 				scene.emit("IceGlint", back, -dir, 60 * dt, 6, 90)
 				scene.core(pos, dir, 60 * dt, P.speed * 0.8, 3, 1)

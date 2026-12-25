@@ -237,7 +237,7 @@ function Kit.run(ctx: Ctx, spec: Spec, cleanup: (() -> ())?): Handle
 			offset = Choreo.hash(beat, id + 9), bow0 = d / 3 + kink(1), bow1 = d / 3 + kink(2) })
 		soft.beam(slot .. "h", a, b, { tex = "Stream", w0 = width * 0.7, w1 = width * 0.7, clear = 1 - 0.3 * alpha * fade, color = colors[4], bright = 1.4, repeats = 18, offset = scene.t * 3 + id, bow0 = d / 3 + kink(1) * 0.5, bow1 = d / 3 + kink(2) * 0.5 })
 	end
-	-- Phễu: khí, bụi bắn theo tiếp tuyến ở nhiều độ cao; vài dải khí cuộn quanh làm nét xoáy liền
+	-- Phễu: nhiều vòng khí xoáy xếp từ gốc lên ngọn, thành phễu là sương và bụi, vài dải khí cuộn quanh làm nét xoáy liền
 	scene.funnel = function(base, height, r0, r1, alpha, t, lean, tint)
 		local tilt = lean or Vector3.zero
 		local function at(h: number, a: number): (Vector3, Vector3, number)
@@ -247,21 +247,22 @@ function Kit.run(ctx: Ctx, spec: Spec, cleanup: (() -> ())?): Handle
 		for _ = 1, if level.detail >= 2 then 3 else 1 do
 			local h, a = rng:NextNumber(), rng:NextNumber() * pi * 2
 			local p, along, r = at(h, a)
-			local inward = Vector3.new(-cos(a), 0, -sin(a))
-			scene.emit(element .. "Body", p, along + inward * 0.25 + Vector3.new(0, 0.3, 0), 42 * scene.dt * alpha, 10 + r * 3.4, 8, 0.55 + 0.75 * h)
-			if h < 0.5 then
-				scene.emit("WindSmoke", p, along + Vector3.new(0, 0.25, 0), 12 * scene.dt * alpha, 9 + r * 2.4, 14, 0.7 + 0.5 * h)
+			local axis = Vector3.new(base.X, p.Y, base.Z) + tilt * h * h
+			scene.emit("WindWall", axis, Vector3.yAxis, 30 * scene.dt * alpha, 4, 5, r)
+			scene.emit(element .. "Body", p, along + Vector3.new(0, 0.5, 0), 26 * scene.dt * alpha, 7, 10, 0.45 + 0.5 * h)
+			if h < 0.55 then
+				scene.emit("WindSmoke", p, along + Vector3.new(0, 0.3, 0), 14 * scene.dt * alpha, 8, 14, 0.6 + 0.5 * h)
 			end
 		end
-		scene.emit("WindGust", base + Vector3.new(0, height * (0.1 + 0.8 * rng:NextNumber()), 0) + tilt * 0.3, Vector3.yAxis, 22 * scene.dt * alpha, 7, 4, (r0 + r1) / 6)
-		for k = 1, 2 * level.detail do
-			local lap = (t * 0.9 + k / (2 * level.detail)) % 1 -- mỗi dải trườn từ gốc lên ngọn rồi sinh lại
-			local h0, h1 = lap * 0.8, min(1, lap * 0.8 + 0.22)
+		local coils = 2 + 2 * level.detail
+		for k = 1, coils do
+			local lap = (t * 0.9 + k / coils) % 1 -- mỗi dải trườn từ gốc lên ngọn rồi sinh lại
+			local h0, h1 = lap * 0.8, min(1, lap * 0.8 + 0.2)
 			local a0 = 8.5 * t + k * 2.4 + h0 * 5
 			local p, d0, r = at(h0, a0)
 			local q, d1 = at(h1, a0 + 1.9)
-			local pull = r * 0.75
-			soft.beam("coil" .. k, p, q, { tex = "Stream", w0 = 0.8 + 1.4 * h0, w1 = 1 + 2 * h1, clear = 1 - 0.5 * alpha * fade * sin(pi * lap), color = tint or colors[1], bright = 1.2, repeats = 12, offset = -t * 3 + k * 0.3, bow0 = d0 * pull, bow1 = d1 * pull, soft0 = true, soft1 = true })
+			local pull = r * 0.8
+			soft.beam("coil" .. k, p, q, { tex = "Stream", w0 = 1.6 + 2 * h0, w1 = 1.8 + 2.6 * h1, clear = 1 - 0.75 * alpha * fade * sin(pi * lap), color = tint or colors[1], bright = 1.2, repeats = 12, offset = -t * 3 + k * 0.3, bow0 = d0 * pull, bow1 = d1 * pull, soft0 = true, soft1 = true })
 		end
 	end
 	scene.glow = function(pos: Vector3, power: number, range: number?)
