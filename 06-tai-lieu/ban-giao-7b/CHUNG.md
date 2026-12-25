@@ -85,3 +85,4 @@ Hạn mỗi đội: rung3 8, canh1 10, canh2 8, quai3 12, boss3 8, vfx2 6, để
 - Cách làm: đặt sẵn SurfaceAppearance trong file game bằng Rojo, mỗi ảnh một file `src/client/World/Skins/<Khóa>.model.json` (ColorMap, NormalMap, AlphaMode...), lúc chạy chỉ `Clone()` rồi gắn vào mesh; muốn nhuộm thì đổi `.Color`. Mọi đội dùng chung thư mục này, mỗi đội thêm file của mình, không sửa file đội khác.
 - Particle, Beam, ImageLabel không dính lỗi này.
 - Ảnh chưa kịp nạp thì vẫn phải có màu đúng: giữ màu đỉnh hoặc màu MeshPart hợp lý, chỉ gắn bản Clone khi đã nạp xong.
+- Nền chung mới nhất: b7-ghep 5e128f7 (biển phẳng, sảnh, Hoa Lư, âm thanh, LeafSkin + Skins chuẩn, số quái). Mọi đội gộp vào trước lần build tới.
