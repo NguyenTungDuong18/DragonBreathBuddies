@@ -304,7 +304,9 @@ function Soft.fetch()
 		end
 		local list = {}
 		for id in back do
-			table.insert(list, id)
+			local holder = Instance.new("ImageLabel") -- truyền chuỗi thì Roblox luôn báo Failure cho ảnh
+			holder.Image = id
+			table.insert(list, holder)
 		end
 		if #list == 0 then
 			return
@@ -352,9 +354,9 @@ function Soft.open(fx: number, reduced: boolean, main: boolean?): Soft
 		if count <= 0 then
 			return
 		end
-		-- cỡ theo bậc 20%: ít bậc thì kho vòi dùng lại được nhiều
+		-- cỡ theo bậc 30%: ít bậc thì kho vòi dùng lại được nhiều
 		local near = if exact then 1 else math.clamp((pos - lens).Magnitude / NEAR, 0.4, 1)
-		local size = 1.2 ^ floor(math.log((scale or 1) * near * (if exact then 1 else soft.big), 1.2) + 0.5)
+		local size = 1.3 ^ floor(math.log((scale or 1) * near * (if exact then 1 else soft.big), 1.3) + 0.5)
 		local key = recipe .. size
 		local list = held[key]
 		if not list then

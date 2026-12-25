@@ -46,6 +46,19 @@ end
 
 local function settle() for _ = 1, 40 do fake.frame(H) end end -- chờ mesh dựng xong (task.wait)
 
+print("== Tải ảnh ==")
+do
+	local Soft = fake.load("Soft")
+	coroutine.wrap(Soft.fetch)()
+	local tex = ""
+	fake.onEmit = function(e) tex = e.Texture end
+	local soft = Soft.open(1, false, true)
+	soft.emit("FireBody", Vector3.new(0, 5, 0), Vector3.yAxis, 1, 5, 5, 1, true)
+	soft.close()
+	fake.onEmit = nil
+	check("tải xong thì hạt dùng ảnh của mình, không phải ảnh dự phòng", tex == Soft.own("Fire"), tex)
+end
+
 print("== Tám chiêu ==")
 for _, id in IDS do
 	local P = Balance.skills[id]
