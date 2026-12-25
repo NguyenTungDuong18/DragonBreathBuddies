@@ -223,6 +223,9 @@ method("Camera", "WorldToViewportPoint", function(camera, point)
 	local v = camera.CFrame:PointToObjectSpace(point)
 	return Vector3.new(640 + v.X * 10, 360 - v.Y * 10, -v.Z), v.Z < 0
 end)
+method("GuiService", "GetGuiInset", function()
+	return Vector2.zero, Vector2.zero
+end)
 method("UserInputService", "GetMouseLocation", function()
 	return Vector2.new(640, 360)
 end)
@@ -1246,7 +1249,7 @@ advance(0.2)
 check("rồng bé chưa có chiêu 2: khóa ngay tại máy", Combat.lastDenied().reason == "Locked", Combat.lastDenied().reason)
 
 -- Lướt
-local from = myRoot.CFrame.Position
+local from, pivotsDash = myRoot.CFrame.Position, pivots
 humanoid.MoveDirection = Vector3.new(1, 0, 0)
 key("Q", true)
 key("Q", false)
@@ -1254,7 +1257,7 @@ advance(0.6)
 humanoid.MoveDirection = Vector3.zero
 local moved = Vector3.new(myRoot.CFrame.X - from.X, 0, myRoot.CFrame.Z - from.Z).Magnitude
 check("lướt đi khoảng 14 stud, không để lại bộ đẩy", moved > 12 and moved < 16 and myRoot:FindFirstChildOfClass("LinearVelocity") == nil, moved)
-check("lướt: server cấp hồi 3 giây, không nắn vị trí", attribute("DashReadyAt") > clock + 1.5 and pivots == pivotsStart + 1, pivots - pivotsStart)
+check("lướt: server cấp hồi 3 giây, không nắn vị trí", attribute("DashReadyAt") > clock + 1.5 and pivots == pivotsDash, pivots - pivotsDash)
 
 -- Lên cấp nhờ đánh
 local level = attribute("Level")
@@ -1307,6 +1310,7 @@ for _, bad in { "x", 5, nan, huge, {}, true } do
 end
 remote("BreathStop").OnServerEvent:Fire(friend)
 check("dữ liệu rác không gây lỗi", #errors == before, errors[#errors])
+advance(5) -- cho vết cháy cũ tắt hẳn
 local far = nearestMob()
 friendRoot.CFrame = CFrame.new(far.ground + Vector3.new(90, 3, 0))
 advance(0.5)
@@ -1350,10 +1354,15 @@ key("E", false)
 advance(0.2)
 check("tỉnh lại ở cổng vùng, đầy máu, điều khiển được", #seenEvents.PlayerUp == 1 and not humanoid.PlatformStand and attribute("DownUntil") == nil and attribute("Hp") == attribute("HpMax"), attribute("Hp"))
 check("không có lỗi chạy nào ở phần đánh", #errors == 0, errors[1])
-remote("Travel"):FireServer("Plaza")
-advance(6)
-remote("Travel"):FireServer("Plaza")
-advance(1)
+for _ = 1, 20 do -- vừa đánh xong thì chưa cho đi: thử lại tới khi được
+	advance(1)
+	remote("Travel"):FireServer("Plaza")
+	advance(0.3)
+	if attribute("Area") == nil then
+		break
+	end
+end
+check("hết đánh thì về được Quảng trường", attribute("Area") == nil, attribute("Area"))
 
 -- ===== Mốc 2: lớn lên, cưỡi và bay =====
 local function ride(want)

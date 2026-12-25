@@ -428,10 +428,10 @@ local function refresh(entry: Entry, serverNow: number)
 	end
 	info.hp = hp
 	info.hpMax = (c:GetAttribute("HpMax") :: number?) or info.hpMax
-	local mob = entry.mob :: any
-	if info.boss and mob and mob.SetHpRatio then
-		mob.SetHpRatio(mob, info.hp / math.max(info.hpMax, 1))
-		mob.SetShield(mob, c:GetAttribute("Immune") == true)
+	local boss = entry.mob
+	if info.boss and boss and type(boss.SetHpRatio) == "function" then -- quái tạm không có
+		boss:SetHpRatio(info.hp / math.max(info.hpMax, 1))
+		boss:SetShield(c:GetAttribute("Immune") == true)
 	end
 	local state = (c:GetAttribute("State") :: string?) or info.state
 	local frozen = ((c:GetAttribute("FrozenUntil") :: number?) or 0) > serverNow
