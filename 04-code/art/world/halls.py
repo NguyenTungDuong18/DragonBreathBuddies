@@ -68,18 +68,19 @@ def temple(lod=0):
     for xd in (-4, 4): door(m, (xd, y, c0[1] + hz), (1, 0, 0), (0, 0, 1), 7.2, 7.6, 2, RED)
     for sx in (-1, 1): round_window(m, (sx * 9.4, y + 5.4, c0[1] + hz + .1), 1.3, (0, 0, 1))
     for x in (-hx, -hx / 2, hx / 2, hx): bracket(m, (x, y1 - .3, c0[1] + hz + .3), (x, y1 + 1.4, c0[1] + hz + 3.6), .6, .5, WOOD, GILT)
-    ya, _ = roof(m, 33, 28, 7.6, 7.5, y0=y1 + .3, curl=1.0, tile=TILE_OLD, moss=.2, colw=2.8, orn=False, seed=5)
+    ya, _ = roof_at(m, 0, 0, c0[1], 33, 28, 7.6, 7.5, y0=y1 + .3, curl=1.0, tile=TILE_OLD, moss=.2, colw=2.8, orn=False, seed=5)
+    block(m, (0, ya - 4.2, c0[1]), (12.6, 4.8, 10.2), lambda f, j: STONE[1] if f != 't' else STONE[0], .2, 1)        # cổ đá đặc nối hai tầng, không hở
     y2 = ya + .6                                                                              # tầng hai thu nhỏ
     for x in (-5.4, 5.4):
         for z in (c0[1] - 4.2, c0[1] + 4.2): column(m, x, z, y2, 5.4, .65, 6)
     block(m, (0, y2, c0[1]), (11.6, 5.2, 9.2), lambda f, j: LIME[1] if f != 't' else LIME[0], 0, 1)
     door(m, (0, y2, c0[1] + 4.65), (1, 0, 0), (0, 0, 1), 4.4, 4.4, 2, RED)
     for sd in (-1, 1): round_window(m, (sd * 5.85, y2 + 2.6, c0[1]), 1.2, (sd, 0, 0)); round_window(m, (0, y2 + 2.6, c0[1] - 4.65), 1.2, (0, 0, -1))
-    yb, _ = roof(m, 22, 18, 6.6, 4.2, y0=y2 + 5.4, curl=1.0, tile=TILE_OLD, moss=.15, colw=2.4, seed=6)
-    y3 = yb + .5
+    yb, _ = roof_at(m, 0, 0, c0[1], 22, 18, 6.6, 4.2, y0=y2 + 5.4, curl=1.0, tile=TILE_OLD, moss=.15, colw=2.4, seed=6)
+    block(m, (0, yb - 3.6, c0[1]), (8.4, 4.1, 7.2), lambda f, j: STONE[1] if f != 't' else STONE[0], .2, 1); y3 = yb + .5
     block(m, (0, y3, c0[1]), (7.4, 3.8, 6.2), lambda f, j: LIME[1] if f != 't' else LIME[0], 0, 1)
     for sd in (-1, 1): round_window(m, (0, y3 + 2.0, c0[1] + sd * 3.15), 1.0, (0, 0, sd)); round_window(m, (sd * 3.75, y3 + 2.0, c0[1]), 1.0, (sd, 0, 0))
-    yc, _ = roof(m, 14.5, 12.5, 5.4, 0, y0=y3 + 3.8, curl=1.0, tile=TILE_OLD, moss=.1, colw=2.2, seed=7)       # đỉnh tháp nhọn
+    yc, _ = roof_at(m, 0, 0, c0[1], 14.5, 12.5, 5.4, 0, y0=y3 + 3.8, curl=1.0, tile=TILE_OLD, moss=.1, colw=2.2, seed=7)       # đỉnh tháp nhọn
     finial(m, (0, yc, c0[1]), 8.8, 1.1)
     # hai nhà phụ hai bên
     for sx in (-1, 1):
@@ -242,7 +243,7 @@ JOBS = {
     'WorldCommunalHouse': (sized(communal_house, w=60, h=34, d=34), {}),
     'WorldTemple': (sized(temple, w=50, h=46, d=50), {}),
     'WorldStoneBridge': (sized(stone_bridge, w=60, d=14), {}),
-    'WorldStiltHouse': (sized(stilt_house, w=24, h=20, d=18), {}), 'WorldMarketStall': (sized(market_stall, w=10, h=10, d=8), {}),
+    'WorldStiltHouse': (sized(stilt_house, w=24, h=20, d=18), {}),
     'WorldWaterPavilion': (sized(water_pavilion, w=26, h=26, d=26), {}),
     'WorldGateRuin': (sized(gate_ruin, w=30, h=24), {}), 'WorldCliffStairs': (sized(cliff_stairs, h=20, d=40), {}),
 }

@@ -4,8 +4,7 @@ from arch import *
 import build_world as bw
 
 OLD = {  # hộp bao cũ (lo, hi) đo từ bản gốc
-    'GateTop': ((-36.6, 17.1, -11.3), (36.6, 57.0, 11.3)),
-    'RaftRoof': ((-8.0, -.4, -9.0), (8.0, 7.4, 9.0)), 'Stele': ((-5.5, -.7, -6.1), (5.6, 16.0, 10.1)), 'StairDragon': ((-2.9, -3.0, -3.2), (2.8, 8.9, 16.0)), 'Brazier': ((-2.2, .5, -2.3), (2.2, 4.3, 2.4)),
+    'GateTop': ((-36.6, 17.1, -11.3), (36.6, 57.0, 11.3)), 'Stele': ((-5.5, -.7, -6.1), (5.6, 16.0, 10.1)), 'StairDragon': ((-2.9, -3.0, -3.2), (2.8, 8.9, 16.0)), 'Brazier': ((-2.2, .5, -2.3), (2.2, 4.3, 2.4)),
     'TreeA': ((-4.6, -1.9, -5.2), (5.3, 4.9, 4.6)), 'TreeB': ((-5.1, -1.3, -3.4), (6.3, 10.1, 3.5)), 'Banyan': ((-17.3, -1.5, -16.8), (18.5, 24.6, 16.5)), 'Junk': ((-5.3, -.6, -17.1), (5.3, 29.0, 17.4)),
 }
 def fit_to(m, key):
@@ -24,10 +23,6 @@ def gate_top():
         for z in (-1, 1): m.blade((s * 14.6, 26, z * 6.2), (s * 9.5, 28.8, z * 6.4), 1.2, .3, [GILT, GILTD], side=(0, 1, 0), bend=(0, -.6, 0), n=3)
     m.lathe([(.1, 49.4), (1.6, 50.4), (2.0, 51.8), (1.6, 53.2), (.1, 54.2)], 10, RED[0]); m.blade((0, 53.4, 0), (0, 57, 0), 1, .5, [RED[1], RED[0], GILT], n=3)
     return fit_to(finish(m, 0, 0, 1, 0, tone=True), 'GateTop')
-def raft_roof():
-    arch.set_lod(0); m = M(); r = M(); saddle_roof(r, 12.6, 12.4, 4.4, 0.6, 1.2, THATCH, 3, 1.2, 1.9, 2, light=True)
-    m.join(r, rotY(math.pi / 2))
-    return fit_to(finish(m, 0, 0, 5, 0, tone=True), 'RaftRoof')
 def junk():
     m = bw.junk()
     # tô lại thân thuyền: ván so le và đai thân; thêm mũi thuyền vẽ mắt, bánh lái, cột phụ
@@ -68,6 +63,6 @@ def brazier():
     return fit_to(finish(m, 0, 0, 8, 0, tone=False), 'Brazier')
 
 JOBS = {
-    'WorldGateTop': (gate_top, {}), 'WorldRaftRoof': (raft_roof, {}), 'WorldJunk': (junk, {}),
+    'WorldGateTop': (gate_top, {}), 'WorldJunk': (junk, {}),
     'WorldStele': (stele, {'outline': .1}), 'WorldStairDragon': (stair_dragon, {'outline': .09}), 'WorldBrazier': (brazier, {}), 
 }

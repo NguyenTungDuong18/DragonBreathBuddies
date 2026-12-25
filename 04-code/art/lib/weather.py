@@ -3,10 +3,11 @@ bóng khuất (AO), mòn cạnh, vệt nước chảy, chân ẩm, rêu. Tọa �
 import math
 import numpy as np
 # phát sáng, trong suốt hoặc nhuộm màu lúc chạy: giữ nguyên
-SKIP = ('WorldLantern', 'WorldFlame', 'WorldCluster', 'WorldShroom', 'WorldLotus', 'WorldCaveEyes', 'WorldShaft', 'WorldEmblem', 'WorldFall', 'WorldCloud', 'WorldBird', 'WorldBanner', 'WorldRice', 'WorldFar')
+SKIP = ('WorldLantern', 'WorldFlame', 'WorldCluster', 'WorldShroom', 'WorldLotus', 'WorldCaveEyes', 'WorldShaft', 'WorldEmblem', 'WorldFall', 'WorldCloud', 'WorldBird', 'WorldBanner', 'WorldRice', 'WorldFar', 'WorldTerrace', 'WorldPaddy')
 # tên -> (rêu 0..1, bẩn 0..1, số lần tam giác được tăng); không có thì DEFAULT
 DEFAULT = (.35, .8, 1.25)
 TUNE = {
+    'WorldVillage': (.25, 1, 1), 'WorldLiftNet': (.15, 1, 1), 'WorldTerrace': (0, 0, 1), 'WorldPaddy': (0, 0, 1),
     'WorldWallSeg': (.8, 1, 1.15), 'WorldWallTower': (.8, 1, 1.3), 'WorldGateGrand': (.7, 1, 1.1), 'WorldGateRuin': (1, 1, 2.5), 'WorldChamTower': (.6, 1, 2), 'WorldTemple': (.5, .9, 1.2), 'WorldPagodaTower': (.4, .9, 1.1), 'WorldChamGreat': (.45, 1, 1.05), 'YardHouse': (.3, .8, 1.15), 'YardHouse1': (.3, .8, 1),
     'WorldMother': (.85, .8, 1), 'WorldCaveMouth': (.7, 1, 1.3), 'WorldStack': (.7, 1, 1), 'WorldNestRock': (.8, 1, 1), 'WorldFar': (0, .3, 1), 'WorldDragonStatue': (.6, 1, 1.2), 'WorldStoneLantern': (.7, 1, 1.4), 'WorldStoneBridge': (.7, 1, 1),
     'WorldLighthouse': (.25, 1, 1.5), 'WorldCliffStairs': (.8, 1, 1.4), 'YardIsle': (.8, 1, 1), 'YardBridge': (.2, 1, 1), 'YardPortal': (.12, .8, 1), 'YardPedestal': (.5, 1, 1), 'WorldDrum': (0, .7, 1), 'WorldJunk': (.1, 1, 1), 'WorldSampan': (.1, 1, 2), 'WorldRaftRoof': (.3, 1, 3), 'WorldBuffalo': (0, .5, 1.2),
@@ -116,7 +117,10 @@ def bake(m, name, bones=None, smooth=False, rays=20):
         # cạnh lồi sắc: hàng xóm nằm phía sau mặt mình
         sharp = (d < .8) & (((mid[q][None] - X[q][:, None]) * n[:, None]).sum(2) < -1e-4); edge[q] = sharp.any(1)
     SN /= np.maximum(np.linalg.norm(SN, axis=1, keepdims=True), 1e-9)
-    if name.startswith(SKIP) and not far: K = np.repeat(C, 3, 0); return _out(X, SN, K, W, T, bones)
+    if name.startswith(SKIP) and not far:
+        K = np.repeat(C, 3, 0)
+        if name.startswith(('WorldFar', 'WorldTerrace')): K = np.stack([np.bincount(g, K[:, k]) for k in range(3)], 1)[g] / np.bincount(g)[g][:, None]          # núi xa, bờ ruộng: màu loang theo đỉnh, không thành ô tam giác
+        return _out(X, SN, K, W, T, bones)
     # AO: tia nửa cầu, tầm theo cỡ vật; đất là mặt phẳng ở chân
     from mathutils.bvhtree import BVHTree
     from mathutils import Vector

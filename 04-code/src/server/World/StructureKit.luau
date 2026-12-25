@@ -18,19 +18,36 @@ local BOXES: { [string]: { { number } } } = (require :: any)(script.Parent.Struc
 local DECOR = { WorldStoneLantern = true, WorldPineTree = true, WorldGateRuin = true }
 
 -- Phần không phải hộp thẳng: dốc lên đền, dốc bậc đá
+local function ramp(m: Instance, name: string, width: number, base: CFrame, low: Vector3, high: Vector3)
+	solid(part(m, name, Vector3.new(width, 1, (high - low).Magnitude + 0.5), base * CFrame.lookAt((low + high) / 2, high) * CFrame.new(0, -0.5, 0), C.Stone))
+end
+-- Mặt cầu vòm: { x, cao độ } theo toạ độ mesh; sáu tấm dốc thay 12 hộp bậc nên đi không khựng
+local ARCH = { { -30, 3.6 }, { -24, 5.3 }, { -13, 8.1 }, { 0, 9.2 }, { 13, 8.1 }, { 24, 5.3 }, { 30, 3.6 } }
 local EXTRA: { [string]: (Instance, CFrame) -> () } = {
+	WorldStoneBridge = function(m, b)
+		for i = 2, #ARCH do
+			local p, q = ARCH[i - 1], ARCH[i]
+			ramp(m, "MatCau", 12.6, b, Vector3.new(p[1], p[2], 0), Vector3.new(q[1], q[2], 0))
+		end
+	end,
+	WorldPagodaTower = function(m, b)
+		for k = 0, 3 do
+			ramp(m, "BacThap", 9, b * CFrame.Angles(0, k * math.pi / 2, 0), Vector3.new(0, 0, 27), Vector3.new(0, 7, 19))
+		end
+	end,
+	WorldChamGreat = function(m, b)
+		ramp(m, "BacCham", 8, b, Vector3.new(0, 0, 31), Vector3.new(0, 8, 22))
+	end,
 	WorldTemple = function(m, b)
-		local low, high = Vector3.new(0, 0, 25), Vector3.new(0, 4.8, 14)
-		solid(part(m, "BacDen", Vector3.new(12, 1, (high - low).Magnitude + 0.5), b * CFrame.lookAt((low + high) / 2, high) * CFrame.new(0, -0.5, 0), C.Stone))
+		ramp(m, "BacDen", 12, b, Vector3.new(0, 0, 25), Vector3.new(0, 4.8, 14))
 	end,
 	WorldCliffStairs = function(m, b)
-		local low, high = Vector3.new(0, 0, 20), Vector3.new(0, 20, -20)
-		solid(part(m, "Doc", Vector3.new(11.8, 1, (high - low).Magnitude), b * CFrame.lookAt((low + high) / 2, high) * CFrame.new(0, -0.5, 0), C.Stone))
+		ramp(m, "Doc", 11.8, b, Vector3.new(0, 0, 20), Vector3.new(0, 20, -20))
 	end,
 }
 
 -- Móng đá: chỗ đất dốc hay thấp hơn chân công trình thì đổ một khối đá xuống tận đáy dốc, để chân không hở ở mọi góc
-local FOUNDED = { WorldGateGrand = true, WorldWallTower = true, WorldWallSeg = true, WorldTemple = true, WorldPagodaTower = true, WorldChamTower = true, WorldCommunalHouse = true, WorldLighthouse = true, WorldDragonStatue = true }
+local FOUNDED = { WorldGateGrand = true, WorldWallTower = true, WorldWallSeg = true, WorldTemple = true, WorldPagodaTower = true, WorldChamTower = true, WorldChamGreat = true, WorldCommunalHouse = true, WorldLighthouse = true, WorldDragonStatue = true }
 local function foundation(model: Instance, s: WorldLayout.Struct)
 	local f = WorldLayout.Footprint[s.mesh]
 	local w, d = f[1] * s.sx, f[3]
@@ -57,11 +74,7 @@ local function build(model: Instance, s: WorldLayout.Struct)
 		foundation(model, s)
 	end
 	for _, b in boxes do
-		-- bỏ các hộp nhỏ của đầu lan can cầu: không cần chắn
-		-- bỏ cột mảnh (cột nhà sàn, đầu lan can cầu): nhỏ hơn 2 x 2 stud, người và rồng không vướng; đỡ hàng trăm khối
-		if not ((b[4] < 2 and b[6] < 2) or (s.mesh == "WorldStoneBridge" and b[5] < 2 and b[6] < 2)) then
-			solid(part(model, "Va_" .. s.mesh, Vector3.new(b[4] * s.sx, b[5], b[6]), base * CFrame.new(b[1] * s.sx, b[2], b[3]), C.Stone))
-		end
+		solid(part(model, "Va_" .. s.mesh, Vector3.new(b[4] * s.sx, b[5], b[6]), base * CFrame.new(b[1] * s.sx, b[2], b[3]), C.Stone))
 	end
 	local extra = EXTRA[s.mesh]
 	if extra then

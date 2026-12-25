@@ -176,7 +176,7 @@ def roof(m, w, d, h, rl, y0=0.0, curl=1.0, lift=None, tile=TILE, rows=None, colw
     """Mái đao: mép mái w x d, bờ nóc dài 2*rl, cao h. Ngói từng hàng có mép dày (bóng đổ), cột ngói xen màu, bờ guột + đầu đao cuộn ở bốn góc.
     Trả về (y đỉnh bờ nóc, y mép mái thấp nhất)"""
     lift = h * .3 * curl if lift is None else lift; det = (1 if min(w, d) >= 22 else 0) if det is None else det
-    colw = colw * ROOF_K; rows = max(2, rows - 1) if rows and LOD == 0 else (rows or (max(2, int(round(h / 2.8))) if LOD == 0 else 1)); lip = lip if lip is not None else max(.16, h * .035)
+    colw = colw * ROOF_K; rows = max(2, rows - 1) if rows and LOD == 0 else (rows or (max(2, int(round(h / 2.8))) if LOD == 0 else 1)); lip = lip if lip is not None else max(.3, h * .06)          # mép ngói dày để thấy từng lớp
     segs = [max(2, int(round(w / colw))), max(2, int(round(d / colw)))] * 2
     if LOD: segs = [2, 2, 2, 2]
     cor = [(-1, 1), (1, 1), (1, -1), (-1, -1)]; per = []; cl = min(11, max(3, .22 * min(w, d) + 2.5))

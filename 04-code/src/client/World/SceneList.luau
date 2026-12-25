@@ -4,6 +4,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local WorldLayout = require(ReplicatedStorage.DBB.WorldLayout)
+local CountryDress = require(script.Parent.CountryDress)
 local SceneDress = require(script.Parent.SceneDress)
 local YardDress = require(script.Parent.YardDress)
 
@@ -138,6 +139,7 @@ function SceneList.build(): { Item }
 			})
 		end
 	end
+	CountryDress.add(add, lantern)
 	SceneDress.add(add)
 
 	-- 6. Trong động: tia nắng giếng trời, sen trên hồ ngọc
@@ -164,12 +166,6 @@ function SceneList.build(): { Item }
 	end
 	for _, boat in WorldLayout.Sampans do
 		add("WorldSampan", CFrame.new(boat.x, SEA + 0.3, boat.z) * CFrame.Angles(0, boat.yaw, 0), 380, 1.15, { motion = "Boat" })
-	end
-	for i, house in WorldLayout.RaftHouses do
-		local base = CFrame.new(house.x, SEA, house.z) * CFrame.Angles(0, house.yaw, 0)
-		add("WorldRaftRoof", base * CFrame.new(-2.5, 8.9, 2), 520, Vector3.new(0.98, 0.8, 0.98))
-		lantern((base * CFrame.new(9, 7.9, -11)).Position, i, 1, 200)
-		lantern((base * CFrame.new(9, 7.9, 11)).Position, i + 2, 1, 200)
 	end
 
 	return list

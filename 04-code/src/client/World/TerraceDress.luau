@@ -1,6 +1,6 @@
 --!strict
--- TerraceDress: ruộng bậc thang Mù Cang Chải dựng bằng khối thật trên sườn TerraceSlope (WorldLayout):
--- tường bờ đất sẫm có mép cỏ chạy theo đường đồng mức, mặt ruộng phẳng (nước phản chiếu trời, lúa xanh, lúa chín).
+-- TerraceDress: mặt nước phản chiếu trời của các thửa ngập trên sườn TerraceSlope (WorldLayout).
+-- Bờ đất, cỏ, lúa là mesh gộp WorldTerrace1-8 và bản xa WorldTerraceFar (art/world/country.py, CountryDress đặt chỗ).
 -- Chỉ để nhìn (không va chạm): va chạm là khối vô hình do server dựng (WorldBuilder.buildTerraces).
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
@@ -10,68 +10,32 @@ local Spec = require(script.Parent.Parent.Quality.Spec)
 
 local TerraceDress = {}
 
-local EARTH = Color3.fromRGB(104, 80, 58)
-local LIP = Color3.fromRGB(92, 112, 56)
-local FIELD = {
-	water = Color3.fromRGB(86, 108, 112),
-	green = Color3.fromRGB(98, 124, 58),
-	gold = Color3.fromRGB(164, 140, 72),
-}
-
-local function block(parent: Instance, name: string, size: Vector3, cf: CFrame, color: Color3, material: Enum.Material): Part
-	local p = Instance.new("Part")
-	p.Name = name
-	p.Size = size
-	p.CFrame = cf
-	p.Color = color
-	p.Material = material
-	p.Anchored = true
-	p.CanCollide = false
-	p.CanQuery = false
-	p.CanTouch = false
-	p.CastShadow = false
-	p.TopSurface = Enum.SurfaceType.Smooth
-	p.BottomSurface = Enum.SurfaceType.Smooth
-	p.Parent = parent
-	return p
-end
-
-local PER_FRAME = 12 -- số mảnh ruộng dựng mỗi khung hình
-local RANGE = 2800 -- tầm nhìn đầy đủ thấy được ruộng từ mọi chỗ trong vịnh; tầm ngắn thì chỉ dựng khi lại gần
+local WATER = Color3.fromRGB(86, 108, 112)
+local RANGE = 640 -- hơn tầm mesh gần (CountryDress.TERRACE_NEAR) một chút: nước có mặt trước khi bản xa nhường chỗ
 local home: Folder? = nil
 
--- Dựng trải đều nhiều khung, mảnh gần người trước
-local function build(home: Folder, center: Vector3)
-	local pieces = table.clone(WorldLayout.TerracePieces)
-	table.sort(pieces, function(a: any, b: any)
-		return (a.x - center.X) ^ 2 + (a.z - center.Z) ^ 2 < (b.x - center.X) ^ 2 + (b.z - center.Z) ^ 2
-	end)
+local function build(folder: Folder)
 	local bank = WorldLayout.TerraceBank
-	for i, p in pieces do
-		local cf = CFrame.new(p.x, 0, p.z) * CFrame.Angles(0, p.yaw, 0)
-		local level = p.level
-		-- cục bộ: +X dọc bờ, +Z lên dốc, -Z xuống dốc (mép dưới có tường)
-		local front = -(p.depth / 2 - bank / 2)
-		-- khối đất đặc dưới mặt ruộng, che sườn dốc phía dưới
-		block(home, "Dat", Vector3.new(p.len, 6, p.depth - bank), cf * CFrame.new(0, level - 0.4 - 3, bank / 2), EARTH, Enum.Material.Ground)
-		-- tường bờ: đất sẫm, cao hơn mặt ruộng 0,3
-		block(home, "Bo", Vector3.new(p.len, 4.3, bank), cf * CFrame.new(0, level + 0.3 - 2.15, front), EARTH, Enum.Material.Ground)
-		block(home, "Co", Vector3.new(p.len, 0.5, bank + 0.5), cf * CFrame.new(0, level + 0.1, front - 0.1), LIP, Enum.Material.Grass)
-		local water = p.kind == "water"
-		local plate = block(home, "Ruong", Vector3.new(p.len, 0.3, p.depth - bank), cf * CFrame.new(0, level - (if water then 0.3 else 0.27), bank / 2), FIELD[p.kind], if water then Enum.Material.SmoothPlastic else Enum.Material.Grass)
-		if water then
-			plate.Reflectance = 0.35
-		end
-		if i % PER_FRAME == 0 then
-			task.wait()
-			if not home.Parent then
-				return -- đã đi xa giữa chừng
-			end
+	for _, piece in WorldLayout.TerracePieces do
+		if piece.kind == "water" then
+			local p = Instance.new("Part")
+			p.Name = "Ruong"
+			p.Size = Vector3.new(piece.len, 0.3, piece.depth - bank)
+			p.CFrame = CFrame.new(piece.x, piece.level - 0.3, piece.z) * CFrame.Angles(0, piece.yaw, 0) * CFrame.new(0, 0, bank / 2)
+			p.Color = WATER
+			p.Material = Enum.Material.SmoothPlastic
+			p.Reflectance = 0.35
+			p.Anchored = true
+			p.CanCollide = false
+			p.CanQuery = false
+			p.CanTouch = false
+			p.CastShadow = false
+			p.Parent = folder
 		end
 	end
 end
 
--- Mỗi khung hình: dựng ruộng khi trong tầm, gỡ hẳn khi ra xa (biên trễ 60 stud). viewDistance: cài đặt tầm nhìn 0..1
+-- Mỗi khung hình: dựng mặt nước khi trong tầm, gỡ hẳn khi ra xa (biên trễ 60 stud). viewDistance: cài đặt tầm nhìn 0..1
 function TerraceDress.step(eye: Vector3, viewDistance: number)
 	local hill = WorldLayout.TerraceSlope
 	local distance = math.sqrt((eye.X - hill.x) ^ 2 + (eye.Z - hill.z) ^ 2)
@@ -81,7 +45,7 @@ function TerraceDress.step(eye: Vector3, viewDistance: number)
 		folder.Name = "TerraceDress"
 		folder.Parent = Workspace
 		home = folder
-		task.spawn(build, folder, eye)
+		build(folder)
 	elseif home and distance > reach + 60 then
 		home:Destroy()
 		home = nil

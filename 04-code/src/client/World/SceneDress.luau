@@ -1,6 +1,6 @@
 --!strict
--- SceneDress: phần cảnh rải theo bản đồ (WorldLayout) cho thế giới lớn: công trình, cây trên đảo đá và đất liền,
--- ruộng bậc thang, tre, đèn đá dọc đường, đá biển và núi xa. Chỉ là dữ liệu: SceneList gọi, Scenery dựng.
+-- SceneDress: phần cảnh rải theo bản đồ (WorldLayout) cho thế giới lớn: cây trên đảo đá và đất liền, tre, đèn đá dọc đường, đá biển.
+-- Công trình, làng chài, ruộng, núi xa: CountryDress. Chỉ là dữ liệu: SceneList gọi, Scenery dựng.
 -- Mesh nào chưa có dữ liệu thì Scenery bỏ qua, nên danh sách này đặt trước cả khi mesh chưa về.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -20,43 +20,6 @@ local function rng(seed: number): () -> number
 		return s / 2147483647
 	end
 end
-
--- Tầm nhìn từng loại công trình (stud). Chòi lớn thấy từ mọi nơi để đường chân trời luôn có điểm nhấn.
-local RANGE: { [string]: number } = {
-	WorldPagodaTower = math.huge,
-	WorldTemple = math.huge,
-	WorldLighthouse = math.huge,
-	WorldDragonStatue = 1100,
-	WorldGateGrand = 1000,
-	WorldChamTower = 1100,
-	WorldWallSeg = 450,
-	WorldWallTower = 800,
-	WorldCommunalHouse = 750,
-	WorldStoneBridge = 900,
-	WorldStiltHouse = 600,
-	WorldMarketStall = 520,
-	WorldDrumMonument = 700,
-	WorldWaterPavilion = 700,
-	WorldStoneLantern = 260,
-	WorldPineTree = 420,
-	WorldGateRuin = 700,
-	WorldCliffStairs = 520,
-}
--- Bản "Far" nhẹ (đội mesh giao kèm): hiện khi ở xa hơn tầm của mesh chi tiết, tới tận chân trời với chòi lớn
-local FAR: { [string]: { number } } = { -- { tầm mesh chi tiết, tầm bản Far }
-	WorldPagodaTower = { 480, 3400 },
-	WorldTemple = { 480, 3400 },
-	WorldLighthouse = { 480, 3400 },
-	WorldGateGrand = { 380, 1500 },
-	WorldWallTower = { 500, 1300 },
-	WorldCommunalHouse = { 450, 1100 },
-	WorldStoneBridge = { 300, 1300 },
-	WorldChamTower = { 420, 2000 },
-	WorldDragonStatue = { 400, 2000 },
-	WorldDrumMonument = { 320, 1000 },
-	WorldWaterPavilion = { 450, 1000 },
-}
-local BIG = { WorldPagodaTower = true, WorldTemple = true, WorldLighthouse = true, WorldDragonStatue = true, WorldGateGrand = true, WorldChamTower = true, WorldCommunalHouse = true }
 
 -- Hình tròn chiếm chỗ của công trình, để cây không mọc xuyên
 local footprints: { { number } } = {}
@@ -96,16 +59,6 @@ local function slopeAt(x: number, z: number, g: number): number
 end
 
 function SceneDress.add(add: Add)
-	-- 1. Công trình (va chạm do server dựng cùng chỗ: StructureKit)
-	for _, s in WorldLayout.Structures do
-		local cf = CFrame.new(s.x, s.y, s.z) * CFrame.Angles(0, s.yaw, 0)
-		local far = FAR[s.mesh]
-		add(s.mesh, cf, if far then far[1] else RANGE[s.mesh] or 700, Vector3.new(s.sx, 1, 1), { shadow = BIG[s.mesh] == true and not far })
-		if far then
-			add(s.mesh .. "Far", cf, far[2], Vector3.new(s.sx, 1, 1), { minRange = far[1] })
-		end
-	end
-
 	-- 2. Cây bám vách và cây trên đỉnh trụ đá: vị trí dò theo mặt đá thật (CliffSpots, tự sinh), palm trên bãi cát
 	for _, c in CliffSpots.cliff do
 		add("WorldRockCliffTree", CFrame.new(c[1], c[2], c[3]) * CFrame.Angles(0, c[4], 0), 320, c[5], { light = false })
@@ -250,26 +203,7 @@ function SceneDress.add(add: Add)
 			end
 		end
 	end)
-	-- Ruộng lúa vuông quanh Hoa Lư, trâu và cây đa đầu làng
-	for i, f in { { -300, 540 }, { 300, 520 }, { -330, 800 }, { 360, 830 }, { 0, 905 }, { 210, 1030 } } do
-		local ok = true
-		for u = 0, 6 do
-			for v = 0, 3 do
-				local x, z = f[1] + (u - 3) * 8, f[2] + (v - 1.5) * 8
-				local g, owner = WorldLayout.landHeight(x, z)
-				if owner and g > SEA + 2 and slopeAt(x, z, g) < 0.3 and not crowded(x, z) and WorldLayout.trailDistance(x, z) > 6 then
-					add("WorldRice", CFrame.new(x, g - 0.2, z) * CFrame.Angles(0, (u + v) * 1.7, 0), 220, 1, { light = if (u + v) % 2 == 0 then false else nil, tint = if i % 2 == 0 then Color3.fromRGB(255, 214, 140) else nil })
-				else
-					ok = false
-				end
-			end
-		end
-		local bx, bz = f[1] + 40, f[2] + 4
-		local bg = WorldLayout.landHeight(bx, bz)
-		if ok and bg > SEA + 2 then
-			add("WorldBuffalo", CFrame.new(bx, bg, bz) * CFrame.Angles(0, i * 1.3, 0), 240, 1.1)
-		end
-	end
+	-- Cây đa đầu làng
 	for _, b in { { 40, 470 }, { -420, 640 }, { 500, 690 }, { 120, 900 }, { -250, 560 }, { 760, 720 } } do
 		local g, owner = WorldLayout.landHeight(b[1], b[2])
 		if owner and g > SEA + 2 and not crowded(b[1], b[2]) then
@@ -277,24 +211,6 @@ function SceneDress.add(add: Add)
 		end
 	end
 
-	-- Ruộng bậc thang Mù Cang Chải: mặt ruộng và bờ là khối của TerraceDress; ở đây chỉ thêm khóm lúa (mesh thưa), trâu ở ruộng nước
-	for _, p in WorldLayout.TerracePieces do
-		local base = CFrame.new(p.x, p.level - 0.12, p.z) * CFrame.Angles(0, p.yaw, 0)
-		if p.kind == "water" then
-			if (p.tread + p.u) % 3 < 1 then
-				add("WorldBuffalo", base * CFrame.new(0, -0.1, 0.75) * CFrame.Angles(0, (p.tread + p.v) * 1.3, 0), 240, 1.0)
-			end
-		else
-			for k = -1, 1, 2 do
-				local c = base * CFrame.new(k * p.len * 0.25, 0, 0.75) * CFrame.Angles(0, floor((p.tread + k) * 3) * math.pi / 2, 0)
-				if p.kind == "green" then
-					add("WorldRiceField", c, 150, 1, { light = false })
-				else
-					add("WorldRiceGold", c, 110, 1, { light = false })
-				end
-			end
-		end
-	end
 	-- phần đồi còn lại (ngoài sườn ruộng): cỏ và rừng thưa
 	local hill = WorldLayout.Comps[1]
 	for _, c in WorldLayout.Comps do
@@ -359,25 +275,6 @@ function SceneDress.add(add: Add)
 	-- 5. Đá biển
 	for _, s in WorldLayout.Stacks do
 		add("WorldStack", CFrame.new(s.x, SEA, s.z) * CFrame.Angles(0, s.yaw, 0), 800, s.size)
-	end
-
-	-- 6. Núi xa: ba lớp màu ĐẶC, càng xa càng nhạt về màu trời; nhiều dáng (cột, đồi lệch đỉnh, khối, đá nhọn), cỡ và góc khác nhau;
-	-- chân chìm dưới biển, màu nhạt dần về chân (đã nướng trong mesh) như tan vào sương
-	local TINT = { Color3.fromRGB(196, 206, 214), Color3.fromRGB(222, 230, 236), Color3.fromRGB(246, 250, 255) }
-	local SHAPES = { "WorldFarA", "WorldFarB", "WorldFarC", "WorldFarD" }
-	local farRand = rng(777)
-	for layer, spec in { { 12, 1560, 1700, 1.0, 1.8, 18 }, { 14, 1820, 2050, 1.8, 3, 40 }, { 12, 2200, 2500, 2.8, 4.4, 70 } } do
-		local n, r0, r1, s0, s1, sink = spec[1], spec[2], spec[3], spec[4], spec[5], spec[6]
-		local a0 = farRand() * 6.28
-		for i = 1, n do
-			-- góc không đều: có chỗ dày có chỗ thưa
-			local a = a0 + (i - 1 + (farRand() - 0.5) * 1.5) / n * math.pi * 2
-			local r = r0 + farRand() * (r1 - r0)
-			local s = s0 + farRand() * (s1 - s0)
-			local shape = SHAPES[1 + floor(farRand() * #SHAPES)]
-			local stretch = Vector3.new(s * (0.9 + farRand() * 1.1), s * (0.6 + farRand() * 0.6), s * (0.9 + farRand() * 1.1))
-			add(shape, CFrame.new(cos(a) * r, SEA - sink * (0.3 + farRand() * 0.6), sin(a) * r) * CFrame.Angles(0, farRand() * 6.28, 0), math.huge, stretch, { tint = TINT[layer], light = false })
-		end
 	end
 end
 
