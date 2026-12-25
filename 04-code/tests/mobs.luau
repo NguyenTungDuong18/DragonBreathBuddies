@@ -101,7 +101,7 @@ end
 
 print("== Ảnh da đã tải ==")
 do
-	-- mẫu phải đủ hai mã và ảnh tải được mới dùng; không thì trả nil để dựng từ bản nhúng. Không bao giờ ghi vào mẫu (game không có quyền)
+	-- mẫu phải có mã và ảnh tải được mới dùng; không thì trả nil để dựng từ bản nhúng. Không bao giờ ghi vào mẫu (game không có quyền)
 	local fetched, asked = "Success", {}
 	local kit = luau.load(luau.compile(fs.readFile(R .. "client/Mobs/MobSkin.luau")), {
 		environment = {
@@ -112,17 +112,23 @@ do
 			end } end },
 		}, injectGlobals = true, debugName = "skin2",
 	})()
-	local function template(color: string, glow: string?) return table.freeze({ ColorMap = color, EmissiveMaskContent = { Uri = glow } }) end
-	check("thiếu mẫu, thiếu một mã: chưa dùng ảnh đã tải", kit.uploaded(nil) == nil and kit.uploaded(template("", nil)) == nil and kit.uploaded(template("rbxassetid://1", "")) == nil)
-	local full = template("rbxassetid://1", "rbxassetid://2")
+	-- đọc hay ghi ColorMap là lỗi, như script thật trong game (đo 25/12: "cannot read 'ColorMap' (lacking capability Plugin)")
+	local function template(maps: string?): any
+		local deny = function(_, key) error("lacking capability Plugin: " .. key) end
+		return setmetatable({ GetAttribute = function(_, name: string) return if name == "Maps" then maps else nil end }, { __index = deny, __newindex = deny })
+	end
+	check("thiếu mẫu, mẫu chưa có mã: chưa dùng ảnh đã tải", kit.uploaded(nil) == nil and kit.uploaded(template(nil)) == nil and kit.uploaded(template("")) == nil)
+	local full = template("rbxassetid://1 rbxassetid://2")
 	check("đủ hai mã: nạp trước qua ImageLabel rồi trả mẫu", kit.uploaded(full) == full and table.concat(asked, " ") == "ImageLabelrbxassetid://1 ImageLabelrbxassetid://2", table.concat(asked, " "))
 	fetched = "Failure"
 	check("ảnh không tải được: không dùng", kit.uploaded(full) == nil)
 	local missing = ""
 	for _, k in KINDS do
-		if not fs.isFile(R .. "client/World/Skins/" .. data[k].meta.skin .. ".model.json") then missing ..= " " .. data[k].meta.skin end
+		local path = R .. "client/World/Skins/" .. data[k].meta.skin .. ".model.json"
+		local item = if fs.isFile(path) then serde.decode("json", fs.readFile(path)) else nil
+		if not item or item.attributes.Maps ~= item.properties.ColorMap .. " " .. item.properties.EmissiveMaskContent then missing ..= " " .. data[k].meta.skin end
 	end
-	check("có mẫu ảnh cho bốn loài", missing == "", missing)
+	check("có mẫu ảnh cho bốn loài, mã trong thuộc tính khớp mã của ảnh", missing == "", missing)
 end
 
 print("== Mô hình ==")

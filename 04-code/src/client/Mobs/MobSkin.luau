@@ -55,23 +55,24 @@ local function build(skin: Skin): SurfaceAppearance
 	return assets:CreateSurfaceAppearanceAsync(maps)
 end
 
--- Mẫu mang ảnh đã tải lên, đặt sẵn trong World/Skins/<tên>.model.json: script của game không được ghi ColorMap lúc chạy.
+-- Mẫu mang ảnh đã tải lên, đặt sẵn trong World/Skins/<tên>.model.json: script của game không được đọc hay ghi
+-- ColorMap lúc chạy, nên mọi mã ảnh chép thêm vào thuộc tính Maps (cách nhau dấu cách) để nạp trước.
 -- Chờ ảnh về máy rồi mới trả mẫu; nil khi mẫu chưa có mã hoặc ảnh không tải được.
 function MobSkin.uploaded(template: Instance?): SurfaceAppearance?
-	local look = template :: any
 	local list: { any } = {}
-	for i, uri in if look then { look.ColorMap, look.EmissiveMaskContent.Uri or "" } else { "" } do
-		if uri == "" then
-			return nil
-		end
-		list[i] = Instance.new("ImageLabel") -- PreloadAsync với chuỗi luôn báo hỏng, phải qua ImageLabel
-		list[i].Image = uri
+	for uri in string.gmatch(if template then (template:GetAttribute("Maps") :: string?) or "" else "", "%S+") do
+		local label = Instance.new("ImageLabel") -- PreloadAsync với chuỗi luôn báo hỏng, phải qua ImageLabel
+		label.Image = uri
+		table.insert(list, label)
+	end
+	if #list == 0 then
+		return nil
 	end
 	local ok = true
 	service("ContentProvider"):PreloadAsync(list, function(_, status)
 		ok = ok and status == Enum.AssetFetchStatus.Success
 	end)
-	return if ok then look else nil
+	return if ok then template :: SurfaceAppearance else nil
 end
 
 -- Bản mới của SurfaceAppearance cho một MeshPart (mỗi bộ ảnh chỉ dựng một lần). nil: máy không dựng được, dùng màu đỉnh.

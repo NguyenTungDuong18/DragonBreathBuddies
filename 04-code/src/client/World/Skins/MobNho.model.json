@@ -3,5 +3,8 @@
   "properties": {
     "ColorMap": "rbxassetid://99761812400025",
     "EmissiveMaskContent": "rbxassetid://114589322259304"
+  },
+  "attributes": {
+    "Maps": "rbxassetid://99761812400025 rbxassetid://114589322259304"
   }
 }
