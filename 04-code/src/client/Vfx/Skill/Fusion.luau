@@ -205,7 +205,7 @@ Fusion.AuroraSnow = {
 				local hue = HUES[i % 3 + 1]
 				for layer = 0, 1 do
 					scene.soft.beam("cur" .. i .. layer, foot, foot + UP * (13 + 4 * layer) * k + lean, { tex = "Stream", w0 = (11 + 5 * layer) * k, w1 = (13 + 6 * layer) * k, clear = 1 - (0.42 - 0.14 * layer) * alive * scene.fade, color = if layer == 0 then hue else HUES[(i + 1) % 3 + 1],
-						bright = 1, repeats = 60, offset = 0.05 * t + i * 0.21, soft0 = layer == 1, soft1 = true })
+						bright = 1, repeats = 60, offset = 0.05 * t + i * 0.21, soft0 = true, soft1 = true })
 				end
 			end
 			for _ = 1, 3 do -- tuyết và bụi sáng rơi, gió cuốn ngang
