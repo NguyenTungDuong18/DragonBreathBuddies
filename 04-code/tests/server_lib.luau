@@ -291,7 +291,7 @@ function lib.start(options: any?)
 		local session = s.services.players:Get(userId)
 		if element then
 			session.profile.dragons = { {
-				id = "d1", species = element .. "Common", level = level or 1, xp = 0, nameKey = "", locked = false, zone = 1, trained = true,
+				id = "d1", species = element .. "Common", level = level or 1, xp = 0, nameKey = "", locked = false, zone = 1,
 				stage = stage or 1, stats = { hp = 0, atk = 0, skill = 0, mana = 0 }, autoStats = false, overflowXp = 0,
 			} }
 			session.profile.mainId, session.profile.nextId = "d1", 2

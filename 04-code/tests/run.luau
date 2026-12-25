@@ -337,33 +337,9 @@ test("ra Huyền thoại sớm thì bảo hiểm đếm lại; trung bình kho�
 end)
 
 print("DragonRules")
-local function dragon(id: string, species: string, level: number, trained: boolean?): any
-	return { id = id, species = species, level = level, xp = 5, nameKey = "", locked = false, zone = 1, trained = trained == true }
+local function dragon(id: string, species: string, level: number): any
+	return { id = id, species = species, level = level, xp = 5, nameKey = "", locked = false, zone = 1 }
 end
-test("rồng chưa từng làm rồng chính bắt đầu bằng nửa cấp con cũ", function()
-	local new = dragon("b", "IceRare", 1)
-	DragonRules.promote(new, dragon("a", "FireCommon", 25, true), 50)
-	eq(new.level, 12)
-	eq(new.xp, 0)
-	eq(new.trained, true)
-end)
-test("đổi qua đổi lại không được lên cấp miễn phí", function()
-	local a, b = dragon("a", "FireCommon", 30, true), dragon("b", "IceRare", 1)
-	DragonRules.promote(b, a, 50)
-	eq(b.level, 15)
-	a.level = 50
-	DragonRules.promote(b, a, 50)
-	eq(b.level, 15)
-	DragonRules.promote(a, b, 50)
-	eq(a.level, 50)
-	local c = dragon("c", "IceRare", 1)
-	DragonRules.promote(c, dragon("d", "FireCommon", 1, true), 50)
-	eq(c.level, 1)
-	eq(c.xp, 5)
-	local d = dragon("d", "IceRare", 1)
-	DragonRules.promote(d, dragon("a", "FireCommon", 50, true), 20) -- chưa tiến hóa thì không vượt cấp trần
-	eq(d.level, 20)
-end)
 test("chỉ thả được rồng trùng, không khóa, không phải rồng chính", function()
 	local list = { dragon("a", "FireCommon", 5), dragon("b", "FireCommon", 1), dragon("c", "IceRare", 1), dragon("d", "IceRare", 1) }
 	list[4].locked = true

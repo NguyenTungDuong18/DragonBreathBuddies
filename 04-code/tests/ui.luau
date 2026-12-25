@@ -627,7 +627,7 @@ do
 	localPlayer:SetAttribute("Nest", 1)
 	localPlayer:SetAttribute("Points", 6)
 	local function dragon(id, species, level, stage)
-		return { id = id, species = species, level = level, xp = 0, nameKey = "", locked = false, zone = 1, trained = true, stage = stage, stats = { hp = 5, atk = 5, skill = 0, mana = 0 }, autoStats = false, overflowXp = 0, kills = 40, elites = 0 }
+		return { id = id, species = species, level = level, xp = 0, nameKey = "", locked = false, zone = 1, stage = stage, stats = { hp = 5, atk = 5, skill = 0, mana = 0 }, autoStats = false, overflowXp = 0, kills = 40, elites = 0 }
 	end
 	local profile = {
 		dragons = { dragon("d1", "FireCommon", 20, 1), dragon("d2", "IceRare", 8, 1) }, mainId = "d1", pity = 3, discovered = { FireCommon = true }, settings = {}, tutorial = {}, saving = true,

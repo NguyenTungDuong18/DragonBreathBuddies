@@ -10,7 +10,6 @@ export type Dragon = {
 	nameKey: string,
 	locked: boolean,
 	zone: number,
-	trained: boolean,
 	stage: number,
 	stats: { hp: number, atk: number, skill: number, mana: number },
 	autoStats: boolean,
@@ -27,20 +26,6 @@ function DragonRules.find(dragons: { Dragon }, id: string?): (Dragon?, number?)
 		end
 	end
 	return nil, nil
-end
-
--- Rồng lần đầu làm rồng chính bắt đầu bằng nửa cấp con cũ, để đổi rồng không phải cày lại từ đầu.
--- Đã từng làm rồng chính thì giữ đúng cấp của nó, nên đổi qua đổi lại không lên cấp miễn phí.
--- cap: cấp trần của giai đoạn hiện tại (chưa tiến hóa thì không vượt được).
-function DragonRules.promote(dragon: Dragon, old: Dragon?, cap: number)
-	if not dragon.trained then
-		dragon.trained = true
-		local half = if old then math.min(cap, math.floor(old.level / 2)) else 1
-		if half > dragon.level then
-			dragon.level = half
-			dragon.xp = 0
-		end
-	end
 end
 
 -- Chỉ thả được rồng trùng loài, không khóa và không phải rồng chính. Trả về lý do nếu không được.

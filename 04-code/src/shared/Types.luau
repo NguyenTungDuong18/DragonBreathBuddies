@@ -25,7 +25,6 @@ export type Dragon = {
 	nameKey: string, -- key trong DragonNames
 	locked: boolean,
 	zone: number, -- trứng của vùng nào, quyết định hệ số sức gốc
-	trained: boolean, -- đã từng làm rồng chính
 	stage: number, -- 1 Bé, 2 Thiếu niên, 3 Trưởng thành; đổi khi tiến hóa, không suy ra từ cấp
 	stats: Stats, -- điểm đã cộng
 	autoStats: boolean,

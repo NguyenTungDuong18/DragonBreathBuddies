@@ -648,10 +648,11 @@ test("máu hồi khi 5 giây không đánh; vừa đánh thì không Travel đư
 	eq(player:GetAttribute("Area"), "SuoiDomDom")
 	finish(s)
 end)
-test("đổi rồng chính: rồng phụ lên làm chính thì ô phụ trống; nửa cấp không vượt trần giai đoạn; không thả được rồng phụ", function()
+test("đổi rồng chính: rồng phụ lên làm chính thì ô phụ trống; chọn rồng cấp 1 thì vẫn cấp 1; không thả được rồng phụ", function()
 	local s, player, session = world("Fire", 48, 2)
 	local baby = table.clone(session.main)
-	baby.id, baby.species, baby.level, baby.stage, baby.trained = "d2", "IceCommon", 1, 1, false
+	baby.id, baby.species, baby.level, baby.stage = "d2", "IceCommon", 1, 1
+	baby.xp = 5
 	baby.stats = { hp = 0, atk = 0, skill = 0, mana = 0 }
 	local twin = table.clone(baby)
 	twin.id = "d3"
@@ -663,7 +664,8 @@ test("đổi rồng chính: rồng phụ lên làm chính thì ô phụ trống;
 	s.fire(player, "SelectDragon", "d2")
 	eq(session.main.id, "d2")
 	eq(session.profile.companionId, nil)
-	eq(session.main.level, 20)
+	eq(session.main.level, 1)
+	eq(session.main.xp, 5)
 	eq(player:GetAttribute("Element"), "Ice")
 	finish(s)
 end)

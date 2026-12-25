@@ -12,7 +12,6 @@ export type Dragon = {
 	nameKey: string,
 	locked: boolean,
 	zone: number,
-	trained: boolean,
 	stage: number, -- 1 Bé, 2 Thiếu niên, 3 Trưởng thành
 	stats: Stats,
 	autoStats: boolean,
@@ -150,7 +149,7 @@ local MIGRATIONS: { [number]: (any) -> () } = {
 	[0] = function(p: any)
 		if type(p.element) == "string" and type(p.dragons) ~= "table" then
 			p.dragons = {
-				{ id = "d1", species = p.element .. "Common", level = p.level or 1, xp = p.xp or 0, nameKey = "", locked = false, zone = 1, trained = true },
+				{ id = "d1", species = p.element .. "Common", level = p.level or 1, xp = p.xp or 0, nameKey = "", locked = false, zone = 1 },
 			}
 			p.mainId = "d1"
 			p.nextId = 2
@@ -274,7 +273,6 @@ function ProfileSchema.upgrade(raw: any): Profile?
 					nameKey = if type(d.nameKey) == "string" then d.nameKey else "",
 					locked = d.locked == true,
 					zone = math.floor(number(d.zone, 1, 1)),
-					trained = d.trained == true,
 					stage = math.clamp(math.floor(number(d.stage, 1, 1)), 1, 3),
 					stats = stats(d.stats),
 					autoStats = d.autoStats == true,

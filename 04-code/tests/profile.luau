@@ -100,7 +100,7 @@ test("bản 1 lên 2: giai đoạn theo cấp cũ, cài đặt cũ đổi sang k
 	eq(#p.dragons, 4)
 	for _, d in p.dragons do
 		eq(d.stage, ({ a = 1, b = 2, c = 2, d = 3 } :: any)[d.id])
-		assert(d.xp == 7 and d.nameKey == "Sam" and d.locked and d.zone == 2 and d.trained and d.kills == 12 and d.elites == 1)
+		assert(d.xp == 7 and d.nameKey == "Sam" and d.locked and d.zone == 2 and (d :: any).trained == nil and d.kills == 12 and d.elites == 1)
 	end
 	eq(p.settings.volMusic, 0)
 	eq(p.settings.volSfx, 1)
@@ -146,7 +146,7 @@ test("20 lần vào ra, đổi server liên tục, không mất gì", function()
 		eq(cell.profile.gold, (i - 1) * 10)
 		eq(#cell.profile.dragons, i - 1)
 		cell.profile.gold += 10
-		table.insert(cell.profile.dragons, { id = "d" .. i, species = "FireCommon", level = i, xp = 0, nameKey = "", locked = false, zone = 1, trained = false })
+		table.insert(cell.profile.dragons, { id = "d" .. i, species = "FireCommon", level = i, xp = 0, nameKey = "", locked = false, zone = 1 })
 		s.run(3)
 		leave(s, service)
 		if i % 3 == 0 then

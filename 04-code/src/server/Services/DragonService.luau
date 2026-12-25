@@ -4,7 +4,6 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerScriptService = game:GetService("ServerScriptService")
 
 local Config = require(ReplicatedStorage.DBB.Config)
-local GrowthRules = require(ReplicatedStorage.DBB.GrowthRules)
 local DragonNames = require(ReplicatedStorage.DBB.DragonNames)
 local Remotes = require(ReplicatedStorage.DBB.Remotes)
 local Species = require(ReplicatedStorage.DBB.Species)
@@ -85,7 +84,6 @@ function DragonService.Select(self: DragonService, userId: number, dragonId: str
 	end
 	local profile = session.profile
 	if profile.mainId ~= dragonId then
-		DragonRules.promote(dragon, (DragonRules.find(profile.dragons, profile.mainId)), GrowthRules.capOf(dragon.stage, Config.Growth))
 		if profile.companionId == dragonId then
 			profile.companionId = nil -- một con không thể vừa chính vừa phụ
 		end

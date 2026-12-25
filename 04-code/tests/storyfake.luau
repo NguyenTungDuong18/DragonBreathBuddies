@@ -29,7 +29,7 @@ local fake = {}
 
 function fake.dragon(id: string, species: string, level: number, stage: number?): any
 	return {
-		id = id, species = species, level = level, xp = 0, nameKey = "", locked = false, zone = 1, trained = true,
+		id = id, species = species, level = level, xp = 0, nameKey = "", locked = false, zone = 1,
 		stage = stage or 1, stats = StatRules.empty(), autoStats = false, overflowXp = 0,
 	}
 end

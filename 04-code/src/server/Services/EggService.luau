@@ -89,7 +89,6 @@ function EggService.Hatch(self: EggService, userId: number, element: string, now
 		nameKey = "",
 		locked = Species.rank(rarity) >= 4, -- rồng rất hiếm khóa sẵn để không lỡ tay thả
 		zone = 1,
-		trained = isFirst,
 		stage = 1,
 		stats = { hp = 0, atk = 0, skill = 0, mana = 0 },
 		autoStats = false,
