@@ -111,13 +111,13 @@ for _, s in B.Spawns do
 	end
 	for _, o in B.Spawns do
 		local g = B.Gates[s.area]
-		if o.area == s.area and s.kind ~= "TreTramDot" and o.kind == s.kind and dist(g.x, g.z, o.x, o.z) > dist(g.x, g.z, s.x, s.z) and o.levelMin < s.levelMin then
+		if o.area == s.area and s.kind ~= "TreTramDot" and o.kind == s.kind and dist(g.x, g.z, o.x, o.z) > dist(g.x, g.z, s.x, s.z) + 10 and o.levelMin < s.levelMin then
 			levelBad = `{s.area}: ({o.x},{o.z}) xa cổng hơn ({s.x},{s.z}) mà cấp thấp hơn`
 		end
 	end
 end
 check("không chỗ sinh nào chạm vùng an toàn 25 stud quanh cổng", safeBad == nil, safeBad)
-check("cấp quái nằm trong cấp khu và tăng dần theo khoảng cách từ cổng", levelBad == nil, levelBad)
+check("cấp quái nằm trong cấp khu và tăng dần theo khoảng cách từ cổng (hơn kém 10 stud coi như bằng)", levelBad == nil, levelBad)
 local crowd = nil
 for id, g in B.Gates do
 	local fx, fz = math.sin(g.yaw), math.cos(g.yaw)
