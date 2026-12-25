@@ -7,6 +7,28 @@ local newScene = require("../art/world/tools/scene")
 local test, eq = kit.test, kit.eq
 local V = roblox.Vector3
 
+-- Phần Roblox mà lune không có (đăng ký một lần cho cả tiến trình)
+roblox.implementMethod("Instance", "GetPropertyChangedSignal", function()
+	return { Connect = function() end }
+end)
+roblox.implementMethod("Instance", "WaitForChild", function(instance, name)
+	return instance:FindFirstChild(name)
+end)
+for class, names in { RemoteEvent = { "OnClientEvent" }, ProximityPrompt = { "Triggered" }, GuiButton = { "Activated", "MouseButton1Down", "MouseButton1Up", "MouseLeave" }, GuiObject = { "InputBegan", "InputEnded" } } do
+	for _, name in names do
+		roblox.implementProperty(class, name, function()
+			return { Connect = function() end }
+		end)
+	end
+end
+roblox.implementMethod("TweenService", "Create", function(_, instance, _, goal)
+	return { Play = function()
+		for k, v in goal do
+			instance[k] = v
+		end
+	end }
+end)
+
 local function signal()
 	local handlers = {}
 	return {
@@ -22,7 +44,7 @@ local function signal()
 	}
 end
 
--- Một "máy" mới: Roblox giả dựng lại từ đầu, Settings chưa khôi phục gì. options: input (Enum.PreferredInput), env (ghi đè môi trường)
+-- Một "máy" mới: Roblox giả dựng lại từ đầu, Settings chưa khôi phục gì. options: input (Enum.PreferredInput), clock (đồng hồ giả)
 local function machine(options)
 	options = options or {}
 	local attrs = {}
@@ -41,10 +63,11 @@ local function machine(options)
 		services = {
 			Players = { LocalPlayer = player, GetPlayers = function() return {} end, PlayerAdded = signal() },
 			UserInputService = { PreferredInput = options.input or roblox.Enum.PreferredInput.KeyboardAndMouse, InputBegan = signal(), InputChanged = signal(), InputEnded = signal() },
-			GuiService = { ReducedMotionEnabled = false },
+			GuiService = { ReducedMotionEnabled = false, GetGuiInset = function() return roblox.Vector2.zero, roblox.Vector2.zero end },
 			LocalizationService = { RobloxLocaleId = "en-us" },
-			RunService = { IsStudio = function() return false end },
+			RunService = { IsStudio = function() return false end, IsServer = function() return true end },
 			CollectionService = {
+				AddTag = function(_, part) table.insert(tagged, part) end,
 				GetTagged = function()
 					local list = {}
 					for _, part in tagged do
@@ -57,7 +80,7 @@ local function machine(options)
 				GetInstanceAddedSignal = function() return added end,
 			},
 		},
-		env = options.env,
+		env = { TweenInfo = { new = function() end }, os = { clock = options.clock or function() return 0 end } },
 	})
 	local c = m.scene.client
 	m.S = m.scene.require(c.Settings)
@@ -340,6 +363,107 @@ test("Auto nối với Settings: khung chậm thì mức và các khóa hình �
 	eq(m.attrs.VfxQuality, "Light")
 end)
 
+print("Mức đồ họa trên cảnh thật")
+local PLACES = { ["sảnh"] = V.new(0, 14, 60), ["Rừng tre"] = V.new(650, 40, 860) }
+-- Máy có cả cảnh: Scenery, Ambience, BambooDress chạy qua Applier như trong game
+local function world(clock)
+	local m = machine({ clock = clock })
+	local W, c = m.scene.Workspace, m.scene.client
+	local lighting = m.scene.game:GetService("Lighting")
+	lighting.GlobalShadows = true
+	local air = roblox.Instance.new("Atmosphere")
+	air.Density = 0.3
+	air.Parent = lighting
+	W.Terrain.WaterWaveSize, W.Terrain.WaterReflectance = 0.15, 0.6
+	local post = roblox.Instance.new("Part")
+	post.Name = "KhoiTrangTri"
+	post.Parent = W
+	table.insert(m.tagged, post)
+	m.Scenery = m.scene.require(c.World.Scenery)
+	m.Ambience = m.scene.require(c.World.Ambience)
+	m.Bamboo = m.scene.require(c.World.BambooDress)
+	m.Applier = m.scene.require(c.Quality.Applier)
+	m.S.set("quality", "High")
+	m.Applier.init(m.Bamboo)
+	m.Scenery.build()
+	m.Ambience.build()
+	m.Bamboo.build(m.S.level())
+	function m.settle(eye)
+		m.Applier.step()
+		for _ = 1, 160 do
+			m.Scenery.step(eye)
+			m.Bamboo.step(0.3, eye)
+		end
+		m.Ambience.step(0, eye, 0)
+	end
+	function m.count()
+		local mesh, all = 0, 0
+		for _, item in W:GetDescendants() do
+			all += 1
+			if item:IsA("MeshPart") then
+				mesh += 1
+			end
+		end
+		return mesh, all
+	end
+	-- Chụp lại mọi thứ nhìn thấy: từng khối kèm chỗ, cỡ, màu, bóng; ánh sáng; nước
+	function m.snapshot()
+		local list = {}
+		for _, item in W:GetDescendants() do
+			local text = item.Parent.Name .. "/" .. item.Name .. "/" .. item.ClassName
+			if item:IsA("BasePart") and item.ClassName ~= "Terrain" then
+				text ..= `|{item.CFrame}|{item.Size}|{item.Color}|{item.Transparency}|{item.Material}|{item.CastShadow}`
+			elseif item:IsA("ParticleEmitter") then
+				text ..= "|" .. item.Rate
+			end
+			table.insert(list, text)
+		end
+		table.sort(list)
+		table.insert(list, `{lighting.GlobalShadows}|{air.Density}|{W.Terrain.WaterWaveSize}|{W.Terrain.WaterReflectance}`)
+		return list
+	end
+	return m
+end
+for place, eye in PLACES do
+	test(place .. ": High -> Potato -> High giống hệt; Potato bớt ít nhất 60% mesh, 50% Instance", function()
+		local m = world()
+		m.settle(eye)
+		local before, line, base = m.snapshot(), {}, {}
+		for _, level in Spec.LEVELS do
+			m.S.set("quality", level)
+			m.settle(eye)
+			local mesh, all = m.count()
+			base[level] = { mesh, all }
+			table.insert(line, `{level} {mesh} mesh, {all} Instance, {m.Scenery.stats().originals} bản gốc`)
+		end
+		print("       " .. place .. ": " .. table.concat(line, " · "))
+		local high, low = base.High, base.Potato
+		assert(low[1] <= high[1] * 0.4, "mesh còn quá nhiều")
+		assert(low[2] <= high[2] * 0.5, "Instance còn quá nhiều")
+		m.S.set("quality", "High")
+		m.settle(eye)
+		local after = m.snapshot()
+		eq(#after, #before, "số vật")
+		for i, text in before do
+			eq(after[i], text)
+		end
+	end)
+end
+test("bay qua vùng mới: mỗi khung hình dừng dựng khi hết hạn mức thời gian, gần dựng trước", function()
+	local now = 0
+	local m = world(function() -- mỗi lần nhìn đồng hồ trôi 1 ms: giả máy chậm
+		now += 0.001
+		return now
+	end)
+	for _, eye in { V.new(0, 14, 60), V.new(500, 60, 600), V.new(-600, 60, 800) } do
+		for _ = 1, 60 do
+			local before = m.Scenery.stats().built
+			m.Scenery.step(eye)
+			assert(m.Scenery.stats().built - before <= 3, "dựng quá hạn mức trong một khung hình")
+		end
+	end
+end)
+
 print("Đổi phím và điều khiển")
 local function panelMachine()
 	local m = machine()
@@ -347,6 +471,7 @@ local function panelMachine()
 	m.Panel = m.scene.require(c.SettingsPanel)
 	m.Controls = m.scene.require(c.Quality.Controls)
 	m.gui = roblox.Instance.new("ScreenGui")
+	m.gui.AbsoluteSize = roblox.Vector2.new(844, 390)
 	m.Panel.init(m.gui)
 	return m
 end

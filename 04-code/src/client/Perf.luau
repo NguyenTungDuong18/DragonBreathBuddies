@@ -79,16 +79,6 @@ function Perf.frame()
 	end
 end
 
--- Số đếm để so các mức đồ họa: Instance, bộ nhớ mesh, bộ nhớ tổng
-function Perf.snapshot(): { instances: number, meshMb: number, totalMb: number }
-	local stats = game:GetService("Stats")
-	return {
-		instances = stats.InstanceCount,
-		meshMb = stats:GetMemoryUsageMbForTag(Enum.DeveloperMemoryTag.GraphicsMeshParts),
-		totalMb = stats:GetTotalMemoryUsageMb(),
-	}
-end
-
 -- "Rồng 2.1 · Aura 1.4": mili giây trung bình mỗi khung hình, lớn trước
 function Perf.report(): string
 	local list: { { name: string, ms: number } } = {}
@@ -104,12 +94,13 @@ function Perf.report(): string
 	end
 	table.clear(total)
 	frames = 0
-	-- Thứ hay phình dần: số Instance, bộ nhớ mesh, bộ nhớ Lua
+	-- Thứ hay phình dần: số Instance, bộ nhớ mesh, bộ nhớ Lua.
+	-- Không dùng Stats.InstanceCount: khi chơi thử trong Studio nó cộng thêm khoảng 57 nghìn Instance của chính Roblox
 	local stats = game:GetService("Stats")
 	local ok, memory = pcall(function()
 		return string.format(
-			" | Instance %d · tổng %d MB · mesh %d · Lua %d",
-			stats.InstanceCount,
+			" | Instance trong cảnh %d · tổng %d MB · mesh %d · Lua %d",
+			#game:GetService("Workspace"):GetDescendants(),
 			stats:GetTotalMemoryUsageMb(),
 			stats:GetMemoryUsageMbForTag(Enum.DeveloperMemoryTag.GraphicsMeshParts),
 			gcinfo() / 1024

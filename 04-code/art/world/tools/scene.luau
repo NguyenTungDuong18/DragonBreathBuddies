@@ -68,7 +68,7 @@ return function(options)
 	local instance = { new = function(class)
 		local o = roblox.Instance.new(class)
 		if o:IsA("BasePart") then
-			for k, v in { Transparency = 0, CanCollide = true, CanQuery = true, CastShadow = true, PivotOffset = roblox.CFrame.new(), Material = roblox.Enum.Material.Plastic } do
+			for k, v in { Transparency = 0, CanCollide = true, CanQuery = true, CastShadow = true, PivotOffset = roblox.CFrame.new(), Material = roblox.Enum.Material.Plastic, LocalTransparencyModifier = 0 } do
 				o[k] = v
 			end
 		end
@@ -91,7 +91,7 @@ return function(options)
 		return o
 	end }
 	env = {
-		game = { GetService = function(_, name)
+		game = { JobId = "", GetService = function(_, name)
 			if options.services and options.services[name] then
 				return options.services[name]
 			end
@@ -105,8 +105,8 @@ return function(options)
 		end },
 		workspace = Workspace,
 		Instance = instance,
-		task = { spawn = function(f)
-			f()
+		task = { spawn = function(f, ...)
+			f(...)
 		end, wait = function()
 			scene.waits += 1
 		end },
