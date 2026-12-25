@@ -29,14 +29,14 @@ type Spec = {
 	fades: boolean?, -- chen giữa camera và người thì mờ đi
 	big: boolean?, -- cây lớn: bản gọn vẫn đổ bóng
 }
-local NEAR = 54 -- co theo tầm nhìn của mức đồ họa
+local NEAR = 48 -- co theo tầm nhìn của mức đồ họa
 local WHITE = Color3.new(1, 1, 1)
 local TINT: { [string]: Color3 } = { BiaRung = Color3.fromRGB(255, 250, 225), SuoiDomDom = Color3.fromRGB(214, 240, 226), RungSau = Color3.fromRGB(186, 212, 200) }
 local ROCK = Enum.Material.Slate
 local SPECS: { [string]: Spec } = {
 	Lone = { mesh = "BamLone", far = "BamLoneFar", atlas = true, range = 340, fades = true, big = true },
-	Band = { mesh = "BamBand", atlas = true, range = 500 },
-	Shoot = { mesh = "BamShoot", range = 120, decor = true },
+	Band = { mesh = "BamBand", atlas = true, range = 460 },
+	Shoot = { mesh = "BamShoot", range = 85, decor = true },
 	Thorn = { mesh = "BamThorn", material = ROCK, range = 170, decor = true },
 	Lamp = { mesh = "BamLamp", range = 160 },
 	Fence = { mesh = "BamFence", range = 120, decor = true },
@@ -48,7 +48,7 @@ local SPECS: { [string]: Spec } = {
 -- cảnh nhớ đời của từng khu (BambooLayout.Landmarks): cổng tre khổng lồ, nghê đá, miếu cổ, vách thác, thân cổ thụ quanh sân, thân tre bắc suối
 for _, mesh in { "BamGreatGate", "BamLog", "BamGuardian", "BamShrine", "BamBoulder", "BamPillar" } do
 	local bamboo = mesh == "BamGreatGate" or mesh == "BamLog"
-	SPECS[mesh] = { mesh = mesh, atlas = bamboo, material = if bamboo then nil else ROCK, range = 360, big = true }
+	SPECS[mesh] = { mesh = mesh, atlas = bamboo, material = if bamboo then nil else ROCK, range = if mesh == "BamPillar" or mesh == "BamBoulder" then 260 else 150, big = true } -- không có bản gọn, xa thì đã khuất sau tường tre
 end
 for i = 1, 3 do
 	SPECS["Skirt" .. i] = { mesh = "BamSkirt" .. i, atlas = true, range = 95, decor = true }
