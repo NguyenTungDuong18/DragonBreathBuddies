@@ -226,7 +226,7 @@ export type Style = {
 	bow0: Vector3?, bow1: Vector3?, soft0: boolean?, soft1: boolean?, z: number?,
 }
 export type Soft = {
-	emit: (recipe: string, pos: Vector3, dir: Vector3, n: number, speed: number, spread: number, scale: number?) -> (),
+	emit: (recipe: string, pos: Vector3, dir: Vector3, n: number, speed: number, spread: number, scale: number?, exact: boolean?) -> (), -- exact: đúng n hạt, bất kể mức chất lượng
 	beam: (slot: string, a: Vector3, b: Vector3, style: Style) -> (),
 	flat: (slot: string, tex: string, center: Vector3, radius: number, turn: number, color: Color3, clear: number, glow: number?, right: Vector3?, up: Vector3?) -> (),
 	light: (pos: Vector3, power: number, color: Color3, range: number?) -> (),
@@ -257,13 +257,13 @@ function Soft.open(fx: number, reduced: boolean): Soft
 	local calm = if reduced then 0.6 else 1
 	local soft = { fx = fx, big = math.clamp(fx, 0.12, 1) ^ -0.22 }
 
-	function soft.emit(recipe: string, pos: Vector3, dir: Vector3, n: number, speed: number, spread: number, scale: number?)
-		local count = floor(n * fx + random:NextNumber())
+	function soft.emit(recipe: string, pos: Vector3, dir: Vector3, n: number, speed: number, spread: number, scale: number?, exact: boolean?)
+		local count = if exact then floor(n + 0.5) else floor(n * fx + random:NextNumber())
 		if count <= 0 then
 			return
 		end
 		-- cỡ theo bậc 20%: ít bậc thì kho vòi dùng lại được nhiều
-		local size = 1.2 ^ floor(math.log((scale or 1) * soft.big, 1.2) + 0.5)
+		local size = 1.2 ^ floor(math.log((scale or 1) * (if exact then 1 else soft.big), 1.2) + 0.5)
 		local key = recipe .. size
 		local list = held[key]
 		if not list then

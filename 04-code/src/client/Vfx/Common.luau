@@ -23,6 +23,8 @@ Common.META = META
 -- Neon = màu phẳng không ăn bóng. Nếu Studio cho thấy bị cháy sáng thì đổi thành SmoothPlastic:
 -- pháp tuyến của mọi mesh đều hướng lên nên vẫn ra tô phẳng.
 Common.MATERIAL = Enum.Material.Neon :: Enum.Material
+-- Vật rắn thật: chất liệu thật, ăn bóng của cảnh
+local SOLID: { [string]: boolean } = { VfxCrystal = true, VfxIceCluster = true }
 Common.NEON_DIM = 0.6 -- đã thử trong Studio: Neon để nguyên thì cam cháy thành vàng, hạ nền để giữ đúng 3 tông
 Common.TEXTURE = {
 	spark = "rbxasset://textures/particles/sparkles_main.dds",
@@ -91,7 +93,7 @@ local function build(name: string)
 	local part = result :: MeshPart
 	part.Name = name
 	part.Size = naturalSize(name)
-	part.Material = Common.MATERIAL
+	part.Material = if SOLID[name] then Enum.Material.Ice else Common.MATERIAL
 	part.CastShadow = false
 	part.Massless = true
 	part.Locked = true
@@ -275,7 +277,8 @@ function Common.newStage(key: string?): Stage
 		end
 		if math.abs(piece.r - r) + math.abs(piece.g - g) + math.abs(piece.b - b) > 0.02 then
 			piece.r, piece.g, piece.b = r, g, b
-			part.Color = Color3.new(r * Common.NEON_DIM, g * Common.NEON_DIM, b * Common.NEON_DIM)
+			local dim = if SOLID[piece.mesh] then 1 else Common.NEON_DIM
+			part.Color = Color3.new(r * dim, g * dim, b * dim)
 		end
 	end
 

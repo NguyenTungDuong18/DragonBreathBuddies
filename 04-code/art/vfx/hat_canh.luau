@@ -22,4 +22,25 @@ function M.breath(fake, o, actors)
 		end
 	end
 end
+-- một chiêu: rồng đứng tại gốc, quái ở at = "x,z;x,z"
+function M.skill(fake, o, actors)
+	local CFrame, Vector3 = fake.roblox.CFrame, fake.roblox.Vector3
+	local P = require("../../src/shared/Balance/Skills").skills[o.id]
+	local d = dragonAt(fake, actors, P.element, o.look)
+	for _ = 1, 40 do d:step(1 / 60, 0, false, false, CFrame.new()) end
+	local list = {}
+	for x, z in (o.at or "0,-26;6,-30"):gmatch("([-%d.]+),([-%d.]+)") do table.insert(list, Vector3.new(tonumber(x), 2.6, tonumber(z))) end
+	fake.load("Skills").preload(P.element, "High")
+	local done = false
+	return function(t, dt)
+		d:step(dt, 0, false, false, CFrame.new())
+		if not done and t > 0.7 then -- chờ mesh dựng xong; giây trong ảnh trừ 0,7
+			done = true
+			local origin = d:GetMouth().Position
+			local aim = if o.id == "IceGarden" then origin else list[1]
+			fake.load("Skills").play(o.id, { origin = if o.id == "IceGarden" then Vector3.new(0, 3, -4) else origin, aim = aim, getMouth = function() return d:GetMouth() end, getTargets = function() return list end,
+				element = P.element, quality = o.q or "High", reduced = false, mine = true, seed = 5 })
+		end
+	end
+end
 return M

@@ -10,7 +10,8 @@ local CFrame, Vector3 = fake.roblox.CFrame, fake.roblox.Vector3
 local H = 1 / 60
 local name, out = process.args[1], process.args[2]
 local times, o = {}, {}
-for v in process.args[3]:gmatch("[^,]+") do table.insert(times, tonumber(v)) end
+local lead = if name == "breath" then 0 else 0.7 -- cảnh khác chờ mesh dựng 0,7 giây rồi mới tung
+for v in process.args[3]:gmatch("[^,]+") do table.insert(times, tonumber(v) + lead) end
 for i = 4, #process.args do
 	local k, v = process.args[i]:match("([^=]+)=(.*)")
 	o[k] = tonumber(v) or v
@@ -148,6 +149,6 @@ while k <= #times do
 		k += 1
 	end
 end
-fs.writeFile(out, serde.encode("json", { times = times, frames = frames, scene = scenes.view and scenes.view[name] or nil }))
+fs.writeFile(out, serde.encode("json", { times = (function() local list = {} for i, v in times do list[i] = v - lead end return list end)(), frames = frames, scene = scenes.view and scenes.view[name] or nil }))
 for _, w in fake.warnings do print("CẢNH BÁO " .. w) end
 print(`{name}: đỉnh {peak} hạt, {fake.emitted} hạt đã bắn`)
