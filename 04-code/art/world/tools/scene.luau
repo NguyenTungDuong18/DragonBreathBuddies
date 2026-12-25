@@ -3,13 +3,22 @@ local fs = require("@lune/fs")
 local luau = require("@lune/luau")
 local roblox = require("@lune/roblox")
 
-return function()
+-- options (tùy chọn): { services = { [tên] = dịch vụ giả }, env = { [tên] = giá trị ghi đè môi trường }, cho bài kiểm tra cần thêm dịch vụ
+return function(options)
+	options = options or {}
 	local game = roblox.Instance.new("DataModel")
 	local Workspace = game:GetService("Workspace")
 	local scene = { game = game, Workspace = Workspace, voxels = {}, waits = 0, clock = 0 }
-	local method = roblox.implementMethod
+	-- lune chỉ cho đăng ký một lần mỗi tiến trình: dựng cảnh lần hai (bài kiểm tra cần nhiều máy) thì dùng lại bản đã đăng ký
+	local function method(...)
+		pcall(roblox.implementMethod, ...)
+	end
 	method("Terrain", "SetMaterialColor", function() end)
 	method("Terrain", "FillBlock", function() end)
+	method("Terrain", "ReadVoxelChannels", function()
+		return { LiquidOccupancy = {} }
+	end)
+	method("Terrain", "WriteVoxelChannels", function() end)
 	method("Terrain", "WriteVoxels", function(_, region, _, materials, occupancy)
 		table.insert(scene.voxels, { center = region.CFrame.Position, size = region.Size, materials = materials, occupancy = occupancy })
 	end)
@@ -32,7 +41,7 @@ return function()
 	end
 	for class, names in { BasePart = { LocalTransparencyModifier = 0 }, Bone = { Transform = roblox.CFrame.new() } } do
 		for name, default in names do
-			roblox.implementProperty(class, name, function(o)
+			pcall(roblox.implementProperty, class, name, function(o)
 				local v = slot(o)[name]
 				return if v == nil then default else v
 			end, function(o, v)
@@ -63,7 +72,7 @@ return function()
 	local instance = { new = function(class)
 		local o = roblox.Instance.new(class)
 		if o:IsA("BasePart") then
-			for k, v in { Transparency = 0, CanCollide = true, CanQuery = true, CastShadow = true, PivotOffset = roblox.CFrame.new(), Material = roblox.Enum.Material.Plastic } do
+			for k, v in { Transparency = 0, CanCollide = true, CanQuery = true, CastShadow = true, PivotOffset = roblox.CFrame.new(), Material = roblox.Enum.Material.Plastic, LocalTransparencyModifier = 0 } do
 				o[k] = v
 			end
 		end
@@ -86,7 +95,10 @@ return function()
 		return o
 	end }
 	env = {
-		game = { GetService = function(_, name)
+		game = { JobId = "", GetService = function(_, name)
+			if options.services and options.services[name] then
+				return options.services[name]
+			end
 			if name == "Players" then
 				return { LocalPlayer = { GetAttribute = function() end } }
 			end
@@ -97,8 +109,8 @@ return function()
 		end },
 		workspace = Workspace,
 		Instance = instance,
-		task = { spawn = function(f)
-			f()
+		task = { spawn = function(f, ...)
+			f(...)
 		end, wait = function()
 			scene.waits += 1
 		end },
@@ -136,6 +148,9 @@ return function()
 	}
 	for k, v in roblox do
 		env[k] = env[k] or v
+	end
+	for k, v in options.env or {} do
+		env[k] = v
 	end
 	-- nhân bản phải kèm thuộc tính phụ mặc định; Clone của lune đủ dùng
 	local shared = mount("src/shared", game:GetService("ReplicatedStorage"), "DBB")

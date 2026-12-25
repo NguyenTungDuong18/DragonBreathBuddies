@@ -139,9 +139,10 @@ def gate_frame(w, h, r, face=False):
         m.tube([(s * w / 2, -.5, 0), (s * w / 2, h, 0)], r, lambda k, j: YOUNG[1] if (k + j) % 2 else YOUNG[2] if not face else WOOD[1 + (k + j) % 2], 7)
         for y in (h * .25, h * .5, h * .75): m.lathe([(r + .2, -.12), (r + .2, .12)], 7, DEAD[1], c=(s * w / 2, y, 0))
         m.tube(curve([(s * w / 2, h * .8, 0), (s * (w / 2 - w * .18), h * 1.08, 0), (s * w * .05, h * 1.16, 0)], 6), [r * .9, r * .85, r * .7, r * .6, r * .6, r * .5], lambda k, j: YOUNG[1] if not face else WOOD[1], 6)
-    m.tube([(-w / 2 - r * 1.5, h * .62, 0), (w / 2 + r * 1.5, h * .62, 0)], r * .8, lambda k, j: DEAD[(k + j) % 2] if not face else WOOD[(k + j) % 2], 6)
-    for k, x in enumerate((-w * .3, w * .3)):
-        m.tube([(x, h * .62, 0), (x, h * .62 - 1.2, 0)], .08, INK, 3); m.lathe([(.12, 0), (.5, -.4), (.55, -1.1), (.2, -1.7), (.08, -1.9)], 6, (255, 255, 255), c=(x, h * .62 - 1.2, 0))   # đèn lồng trắng, tô màu bằng Color
+    bar = .62 if face else .96                                     # cổng dịch chuyển: xà ngang nằm trên mặt cổng sáng, không cắt ngang
+    m.tube([(-w / 2 - r * 1.5, h * bar, 0), (w / 2 + r * 1.5, h * bar, 0)], r * .8, lambda k, j: DEAD[(k + j) % 2] if not face else WOOD[(k + j) % 2], 6)
+    for k, x in enumerate((-w * .5 - r * 1.3, w * .5 + r * 1.3) if not face else (-w * .3, w * .3)):
+        m.tube([(x, h * bar, 0), (x, h * bar - 1.2, 0)], .08, INK, 3); m.lathe([(.12, 0), (.5, -.4), (.55, -1.1), (.2, -1.7), (.08, -1.9)], 6, (255, 176, 78), c=(x, h * bar - 1.2, 0))   # đèn lồng vàng ấm
     if face:
         c = (0, h * .62 + r * 4.2, -r * 1.1)
         m.blob(c, (r * 4.4, r * 5, r * 2.6), WOOD, 1, .08, 9, 5)
@@ -167,7 +168,7 @@ def bam_ring():
             if math.cos(am) < 0 and abs(math.sin(am)) < gap * 1.12: continue          # lối vào: hướng -Z
             c = STONE[(i + k) % 3] if (i * 7 + k) % 5 == 0 else STONE[1 if (i + k) % 2 else 0]
             V = [pt(a0, r0, y1), pt(a1, r0, y1), pt(a1, r1, y1), pt(a0, r1, y1), pt(a0, r0, -.5), pt(a1, r0, -.5), pt(a1, r1, -.5), pt(a0, r1, -.5)]
-            m.add(V, [(0, 1, 2, 3), (1, 0, 4, 5), (2, 1, 5, 6), (3, 2, 6, 7)], [c, STONE[2], STONE[1], STONE[1]], False)
+            m.add(V, [(3, 2, 1, 0), (5, 4, 0, 1), (6, 5, 1, 2), (7, 6, 2, 3)], [c, STONE[2], STONE[1], STONE[1]], False)
         for i in range(0, N, 3):
             a = (i + .5) / N * 6.283
             if math.cos(a) < 0 and abs(math.sin(a)) < gap * 1.3: continue

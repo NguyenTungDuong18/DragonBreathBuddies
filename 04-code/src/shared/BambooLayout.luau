@@ -67,7 +67,7 @@ table.insert(areas, { id = "SanMocTinh", vi = "Sân Mộc Tinh", en = "Mộc Tin
 BambooLayout.Areas = areas
 
 -- Lối vào sân: hướng từ tâm sân ra cổng (về phía Rừng Sâu)
-local ent = { x = 765 - arena.x, z = 1105 - arena.z }
+local ent = { x = BAM.arenaDoor.x - arena.x, z = BAM.arenaDoor.z - arena.z }
 local entLen = sqrt(ent.x ^ 2 + ent.z ^ 2)
 ent.x, ent.z = ent.x / entLen, ent.z / entLen
 BambooLayout.ArenaEntrance = { x = arena.x + ent.x * (arena.radius + BambooLayout.ArenaRim - 2), z = arena.z + ent.z * (arena.radius + BambooLayout.ArenaRim - 2), dx = ent.x, dz = ent.z }
@@ -114,16 +114,16 @@ BambooLayout.Gates = {
 	SanMocTinh = gate(arena.x + entr.dx * (arena.radius - 4), arena.z + entr.dz * (arena.radius - 4), arena.x, arena.z),
 } :: { [string]: Gate }
 
--- Quái sinh ở trảng, cấp tăng dần theo quãng đường từ cổng của khu. Tổng 54 con cùng lúc (Bìa Rừng 18, Suối 18, Rừng Sâu 18 gồm 4 tinh anh).
+-- Quái sinh ở trảng, cấp tăng dần theo quãng đường mòn từ cổng của khu. Tổng 54 con cùng lúc (Bìa Rừng 18, Suối 18, Rừng Sâu 18 gồm 4 tinh anh).
 -- Chỗ sinh cách mép trảng 5 stud. y là mặt đất thật.
 type Row = { kind: string, count: number, lo: number, hi: number }
 local function row(kind: string, count: number, lo: number, hi: number): Row
 	return { kind = kind, count = count, lo = lo, hi = hi }
 end
 local ROWS: { Row } = {
-	row("MangTinh", 3, 1, 2), row("MangTinh", 4, 3, 4), row("MangTinh", 4, 2, 3), row("MangTinh", 3, 6, 7), row("MangTinh", 3, 4, 5),
+	row("MangTinh", 3, 1, 2), row("MangTinh", 4, 3, 4), row("MangTinh", 4, 2, 3), row("MangTinh", 3, 4, 5), row("MangTinh", 3, 6, 7),
 	row("CuMoc", 4, 7, 8), row("CuMoc", 4, 8, 9), row("CuMoc", 4, 10, 11), row("CuMoc", 3, 11, 13), row("CuMoc", 3, 12, 14),
-	row("TreGay", 3, 14, 15), row("TreGay", 3, 15, 16), row("TreGay", 3, 17, 18), row("TreGay", 3, 18, 20), row("TreGay", 2, 16, 17),
+	row("TreGay", 3, 14, 15), row("TreGay", 3, 15, 16), row("TreGay", 3, 16, 17), row("TreGay", 3, 18, 20), row("TreGay", 2, 17, 18),
 }
 local spawns: { Spawn } = {}
 -- Con đầu tiên người mới gặp: cấp 1, đứng một mình cách cổng Bìa Rừng 40 stud, ngay giữa tầm nhìn
@@ -274,6 +274,18 @@ local function generate(): { Prop }
 			end
 		end
 	end
+	-- Rừng khép quanh sân Mộc Tinh, phía sau viền rễ
+	for lap, spec in { { 100, 8.6 }, { 111, 10 } } do
+		local n = floor(2 * math.pi * spec[1] / spec[2])
+		for k = 1, n do
+			local a = (k + lap * 0.5 + (rand() - 0.5) * 0.3) / n * 2 * math.pi
+			local d = spec[1] + (rand() - 0.5) * 3
+			local x, z = arena.x + math.sin(a) * d, arena.z + math.cos(a) * d
+			if free(x, z, 14, 6) then
+				add(if (k + lap) % 3 == 0 then "Old" else "Wall", x, z, 1.15 + rand() * 0.3, nil, "RungSau", a)
+			end
+		end
+	end
 	-- 2. Rừng nền giữa các trảng: lưới 17 stud lệch ngẫu nhiên, đậm dần theo khu; Rừng Sâu có tre già cao vút và tre gãy
 	local density = { BiaRung = 0.55, SuoiDomDom = 0.6, RungSau = 0.75 }
 	for gx = 440, 1010, 17 do
@@ -369,9 +381,9 @@ local function generate(): { Prop }
 	end
 	-- 7. Hoa nở khi vùng được thanh tẩy: quanh rìa trảng
 	for _, c in clearings do
-		ring(c, 1, 14, 3.4, function(x, z, k)
-			if free(x, z, 0.5, 2) and rand() < 0.55 then
-				add("Flower", x, z, 0.8 + rand() * 0.5, nil, c.area)
+		ring(c, 0.5, 8, 2.6, function(x, z, k)
+			if free(x, z, 0.5, 2) and rand() < 0.7 then
+				add("Flower", x, z, 1.1 + rand() * 0.8, nil, c.area)
 			end
 		end)
 	end

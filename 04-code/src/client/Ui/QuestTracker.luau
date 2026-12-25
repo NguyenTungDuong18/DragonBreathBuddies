@@ -50,7 +50,7 @@ local function refresh()
 	if id ~= questId then
 		questId = id
 		if have == 0 then
-			Notices.show({ title = def.line, color = Palette.Gold, seconds = 7, priority = 0 })
+			Notices.show({ title = def.line, color = Palette.Gold, seconds = 7, priority = 1 })
 		end
 	elseif complete == wasComplete then
 		return

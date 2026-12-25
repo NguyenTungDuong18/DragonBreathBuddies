@@ -66,7 +66,21 @@ for _, s in WorldLayout.Structures do
 		table.insert(footprints, { s.x, s.z, math.max(f[1] * s.sx, f[3]) / 2 + 8 })
 	end
 end
+-- Khu rừng tre (BambooLayout, đội Rừng): cảnh khác không mọc trong khu và cách mép 30 stud. Thiếu module thì bỏ qua.
+local bambooAreas: { { x: number, z: number, radius: number } } = {}
+do
+	local module = ReplicatedStorage.DBB:FindFirstChild("BambooLayout")
+	local ok, layout = pcall(require :: any, module)
+	if ok and type(layout) == "table" and type(layout.Areas) == "table" then
+		bambooAreas = layout.Areas
+	end
+end
 local function crowded(x: number, z: number): boolean
+	for _, a in bambooAreas do
+		if (x - a.x) ^ 2 + (z - a.z) ^ 2 < (a.radius + 30) ^ 2 then
+			return true
+		end
+	end
 	for _, f in footprints do
 		if (x - f[1]) ^ 2 + (z - f[2]) ^ 2 < f[3] * f[3] then
 			return true
@@ -253,17 +267,6 @@ function SceneDress.add(add: Add)
 		if owner and g > SEA + 2 and not crowded(b[1], b[2]) then
 			add("WorldBanyan", CFrame.new(b[1], g, b[2]) * CFrame.Angles(0, b[1], 0), 520, 1, { shadow = false })
 		end
-	end
-
-	-- Rừng tre quanh bản nhà sàn
-	for _, h in { { 580, 880, 250 }, { 410, 1030, 170 }, { 800, 1030, 190 }, { 540, 700, 90 } } do
-		sweep(h[1] - h[3], h[1] + h[3], h[2] - h[3], h[2] + h[3], 28, function(x, z, g, owner, r)
-			if owner.kind == "Hill" or owner.kind == "Plain" then
-				if (x - h[1]) ^ 2 + (z - h[2]) ^ 2 < h[3] * h[3] and r < 0.42 and not crowded(x, z) and WorldLayout.trailDistance(x, z) > 6 and slopeAt(x, z, g) < 0.6 then
-					add("WorldBamboo", CFrame.new(x, g - 0.3, z) * CFrame.Angles(0, r * 40, 0), 230, 0.9 + r * 0.6, { light = if r < 0.25 then false else nil })
-				end
-			end
-		end)
 	end
 
 	-- Ruộng bậc thang Mù Cang Chải: mặt ruộng và bờ là khối của TerraceDress; ở đây chỉ thêm khóm lúa (mesh thưa), trâu ở ruộng nước

@@ -49,14 +49,6 @@ local function setLevel(index: number, level: number)
 		prop.range = if level >= (item.lo :: number) and level <= (item.hi :: number) then item.range else 0
 	end
 end
--- Lọc lại danh sách ngay, không chờ người chơi đi sang ô khác
-local function refresh()
-	local scenery: any = Scenery
-	if type(scenery.configure) == "function" then
-		scenery.configure({})
-	end
-end
-
 local function scan()
 	local world = Workspace:FindFirstChild("DBBWorld")
 	local folder = world and world:FindFirstChild("ToRong")
@@ -91,7 +83,7 @@ local function scan()
 			if type(level) == "number" and level ~= nest.level then
 				nest.level = level
 				setLevel(info.index, level)
-				refresh()
+				Scenery.configure({}) -- lọc lại danh sách ngay, không chờ người chơi đi sang ô khác
 			end
 			local element = nest.model:GetAttribute("Element")
 			if element ~= nest.element then
@@ -114,8 +106,7 @@ local function scan()
 end
 
 -- Gọi một lần sau Scenery.build: chuồng nào cũng hiện cấp 1 trước, scan chỉnh lại theo server; dựng cổng tre đi Bìa Rừng.
--- shortcut: tên hàm giữ từ Mốc 5 vì WorldView (đội toiuu) đang gọi, đổi thành `build` khi gộp xong các nhánh.
-function NestDress.buildEggs(_quality: string)
+function NestDress.build()
 	for _, prop in Scenery.all() do
 		local index = prop.item.nest
 		if index then
@@ -126,7 +117,7 @@ function NestDress.buildEggs(_quality: string)
 	for index in props do
 		setLevel(index, 1)
 	end
-	refresh()
+	Scenery.configure({}) -- lọc lại danh sách ngay, không chờ người chơi đi sang ô khác
 	local g = YardLayout.ForestGate
 	local at = CFrame.lookAt(Vector3.new(g.x, -0.5, g.z), Vector3.new(0, -0.5, 0))
 	local module = script.Parent:FindFirstChild("BamGate")

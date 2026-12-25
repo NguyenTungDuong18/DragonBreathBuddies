@@ -1,9 +1,10 @@
 --!strict
 -- BambooDress: dựng và điều khiển cảnh rừng tre ở máy người chơi (3 khu, sân Mộc Tinh).
 -- WorldView gọi: build(level), step(dt, eye), setQuality(opts). Chiến đấu gọi: setBossBeam(on), setBossAlive(on), setBlessed(on).
--- Vị trí mọi vật đến từ BambooLayout (cùng nguồn với server). Chỉ hiện vật ở gần: mỗi 0,25 giây xét lại, tối đa 40 vật mới mỗi lần.
+-- Vị trí mọi vật đến từ BambooLayout (cùng nguồn với server). Chỉ hiện vật ở gần: mỗi 0,25 giây xét lại, rồi dựng dần gần trước xa sau.
 local CollectionService = game:GetService("CollectionService")
 local Lighting = game:GetService("Lighting")
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 local Workspace = game:GetService("Workspace")
@@ -21,17 +22,16 @@ type Spec = {
 	decor: boolean?, -- chi tiết nhỏ: chế độ Máy yếu bỏ
 	solid: boolean?, -- có cột chặn đường (đá, cây đa)
 	tints: { [string]: Color3 }?, -- màu theo khu
-	neon: boolean?,
 	lantern: boolean?,
 }
 local WHITE = Color3.new(1, 1, 1)
 local SPECS: { [string]: Spec } = {
-	Wall = { mesh = "BamWall", range = 210, tints = { BiaRung = Color3.fromRGB(255, 252, 214), SuoiDomDom = Color3.fromRGB(204, 246, 232), RungSau = Color3.fromRGB(150, 190, 176) } },
+	Wall = { mesh = "BamWall", range = 250, tints = { BiaRung = Color3.fromRGB(255, 236, 158), SuoiDomDom = Color3.fromRGB(204, 246, 232), RungSau = Color3.fromRGB(150, 190, 176) } },
 	Old = { mesh = "BamOld", range = 320 },
 	Shoot = { mesh = "BamShoot", range = 120, decor = true },
 	Broken = { mesh = "BamBroken", range = 170, decor = true },
 	Rock = { mesh = "BamRock", range = 230, solid = true, tints = { BiaRung = WHITE, SuoiDomDom = Color3.fromRGB(214, 232, 255), RungSau = Color3.fromRGB(176, 196, 190) } },
-	Thorn = { mesh = "BamThorn", range = 190, decor = true, neon = true },
+	Thorn = { mesh = "BamThorn", range = 190, decor = true },
 	Lamp = { mesh = "BamLamp", range = 190, lantern = true },
 	Fence = { mesh = "BamFence", range = 200 },
 	Banyan = { mesh = "WorldBanyan", range = 520, solid = true },
@@ -53,7 +53,7 @@ local clock = 0
 local lastRefresh = -1
 local eyePos = Vector3.zero
 local currentArea: string? = nil
-local built = false
+local built, ready = false, false -- ready: mọi mesh gốc đã dựng xong, step được phép nhân bản
 
 -- trạng thái cảnh
 local blessed, blessAmount = false, 0
@@ -61,7 +61,7 @@ local beamOn, bossAlive = false, false
 local beam: { core: Part, halo: Part, light: ParticleEmitter }? = nil
 local stump: MeshPart? = nil
 local stumpBlock: Part? = nil
-local ambient: { anchor: Part, flies: ParticleEmitter, mist: ParticleEmitter, motes: ParticleEmitter }? = nil
+local ambient: { anchor: Part, low: Part, flies: ParticleEmitter, mist: ParticleEmitter, motes: ParticleEmitter }? = nil
 local tint: ColorCorrectionEffect? = nil
 
 local function language(): string
@@ -158,11 +158,6 @@ local function spawn(prop: Prop)
 	if prop.tint then
 		mesh.Color = prop.tint
 	end
-	if spec.neon then
-		mesh.Material = Enum.Material.Neon
-		mesh.Color = glowColor(PURPLE)
-		mesh.Transparency = 0.18
-	end
 	if prop.kind == "Banyan" or prop.kind == "Fence" or prop.kind == "Wall" or prop.kind == "Old" then
 		mesh.CastShadow = true
 	end
@@ -230,11 +225,21 @@ local function clearView(dt: number)
 	end
 end
 
+-- Vật đang chờ dựng, xa trước gần sau (lấy từ cuối). Mỗi khung hình chỉ dựng trong hạn mức thời gian để bay nhanh không giật
+local BUDGET = 0.003
+local pending: { Prop } = {}
+local function spawnPending()
+	local started = os.clock()
+	while #pending > 0 and os.clock() - started < BUDGET do
+		spawn(table.remove(pending) :: Prop)
+	end
+end
+
 -- Xét lại những vật nào cần hiện quanh người xem
 local function refresh()
 	table.clear(tall)
+	table.clear(pending)
 	local view = options.view
-	local made = 0
 	local ex, ez = eyePos.X, eyePos.Z
 	for _, prop in props do
 		local spec = prop.spec
@@ -247,10 +252,7 @@ local function refresh()
 			want = d2 < limit * limit
 		end
 		if want and not prop.inst then
-			if made < 40 then
-				made += 1
-				spawn(prop)
-			end
+			table.insert(pending, prop)
 		elseif not want and prop.inst then
 			despawn(prop)
 		end
@@ -258,6 +260,9 @@ local function refresh()
 			table.insert(tall, prop)
 		end
 	end
+	table.sort(pending, function(a: Prop, b: Prop)
+		return (a.x - ex) ^ 2 + (a.z - ez) ^ 2 > (b.x - ex) ^ 2 + (b.z - ez) ^ 2
+	end)
 end
 
 -- ===== Cổng, biển, sân Mộc Tinh =====
@@ -278,13 +283,26 @@ local function addSign(parent: Instance, sign: { area: string, x: number, z: num
 			area = a
 		end
 	end
-	local gui = Instance.new("BillboardGui")
+	-- chữ nằm phẳng trên mặt bảng gỗ (mặt trước -Z của mesh)
+	local board = Instance.new("Part")
+	board.Name = "MatBang"
+	board.Size = Vector3.new(4.6, 2.1, 0.05)
+	board.CFrame = groundCF(sign.x, sign.z, sign.yaw) * CFrame.new(0, 4.4, -0.42)
+	board.Transparency = 1
+	board.Anchored = true
+	board.CanCollide = false
+	board.CanQuery = false
+	board.CanTouch = false
+	board.CastShadow = false
+	board.Parent = mesh
+	local gui = Instance.new("SurfaceGui")
 	gui.Name = "Chu"
-	gui.Size = UDim2.fromOffset(190, 64)
-	gui.StudsOffsetWorldSpace = Vector3.new(0, 4.6, 0)
+	gui.Face = Enum.NormalId.Front
+	gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+	gui.PixelsPerStud = 40
 	gui.MaxDistance = 90
 	gui.LightInfluence = 0
-	gui.Parent = mesh
+	gui.Parent = board
 	local label = Instance.new("TextLabel")
 	label.Name = "Noi"
 	label.Size = UDim2.fromScale(1, 1)
@@ -371,9 +389,6 @@ local function buildArena(parent: Instance)
 		CollectionService:AddTag(mark, "DBBDecor")
 		local thorn = stamp("BamThorn", CFrame.new(p.x, p.y - 0.2, p.z) * CFrame.Angles(0, i, 0), 0.45)
 		if thorn then
-			thorn.Material = Enum.Material.Neon
-			thorn.Color = glowColor(PURPLE)
-			thorn.Transparency = 0.25
 			thorn.Parent = parent
 			CollectionService:AddTag(thorn, "DBBDecor")
 		end
@@ -458,8 +473,16 @@ local function buildAmbient(parent: Instance)
 	local fade = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.2, 0.1), NumberSequenceKeypoint.new(0.8, 0.1), NumberSequenceKeypoint.new(1, 1) })
 	local flies = emitter("rbxasset://textures/particles/sparkles_main.dds", Color3.fromRGB(226, 255, 120), NumberSequence.new(0.55), NumberRange.new(3, 5), NumberRange.new(0.4, 1.2), 1, fade)
 	local motes = emitter("rbxasset://textures/particles/sparkles_main.dds", Color3.fromRGB(200, 140, 255), NumberSequence.new(0.4), NumberRange.new(4, 6), NumberRange.new(0.3, 0.9), 1, fade)
-	local mist = emitter("rbxasset://textures/particles/smoke_main.dds", Color3.fromRGB(214, 206, 238), NumberSequence.new({ NumberSequenceKeypoint.new(0, 10), NumberSequenceKeypoint.new(1, 20) }), NumberRange.new(7, 10), NumberRange.new(0.4, 1), 0, NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.3, 0.86), NumberSequenceKeypoint.new(1, 1) }))
-	ambient = { anchor = anchor, flies = flies, mist = mist, motes = motes }
+	local mist = emitter("rbxasset://textures/particles/smoke_main.dds", Color3.fromRGB(214, 206, 238), NumberSequence.new({ NumberSequenceKeypoint.new(0, 8), NumberSequenceKeypoint.new(1, 15) }), NumberRange.new(7, 10), NumberRange.new(0.4, 1), 0, NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.3, 0.6), NumberSequenceKeypoint.new(0.7, 0.6), NumberSequenceKeypoint.new(1, 1) }))
+	-- sương nằm riêng một tấm mỏng sát đất, đủ mờ để vẫn thấy rõ quái
+	local low = anchor:Clone()
+	low:ClearAllChildren()
+	low.Name = "SuongDat"
+	low.Size = Vector3.new(110, 2, 110)
+	low.Parent = parent
+	mist.LightInfluence = 0.4
+	mist.Parent = low
+	ambient = { anchor = anchor, low = low, flies = flies, mist = mist, motes = motes }
 end
 
 local function particleScale(): number
@@ -479,10 +502,9 @@ local function updateAmbient(ground: number)
 	a.flies.Rate = if area == "SuoiDomDom" then 40 * k * boost elseif area == "BiaRung" then 5 * k * boost elseif area == "RungSau" then 7 * k * boost elseif area == "SanMocTinh" then 5 * k else 0
 	a.flies.Color = ColorSequence.new(if blessAmount > 0.5 then Color3.fromRGB(255, 230, 130) else Color3.fromRGB(214, 255, 120))
 	a.motes.Rate = if area == "RungSau" or area == "SanMocTinh" then 10 * k else 0
-	a.mist.Rate = if area == "RungSau" then 2.4 * k elseif area == "SanMocTinh" then 1.2 * k else 0
+	a.mist.Rate = if area == "RungSau" then 8 * k elseif area == "SanMocTinh" then 2 * k else 0
 	a.anchor.CFrame = CFrame.new(eyePos.X, ground + (if area == "RungSau" then 7 else 6), eyePos.Z)
-	-- sương sát đất: hạ cả cụm xuống thấp khi ở Rừng Sâu
-	a.mist.Shape = Enum.ParticleEmitterShape.Box
+	a.low.CFrame = CFrame.new(eyePos.X, ground + 1, eyePos.Z)
 end
 
 -- ===== Giao diện module =====
@@ -519,9 +541,15 @@ function BambooDress.setBossBeam(on: boolean)
 	fadeBeam(on)
 end
 
--- Boss đang đứng giữa sân: gốc cây ngủ biến mất (không chắn boss)
+-- Boss đang đứng giữa sân: gốc cây ngủ biến mất, chân cột sáng nâng lên trên đầu boss để không phủ màu lên nó
 function BambooDress.setBossAlive(on: boolean)
 	bossAlive = on
+	if beam then
+		local arena = BambooLayout.Arena
+		local cf = CFrame.new(arena.x, arena.y + 260 + (if on then 48 else 0), arena.z) * CFrame.Angles(0, 0, math.pi / 2)
+		beam.core.CFrame = cf
+		beam.halo.CFrame = cf
+	end
 	if stump then
 		TweenService:Create(stump, TweenInfo.new(0.6), { Transparency = if on then 1 else 0 }):Play()
 	end
@@ -534,6 +562,26 @@ end
 function BambooDress.setBlessed(on: boolean)
 	blessed = on
 	lastRefresh = -1
+end
+
+-- Vừa dịch chuyển tới cổng thì xoay camera nhìn theo hướng cổng (vào khu), không để người chơi quay lưng lại rừng
+local lastFocus = Vector3.zero
+local function turnOnArrival()
+	local camera = Workspace.CurrentCamera
+	local character = Players.LocalPlayer.Character
+	local root = character and character.PrimaryPart
+	if not camera or not root then
+		return
+	end
+	local at = root.Position
+	if (at - lastFocus).Magnitude > 40 then
+		for _, g in BambooLayout.Gates do
+			if (at.X - g.x) ^ 2 + (at.Z - g.z) ^ 2 < 36 and math.abs(at.Y - g.y) < 8 then
+				camera.CFrame = CFrame.lookAt(at - Vector3.new(math.sin(g.yaw), -0.25, math.cos(g.yaw)) * 12, at)
+			end
+		end
+	end
+	lastFocus = at
 end
 
 -- Nghe server: boss sắp ra thì bật cột sáng, boss đứng giữa sân thì ẩn gốc cây, hạ xong thì vùng sáng tới untilAt
@@ -575,6 +623,13 @@ function BambooDress.build(level: string?)
 			end
 		end
 	end
+	-- dựng sẵn mesh gốc, mỗi khung một cái, để vòng lặp khung hình chỉ còn nhân bản
+	original("WorldLanternA")
+	for _, spec in SPECS do
+		original(spec.mesh)
+		task.wait()
+	end
+	ready = true
 	for _, sign in BambooLayout.Signs do
 		addSign(fixed, sign)
 		task.wait()
@@ -618,12 +673,13 @@ function BambooDress.build(level: string?)
 end
 
 function BambooDress.step(dt: number, eye: Vector3)
-	if not built then
+	if not ready then
 		return
 	end
 	clock += dt
 	eyePos = eye
 	clearView(dt)
+	turnOnArrival()
 	if blessedUntil > 0 and Workspace:GetServerTimeNow() > blessedUntil then
 		blessedUntil = 0
 		BambooDress.setBlessed(false)
@@ -650,7 +706,8 @@ function BambooDress.step(dt: number, eye: Vector3)
 	end
 	if clock - lastRefresh >= 0.25 or lastRefresh < 0 then
 		lastRefresh = clock
-		local area = BambooLayout.areaAt(eye.X, eye.Z)
+		local camera = Workspace.CurrentCamera
+		local area = if camera then BambooLayout.areaAt(camera.Focus.X, camera.Focus.Z) else nil -- khu của nhân vật, không phải của camera
 		if area ~= currentArea then
 			currentArea = area
 			if tint then
@@ -664,6 +721,7 @@ function BambooDress.step(dt: number, eye: Vector3)
 		refresh()
 		updateAmbient(BambooLayout.groundAt(eye.X, eye.Z))
 	end
+	spawnPending()
 end
 
 listen()

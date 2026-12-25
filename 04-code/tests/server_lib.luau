@@ -192,10 +192,15 @@ function lib.start(options: any?)
 			return pure[item.path]
 		end
 		if not cache[item] then
-			local scope = table.clone(env)
-			scope.script = item
-			local chunk = luau.load(fs.readFile(item.path), { debugName = item.path:gsub("^src/", ""), environment = scope })
-			cache[item] = { chunk() }
+			-- Đưa đồ giả vào bằng tham số chứ không thay môi trường: thay môi trường là Luau tắt tối ưu, chậm hơn chục lần
+			local names, values = {}, {}
+			for name, value in env do
+				table.insert(names, name)
+				table.insert(values, value)
+			end
+			local source = `local script, {table.concat(names, ", ")} = ... {fs.readFile(item.path)}`
+			local chunk = luau.load(source, { debugName = item.path:gsub("^src/", "") })
+			cache[item] = { chunk(item, table.unpack(values)) }
 			if item.Name == "BambooLayout" or item.Name == "WorldLayout" then
 				pure[item.path] = cache[item][1]
 			end
@@ -256,9 +261,6 @@ function lib.start(options: any?)
 		end,
 		require = load,
 	}
-	for _, name in { "assert", "error", "ipairs", "pairs", "next", "pcall", "xpcall", "print", "select", "setmetatable", "getmetatable", "tonumber", "tostring", "type", "typeof", "rawget", "rawset", "math", "string", "table", "os", "debug", "coroutine", "buffer", "bit32", "utf8", "unpack" } do
-		env[name] = (getfenv() :: any)[name]
-	end
 	if opts.env then
 		opts.env(env, s)
 	end

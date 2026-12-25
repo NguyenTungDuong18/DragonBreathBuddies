@@ -281,7 +281,7 @@ local scenery = scene.require(C.Scenery)
 local dress = scene.require(C.NestDress)
 home.Name = "DBBWorld"
 scenery.build("High")
-dress.buildEggs("High")
+dress.build()
 for i = 1, 16 do
 	kit.setLevel(i, 1)
 end
