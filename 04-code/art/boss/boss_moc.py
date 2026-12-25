@@ -1,10 +1,12 @@
-"""Mộc Tinh: cây cổ thụ nghìn năm biết đi, đứng trên chân rễ chống như rừng đước. Ba lớp chung một bộ xương:
- mesh  = thân gỗ, mặt, tay cành, chân rễ, bờm tre gãy, đèn lồng
- dark  = tinh thể ác mộng tím (bong ra lúc thanh tẩy)
- bloom = lá và hoa xanh tươi (nở lúc thanh tẩy)
-Hệ trục Blender: trước -Y, trên +Z, trái của boss là +X. Thân dựng ở toạ độ gốc rồi nâng DZ; chân dùng toạ độ tuyệt đối."""
+"""Mộc Tinh: cây cổ thụ nghìn năm biết đi, đứng trên chân rễ chống như rừng đước. Các lớp chung một bộ xương:
+ body  = thân nhiều gốc xoắn, đầu mặt, hàm, trống đồng vỡ      limbs = tay, vuốt, sáu chân rễ
+ crown = sừng cành, cành lưng, tre gãy, lá rách, rêu rủ, râu rễ, nấm
+ dark  = dây gai ác mộng quấn thân (vỡ ra lúc thanh tẩy)       eyes = lửa mắt, họng, lõi ngực (Neon)
+ cracks = mạch tím trong khe nứt, hiện khi dưới nửa máu (Neon)  bloom = lá non, hoa (nở lúc thanh tẩy)
+Hệ trục Blender: trước -Y, trên +Z, trái của boss là +X. Bảng BODY ghi toạ độ chưa nâng DZ, phần nặn dùng toạ độ tuyệt đối."""
 import numpy as np
 from boss_geo import *
+from sculpt import *
 
 DZ = 1.8
 ARMX = 1.1                                                  # thu tay vào cho gọn bóng dáng
@@ -19,7 +21,8 @@ BODY = [('Root', None, (0, .3, 6.8)), ('Trunk1', 'Root', (0, .3, 8.5)), ('Trunk2
         ('DoorL', 'Trunk2', (1.9, -4.5, 12.6)), ('DoorR', 'Trunk2', (-1.9, -4.5, 12.6)),
         ('ManeC1', 'Head', (0, -.9, 28.2)), ('ManeC2', 'ManeC1', (0, -.4, 31.8)), ('ManeL1', 'Head', (3.0, -1.3, 27.7)), ('ManeL2', 'ManeL1', (5.2, -.7, 30.8)),
         ('ManeR1', 'Head', (-3.0, -1.3, 27.7)), ('ManeR2', 'ManeR1', (-5.2, -.7, 30.8)), ('ManeB1', 'Head', (0, 1.5, 27.2)), ('ManeB2', 'ManeB1', (0, 3.8, 30.0)),
-        ('Beard1', 'Jaw', (0, -6.0, 18.4)), ('Beard2', 'Beard1', (0, -6.2, 16.2)), ('BeardL', 'Jaw', (2.8, -5.0, 18.6)), ('BeardR', 'Jaw', (-2.8, -5.0, 18.6))]
+        ('Beard1', 'Jaw', (0, -6.0, 18.4)), ('Beard2', 'Beard1', (0, -6.2, 16.2)), ('BeardL', 'Jaw', (2.8, -5.0, 18.6)), ('BeardR', 'Jaw', (-2.8, -5.0, 18.6)),
+        ('SnapL', 'Head', (8.6, -1.2, 31.4)), ('SnapR', 'Trunk3', (-7.2, 3.8, 24.4))]     # hai cành gãy gục khi dưới nửa máu
 def bones():
     B = [(n, p, tuple(np.array(h)+[0, 0, DZ])) for n, p, h in BODY]
     for s, n in ((1, 'L'), (-1, 'R')):
@@ -31,197 +34,242 @@ def bones():
             h, kn, an = leg_pts(k, s); B += [(f'Leg{k}{n}1', 'Root', tuple(h)), (f'Leg{k}{n}2', f'Leg{k}{n}1', tuple(kn)), (f'Leg{k}{n}3', f'Leg{k}{n}2', tuple(an))]
     return B
 
-# bề mặt phía trước của đầu (elip) để đặt nét mặt
-HC, HR = np.array([0, -2.4, 24.0]), np.array([5.4, 4.6, 5.4])
-def surf(x, z, out=0.):
-    """điểm trên mặt trước đầu tại (x, z), đẩy ra ngoài `out` theo pháp tuyến; trả (điểm, pháp tuyến)"""
-    u = 1-(x/HR[0])**2-((z-HC[2])/HR[2])**2; y = HC[1]-HR[1]*np.sqrt(max(u, .02)); p = np.array([x, y, z])
-    n = unit(np.array([(p[0]-HC[0])/HR[0]**2, (p[1]-HC[1])/HR[1]**2, (p[2]-HC[2])/HR[2]**2])); return p+n*out, n
-def basis_to(n, up=(0, 0, 1.)):
-    """ma trận có trục Z hướng n"""
-    z = unit(n); x = unit(np.cross(up, z)); y = np.cross(z, x); return np.stack([x, y, z], 1)
+def braid(ch, path, R, W, n=4, turns=.6, seed=0, spread=.5, thick=.6, step=.7, phase=0., **kw):
+    """n thân xoắn bện quanh path; R[] là bán kính chung"""
+    path = np.asarray(path, float); L = np.linalg.norm(np.diff(path, axis=0), axis=1).sum(); m = max(5, int(L/step)); p = bez(path, m); R = np.interp(np.linspace(0, 1, m), np.linspace(0, 1, len(R)), R); t = Tube(p, R, W, raw=True); rng = np.random.default_rng(seed)
+    for i in range(n):
+        a = phase+2*np.pi*(i/n+turns*np.linspace(0, 1, m))+.25*np.sin(np.linspace(0, 5, m)+i*2.1); f = rng.uniform(.82, 1.2); o = R*spread*(1.08-.1*f)
+        ch.tube(p+(t.U*np.cos(a)[:, None]+t.B*np.sin(a)[:, None])*o[:, None], R*thick*f*(1+.1*np.sin(np.linspace(0, 9, m)+i)), W, seed=seed+i, raw=True, **kw)
 
-def build(g, layer='mesh'):
-    S = g.seg; sides = ((1, 'L'), (-1, 'R')); mid = lambda *p: np.mean(p, 0); rng = np.random.default_rng(7)
-    H = {n: np.array(h)-[0, 0, DZ] for n, h in g.head.items()}              # đầu xương theo toạ độ chưa nâng
-    def lat(n): return max(3, int(round(n*g.lod))) if g.hull else n
-    def E(c, r, pal, W, ol=0., R=None, la=6, lo=10, bias=0, tag='x', color=None):
-        V, F = ellipsoid(c, r, R, lat(la), S(lo, 6)); g.add(V, F, pal, W, ol, bias, color, tag=tag)
-    def Tb(path, rx, ry, pal, W, ol=0., seg=12, up=(0, 0, 1.), ridge=0., rough=0., seed=0, cap0=True, cap1=True, tag='x', bias=0, pals=None, plate=3):
-        V, F, rid, grv = loft(path, rx, ry, S(seg, 6), up, ridge, rough, cap0, cap1, seed, plate, g.hull)
-        g.add(V, F, pals if pals else pal, W, ol, grv.astype(int)+bias, tag=tag)
-    def Sp(a, b, r, pal, W, ol=0., seg=6, bend=None, r1=0., bias=0):
-        V, F, *_ = spike(a, b, r, S(seg, 4), bend, r1); g.add(V, F, pal, W, ol, bias, smooth=False)
-    def C(names, end, blend=1.2): return Chain(g, names, end, blend)
-    g.off = np.array([0, 0, DZ]); trunk = C(['Root', 'Trunk1', 'Trunk2', 'Trunk3', 'Head'], (0, -2.3, 27), 2.2)
-    if layer == 'mesh':
-        # ---- thân: gốc loe, eo thắt, ngực nở, vỏ có rãnh và mảng
-        path = [(0, .8, 4.6), (0, .5, 7.5), (0, .3, 10.2), (0, .2, 13.5), (0, -.4, 17.0), (0, -1.0, 20.0), (0, -1.8, 22.6)]
-        rx = [4.2, 4.7, 4.0, 3.7, 4.7, 4.6, 4.0]; ry = [3.9, 4.2, 3.8, 3.5, 4.1, 4.1, 3.8]; t = np.linspace(0, 1, 18); k7 = np.linspace(0, 1, 7)
-        Tb(bez(path, 18), np.interp(t, k7, rx), np.interp(t, k7, ry), 'bark', trunk, .4, seg=22, ridge=.11, rough=.08, seed=2, cap0=True, cap1=False, tag='trunk', plate=2)
-        for i in range(8):                                            # rễ khí sinh rủ quanh gốc
-            a = np.radians(i*45+22); d = np.array([np.sin(a), -np.cos(a), 0]); ln = (3.6, 2.4, 3.0)[i % 3]
-            Tb([d*4.0+[0, .3, 8.6], d*4.2+[0, .3, 6.4], d*(3.0+.5*(i % 2))+[0, .3, 6.2-ln]], [1.2, .85, .05], None, 'bark' if i % 2 else 'bark2', 'Root', .18, seg=6, cap0=False, cap1=False, tag='skirt')
-        for c, r in (((-3.2, -3.0, 11.5), (1.5, 1.3, 1.9)), ((3.4, 2.6, 12.5), (1.6, 1.4, 2.0)), ((-3.5, 1.8, 15.5), (1.4, 1.4, 1.6)), ((2.9, -3.2, 9.4), (1.2, 1.1, 1.5))): E(c, r, 'bark2', trunk, .2, la=4, lo=8, tag='burl')
-        for c, ang, r in (((4.1, -.2, 12.0), 90, 1.35), ((-4.2, .6, 14.3), -95, 1.2), ((2.6, 3.6, 10.2), 50, 1.1), ((-2.9, 3.4, 16.0), -40, .95)):
-            V, F = disc(c, (np.sin(np.radians(ang)), 0, .35), r, .38, S(12, 8), .75); g.add(V, F, 'cream', trunk, 0., 0)
-        for c, r in (((-2.6, -3.8, 8.6), 1.7), ((3.0, -3.2, 14.6), 1.4), ((.5, 4.0, 14.0), 1.8), ((-3.9, -1.0, 19.7), 1.6), ((3.6, 1.5, 7.6), 1.5), ((0, -3.9, 10.5), 1.6)): E(c, (r, r, r*.55), 'moss', trunk, 0., la=4, lo=8, tag='moss')
-        # ---- đầu và mặt: mắt to sáng dưới mày dày, mũi cành gãy, miệng rộng, râu rễ, trống đồng trên trán
-        E(HC, HR, 'bark', 'Head', .38, la=10, lo=18, tag='head')
-        E((0, -.2, 22.0), (4.4, 3.8, 3.2), 'bark2', 'Head', 0., la=5, lo=10, tag='nape')
-        E((0, -.9, 28.4), (3.6, 3.0, 1.0), 'moss', 'Head', 0., la=4, lo=10, tag='crown')
-        for s, n in sides:
-            ex, ez = 2.7*s, 24.6; p, nr = surf(ex, ez, -.35); Rb = basis_to(nr)
-            E(p, (2.35, 1.0, 1.85), 'socket', 'Head', 0., R=Rb, la=5, lo=10, tag='socket')
-            p, nr = surf(ex, ez-.1, .3); E(p, (1.8, 1.0, 1.2), 'eye', 'Head', 0., R=basis_to(nr), la=5, lo=10, tag='eye', color=PAL['eye'][1])
-            p2, n2 = surf(ex-.3*s, ez-.1, 1.42); E(p2, (.42, .8, .3), 'socket', 'Head', 0., R=basis_to(n2), la=4, lo=6, tag='pupil')
-            lid, ln = surf(ex, ez+2.25, .5); E(lid, (2.25, 1.25, 1.2), 'bark2', f'Lid{n}', .12, R=rot(0, 0, -s*24), la=5, lo=10, tag='lid')
-            q0, q1, q2 = surf(1.1*s, 23.4, .15)[0], surf(2.9*s, 22.7, .3)[0], surf(4.0*s, 21.2, .2)[0]
-            Tb(bez([q0, q1, q2], 7), np.array([.3, .5, .55, .5, .42, .3, .12]), None, 'bark2', 'Head', 0., seg=6, tag='crease')
-            E(surf(4.4*s, 22.2, .0)[0], (1.6, 1.2, 1.3), 'bark2', 'Head', .2, la=4, lo=8, tag='cheek')
-            p, _ = surf(5.1*s, 28.0, .7); q, _ = surf(.9*s, 25.5, .95)
-            Tb(bez([p, mid(p, q)+[0, -.6, .2], q], 8), np.linspace(1.0, .8, 8), np.linspace(1.0, .75, 8), 'bark', f'Brow{n}', .26, seg=10, ridge=.08, seed=3+s, tag='brow')
-            Tb(bez([p+[-.5*s, -.4, 0], p+[1.3*s, -.5, -.2], p+[1.9*s, -.7, -2.2], p+[1.3*s, -.9, -4.6]], 9), np.interp(np.linspace(0, 1, 9), [0, .3, 1], [.6, .62, .05]), None, 'root', f'Brow{n}', .16, seg=6, cap1=False, tag='brow')   # lông mày rễ dài
-        p0, _ = surf(0, 25.6, .2); tip = np.array([0, -7.9, 23.3])
-        Tb(bez([p0, (p0+tip)/2+[0, -.4, .4], tip], 8), np.linspace(.6, 1.25, 8), np.linspace(.6, .8, 8), 'bark', 'Head', .22, seg=8, ridge=.06, tag='nose')
-        for s, n in sides: E(tip+[1.05*s, .35, -.1], (.75, .8, .6), 'bark2', 'Head', .16, la=4, lo=8, tag='nose')
-        for s, n in sides:                                            # ria rễ
-            Tb(bez([(.5*s, -7.2, 21.9), (2.6*s, -7.5, 21.9), (4.7*s, -6.6, 20.2), (5.3*s, -6.3, 17.4)], 10), np.interp(np.linspace(0, 1, 10), [0, .3, 1], [.5, .72, .06]), None, 'root', C([f'Beard{n}'], (5.3*s, -6.3, 17.4), 1.), .18, seg=7, ridge=.06, cap1=False, tag='beard')
-        fc, fn = surf(0, 28.3, .06)
-        V, F = disc(fc, fn, 1.7, .32, S(18, 8), .93); g.add(V, F, 'bronze', 'Head', .12, 0, tag='drum')
-        V, F = star(fc+fn*.25, fn, 1.35, .72, 12, .22); g.add(V, F, 'gold', 'Head', 0., 0, tag='drum')
-        V, F, *_ = loft([fc+fn*.25, fc+fn*.42], [.34, .26], None, S(10, 6), cap0=True, cap1=True); g.add(V, F, 'bronze', 'Head', 0.)
-        E((0, -5.3, 20.2), (3.2, 1.3, 1.0), 'mouth', 'Head', 0., la=4, lo=10, tag='mouth')
-        for x in (-2.0, -.7, .7, 2.0): Sp((x, -5.6, 21.2), (x, -5.9, 20.0), .34, 'cream', 'Head', 0., seg=4)
-        E((0, -4.3, 18.9), (3.6, 2.8, 1.45), 'bark', 'Jaw', .3, la=6, lo=12, tag='jaw')
-        for x in (-2.4, -1.5, -.5, .5, 1.5, 2.4): Sp((x, -6.0+abs(x)*.25, 19.8), (x, -6.2+abs(x)*.25, 20.8), .3, 'cream', 'Jaw', 0., seg=4)
-        E((0, -6.3, 17.8), (1.2, .95, 1.0), 'bark2', 'Jaw', .2, la=4, lo=8, tag='chin')
-        bd = C(['Beard1', 'Beard2'], (0, -6.6, 12.6), 1.2)
-        for x, ln, r in ((0, 4.7, .9), (.95, 4.1, .68), (-.95, 4.3, .68), (1.9, 3.7, .5), (-1.9, 3.5, .5), (2.8, 2.6, .42), (-2.8, 2.8, .42)):
-            Tb(bez([(x*.9, -6.0+abs(x)*.25, 18.6), (x*1.05, -7.0+abs(x)*.2, 18.6-ln*.4), (x*.8+.15, -6.9, 18.6-ln*.75), (x*.45, -6.4, 18.6-ln)], 9), np.linspace(r, .05, 9), None, 'root', bd, .16 if abs(x) < 2 else 0., seg=7, ridge=.08, cap1=False, tag='beard')
-        # ---- hốc ngực có lõi ác mộng và hai cánh cửa gỗ (giữa thân, dưới râu)
-        CZ = 12.6
-        E((0, -3.8, CZ), (2.0, 1.3, 2.7), 'socket', 'Trunk2', 0., la=6, lo=12, tag='cavity')
-        for i in range(12):
-            a = 2*np.pi*i/12; E((np.cos(a)*2.45, -4.4+(.15*np.sin(a*2)), CZ+np.sin(a)*3.1), (.8, .7, .85), ['bark', 'bark2'][i % 2], 'Trunk2', 0., la=3, lo=6, tag='rim')
-        for s, n in sides:                                            # cửa ngực: nan gỗ cong, hở khe thấy lõi
-            for dz, ln in ((1.95, 1.2), (.65, .75), (-.65, .7), (-1.95, 1.15)):
-                Tb(bez([(2.35*s, -4.5, CZ+dz), (1.5*s, -5.5, CZ+dz*.92), ((2.1-ln)*s, -5.35, CZ+dz*.8)], 6), np.linspace(.55, .12, 6), None, 'bark', f'Door{n}', .13, seg=6, cap1=False, tag='door')
-        # cành lớn mọc từ lưng vươn lên như tán cây
-        for s, n in sides:
-            Tb(bez([(2.2*s, 2.6, 17.0), (4.8*s, 4.2, 22.0), (8.0*s, 3.6, 26.6), (10.6*s, 2.4, 29.8)], 12), np.linspace(1.7, .22, 12), None, 'bark', trunk, .26, seg=10, ridge=.09, rough=.06, seed=41+s, cap0=False, tag='bough', plate=2)
-            for u, ang in ((.35, 70), (.6, 20), (.82, 50)):
-                q = bez([(2.2*s, 2.6, 17.0), (4.8*s, 4.2, 22.0), (8.0*s, 3.6, 26.6), (10.6*s, 2.4, 29.8)], 12)[int(u*11)]; d = unit([np.cos(np.radians(ang))*s, -.1, np.sin(np.radians(ang))+.3])
-                Sp(q, q+d*3.2, .45, 'bark', trunk, .12, seg=5, bend=[0, 0, .4]); V, F = blade(q+d*3.0, q+d*5.4+[0, 0, .5], np.cross(d, [0, 1., 0]), 1.2); g.add(V, F, 'moss', trunk, 0., 0, smooth=False, orient=False)
-            V, F = blade((10.6*s, 2.4, 29.6), (11.8*s, 2.4, 33.2), (0, 1., 0), 1.6); g.add(V, F, 'moss', trunk, 0., 0, smooth=False, orient=False)
-        # ---- tán lá già: từng cụm tròn chồng lên nhau trên cành lưng và sau gáy
-        for s, n in sides:
-            for c, r in (((10.4, 2.6, 30.0), 3.3), ((7.6, 3.6, 31.6), 2.9), ((12.6, 2.6, 27.6), 2.4), ((8.4, 4.6, 27.6), 2.6)): E((c[0]*s, c[1], c[2]+(.5 if s < 0 else 0)), (r*1.15, r, r*.72), 'canopy', trunk, .3, la=4, lo=10, tag='canopy')
-            for a, r in ((15, 3.0), (75, 3.4), (130, 3.0), (-40, 3.0)):
-                b = np.array([(10.6+3.0*np.cos(np.radians(a)))*s, 2.0, 28.6+2.0*np.sin(np.radians(a))]); V, F = blade(b, b+[2.0*np.cos(np.radians(a))*s, -.3, -r], (0, 1., 0), 1.1); g.add(V, F, 'canopy', trunk, 0., 0, smooth=False, orient=False)
-        for c, r in (((0, 4.4, 30.4), 3.4), ((4.2, 3.8, 28.8), 2.9), ((-4.2, 3.8, 29.2), 2.9), ((0, 5.4, 26.4), 3.2)): E(c, (r*1.15, r, r*.8), 'canopy', 'Head', .3, la=4, lo=10, tag='canopy')
-        # ---- vai và tay cành
-        for s, n in sides:
-            sh, el, wr = H[f'Arm{n}1'], H[f'Arm{n}2'], H[f'Arm{n}3']; arm = C([f'Arm{n}1', f'Arm{n}2', f'Arm{n}3'], wr+[0, -5, -4.5], 1.8)
-            E(sh+[0, 0, .8], (3.0, 2.8, 2.6), 'bark2', {'Trunk3': .5, f'Arm{n}1': .5}, .3, la=6, lo=12, tag='shoulder')
-            E(sh+[.2*s, -.2, 2.9], (2.6, 2.3, 1.0), 'moss', f'Arm{n}1', 0., la=4, lo=8, tag='moss')
-            Tb(bez([sh, mid(sh, el)+[0, -.3, .3], el], 8), np.linspace(2.0, 1.65, 8), np.linspace(1.9, 1.55, 8), 'bark', arm, .3, seg=14, ridge=.1, rough=.07, seed=11+s, cap0=False, cap1=False, tag='arm', plate=2)
-            E(el, (2.15, 2.0, 2.0), 'bark2', arm, .26, la=5, lo=10, tag='elbow')
-            Tb(bez([el, mid(el, wr)+[.4*s, -.4, .5], wr], 8), np.linspace(1.65, 1.35, 8), np.linspace(1.55, 1.3, 8), 'bark', arm, .3, seg=14, ridge=.1, rough=.07, seed=21+s, cap0=False, cap1=False, tag='arm', plate=2)
-            E(wr+[0, -.7, -.3], (1.9, 1.7, 1.5), 'bark', f'Arm{n}3', .28, la=5, lo=10, tag='palm')
-            tips = [((12.8, -10.4, 9.3), (13.3, -12.2, 7.9), (13.2, -14.0, 5.6), (12.9, -15.2, 4.0)), ((11.6, -10.8, 9.0), (11.7, -13.0, 7.4), (11.5, -15.3, 5.0), (11.2, -16.7, 3.4)), ((10.4, -10.4, 9.2), (10.0, -12.2, 7.8), (9.6, -13.9, 5.8), (9.2, -14.9, 4.4))]
-            for i, p in enumerate(tips):
-                P = [np.array([(q[0]-ARMX)*s, q[1], q[2]]) for q in p]; fb = f'Finger{n}{i+1}'
-                Tb(bez(P, 8), np.interp(np.linspace(0, 1, 8), [0, .35, .75, 1], [.85, .62, .36, .04]), None, 'bark', C([fb], P[-1]+[0, 0, DZ*0], .8), .2, seg=6, ridge=.07, cap0=False, tag='finger')
-                E(P[0], (.95, .95, .9), 'bark2', fb, 0., la=3, lo=6)
-                pm = P[1]; d = unit([(.6 if i != 1 else -.6)*s, -.3, .5]); Sp(pm+d*.5, pm+d*2.4, .22, 'bark', fb, 0., seg=4)                           # cành con trên ngón
-            Sp(wr+[-1.2*s, -1.2, .4], wr+[-3.6*s, -3.7, .6], .6, 'bark', f'Arm{n}3', .15, seg=6)
-            for u, ang in ((.25, 50), (.55, -35), (.8, 70)):
-                p = (sh*(1-u)+el*u); d = unit([np.cos(np.radians(ang))*s, .4, np.sin(np.radians(ang))*.9+.5]); Sp(p+d*1.2, p+d*4.6, .4, 'bark', arm, .12, seg=5, bend=[0, 0, .5])
-                V, F = blade(p+d*4.4, p+d*6.4+[0, 0, .6], np.cross(d, [0, 0, 1.]), 1.0); g.add(V, F, 'moss', arm, 0., 0, smooth=False, orient=False)
-            for u in (.3, .7):
-                p = (el*(1-u)+wr*u); d = unit([.7*s, -.2, -.5]); Sp(p+d*1.1, p+d*4.0, .34, 'bark', arm, .12, seg=5)
-        for c, hang, bone in (((10.8, -3.2, 11.4), 2.2, 'ArmL2'), ((-10.6, -2.6, 12.0), 1.8, 'ArmR2'), ((6.2, -.7, 25.2), 2.2, 'ManeL1')):
-            Wd = {bone: 1.}; Tb([np.array(c)+[0, 0, hang], np.array(c)+[0, 0, .9]], [.07, .07], None, 'cream', Wd, 0., seg=4, cap0=False, cap1=False, tag='cord')
-            E(c, (.95, .95, 1.15), 'red', Wd, .1, la=5, lo=10, tag='lantern')
-            for dz in (1.15, -1.15): V, F = disc(np.array(c)+[0, 0, dz], (0, 0, 1), .5, .25, S(10, 6)); g.add(V, F, 'gold', Wd, 0.)
-            Tb([np.array(c)+[0, 0, -1.3], np.array(c)+[0, 0, -2.3]], [.18, .1], None, 'red', Wd, 0., seg=4, cap0=False, tag='tassel')
-        # ---- bờm tre gãy
-        stalks = [('ManeC', (.4, -.9, 27.8), (.05, .1, 1.), 7.6, 0), ('ManeC', (-.7, -.7, 27.7), (-.2, .05, 1.), 4.6, 1), ('ManeL', (2.7, -1.3, 27.2), (.5, .1, 1.), 7.0, 2), ('ManeL', (3.9, -.4, 26.4), (.9, .25, .55), 5.4, 3),
-                  ('ManeR', (-2.7, -1.3, 27.2), (-.5, .1, 1.), 6.6, 4), ('ManeR', (-3.9, -.4, 26.4), (-.9, .25, .55), 5.4, 5), ('ManeB', (.5, 1.5, 26.8), (.1, .7, .85), 5.8, 6), ('ManeB', (-1.0, 1.2, 26.6), (-.25, .8, .6), 4.6, 7)]
-        for grp, base, d, L, sd in stalks:
-            base = np.array(base); d = unit(d); k = max(6, int(L/.7)); pts = bez([base, base+d*L*.5+[0, -.1, 0], base+d*L+[d[0]*.4, d[1]*.4, -.2]], k)
-            rads = np.linspace(.78, .55, k); node = [i % 4 == 3 for i in range(k-1)]; rads = rads*np.where(np.r_[node, False] | np.r_[False, node], 1.12, 1.); pals = []
-            for i in range(k-1): pals += ['bark' if node[i] else 'bamboo']*(2*S(6, 6))
-            pals += ['cream']*S(6, 6); W = C([grp+'1', grp+'2'], pts[-1], 1.4)
-            V, F, rid, grv = loft(pts, rads, None, S(6, 6), (0, 1., 0), 0., 0., False, True, sd, 3, g.hull)
-            if not g.hull:
-                m = S(6, 6); top = np.arange(len(V)); top = (top >= (k-1)*m) & (top < k*m); jag = np.where(np.arange(len(V))[top] % 3 == 0, 1.05, np.where(np.arange(len(V))[top] % 3 == 1, .45, 0.)); V[top] += d*jag[:, None]
-            g.add(V, F, pals if not g.hull else 'bamboo', W, .13, 0, tag='bamboo')
-            for u, side, ln in ((.45, 1, 3.0), (.7, -1, 2.6), (.86, 1, 2.2)):
-                if g.hull: break
-                i = int(u*(k-1)); p = pts[i]; sdv = unit(np.cross(d, [0, 0, 1.]) if abs(d[2]) < .95 else [1., 0, 0])*side
-                V, F = blade(p, p+sdv*ln*.8+d*ln*.5+[0, 0, -.6], d, .75); g.add(V, F, 'moss', W, 0., 0, smooth=False, orient=False)
-        # ---- chân rễ chống (toạ độ tuyệt đối)
-        g.off = np.zeros(3)
-        for k in 'FMB':
-            for s, n in sides:
-                h, kn, an = leg_pts(k, s); lg = Chain(g, [f'Leg{k}{n}1', f'Leg{k}{n}2', f'Leg{k}{n}3'], an+unit(an-kn)*2.2, 1.8)
-                out = unit([h[0], h[1]-.3, 0]); path = bez([h-out*.8, h*.6+kn*.4, kn, (kn+an)/2+out*.4, an], 12)
-                Tb(path, np.interp(np.linspace(0, 1, 12), [0, .4, 1], [2.0, 1.6, .95]), None, 'bark', lg, .3, seg=10, ridge=.1, rough=.06, seed=31+ord(k)+s, cap0=False, cap1=True, tag='leg', plate=2)
-                E(kn, (1.85, 1.8, 1.6), 'bark2', lg, .22, la=5, lo=10, tag='knee'); E(kn+[0, 0, 1.2], (1.4, 1.4, .55), 'moss', lg, 0., la=3, lo=8, tag='moss')
-                E(an, (1.3, 1.25, 1.2), 'bark2', f'Leg{k}{n}3', 0., la=4, lo=8, tag='ankle'); E(an+[0, 0, -1.3], (1.9, 1.9, .7), 'bark', f'Leg{k}{n}3', .26, la=4, lo=10, tag='pad')
-                for ta in (-52, 0, 52):
-                    a = np.radians(ta); dd = unit([out[0]*np.cos(a)-out[1]*np.sin(a), out[0]*np.sin(a)+out[1]*np.cos(a), 0]); Sp(an+dd*.7+[0, 0, -.9], an+dd*3.3+[0, 0, -1.85], .62, 'bark2', f'Leg{k}{n}3', .16, seg=6)
-    elif layer == 'dark':
-        E((0, -4.3, 12.6), (1.5, 1.0, 2.1), 'purple', 'Trunk2', 0., la=5, lo=10, color=PAL['purple'][0], tag='core')   # lõi ác mộng
-        def crystal(c, d, h, r, W, ol=0.):
-            d = unit(d); Sp(np.asarray(c, float)-d*.3, np.asarray(c, float)+d*h, r, 'purple', W, ol, seg=6)
-        for s, n in sides:
-            sh, el, wr = H[f'Arm{n}1'], H[f'Arm{n}2'], H[f'Arm{n}3']
-            for dx, dz, h in ((1.0, 2.4, 3.8), (-.6, 2.8, 2.6), (2.2, 1.4, 2.8)): crystal(sh+[dx*s, -.4, dz], [dx*s*.3, -.1, 1], h, .75, {f'Arm{n}1': 1}, .12)
-            for u, h in ((.35, 2.6), (.75, 2.2)): crystal(sh*(1-u)+el*u+[0, .8, 1.3], [0, .35, 1], h, .6, {f'Arm{n}2': 1})
-            crystal(el+[.2*s, .4, 1.8], [.5*s, .1, 1], 3.0, .7, {f'Arm{n}2': 1}, .1)
-            Tb(helix(sh, el, 1.75, 1.8, 14), np.linspace(.42, .34, 28), None, 'void', C([f'Arm{n}1', f'Arm{n}2', f'Arm{n}3'], wr+[0, -5, -4.5], 1.8), 0., seg=6, cap0=False, cap1=False, tag='vine')
-            for dx in (-1, 1): crystal(H['Head']+[3.4*s*.9, -1.0+dx*1.0, 3.9+dx*.4], [s*.8, 0, 1], 3.0, .62, 'Head')
-        for dx, dz, h in ((-1.8, 1.4, 4.2), (1.6, 2.2, 3.6), (0, -.4, 3.4), (-3.0, -1.8, 3.0), (3.0, -2.0, 3.0), (.2, 4.0, 3.8)): crystal([dx, 3.4, 15.0+dz+3.0], [dx*.1, .9, .6], h, .8, trunk, .12)
-        for a in np.linspace(.4, 2*np.pi-.4, 7): crystal([np.cos(a)*2.4, -4.45, 12.6+np.sin(a)*3.3], [np.cos(a)*.5, -.7, np.sin(a)*.5], 1.5, .42, 'Trunk2')
-        g.off = np.zeros(3)
-        for k in 'FMB':
-            for s, n in sides:
-                h, kn, an = leg_pts(k, s); crystal(kn+[0, 0, 1.4], [0, 0, 1], 2.0, .6, {f'Leg{k}{n}2': 1})
-    else:  # bloom
+SIDES = ((1, 'L'), (-1, 'R')); CAV = np.array([0, -4.3, 14.6])                       # tâm hốc ngực
+EYE = np.array([2.65, -6.2, 26.5])                                               # tâm hốc mắt trái
+HORNS = {1: [(3.0, -2.2, 29.6), (5.6, -2.4, 31.4), (8.6, -1.2, 33.2), (10.8, .2, 35.8), (10.6, -.6, 38.6)],
+         -1: [(-3.0, -2.2, 29.6), (-5.8, -2.6, 31.0), (-9.0, -1.6, 32.0), (-12.2, -.4, 34.0), (-13.4, -1.6, 37.0), (-12.4, -2.8, 39.4)]}
+BOUGH = {1: [(2.4, 3.0, 19.0), (5.4, 4.8, 23.8), (9.0, 4.6, 27.8), (12.6, 3.2, 30.0), (15.2, 1.8, 30.6)],
+         -1: [(-2.4, 3.0, 19.0), (-5.0, 4.4, 23.4), (-7.2, 3.8, 26.2), (-9.2, 4.6, 30.0), (-9.8, 3.6, 33.6)]}
+CRACKS = [('Trunk', [(1.9, -4.6, 17.4), (2.7, -4.7, 18.9), (2.2, -4.8, 20.2), (3.4, -4.4, 21.6)]), ('Trunk', [(-1.8, -4.7, 17.6), (-2.9, -4.6, 18.6), (-3.1, -4.4, 20.4)]), ('Trunk', [(-2.0, -4.4, 12.0), (-3.0, -3.8, 10.6), (-2.6, -4.2, 9.0)]),
+          ('Trunk', [(2.0, -4.3, 11.8), (2.6, -4.2, 10.2), (3.6, -3.4, 8.8)]), ('Trunk', [(4.2, -1.2, 16.6), (4.4, .6, 15.0), (3.8, 1.8, 13.2)]), ('Trunk', [(-4.4, -.6, 16.8), (-4.2, 1.2, 15.2), (-4.0, .4, 13.0)]), ('Trunk', [(.6, 4.2, 20.0), (-.6, 4.4, 17.0), (.8, 4.2, 14.0)]),
+          ('Head', [(2.9, -6.6, 27.8), (3.4, -6.0, 29.4), (2.6, -5.4, 30.6)]), ('Head', [(-3.7, -6.0, 25.2), (-4.6, -4.9, 24.0), (-4.4, -4.6, 22.6)]), ('Head', [(3.9, -5.6, 25.4), (4.6, -4.8, 24.6), (4.3, -4.7, 23.0)])]
+
+DRUM = np.array([.15, -6.35, 29.9]); DRUM_R = rot(68, 0, 0)@rot(0, 0, 9)                                            # trống đồng vỡ trên trán
+
+class Boss:
+    """nặn một lần, xuất nhiều mức"""
+    def __init__(s, quick=1.):
+        s.b = bones(); s.H = {n: np.array(h) for n, _, h in s.b}; s.q = quick; s.g = Bones(s.b)
+        s.trunkW = s.C(['Root', 'Trunk1', 'Trunk2', 'Trunk3'], (0, -1.6, 23.6), 2.0); s.armW = {n: s.C([f'Arm{n}1', f'Arm{n}2', f'Arm{n}3'], s.H[f'Arm{n}3']+[0, -2.6, -2], 1.7) for _, n in SIDES}
+        s.chunks = dict(trunk=s.trunk(), head=s.head(), jaw=s.jaw(), **{f'arm{n}': s.arm(x, n) for x, n in SIDES}, **{f'leg{k}{n}': s.leg(k, x, n) for k in 'FMB' for x, n in SIDES}, horns=s.horns(), beard=s.beard())
+        s.field = coarse(s.chunks.values(), (-19, -20, -1), (19, 11, 42))
+    def C(s, names, end, blend=1.2): return Chain(s.g, names, end, blend)
+    # ---------------------------------------------------------------- thân
+    def trunk(s):
+        c = Chunk(.15*s.q); W = s.trunkW; path = [(0, .8, 7.0), (0, .6, 9.4), (0, .4, 12.0), (0, .3, 15.2), (0, -.3, 18.6), (0, -.9, 21.8), (0, -1.4, 24.2)]; R = [3.0, 4.1, 3.9, 3.9, 4.9, 4.7, 3.6]
+        c.tube(path, np.array(R)*.62, W, 'dark', bark=.1); braid(c, path, R, W, 8, .42, 3, .66, .43, bark=.2, k=.3)
+        for x, n in SIDES:                                                       # cơ ngực, bả vai: rễ lớn bám từ thân lên vai
+            sh = s.H[f'Arm{n}1']; ws = lambda V, n=n: (lambda t: W(V)*(1-t[:, None])+s.armW[n](V)*t[:, None])(.75*sstep((np.abs(V[:, 0])-3.6)/3.2))
+            for a, b, m, r, sd in (((1.2, -3.6, 12.2), (3.4, -4.6, 17.0), (5.8, -2.6, 20.6), .95, 31), ((.5, -4.2, 18.6), (2.8, -4.7, 20.4), (6.0, -1.8, 22.0), .9, 33), ((3.2, 1.6, 12.0), (5.2, 1.6, 17.0), (6.2, .6, 21.4), 1.1, 35), ((1.2, 3.6, 16.0), (3.4, 4.4, 20.6), (6.2, 1.4, 22.6), 1.25, 37), ((.2, 2.4, 23.4), (2.8, 2.6, 24.2), (5.6, .4, 22.8), 1.1, 39)):
+                c.tube([np.array(q)*[x, 1, 1] for q in (a, b, m)], [r*.6, r*1.1, r*.9], ws, seed=sd+(x < 0), bark=.18, k=.3)
+            c.ball(sh+[.1*x, 0, .7], (2.7, 2.6, 2.5), ws, seed=41+(x < 0), bark=.24, k=.6, moss=1.4)
+        for q, r in (((-3.6, -2.6, 13.0), 1.25), ((3.9, 2.0, 14.4), 1.4), ((-3.6, 2.6, 18.0), 1.3), ((3.2, -3.4, 10.4), 1.0), ((-1.2, 4.2, 12.0), 1.4)): c.ball(q, (r, r, r*1.15), W, seed=int(abs(q[0])*9), bark=.22, k=.5)
+        for i in range(17):                                                      # đáy thân: rễ khí tua tủa, dài ngắn lệch nhau
+            a = np.radians(i*137.5); d = np.array([np.sin(a), -np.cos(a), 0]); ln = (5.6, 3.0, 4.4, 6.0, 2.4)[i % 5]; k = 3.7*np.sqrt((i+2)/19); w = .5*np.sin(i*2.2)
+            c.tube([d*k+[0, .5, 9.0], d*(k*1.12)+[0, .5, 6.9], d*(k*.95)+[w, .5+w*.6, 6.6-ln*.45], d*(k*1.1)+[-w*.6, .5, 6.9-ln]], [1.0, .72, .36, .05], 'Root', 'root' if i % 3 else 'dark', bark=.13, seed=i, k=.3)
+        for i in range(16):                                                      # vành hốc ngực: thớ gỗ rách, bị xé từ trong ra
+            a = 2*np.pi*i/16; d = np.array([np.cos(a), 0, np.sin(a)]); p = CAV+d*[2.15, 0, 3.0]; out = .75+.5*np.sin(i*2.7); c.tube([p+d*.9+[0, .8, 0], p+d*.35+[0, -.35, 0], p+d*(.2-.25*np.sin(i*1.9))+[0, -.6-out, 0]], [.62, .46, .07], 'Trunk2', 'dark', bark=.08, seed=50+i, k=.3)
+        c.hole(CAV+[0, .1, 0], (1.95, 2.5, 2.8)); c.hole((-3.9, 1.2, 10.8), (1.0, 1.1, 1.3)); c.hole((3.3, 3.4, 18.4), (1.1, 1.4, 1.5)); c.hole((-4.7, -1.6, 15.2), (.9, .8, 1.2))
+        for w, p in CRACKS:
+            if w == 'Trunk': c.crack(p, [.1, .3, .26, .06], W)
+        return c
+    # ---------------------------------------------------------------- đầu: gỗ khắc, không phải mặt người
+    def head(s):
+        c = Chunk(.115*s.q); H = 'Head'; c.ball((0, -1.8, 26.4), (4.5, 4.0, 5.0), H, 'dark', bark=.12, seed=3); c.ball((0, -.4, 23.4), (3.9, 3.4, 3.0), {'Head': .7, 'Trunk3': .3}, 'dark', bark=.12)
+        for x, n in SIDES:
+            m = lambda *P: [np.array(q, float)*[x, 1, 1] for q in P]
+            for P, r, sd in ((((.7, -3.0, 31.0), (1.3, -5.6, 29.6), (1.0, -6.6, 28.0), (.75, -7.0, 26.4)), (.8, .85, .7, .55), 61), (((2.2, -2.0, 31.2), (3.4, -4.4, 30.0), (4.5, -4.6, 28.0), (5.0, -3.6, 25.0), (4.4, -2.0, 22.0)), (.9, .95, .9, .9, .6), 63), (((3.4, .4, 31.0), (4.9, -1.2, 28.8), (5.2, -.8, 25.4), (4.4, .4, 21.8)), (1., 1.05, 1.05, .7), 65), (((2.0, 1.8, 31.0), (3.4, 2.4, 28.0), (3.0, 2.6, 24.0)), (1.2, 1.3, 1.1), 67)):
+                c.tube(m(*P), r, H, seed=sd+(x < 0), bark=.17, k=.28)                        # thớ chạy từ đỉnh sọ vòng quanh hốc mắt
+            c.tube(m((5.0, -3.0, 25.4), (4.7, -5.0, 24.9), (3.4, -6.5, 24.5), (1.9, -7.0, 24.0), (1.25, -6.9, 23.0)), (.7, 1.0, .95, .62, .3), H, seed=71+(x < 0), bark=.17, k=.3)              # gò má gồ
+            c.tube(m((4.9, -3.2, 24.6), (4.5, -5.1, 23.4), (4.0, -5.4, 22.0), (3.7, -5.0, 20.8)), (.6, .7, .55, .1), H, seed=73+(x < 0), bark=.12, k=.25)                                     # gân kéo xuống khóe miệng
+            c.tube(m((.35, -6.9, 23.9), (1.6, -7.3, 23.5), (3.0, -6.7, 22.9), (4.1, -5.6, 21.6)), (.5, .55, .5, .3), H, 'dark', seed=75+(x < 0), bark=.1, k=.22)                              # môi trên trễ xuống
+            c.tube(m((5.7, -3.2, 29.6), (4.4, -6.0, 29.0), (2.6, -7.4, 27.9), (.95, -7.9, 26.75), (.5, -7.6, 26.0)), (.75, 1.15, 1.1, .85, .3), f'Brow{n}', seed=77+(x < 0), bark=.24, k=.24)  # mày: hai rễ lớn chụm lại thành chữ V
+            c.tube(m((5.2, -4.0, 28.5), (3.9, -6.2, 28.0), (2.2, -7.3, 27.2)), (.35, .55, .3), f'Brow{n}', 'root', seed=79+(x < 0), bark=.1, k=.18)
+            c.tube(m((.95, -6.9, 25.7), (2.3, -7.1, 25.2), (3.7, -6.2, 25.6), (4.5, -5.2, 26.6)), (.25, .4, .4, .2), H, 'dark', seed=81, bark=.06, k=.2)                                      # bọng mắt
+            c.hole(EYE*[x, 1, 1]+[0, .1, 0], (1.6, 2.0, .95), R=rot(0, -x*24, 0), k=.25)
+        c.tube([(0, -6.6, 28.4), (0, -7.6, 26.8), (.1, -8.5, 25.4), (.05, -8.9, 24.5)], (.55, .72, .85, .55), H, seed=85, bark=.17, k=.25)                                                  # mũi: cành gãy khoằm
+        for x in (1, -1): c.tube([(.35*x, -7.6, 25.4), (.95*x, -7.7, 24.7), (.8*x, -7.1, 24.1)], (.35, .52, .25), H, seed=87+x, bark=.08, k=.2); c.hole((.55*x, -8.2, 24.2), (.3, .55, .32), k=.1)
+        c.hole((0, -6.3, 22.1), (3.7, 3.4, 1.15), k=.25)
+        rng = np.random.default_rng(5)
+        for i in range(17):                                                      # đỉnh sọ: thân gãy ngang, dăm nhọn dựng lởm chởm
+            a = 2*np.pi*i/17; d = np.array([np.sin(a)*3.4, np.cos(a)*2.9-.6, 0]); h = rng.uniform(1.6, 3.4)*(1.0 if np.cos(a) > -.5 else .55); c.tube([d+[0, 0, 29.4], d*1.1+[0, 0, 30.9], d*(1.14+rng.uniform(-.1, .22))+[rng.uniform(-.3, .3), 0, 31+h]], (.85, .62, .05), H, 'bark' if i % 3 else 'pale', seed=90+i, bark=.12, k=.25)
+        for x, a in ((1, 25), (-1, -20), (1, 118), (-1, -125)):                  # rễ kẹp vành trống đồng
+            d = np.array([np.sin(np.radians(a)), 0, np.cos(np.radians(a))]); q = DRUM+DRUM_R@[d[0], d[2], 0]*2.3; c.tube([q+[0, 1.2, 0], q+DRUM_R@[0, 0, .1], DRUM+DRUM_R@[d[0]*1.3, d[2]*1.3, .32]], (.5, .4, .1), H, 'root', bark=.08, seed=130+abs(a), k=.2)
+        for w, p in CRACKS:
+            if w == 'Head': c.crack(p, [.08, .24, .2, .05], H)
+        return c
+    def jaw(s):
+        c = Chunk(.115*s.q); J = 'Jaw'
+        c.tube([(4.4, -1.6, 23.0), (4.2, -4.4, 21.6), (2.9, -6.5, 20.7), (0, -7.4, 20.3), (-2.9, -6.5, 20.7), (-4.2, -4.4, 21.6), (-4.4, -1.6, 23.0)], (.7, .95, 1.05, 1.2, 1.05, .95, .7), J, seed=101, bark=.2, k=.3); c.ball((0, -4.2, 19.9), (3.2, 2.9, 1.1), J, 'dark', seed=103, bark=.14)
+        for x, l in ((-.9, 2.2), (.25, 3.2), (1.2, 1.8)): c.tube([(x, -6.9, 20.4), (x*1.1, -8.0, 19.3), (x*1.2, -8.2, 19.2-l)], (.8, .7, .06), J, seed=105+int(x*9), bark=.16, k=.25)      # cằm: ba rễ nhọn chìa ra
+        for i, x in enumerate((-3.4, -2.2, -1.2, 1.3, 2.3, 3.5)): c.tube([(x, -6.4+abs(x)*.35, 21.0), (x*1.02, -7.0+abs(x)*.36, 19.9), (x*.92, -6.4+abs(x)*.3, 18.4)], (.35, .6, .25), J, seed=107+i, bark=.12, k=.25)
+        return c
+    def beard(s):
+        """râu rễ và rễ rủ hai má"""
+        c = Chunk(.13*s.q); rng = np.random.default_rng(8); bd = s.C(['Beard1', 'Beard2'], (0, -6.6, 13.6), 1.2)
+        for i, x in enumerate(np.linspace(-3.1, 3.1, 13)):
+            ln = (6.4-abs(x)*1.1)*rng.uniform(.72, 1.15); w = rng.uniform(-.5, .5); y = -7.3+abs(x)*.42+(.5 if i % 2 else 0); c.tube([(x*.95, y+.9, 20.0), (x, y-.2, 18.8), (x*.92+w, y-.1, 18.8-ln*.45), (x*.75-w*.6, y+.5, 18.8-ln*.8), (x*.62+w, y+.1, 18.8-ln)], (.5, .46, .36, .2, .04), bd, 'root', bark=.1, k=.12, seed=120+i, cell=.6)
+        for x, n in SIDES:
+            for j, (dx, ln) in enumerate(((0, 6.2), (.7, 4.2), (-.7, 3.4))): c.tube([((4.0+dx*.4)*x, -4.9, 22.0), ((4.5+dx)*x, -5.7, 20.2), ((4.2+dx*1.3)*x, -5.6, 20.2-ln*.5), ((4.5+dx)*x, -5.2, 20.2-ln)], (.4, .46, .28, .04), f'Beard{n}', 'root', bark=.1, k=.14, seed=140+j, cell=.6)
+        return c
+    # ---------------------------------------------------------------- tay, chân
+    def arm(s, x, n):
+        c = Chunk(.15*s.q); sh, el, wr = (s.H[f'Arm{n}{i}'] for i in (1, 2, 3)); W = s.armW[n]; sd = 160 if x > 0 else 190
+        braid(c, [sh+[0, 0, .4], sh*.5+el*.5+[.3*x, 0, .7], el], (2.0, 1.75, 1.6), W, 4, .55*x, sd, .52, .6, bark=.22, k=.28); c.ball(el+[.2*x, .2, .1], (1.7, 1.7, 1.75), W, seed=sd+5, bark=.26, k=.45, moss=1.4)
+        braid(c, [el, el*.55+wr*.45+[.6*x, -.2, .7], wr], (1.65, 1.95, 1.35), W, 5, .6*x, sd+10, .55, .52, bark=.22, k=.28); c.ball(wr+[0, -.8, -.4], (1.75, 1.6, 1.3), f'Arm{n}3', seed=sd+16, bark=.22, k=.4)
+        tips = [((1.2, -1.2, -.3), (2.0, -3.2, -1.2), (2.2, -5.2, -3.8), (1.5, -6.6, -6.2)), ((0, -1.9, -.6), (.2, -4.4, -1.6), (.1, -6.7, -4.4), (-.4, -8.1, -7.0)), ((-1.2, -1.4, -.4), (-1.8, -3.3, -1.5), (-2.1, -5.2, -3.8), (-2.2, -6.3, -5.9))]
+        for i, p in enumerate(tips):
+            P = [wr+np.array(q)*[x, 1, 1] for q in p]; fb = f'Finger{n}{i+1}'; fw = lambda V, fb=fb: (lambda t: s.g.w(fb, V)*t[:, None]+s.g.w(f'Arm{n}3', V)*(1-t[:, None]))(sstep((wr[1]-1.0-V[:, 1])/1.4))
+            c.tube(P, (.85, .78, .58, .08), fw, 'bark', bark=.16, k=.25, seed=sd+20+i); c.ball(P[1], (.8, .8, .75), fw, bark=.14, k=.25, seed=sd+24+i); c.tube([P[2]+[0, .3, .5], P[3]+(P[3]-P[2])*.12], (.36, .05), fw, 'pale', bark=.05, k=.12, seed=2)       # vuốt gỗ mòn nhẵn
+            c.tube([P[1]+[0, 0, .3], P[1]+[.35*x, -.2, 1.5]], (.4, .05), fw, 'bark', bark=.08, seed=i)
+        c.tube([wr+[-1.0*x, -.6, 0], wr+[-2.6*x, -2.0, -.4], wr+[-3.2*x, -3.8, -2.2]], (.75, .55, .06), f'Arm{n}3', bark=.14, seed=sd+30)
+        for u, d, ln, r in ((.2, (.5, .5, .9), 3.0, .6), (.55, (.9, .2, .6), 4.2, .55), (.85, (.6, .7, .7), 2.6, .6)):         # cành gãy đâm ra
+            p = sh*(1-u)+el*u; d = unit(np.array(d)*[x, 1, 1]); c.tube([p+d*.8, p+d*ln*.6+[0, 0, .2], p+d*ln+[0, 0, .7]], (r, r*.7, .06), W, bark=.12, seed=sd+40+int(u*9))
+        for u, d, ln in ((.05, (.5, 1., .3), 4.2), (.3, (.9, .5, .1), 2.6), (.6, (.8, .1, -.7), 2.2)):
+            p = el*(1-u)+wr*u; d = unit(np.array(d)*[x, 1, 1]); c.tube([p+d*.8, p+d*ln*.6, p+d*ln+[0, 0, .5]], (.62, .42, .05), W, bark=.12, seed=sd+50+int(u*9))
+        for u, ln in ((.12, 3.4), (.3, 2.2), (.5, 4.0), (.72, 2.6)): p = el*(1-u)+wr*u+[.3*x*np.sin(u*20), 0, -1.2]; c.tube([p+[0, 0, .4], p+[.2, 0, -ln*.5], p+[-.1, .2, -ln]], (.3, .16, .03), W, 'root', bark=.05, k=.2, seed=3)
+        return c
+    def leg(s, k, x, n):
+        c = Chunk(.15*s.q); h, kn, an = (s.H[f'Leg{k}{n}{i}'] for i in (1, 2, 3)); W = s.C([f'Leg{k}{n}{i}' for i in (1, 2, 3)], an+unit(an-kn)*2.2, 1.6); out = unit([h[0], h[1]-.3, 0]); sd = 200+ord(k)*3+(x < 0); side = np.array([-out[1], out[0], 0])
+        braid(c, [h-out*1.4+[0, 0, -.4], h*.55+kn*.45+[0, 0, .7], kn+[0, 0, .1], (kn+an)/2+out*.7, an+[0, 0, .3]], (1.9, 1.8, 1.65, 1.35, 1.15), W, 4, .7*x, sd, .52, .56, bark=.22, k=.28)
+        c.ball(kn+[0, 0, .3], (1.5, 1.5, 1.35), W, bark=.28, seed=sd+4, k=.45, moss=1.5); c.tube([kn+[0, 0, .8], kn+out*1.2+[0, 0, 2.6], kn+out*1.7+[0, 0, 4.0]], (.8, .5, .05), W, bark=.14, seed=sd+6)                    # gai gối
+        for i, (ta, ln) in enumerate(((-105, 2.6), (-58, 3.6), (-16, 4.3), (27, 3.9), (70, 3.3), (125, 2.4))):                                                                             # rễ bám đất
+            a = np.radians(ta); d = np.array([out[0]*np.cos(a)-out[1]*np.sin(a), out[0]*np.sin(a)+out[1]*np.cos(a), 0]); sv = np.array([-d[1], d[0], 0])*.5*np.sin(i*2.3)
+            c.tube([an+[0, 0, 1.4], an+d*.9+[0, 0, .1], an*[1, 1, 0]+d*ln*.6+sv+[0, 0, .5], an*[1, 1, 0]+d*ln+[0, 0, -.1]], (.6, .66, .48, .1), f'Leg{k}{n}3', bark=.15, seed=sd+10+i, k=.3)
+        for q, ln in ((h*.4+kn*.6, 4.4), (h*.7+kn*.3, 2.6), (kn*.6+an*.4, 2.4)): c.tube([q+[0, 0, -.8], q+side*.3+[0, 0, -.8-ln*.5], q+[0, 0, -.8-ln]], (.34, .2, .03), W, 'root', bark=.05, k=.25, seed=5)
+        return c
+    # ---------------------------------------------------------------- sừng và cành lưng
+    def horns(s):
+        c = Chunk(.14*s.q); s.tips = []; H = 'Head'
+        def limb(path, r, W, sd, tw=()):
+            t = c.tube(path, r, W, seed=sd, bark=.2, k=.3); c.tube(bez(path, 9)+np.stack([np.zeros(9), .5*np.sin(np.linspace(0, 7, 9)), .5*np.cos(np.linspace(0, 7, 9))], 1)*np.linspace(1, .3, 9)[:, None], np.array(r)*.55, W, seed=sd+1, bark=.12, k=.25)
+            for u, d, ln, rr in tw:
+                p = t.p[int(u*(len(t.p)-1))]; d = unit(d); e = p+d*ln; bnd = np.array([0, 0, .18*ln]); c.tube([p, p+d*ln*.5-bnd*.4, e+bnd], (rr, rr*.62, .06), W, seed=sd+7+int(u*50), bark=.12, k=.3); s.tips.append((e+bnd, d, W)); q = p+d*ln*.55
+                e2 = q+unit(d+[.5*np.sin(u*31), .6*np.cos(u*17), .7])*ln*.45; c.tube([q-bnd*.3, e2], (rr*.5, .05), W, seed=3, bark=.06, k=.2); s.tips.append((e2, d, W))
+        for x, n in SIDES:
+            P = HORNS[x]; snap = s.C(['Head', 'SnapL'], P[-1], .9) if x > 0 else H
+            limb(P, (1.35, 1.2, .95, .7, .1) if x > 0 else (1.35, 1.25, 1.0, .75, .45, .07), snap, 300+x*10, ((.3, (.3*x, -.8, .9), 3.6, .6), (.48, (.5*x, .3, 1.), 4.2, .6), (.66, (1.*x, -.6, .4), 3.6, .5), (.82, (.4*x, .7, .6), 2.6, .36)))
+            Q = BOUGH[x]; bw = s.trunkW if x > 0 else s.C(['Trunk3', 'SnapR'], Q[-1], .9); limb(Q, (1.7, 1.4, 1.0, .65, .08), bw, 330+x*10, ((.42, (.6*x, .8, .7), 4.4, .6), (.6, (1.*x, -.7, .3), 3.8, .5), (.78, (.2*x, .5, 1.), 3.4, .4), (.9, (1.*x, .3, -.2), 2.4, .3)))
+        return c
+    # ---------------------------------------------------------------- đồ gắn thêm
+    def drum(s, g, n=44):
+        """trống đồng Đông Sơn mòn vỡ: vành nổi, sao 12 cánh, mẻ một góc"""
+        rad = [0, .3, .52, .95, 1.02, 1.16, 1.3, 1.42, 1.5, 1.72, 1.8, 1.98, 2.05]; a = 2*np.pi*np.arange(n)/n; k = len(rad); V = []; C = []; rng = np.random.default_rng(4); bite = np.interp(np.degrees(a), [0, 28, 40, 62, 84, 96, 200, 212, 226, 360], [9, 9, 1.35, .85, 1.25, 9, 9, 1.62, 9, 9])
+        for i, r in enumerate(rad):
+            star = r < 1.0 and r > .2; h = np.where((i in (4, 5, 8, 10, 11)), .2, .1)+(np.where(np.cos(a*12) > (r-.35)*2.4, .14, 0) if star else (.18 if r < .2 else 0)); rr = np.minimum(r, bite+rng.uniform(-.05, .05, n)); V.append(np.stack([np.cos(a)*rr, np.sin(a)*rr, h-.04*rr+.03*np.sin(a*3+r)], 1)); hi = np.clip((h-.1)/.12, 0, 1)
+            C.append(ramp(MAT['bronze'], np.clip(.25+hi*.55+.2*noise3(V[-1]+7, 2.2, 3), 0, 1))*(.45+.85*sstep((noise3(V[-1], 1.4, 8)-.3)/.4))[:, None])
+        for h, r in ((-.28, 2.05),): V.append(np.stack([np.cos(a)*np.minimum(r, bite), np.sin(a)*np.minimum(r, bite), np.full(n, h)], 1)); C.append(np.tile(MAT['bronze'][0], (n, 1)))
+        V = np.concatenate(V); C = np.concatenate(C); F = []
+        for i in range(k):
+            for j in range(n): q = (j+1) % n; F += [(i*n+j, (i+1)*n+j, (i+1)*n+q), (i*n+j, (i+1)*n+q, i*n+q)]
+        g.add(DRUM+V@DRUM_R.T, np.array(F), C, 'Head', V[:, :2]/TILE, 28.)
+    def teeth(s, g):
+        """răng: dăm gỗ gãy, dài ngắn lệch nhau"""
+        rng = np.random.default_rng(21); cols = [hexc('1A110D'), hexc('6B5338'), hexc('C9B184'), hexc('E6D6AC')]
+        for i, x in enumerate(np.linspace(-3.3, 3.3, 12)): ln = rng.uniform(.6, 1.0)*(1.75 if i in (3, 8) else 1.); y = -6.95+abs(x)**1.7*.2; rope(g, [(x, y+.25, 23.15-abs(x)*.22), (x+.1*np.sin(i*3), y-.12, 22.7-abs(x)*.25), (x*1.02+.22*np.sin(i*5), y+.08, 22.75-abs(x)*.3-ln)], (.3, .24, .02), cols, 'Head', 4, 3, sharp=30)
+        for i, x in enumerate(np.linspace(-3.0, 3.0, 11)): ln = rng.uniform(.6, 1.0)*(1.8 if i in (2, 8) else 1.); y = -6.6+abs(x)**1.7*.2; rope(g, [(x, y, 20.9+abs(x)*.12), (x-.1*np.sin(i*3), y-.2, 21.4+abs(x)*.12), (x*.98+.22*np.sin(i*4), y+.05, 21.2+abs(x)*.12+ln)], (.32, .24, .02), cols, 'Jaw', 4, 3, sharp=30)
+    def leaves(s, g, n, cols, rng, ln=1.8, droop=1.1):
+        """cụm lá thưa, rách, rủ xuống ở ngọn cành; cụm nào cũng có khoảng trống"""
+        for q, (tip, d, W) in enumerate(s.tips):
+            if rng.random() < .16: continue
+            for i in range(max(2, int(n*rng.uniform(.6, 1.4)))):
+                u = rng.uniform(-1.9, .5); v = unit(d*.5+rng.normal(size=3)*.75+[0, 0, -droop*rng.uniform(.3, 1.2)]); b = tip+d*u+rng.normal(size=3)*.22; l = ln*rng.uniform(.6, 1.35); c = cols[rng.integers(len(cols))]*rng.uniform(.75, 1.2); frond(g, b, b+v*l, l*.3, unit(np.cross(v, rng.normal(size=3))), [c*.55, c, c*1.15], W)
+    def rags(s, g, n, rng):
+        """rêu rủ thành dải rách dưới sừng, cành, tay"""
+        src = [s.chunks['horns'].add[i] for i in (0, 1)]+[t for t in s.chunks['horns'].add if t.r[0] > 1.5]+[t for x in 'LR' for t in s.chunks[f'arm{x}'].add[:2]]; cols = [hexc('4A5530'), hexc('6C774A'), hexc('8D9468')]
+        for i in range(n):
+            t = src[i % len(src)]; j = rng.integers(2, len(t.p)-3); b = t.p[j]-[0, 0, t.r[j]*.75]; ln = rng.uniform(1.4, 4.2); a = rng.uniform(0, 3.14); f = rng.uniform(.7, 1.1); frond(g, b+[0, 0, .3], b+[rng.uniform(-.4, .4), rng.uniform(-.3, .3), -ln], rng.uniform(.35, .85), (np.cos(a), np.sin(a), .1), [c*f for c in cols], t.W, k=3)
+    def bamboo(s, g, few=False):
+        for i, (b, d, L, r, W) in enumerate((((-4.6, 1.8, 20.5), (-.55, .55, 1.), 9.5, .72, s.trunkW), ((-3.2, 3.0, 19.0), (-.3, .9, .8), 7.0, .62, s.trunkW), ((4.4, 2.0, 21.0), (.35, .8, .9), 7.6, .7, s.trunkW), ((1.2, 3.4, 18.0), (.2, 1., .75), 8.4, .66, s.trunkW), ((-6.2, .4, 21.4), (-.9, .2, .8), 5.6, .55, 'ArmR1'), ((6.4, .6, 21.6), (.8, .4, .9), 4.6, .5, 'ArmL1'), ((.8, 1.0, 30.6), (.12, .35, 1.), 5.8, .5, s.C(['ManeB1', 'ManeB2'], (1, 4, 36), 1.4)), ((-1.4, .8, 30.4), (-.25, .3, 1.), 4.6, .46, s.C(['ManeC1', 'ManeC2'], (-1, 0, 36), 1.4)))):
+            if few and i % 2: continue
+            b = np.array(b); d = unit(d); m = 6; n = max(5, int(L/.9)); p = b+d*np.linspace(0, L, n)[:, None]; t = Tube(p, r, W, raw=True); a = 2*np.pi*np.arange(m)/m; V = []; C = []; rng = np.random.default_rng(i)
+            for j in range(n):
+                node = j % 3 == 2; rr = r*(1.14 if node else 1.)*(1-.12*j/n); top = d*(rng.uniform(-.9, 1.5, m)[:, None] if j == n-1 else 0); V.append(p[j]+t.U[j]*(np.cos(a)*rr)[:, None]+t.B[j]*(np.sin(a)*rr)[:, None]+top); C.append(np.tile(MAT['bamboo'][0 if node else 2 if j % 3 else 1]*(.65+.5*j/n), (m, 1)))
+            V.append(p[-1]-d*1.2+(V[-1]-p[-1])*.55*0); C.append(np.tile(hexc('0D0C07'), (m, 1))); V = np.concatenate(V); C = np.concatenate(C)*(.8+.4*rng.random(len(V)*0+m*(n+1)))[:, None]; F = []
+            for j in range(n):
+                for q in range(m): k = (q+1) % m; F += [(j*m+q, j*m+k, (j+1)*m+k), (j*m+q, (j+1)*m+k, (j+1)*m+q)]
+            F = np.array(F); a0 = V[F[0, 0]]; F = F if np.cross(V[F[0, 1]]-a0, V[F[0, 2]]-a0)@(V[F[0]].mean(0)-p[0]) > 0 else F[:, ::-1]; g.add(V, F, C, W, np.stack([np.tile(a/(2*np.pi), n+1), np.repeat(np.arange(n+1)*.18, m)], 1), 40)
+    def fungi(s, g):
+        """nấm bậc mọc chồng ở sườn, vai, gối"""
+        tr = s.chunks['trunk'].g; rng = np.random.default_rng(13)
+        for (x, y, z), a, cnt in (((4.6, -1.5, 11.2), 65, 4), ((-4.8, .6, 17.6), -95, 4), ((2.8, 4.6, 14.6), 150, 3), ((-3.4, -4.0, 9.6), -40, 2)):
+            for i in range(cnt):
+                th = np.radians(a+rng.uniform(-16, 16)); d = np.array([np.sin(th), -np.cos(th), 0]); c = np.array([0, .3, z+i*1.05]); q = np.linspace(0, 8, 50); hit = np.nonzero(tr.at(c+d*q[:, None]) < 0)[0]; c = c+d*(q[hit[-1]]-.25 if len(hit) else 3.5); r = rng.uniform(.75, 1.5)*(1-.1*i); sd = np.array([-d[1], d[0], 0]); an = np.linspace(-1.45, 1.45, 9); wob = 1+.12*np.sin(an*5+i)
+                rim = np.array([c+(d*np.cos(t)+sd*np.sin(t))*r*w-[0, 0, .1*r] for t, w in zip(an, wob)]); mid = np.array([c+(d*np.cos(t)+sd*np.sin(t))*r*.6+[0, 0, .12*r] for t in an]); V = np.vstack([c+[0, 0, .25*r], mid, rim, rim-[0, 0, .16], c-[0, 0, .4*r]]); M_ = MAT['shelf']; C = np.vstack([M_[0], np.tile(M_[1], (9, 1)), np.tile(M_[3], (9, 1)), np.tile(M_[2]*.8, (9, 1)), M_[0]*.6]); F = []
+                for j in range(8): F += [(0, 1+j, 2+j), (1+j, 10+j, 11+j), (1+j, 11+j, 2+j), (10+j, 19+j, 20+j), (10+j, 20+j, 11+j), (19+j, 28, 20+j)]
+                g.add(V, np.array(F), C, s.trunkW, None, 35)
+    def vines(s, g):
+        """dây leo chùng từ vai xuống tay, từ sừng xuống lưng; hai đầu bám hai xương"""
+        cols = [hexc('2E2A1A'), hexc('4C5228'), hexc('39301F')]; rng = np.random.default_rng(17)
+        def hang(a, b, sag, A, B, r=.17):
+            a, b = np.array(a, float), np.array(b, float); m = (a+b)/2-[0, 0, sag]; W = lambda V: (lambda t: s.g.w(A, V)*(1-t[:, None])+s.g.w(B, V)*t[:, None])(np.clip((V-a)@(b-a)/((b-a)@(b-a)), 0, 1)); p = rope(g, [a, (a+m)/2-[0, 0, sag*.18], m, (b+m)/2-[0, 0, sag*.18], b], (r, r*.8, r), cols, W, 5, 12, s.field)
+            for q in p[1:-1]:
+                if rng.random() < .75: v = unit(rng.normal(size=3)*[1, 1, .4]+[0, 0, -.7]); c = hexc('55622C')*rng.uniform(.7, 1.2); frond(g, q, q+v*rng.uniform(.7, 1.2), .42, np.cross(v, [1, .3, 0]), [c*.6, c, c], W)
+        H = s.H
+        for x, n in SIDES: hang(H[f'Arm{n}1']+[1.2*x, -1.6, .6], H[f'Arm{n}3']*.45+H[f'Arm{n}2']*.55+[.2*x, 0, -1], 2.6, f'Arm{n}1', f'Arm{n}2'); hang(H[f'Arm{n}1']+[-1.0*x, -2.4, -.4], H[f'Arm{n}2']+[-.6*x, -1.2, -.4], 3.4, f'Trunk3', f'Arm{n}2', .13)
+        hang((6.2, 4.4, 24.6), (2.0, 4.6, 13.0), 1.2, 'Trunk3', 'Trunk2'); hang((-5.4, 4.6, 23.0), (-3.6, 3.4, 9.6), 1.0, 'Trunk3', 'Trunk1'); hang((-3.6, -3.8, 18.8), (3.4, -4.2, 17.6), 1.6, 'Trunk3', 'Trunk3', .15)
+    # ---------------------------------------------------------------- lớp ác mộng, lớp sáng, lớp hoa
+    def dark(s, g, few=False):
+        """dây gai ác mộng siết quanh tay, sườn, sừng"""
+        cols = [hexc('0B0712'), hexc('1D1230'), hexc('2D1B4C')]; th = [hexc('150C22'), hexc('43277A'), hexc('A277F0')]; rng = np.random.default_rng(6); H = s.H
+        def coil(a, b, rad, turns, r, W, m, nz):
+            p = rope(g, helix(np.array(a), np.array(b), rad, turns, 14)[::1], (r*.4, r, r, r*.3), cols, W, 5, m, None, 60); ax = (np.array(b)-a)
+            for i in range(1, m-1, nz): q = p[i]; o = q-a; o = unit(o-ax*(o@ax)/(ax@ax)); e = unit(o+.7*rng.normal(size=3)*.6); l = rng.uniform(.8, 1.9); rope(g, [q, q+e*l*.6, q+e*l+[0, 0, .3*l]], (r*.75, r*.4, .02), th, W, 4, 3, sharp=30)
+        k = 2 if few else 1
+        for x, n in SIDES: sh, el, wr = (H[f'Arm{n}{i}'] for i in (1, 2, 3)); coil(el+[0, 0, .2], wr*.85+el*.15, 1.95, 1.7*x, .3, s.armW[n], 22//k, k); coil(sh*.8+el*.2, el*.85+sh*.15, 2.15, 1.0*x, .26, s.armW[n], 14//k, k)
+        coil((0, .4, 8.6), (0, .1, 13.0), 4.35, 1.1, .32, s.trunkW, 24//k, k); coil((0, -.2, 16.4), (0, -.9, 21.0), 4.95, -1.15, .34, s.trunkW, 26//k, k)
+        for i in range(12): a = 2*np.pi*i/12+.2; d = np.array([np.cos(a), 0, np.sin(a)]); q = CAV+d*[2.1, 0, 2.9]; rope(g, [q+[0, .6, 0], q+d*.5+[0, -.7, 0], q+d*rng.uniform(.4, 1.2)+[0, -rng.uniform(1.2, 2.2), 0]], (.42, .3, .02), th, 'Trunk2', 4, 3, sharp=30)
+    def eyes(s, g):
+        """phần luôn sáng: than hồng trong hốc mắt, lửa liếm lên, họng, ác mộng cuộn trong ngực. Neon nhân màu với 0,6"""
+        hot = [hexc(c)*.62 for c in ('F2D9FF', 'B45CFF', '5A1FC0', '2A0A66')]
+        for x, _ in SIDES:
+            e = EYE*[x, 1, 1]+[-.1*x, .85, -.08]; V, F = ellipsoid(e, (.95, .4, .3), rot(0, -x*24, 0), 6, 12); d = np.linalg.norm((V-e)*[1, 0, 2.4], axis=1); g.add(V, F, ramp(hot, d/1.05), 'Head')
+            for i, (dx, h, w) in enumerate(((-.55, .8, .13), (-.15, 1.25, .17), (.3, 1.7, .2), (.7, 2.2, .2), (1.0, 1.5, .14))): b = e+[dx*x, -.2, .05+dx*.42]; q = .22*np.sin(i*2.2); rope(g, [b, b+[(.1+q)*x, -.7, h*.3], b+[(.45-q)*x, -.95, h*.62], b+[(.8+q)*x, -.7, h]], (w*.6, w, w*.6, .01), hot[1:], 'Head', 4, 7)
+        V, F = ellipsoid((0, -3.6, 22.0), (2.6, 1.0, .8), None, 5, 10); g.add(V, F, np.tile(hexc('3A1378')*.6, (len(V), 1)), 'Head')
+        for i in range(7):                                                       # ác mộng cuộn: bảy tua xoắn vào tâm, giữa các tua là khoảng tối
+            t = np.linspace(0, 1, 9); a = 2*np.pi*i/7+t*(3.6+.5*(i % 3)); r = 1.75*(1-t)**.75; p = np.stack([np.cos(a)*r, 1.5-1.5*t+.35*np.sin(a*2), np.sin(a)*r*1.42], 1)+CAV; rope(g, p, (.05, .17, .27, .2, .1), [hot[3]*.6, hot[2]*.8, hot[1], hot[0]], 'Trunk2', 4, 11)
+        V, F = ellipsoid(CAV+[0, .1, 0], (.42, .35, .6), None, 6, 8); g.add(V, F, np.tile(hot[0], (len(V), 1)), 'Trunk2')
+    def cracks(s, g):
+        for c in ('trunk', 'head'):
+            for p, r, W in s.chunks[c].veins: rope(g, p, np.array(r)*.8, [hexc('4A17A8')*.6, hexc('A650FF')*.6, hexc('D9A8FF')*.6, hexc('5A1FC0')*.6], W, 4, 16)
+    def bloom(s, g):
+        rng = np.random.default_rng(31); s.leaves(g, 9, [hexc('5E9A3A'), hexc('86BE4E'), hexc('A9D668')], rng, 1.9, .5)
         def flower(c, nrm, W, r=.9):
-            nrm = unit(nrm); u = unit(np.cross(nrm, [0, 0, 1.]) if abs(nrm[2]) < .95 else [1., 0, 0]); v = np.cross(nrm, u); c = np.asarray(c, float)
-            for i in range(5):
-                a = 2*np.pi*i/5; d = u*np.cos(a)+v*np.sin(a); V, F = blade(c+d*.15, c+d*r+nrm*.1, np.cross(d, nrm), r*.8); g.add(V, F, 'petal', W, 0., 0, smooth=False, orient=False)
-            E(c+nrm*.12, (.3, .3, .22), 'gold', W, 0., la=3, lo=5, color=PAL['gold'][1])
-        def lf(c, d, W, ln=1.7):
-            d = unit(d); sd = unit(np.cross(d, [0, 0, 1.]) if abs(d[2]) < .95 else [1., 0, 0]); V, F = blade(c, np.asarray(c)+d*ln, sd, ln*.5); g.add(V, F, 'leaf', W, 0., 0, smooth=False, orient=False)
-        for s, n in sides:
-            sh, el, wr = H[f'Arm{n}1'], H[f'Arm{n}2'], H[f'Arm{n}3']; arm = C([f'Arm{n}1', f'Arm{n}2', f'Arm{n}3'], wr+[0, -5, -4.5], 1.8)
-            for u in np.linspace(.0, 1.0, 6):
-                p = (sh*(1-u)+el*u) if u < .5 else (el*(1-(u-.5)*2)+wr*((u-.5)*2)); rr = 2.0 if u < .5 else 1.6; ang = rng.uniform(.3, 2.6)
-                d = unit([np.cos(ang)*s*.7, -.2+np.sin(ang)*.3, np.sin(ang)+.2]); flower(p+d*rr, d, arm, .85 if u < .5 else .7)
-                for j in range(2): lf(p+d*rr*.9, unit(d+rng.uniform(-.7, .7, 3)), arm, rng.uniform(1.4, 2.2))
-            for dx, dz in ((0, 3.2), (1.6, 2.6), (-1.4, 2.8)): flower(sh+[dx*s, -.4, dz], [dx*s*.2, -.1, 1], {f'Arm{n}1': 1}, 1.0)
-            for i in range(6): lf(sh+[rng.uniform(-1.5, 1.5), rng.uniform(-1, .8), 2.5], [rng.uniform(-.8, .8), rng.uniform(-.6, .6), 1], {f'Arm{n}1': 1}, rng.uniform(1.6, 2.4))
-            for dx, dz in ((.8, 2.0), (-.9, 1.2)): flower(H['Head']+[3.4*s+dx*s*.2, -1.4, 4.7+dz], [s*.8, 0, 1], 'Head', .85)
-        for grp, tip in (('ManeC', (0, -.3, 30.2)), ('ManeL', (4.6, -.6, 29.0)), ('ManeR', (-4.6, -.6, 29.0)), ('ManeB', (0, 3.4, 28.2))):
-            for j in range(3): p = np.array(tip)+rng.uniform(-.7, .7, 3)+[0, 0, -rng.uniform(.3, 2.8)]; lf(p, [rng.uniform(-1, 1), rng.uniform(-.5, .5), .5], f'{grp}2', 2.2)
-        for dx, dz in ((-2.0, 1.0), (1.8, 2.8), (0, -1.0), (-3.0, -3.2), (3.0, -2.4)): flower([dx, -4.6, 14.5+dz+2.4], [dx*.1, -1, .2], trunk, 1.0)
-        flower((0, -5.0, 12.6), (0, -1, .1), 'Trunk2', 2.1)              # hoa nở thay chỗ lõi ác mộng
-        for x, y, z, r in ((10.4, -.8, 31.2, 1.7), (7.4, .5, 33.2, 1.6), (13.4, 0, 28.0, 1.4), (12.6, .6, 32.4, 1.3), (8.6, .4, 29.2, 1.5)):
-            for s in (1, -1): flower((x*s, y, z), (.25*s, -1, .55), trunk, r)
-        for x, z, r in ((0, 33.0, 1.7), (4.4, 31.0, 1.5), (-4.4, 31.4, 1.5)): flower((x, 2.6, z), (x*.05, -1, .8), 'Head', r)
-        for x in (-1.2, 0, 1.2): flower([x*1.2, -3.0, 28.0], [0, -.3, 1], 'Head', .9)
-        for dx, dz in ((-4.6, 22.2), (4.6, 22.0), (0, 15.0)): flower([dx, -4.2 if dx else -6.2, dz], [dx*.12, -1, .15], 'Head', .85)
-        g.off = np.zeros(3)
+            nrm = unit(nrm); u = unit(np.cross(nrm, [.2, .1, 1.])); v = np.cross(nrm, u)
+            for i in range(5): a = 2*np.pi*i/5; d = u*np.cos(a)+v*np.sin(a); frond(g, c+d*.08, c+d*r+nrm*.3*r, r*.75, np.cross(d, nrm), [hexc('F2B8C6'), hexc('FFF2EC'), hexc('FFFFFF')], W)
+            rope(g, [c, c+nrm*.12*r, c+nrm*.25*r], (.16*r, .2*r, .05), [hexc('D99A2B'), hexc('F6CF5A')], W, 4, 3)
+        for tip, d, W in s.tips[::2]: flower(tip+[0, -.3, .2], unit(d+[0, -1.2, .4]), W, rng.uniform(.7, 1.2))
+        for i in range(5): a = 2*np.pi*i/5; d = np.array([np.cos(a), 0, np.sin(a)]); flower(CAV+d*[1.5, 0, 2.2]+[0, -.6, 0], unit(d*.4+[0, -1, .1]), 'Trunk2', 1.1)
+        for x, n in SIDES:
+            for q in ((.4, -1, 3.0), (1.6, -.4, 2.6), (-.8, -1.4, 2.7)): flower(s.H[f'Arm{n}1']+np.array(q)*[x, 1, 1], (x*.2, -.5, 1), f'Arm{n}1', 1.0)
+    # ---------------------------------------------------------------- các mức
+    def layers(s, lv='High'):
+        """số tam giác từng khối theo mức; Light, Potato gộp thành một lưới"""
+        B = dict(High=(6900, 8300, 1900, 3500, 1850, 4600, 2300), Medium=(3300, 4200, 900, 1700, 900, 2300, 1100), Light=(2200, 3000, 550, 900, 520, 1200, 450), Potato=(1100, 1700, 300, 450, 270, 650, 200))[lv]; one = lv in ('Light', 'Potato'); S = lambda: Soup(s.b); rng = np.random.default_rng(9); body, limbs, crown = (S(), S(), S()) if not one else (S(),)*3
+        lk = lambda V: np.clip((V[:, 1]*-1-3.2)/2.5, 0, 1)*.45 if lv in ('High', 'Medium') else None
+        def put(g, name, tris, focus=None):
+            c = s.chunks[name]; V, F = c.mesh(tris, focus) if not hasattr(c, 'full') else c.lod(tris, focus); c.bake(g, V, F, s.field)
+        put(body, 'trunk', B[0], None); put(body, 'head', B[1], None); put(body, 'jaw', B[2]); s.drum(body, dict(High=44, Medium=30).get(lv, 16)); s.teeth(body)
+        for n in 'LR': put(limbs, f'arm{n}', B[3])
         for k in 'FMB':
-            for s, n in sides:
-                h, kn, an = leg_pts(k, s); lf(kn+[0, 0, 1.6], [s*.4, 0, 1], f'Leg{k}{n}2', 1.9); flower(kn+[0, 0, 1.9], [0, 0, 1], f'Leg{k}{n}2', .7)
+            for n in 'LR': put(limbs, f'leg{k}{n}', B[4])
+        put(crown, 'horns', B[5]); put(crown, 'beard', B[6]); s.leaves(crown, dict(High=19, Medium=10, Light=6, Potato=3)[lv], [hexc('3F4C22'), hexc('566128'), hexc('6B7038'), hexc('6A5230')], rng, 1.8 if lv == 'High' else 2.3); s.bamboo(crown, one)
+        if lv != 'Potato': s.rags(crown, dict(High=46, Medium=26, Light=14)[lv], rng)
+        if not one: s.fungi(crown); s.vines(crown)
+        out = dict(mesh=body) if one else dict(mesh=body, limbs=limbs, crown=crown)
+        if not one: out['dark'] = S(); s.dark(out['dark'], lv != 'High'); out['cracks'] = S(); s.cracks(out['cracks'])
+        out['eyes'] = S(); s.eyes(out['eyes'])
+        if lv == 'High': out['bloom'] = S(); s.bloom(out['bloom'])
+        return out
 
 def helix(a, b, radius, turns, n):
     """đường xoắn quanh đoạn a-b"""
-    a, b = np.asarray(a, float), np.asarray(b, float); t = np.linspace(0, 1, n*2); d = unit(b-a); u = unit(np.cross(d, [0, 0, 1.])); v = np.cross(d, u); ang = 2*np.pi*turns*t
+    t = np.linspace(0, 1, n*2); d = unit(b-a); u = unit(np.cross(d, [.1, .2, 1.])) if abs(d[2]) < .95 else np.array([1., 0, 0]); v = np.cross(d, u); ang = 2*np.pi*turns*t
     return a+(b-a)*t[:, None]+(u*np.cos(ang)[:, None]+v*np.sin(ang)[:, None])*radius
