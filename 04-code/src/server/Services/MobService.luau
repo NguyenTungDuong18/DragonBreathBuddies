@@ -17,9 +17,10 @@ local MobService = {}
 MobService.__index = MobService
 
 export type Layout = {
-	Spawns: { { area: string, kind: string, x: number, y: number, z: number, radius: number, count: number } },
+	Spawns: { { area: string, kind: string, x: number, y: number, z: number, radius: number, count: number, levelMin: number, levelMax: number } },
 	groundAt: (number, number) -> number,
 	walkable: (number, number) -> boolean,
+	Gates: { [string]: CombatService.Gate },
 }
 export type Options = {
 	home: Vector3?,
@@ -69,34 +70,52 @@ type State = {
 	rng: Random,
 	env: MobBrain.Env,
 	lastStep: number,
-	rows: { { kind: string, x: number, z: number, radius: number } },
+	rows: { { kind: string, x: number, z: number, radius: number, low: number, high: number } },
 	targets: { MobBrain.Target },
 }
 export type MobService = typeof(setmetatable({} :: State, MobService))
 
 local C = Config.Combat
-local RULES: MobBrain.Rules = { MobSeparation = C.MobSeparation, HighAltitude = C.HighAltitude }
+local RULES: MobBrain.Rules = { HighAltitude = C.HighAltitude }
+local SIGHT = 100 -- xa hơn mọi tầm nhìn, tầm bắn và tầm chiêu
 local HISTORY = 4 -- giữ vài mẫu vị trí để bù trễ
 
 local function mobOf(self: MobService, brain: MobBrain.Mob): Entry
 	return self.mobs[brain.id]
 end
 
-local function hits(strike: MobBrain.Strike, mobY: number, now: number, p: MobBrain.Target): boolean
+local function nearGate(layout: Layout, x: number, z: number, radius: number): boolean
+	for _, gate in layout.Gates do
+		if (x - gate.x) ^ 2 + (z - gate.z) ^ 2 < radius * radius then
+			return true
+		end
+	end
+	return false
+end
+
+-- Số con được ra đòn, được đuổi cùng lúc, theo cấp rồng của người đó
+local function crowdOf(session: PlayerService.Session): { strike: number, chase: number }
+	local level = if session.main then session.main.level else 1
+	for _, row in C.Crowd do
+		if level < row.below then
+			return row
+		end
+	end
+	return C.Crowd[#C.Crowd]
+end
+
+local function hits(strike: MobBrain.Strike, mobY: number, p: MobBrain.Target): boolean
 	local a = strike.attack
-	if a.shape ~= "Circle" and p.y - mobY > C.HighAltitude then
+	if a.act ~= "Shoot" and p.y - mobY > C.HighAltitude then
 		return false -- người bay cao thì chỉ đòn bắn tới được
-	elseif a.shape == "Cone" then
-		local dx, dz = CombatRules.dirOfYaw(strike.yaw)
-		return CombatRules.coneHit(strike.ox, strike.oz, dx, dz, a.range, (a.angle or 90) / 2, p.x, p.z, p.radius)
-	elseif a.shape == "Line" then
-		local dx, dz = CombatRules.dirOfYaw(strike.yaw)
-		return CombatRules.lineHit(strike.ox, strike.oz, dx, dz, a.range, a.width or 3, p.x, p.z, p.radius)
 	elseif a.shape == "Circle" then
 		return CombatRules.circleHit(strike.tx, strike.tz, a.radius or 4, p.x, p.z, p.radius)
 	end
-	local outer = math.min(1, (now - strike.started) / a.windup) * (a.radius or 0)
-	return CombatRules.ringHit(strike.ox, strike.oz, strike.yaw, outer, a.width or 3, a.gaps, p.x, p.z, p.radius)
+	local dx, dz = CombatRules.dirOfYaw(strike.yaw)
+	if a.shape == "Cone" then
+		return CombatRules.coneHit(strike.ox, strike.oz, dx, dz, a.range, (a.angle or 90) / 2, p.x, p.z, p.radius)
+	end
+	return CombatRules.lineHit(strike.ox, strike.oz, dx, dz, a.range, a.width or 3, p.x, p.z, p.radius)
 end
 
 -- Hỏi bản đồ tốn 0,04 ms (độ cao) tới 0,2 ms (đi được không). Quái chỉ quanh quẩn trong trảng nên nhớ lại theo lưới 2 stud.
@@ -137,7 +156,8 @@ local function newEnv(self: MobService): MobBrain.Env
 		neighbors = {},
 		requestSlot = function(userId)
 			local n = self.attackers[userId] or 0
-			if n >= C.MaxAttackersPerPlayer then
+			local session = self.players:Get(userId)
+			if not session or n >= crowdOf(session).strike then
 				return false
 			end
 			self.attackers[userId] = n + 1
@@ -156,24 +176,22 @@ local function newEnv(self: MobService): MobBrain.Env
 			local ox, oz = if circle then strike.tx else mob.x, if circle then strike.tz else mob.z
 			local act: Types.MobAct = {
 				id = mob.id,
-				act = if circle then "Shoot" else "Attack", -- bắn trả người bay cao thì phóng tại chỗ
+				act = a.act or "Attack",
 				at = workspace:GetServerTimeNow(),
 				hitAt = hitAt,
 				shape = a.shape :: any,
-				origin = Vector3.new(ox, layout.groundAt(ox, oz), oz),
+				origin = Vector3.new(ox, self.env.ground(ox, oz), oz),
 				yaw = strike.yaw,
-				range = if circle then (a.radius or 4) else (if a.shape == "Ring" then (a.radius or 0) else a.range),
-				radius = if a.shape == "Line" or a.shape == "Ring" then (a.width or 3) else (a.radius or 0),
+				range = if circle then (a.radius or 4) else a.range,
+				radius = if a.shape == "Line" then (a.width or 3) else (a.radius or 0),
 				angle = a.angle or 0,
-				points = a.gaps,
 			}
 			Remotes.get("MobAct"):FireAllClients(act)
 		end,
 		resolve = function(mob, strike, now)
 			local entry = mobOf(self, mob)
 			for _, p in self.targets do
-				if not strike.hit[p.userId] and hits(strike, mob.y, now, p) then
-					strike.hit[p.userId] = true
+				if hits(strike, mob.y, p) then
 					local session = self.players:Get(p.userId)
 					local level = if session and session.main then session.main.level else mob.level
 					local amount = CombatRules.atLevel(mob.def.damage, mob.level, Config.Stats.LevelGrowth) * CombatRules.levelTaken(mob.level, level, C)
@@ -375,6 +393,7 @@ function MobService.Damage(self: MobService, id: string, amount: number, userId:
 	entry.dirty = true
 	if userId then
 		CombatRules.credit(entry.contrib, userId, dealt)
+		b.foe, b.foeUntil = userId, now + 6
 		feed(self, userId, id, dealt, kind, kind == "Skill" or kind == "Fusion")
 	end
 	if b.hp <= 0 then
@@ -527,7 +546,7 @@ end
 function MobService.SpawnAll(self: MobService)
 	for _, row in self.layout.Spawns do
 		for _ = 1, row.count do
-			table.insert(self.rows, { kind = row.kind, x = row.x, z = row.z, radius = row.radius })
+			table.insert(self.rows, { kind = row.kind, x = row.x, z = row.z, radius = row.radius, low = row.levelMin, high = row.levelMax })
 			self:SpawnRow(#self.rows)
 		end
 	end
@@ -540,12 +559,12 @@ function MobService.SpawnRow(self: MobService, index: number): boolean
 	for _ = 1, 8 do
 		local angle, radius = self.rng:NextNumber() * math.pi * 2, math.sqrt(self.rng:NextNumber()) * row.radius
 		local px, pz = row.x + math.cos(angle) * radius, row.z + math.sin(angle) * radius
-		if self.layout.walkable(px, pz) then
+		if self.layout.walkable(px, pz) and not nearGate(self.layout, px, pz, C.GateSafe + 10) then
 			x, z = px, pz
 			break
 		end
 	end
-	local level = self.rng:NextInteger(def.level.min, def.level.max)
+	local level = self.rng:NextInteger(row.low, row.high)
 	local y = self.layout.groundAt(x, z) + (def.fly or 0)
 	local id = self:Spawn(row.kind, Vector3.new(x, y, z), level)
 	local entry = if id then self.mobs[id] else nil
@@ -597,13 +616,20 @@ function MobService.Step(self: MobService, now: number)
 	local targets = self.targets
 	table.clear(targets)
 	local viewers: { [Player]: Vector3 } = {}
+	local chasers: { [number]: number } = {}
+	for _, entry in self.mobs do
+		local target = entry.brain.target
+		if target then
+			chasers[target] = (chasers[target] or 0) + 1
+		end
+	end
 	for userId, session in self.players.sessions do
 		local p = self.players:GetPosition(userId)
 		if p then
 			viewers[session.player] = p
 		end
-		if p and not self.combat:IsDown(userId, now) then
-			table.insert(targets, { userId = userId, x = p.X, y = p.Y, z = p.Z, radius = 2 })
+		if p and not self.combat:IsDown(userId, now) and not (nearGate(self.layout, p.X, p.Z, C.GateSafe) and not self.combat:Attacked(userId, now, C.HpRegenIdleAfter)) then
+			table.insert(targets, { userId = userId, x = p.X, y = p.Y, z = p.Z, radius = 1.5, chasers = chasers[userId] or 0, maxChasers = crowdOf(session).chase })
 		end
 	end
 	local env = self.env
@@ -625,15 +651,25 @@ function MobService.Step(self: MobService, now: number)
 			end
 			continue
 		end
-		local near: { MobBrain.Target } = {} -- não chỉ cần xét người ở gần
-		for _, p in targets do
-			local dx, dz = p.x - b.x, p.z - b.z
+		local active = false -- có người ở gần, kể cả người đang ngất hay ở cổng: họ vẫn phải thấy quái bỏ về
+		for _, position in viewers do
+			local dx, dz = position.X - b.x, position.Z - b.z
 			if dx * dx + dz * dz <= range2 then
-				table.insert(near, p)
+				active = true
+				break
+			end
+		end
+		local near: { MobBrain.Target } = {} -- não chỉ cần xét người trong tầm nhìn
+		if active then
+			for _, p in targets do
+				local dx, dz = p.x - b.x, p.z - b.z
+				if dx * dx + dz * dz <= SIGHT * SIGHT then
+					table.insert(near, p)
+				end
 			end
 		end
 		env.players = near
-		if near[1] or entry.static then
+		if active or entry.static then
 			if not entry.static then
 				local hp = b.hp
 				MobBrain.step(b, dt, now, env, RULES)
@@ -678,10 +714,11 @@ function MobService.Step(self: MobService, now: number)
 	end
 end
 
--- Người rời server: nhả suất ra đòn mà quái đang giữ
+-- Người rời server: nhả suất ra đòn, quên đóng góp và vết đốt (quái không ai hạ thì giữ mãi, tăng dần theo số người ra vào)
 function MobService.RemovePlayer(self: MobService, userId: number)
 	self.attackers[userId] = nil
 	for _, entry in self.mobs do
+		entry.contrib.by[userId], entry.burn[userId] = nil, nil
 		if entry.brain.target == userId then
 			entry.brain.target = nil
 		end

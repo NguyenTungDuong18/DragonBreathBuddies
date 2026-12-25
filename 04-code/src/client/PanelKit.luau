@@ -44,8 +44,10 @@ function PanelKit.busy(): boolean
 	return busyCheck ~= nil and busyCheck()
 end
 
-local function scaleOf(window: Window): UIScale
-	return (window.overlay:FindFirstChild("Khung") :: Frame):FindFirstChild("Mo") :: UIScale
+-- Mỗi khung chỉ một UIScale có tác dụng, nên cỡ vừa màn hình và cú phóng lúc mở dùng chung một cái
+local function scaleOf(window: Window): (UIScale, number)
+	local scale = (window.overlay:FindFirstChild("Khung") :: Frame):FindFirstChildOfClass("UIScale") :: UIScale
+	return scale, scale:GetAttribute("Fit") :: number
 end
 
 function PanelKit.close(silent: boolean?)
@@ -67,7 +69,8 @@ function PanelKit.close(silent: boolean?)
 		closing[overlay] = token
 		local info = TweenInfo.new(CLOSE_SECONDS, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
 		TweenService:Create(overlay, info, { BackgroundTransparency = 1 }):Play()
-		TweenService:Create(scaleOf(window), info, { Scale = 0.94 }):Play()
+		local scale, fit = scaleOf(window)
+		TweenService:Create(scale, info, { Scale = fit * 0.94 }):Play()
 		task.delay(CLOSE_SECONDS, function()
 			if closing[overlay] == token then
 				overlay.Visible = false
@@ -87,15 +90,16 @@ function PanelKit.open(window: Window)
 	overlay.Visible = true
 	GuiService.TouchControlsEnabled = false -- cần điều khiển và nút nhảy vẽ đè lên bảng
 	window.onOpen()
+	local scale, fit = scaleOf(window)
 	if Prefs.reduced() then
 		overlay.BackgroundTransparency = 0.5
-		scaleOf(window).Scale = 1
+		scale.Scale = fit
 	else
 		overlay.BackgroundTransparency = 1
-		scaleOf(window).Scale = 0.92
+		scale.Scale = fit * 0.92
 		local info = TweenInfo.new(OPEN_SECONDS, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
 		TweenService:Create(overlay, TweenInfo.new(OPEN_SECONDS), { BackgroundTransparency = 0.5 }):Play()
-		TweenService:Create(scaleOf(window), info, { Scale = 1 }):Play()
+		TweenService:Create(scale, info, { Scale = fit }):Play()
 	end
 	AudioBridge.ui("Open")
 	if UserInputService.PreferredInput == Enum.PreferredInput.Gamepad then
@@ -130,6 +134,7 @@ function PanelKit.fit(gui: ScreenGui, frame: Frame, width: number, height: numbe
 		if size.X > 0 and size.Y > 0 then
 			local band = if onLow and size.Y < height + 16 then GuiService:GetGuiInset().Y else 0
 			local ratio = math.clamp(math.min((size.X - 16) / width, (size.Y + band - 16) / height), 0.45, 1.25)
+			scale:SetAttribute("Fit", ratio)
 			scale.Scale = ratio
 			frame.Position = UDim2.new(0.5, 0, 0.5, -band / 2)
 			if onLow then
@@ -160,10 +165,7 @@ function PanelKit.window(gui: ScreenGui, name: string, titleKey: string, width: 
 	panel.Name = "Khung"
 	panel.AnchorPoint = Vector2.new(0.5, 0.5)
 	UiKit.stroke(panel, Palette.Brown, 4)
-	local anim = Instance.new("UIScale") -- phóng nhẹ lúc mở, tách khỏi UIScale vừa màn hình
-	anim.Name = "Mo"
-	anim.Parent = panel
-	UiKit.drum(panel, UDim2.new(1, -6, 1, -6), Vector2.new(1, 1), 44)
+	UiKit.drum(panel, UDim2.new(1, -64, 0, 11), Vector2.new(1, 0), 40)
 
 	local title = UiKit.label(panel, "", 28, Palette.Brown, UDim2.new(1, -90, 0, HEADER), UDim2.fromOffset(20, 0))
 	Strings.bind(title, titleKey)
@@ -176,7 +178,7 @@ function PanelKit.window(gui: ScreenGui, name: string, titleKey: string, width: 
 	PanelKit.fit(gui, panel, width, height, function(lead)
 		title.Position = UDim2.fromOffset(math.max(20, lead + 8), 0)
 		title.Visible = lead == 0 or tabs:FindFirstChildOfClass("TextButton") == nil
-		tabs.Position = UDim2.fromOffset(math.max(150, lead + 8), 5)
+		tabs.Position = UDim2.fromOffset(math.max(178, lead + 8), 5)
 	end)
 	local closeButton = UiKit.button(panel, "X", 22, UDim2.fromOffset(48, 48), UDim2.new(1, -56, 0, 7), Palette.Elements.Fire.light, Palette.Brown)
 	closeButton.Name = "Dong"
@@ -214,7 +216,7 @@ function PanelKit.tabs(window: Window, keys: { string }, width: number, pages: {
 		end)
 		buttons[i] = button
 	end
-	if row.Position.X.Offset > 150 then -- màn hình thấp: hết chỗ cho tiêu đề
+	if row.Position.X.Offset > 178 then -- màn hình thấp: hết chỗ cho tiêu đề
 		window.title.Visible = false
 	end
 	return show

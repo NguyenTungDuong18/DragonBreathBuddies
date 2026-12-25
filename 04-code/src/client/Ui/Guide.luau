@@ -15,6 +15,7 @@ local Strings = require(script.Parent.Parent.Strings)
 local UiKit = require(script.Parent.Parent.UiKit)
 local Assign = require(script.Parent.Assign)
 local Data = require(script.Parent.Data)
+local Notices = require(script.Parent.Notices)
 local Prefs = require(script.Parent.Prefs)
 local Screen = require(script.Parent.Screen)
 
@@ -195,7 +196,7 @@ local function updateArrow()
 end
 
 local function evaluate()
-	if PanelKit.anyOpen() or PanelKit.busy() or Prefs.get("hideHud") == true then
+	if PanelKit.anyOpen() or PanelKit.busy() or Notices.visible() or player:GetAttribute("Area") == "SanMocTinh" or Prefs.get("hideHud") == true then
 		hideBubble()
 		return
 	end

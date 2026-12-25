@@ -146,8 +146,8 @@ function BossBar.init(gui: ScreenGui)
 	mineLabel.TextXAlignment = Enum.TextXAlignment.Right
 	local bar = UiKit.frame(box, UDim2.new(1, -20, 0, 18), UDim2.fromOffset(10, 22), Palette.Brown, 9)
 	bar.ClipsDescendants = true
-	hpLag = UiKit.frame(bar, UDim2.fromScale(1, 1), UDim2.new(), Palette.Cream, 0)
-	hpFill = UiKit.frame(bar, UDim2.fromScale(1, 1), UDim2.new(), Palette.Heart, 0)
+	hpLag = UiKit.frame(bar, UDim2.fromScale(1, 1), UDim2.new(), Palette.Cream, 9)
+	hpFill = UiKit.frame(bar, UDim2.fromScale(1, 1), UDim2.new(), Palette.Heart, 9)
 	hpFill.ZIndex = 2
 	hpText = UiKit.label(bar, "", 16, Palette.Cream, UDim2.fromScale(1, 1), UDim2.new())
 	hpText.ZIndex = 3

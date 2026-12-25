@@ -38,11 +38,6 @@ local currentId = 0
 local expiresAt = 0
 local MAX_NAMES = 5
 
-local function nameOf(key: string, fallback: string): string
-	local text = Strings.get(key)
-	return if text == key then fallback else text
-end
-
 local function clock(seconds: number): string
 	local whole = math.max(0, math.ceil(seconds))
 	return string.format("%d:%02d", whole // 60, whole % 60)
@@ -54,6 +49,14 @@ local function hide(id: number)
 	end
 	current = nil
 	box.Visible = false
+end
+
+function Notices.visible(): boolean
+	return current ~= nil
+end
+
+function Notices.clear()
+	hide(currentId)
 end
 
 function Notices.show(message: Message)
@@ -73,9 +76,11 @@ function Notices.show(message: Message)
 		action.Text = Strings.get(message.button.key)
 	end
 	-- Chữ và nút dùng chung một hàng: có nút thì chữ hẹp lại
-	local width = if message.button then -132 else -20
+	local width = if message.button then -110 else -20
 	titleLabel.Size = UDim2.new(1, width, 0, if message.sub then 22 else 48)
 	titleLabel.TextWrapped = message.sub == nil
+	local align = if message.button or message.sub then Enum.TextXAlignment.Left else Enum.TextXAlignment.Center
+	titleLabel.TextXAlignment = align
 	titleLabel.TextSize = if utf8.len(message.title) :: number > 60 then 16 else 18
 	titleLabel.TextTruncate = if message.sub then Enum.TextTruncate.AtEnd else Enum.TextTruncate.None
 	subLabel.Size = UDim2.new(1, width, 0, 22)
@@ -102,20 +107,12 @@ function Notices.show(message: Message)
 	end)
 end
 
-local function bossName(kind: string): string
-	return Data.mobName(kind)
-end
-
-local function areaName(area: string): string
-	return nameOf("Area_" .. area, area)
-end
-
 local function onBossEvent(event: any)
 	if type(event) ~= "table" then
 		return
 	end
-	local boss = bossName(tostring(event.boss))
-	local area = areaName(tostring(event.area))
+	local boss = Data.mobName(tostring(event.boss))
+	local here = player:GetAttribute("Area") == event.area -- đang ở sân thì đã có thanh máu boss, khỏi băng rôn
 	local kind = event.kind
 	local goThere = {
 		key = "GoThere",
@@ -125,15 +122,15 @@ local function onBossEvent(event: any)
 	}
 	if kind == "Soon" then
 		Notices.show({
-			title = Strings.format("BossSoon", boss, area),
+			title = Strings.format("BossSoon", boss),
 			color = Palette.Gold,
 			seconds = math.max(5, (event.at or 0) - Workspace:GetServerTimeNow()),
 			priority = 2,
 			countdownTo = event.at,
 		})
-	elseif kind == "Appear" then
-		Notices.show({ title = Strings.format("BossAppear", boss, area), color = Palette.Heart, seconds = 12, priority = 3, button = goThere })
-	elseif kind == "Low" then
+	elseif kind == "Appear" and not here then
+		Notices.show({ title = Strings.format("BossAppear", boss), color = Palette.Heart, seconds = 12, priority = 3, button = goThere })
+	elseif kind == "Low" and not here then
 		Notices.show({ title = Strings.format("BossLow", boss), color = Palette.Elements.Fire.mid, seconds = 8, priority = 2, button = goThere })
 	elseif kind == "Down" then
 		local names: { string } = {}
@@ -191,7 +188,7 @@ function Notices.init(gui: ScreenGui)
 	subLabel.TextXAlignment = Enum.TextXAlignment.Left
 	subLabel.TextTruncate = Enum.TextTruncate.AtEnd
 	subLabel.TextWrapped = false
-	action = UiKit.button(box, "", 17, UDim2.fromOffset(112, 48), UDim2.new(1, -118, 0, 4), Palette.Gold, Palette.Brown)
+	action = UiKit.button(box, "", 16, UDim2.fromOffset(92, 48), UDim2.new(1, -96, 0, 4), Palette.Gold, Palette.Brown)
 	action.Visible = false
 	action.Activated:Connect(function()
 		AudioBridge.ui("Click")

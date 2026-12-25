@@ -95,7 +95,8 @@ local function refreshStats()
 		local row = rows[stat]
 		local from, to = (before :: any)[stat], (after :: any)[stat]
 		local total = (dragon.stats :: any)[stat] + (pending :: any)[stat]
-		row.value.Text = if to ~= from then `{from} ▲ {to}` else tostring(from)
+		local form = if stat == "atk" or stat == "skill" then "%.1f" else "%d" -- sức nhỏ: hiện một số lẻ để một điểm cũng thấy tăng
+		row.value.Text = if to ~= from then string.format(form .. " ▲ " .. form, from, to) else string.format(form, from)
 		row.value.TextColor3 = if to ~= from then Palette.Elements.Wind.dark else Palette.Brown
 		UiKit.enable(row.plus, left > 0 and total < MAX_POINTS)
 		row.plus.Text = if total >= MAX_POINTS then "MAX" else "+"
@@ -134,14 +135,31 @@ local function refreshDetail()
 	local level = ProfileStore.levelOf(dragon)
 	detailPreview:Show(dragon.species, Config.Growth.Stages[dragon.stage].from, true)
 	detailName.Text = ProfileStore.nameOf(dragon)
-	detailInfo.Text = `{ProfileStore.speciesName(dragon.species)} · {Strings.get(if info then info.rarity else "Common")}\n{Strings.format("LevelPower", level, math.floor(ProfileStore.powerOf(dragon) + 0.5))}`
-	Strings.bind(mainButton, if isMain then "IsMain" else "MakeMain")
+	detailInfo.Text = `{if ProfileStore.nameOf(dragon) == ProfileStore.speciesName(dragon.species) then "" else ProfileStore.speciesName(dragon.species) .. " · "}{Strings.get(if info then info.rarity else "Common")}\n{Strings.format("LevelPower", level, math.floor(ProfileStore.powerOf(dragon) + 0.5))}`
+	Strings.bind(mainButton, if isMain then "MainNow" else "SetMain")
 	Strings.bind(companionButton, if view.companionId == dragon.id then "CompanionOff" else "CompanionOn")
 	Strings.bind(lockButton, if dragon.locked then "Unlocked" else "Lock")
 	UiKit.enable(mainButton, not isMain)
 	UiKit.enable(companionButton, not isMain)
 	UiKit.enable(evolveButton, dragon.stage < 2)
 	UiKit.enable(releaseButton, not isMain and not dragon.locked)
+end
+
+-- Khung nâu trong thẻ rồng đang xem
+local function highlight()
+	for _, card in scroll:GetChildren() do
+		local old = card:FindFirstChild("DangXem")
+		if old then
+			old:Destroy()
+		end
+	end
+	local card = if selectedId then scroll:FindFirstChild(selectedId) else nil
+	if card then
+		local mark = UiKit.frame(card, UDim2.new(1, -8, 1, -8), UDim2.fromOffset(4, 4), Palette.Brown, 11)
+		mark.Name = "DangXem"
+		mark.BackgroundTransparency = 1
+		UiKit.stroke(mark, Palette.Brown, 3)
+	end
 end
 
 local function refresh()
@@ -178,10 +196,12 @@ local function refresh()
 			AudioBridge.ui("Click")
 			selectedId = dragon.id
 			clearPending()
+			highlight()
 			refreshDetail()
 			refreshStats()
 		end)
 	end
+	highlight()
 	refreshDetail()
 	refreshStats()
 end
@@ -239,15 +259,15 @@ local function addPoint(stat: string, delta: number): boolean
 end
 
 local function buildStats(frame: Frame)
-	preview = DragonPreview.new(frame, UDim2.fromOffset(190, 100), UDim2.new())
-	nameLabel = UiKit.label(frame, "", 19, Palette.Brown, UDim2.fromOffset(190, 22), UDim2.fromOffset(0, 102))
-	infoLabel = UiKit.label(frame, "", 16, Palette.Brown, UDim2.fromOffset(190, 22), UDim2.fromOffset(0, 124))
-	autoButton = button(frame, "AutoOff", Vector2.new(190, 48), Vector2.new(0, 156), Palette.Elements.Wind.light)
-	resetButton = button(frame, "ResetCost", Vector2.new(190, 48), Vector2.new(0, 210), Palette.Elements.Fire.light)
+	preview = DragonPreview.new(frame, UDim2.fromOffset(190, 122), UDim2.new())
+	nameLabel = UiKit.label(frame, "", 19, Palette.Brown, UDim2.fromOffset(190, 22), UDim2.fromOffset(0, 126))
+	infoLabel = UiKit.label(frame, "", 16, Palette.Brown, UDim2.fromOffset(190, 22), UDim2.fromOffset(0, 150))
+	autoButton = button(frame, "AutoOff", Vector2.new(190, 48), Vector2.new(0, 180), Palette.Elements.Wind.light)
+	resetButton = button(frame, "ResetCost", Vector2.new(190, 48), Vector2.new(0, 236), Palette.Elements.Fire.light)
 	pointsLabel = UiKit.label(frame, "", 19, Palette.Brown, UDim2.fromOffset(408, 24), UDim2.fromOffset(200, 0))
 	pointsLabel.TextXAlignment = Enum.TextXAlignment.Left
 	for i, stat in STATS do
-		local row = UiKit.frame(frame, UDim2.fromOffset(408, 48), UDim2.fromOffset(200, 26 + (i - 1) * 50), Palette.Sand, 12)
+		local row = UiKit.frame(frame, UDim2.fromOffset(408, 48), UDim2.fromOffset(200, 26 + (i - 1) * 52), Palette.Sand, 12)
 		row.Name = stat
 		UiKit.icon(row, STAT_ICON[stat], 28, UDim2.fromOffset(8, 10))
 		local label = UiKit.label(row, "", 18, Palette.Brown, UDim2.fromOffset(86, 48), UDim2.fromOffset(42, 0))
@@ -265,8 +285,8 @@ local function buildStats(frame: Frame)
 			return addPoint(stat, -1)
 		end)
 	end
-	confirmButton = button(frame, "Confirm", Vector2.new(272, 48), Vector2.new(200, 232), Palette.Elements.Wind.mid)
-	undoButton = button(frame, "Undo", Vector2.new(130, 48), Vector2.new(478, 232), Palette.Cream)
+	confirmButton = button(frame, "Confirm", Vector2.new(268, 48), Vector2.new(200, 236), Palette.Elements.Wind.mid)
+	undoButton = button(frame, "Undo", Vector2.new(132, 48), Vector2.new(476, 236), Palette.Cream)
 	confirmButton.Activated:Connect(function()
 		local dragon = selected()
 		if dragon and pendingCount() > 0 then
@@ -312,21 +332,21 @@ end
 
 local function buildDragons(frame: Frame)
 	scroll = PanelKit.grid(frame, UDim2.fromOffset(196, 286), UDim2.new(), Vector2.new(86, 104), 6)
-	detailPreview = DragonPreview.new(frame, UDim2.fromOffset(200, 96), UDim2.fromOffset(208, 0))
-	detailName = UiKit.label(frame, "", 20, Palette.Brown, UDim2.fromOffset(196, 28), UDim2.fromOffset(412, 0))
-	detailInfo = UiKit.label(frame, "", 16, Palette.Brown, UDim2.fromOffset(196, 66), UDim2.fromOffset(412, 30))
+	detailPreview = DragonPreview.new(frame, UDim2.fromOffset(200, 134), UDim2.fromOffset(208, 0))
+	detailName = UiKit.label(frame, "", 20, Palette.Brown, UDim2.fromOffset(196, 28), UDim2.fromOffset(412, 24))
+	detailInfo = UiKit.label(frame, "", 16, Palette.Brown, UDim2.fromOffset(196, 66), UDim2.fromOffset(412, 56))
 	detailInfo.TextYAlignment = Enum.TextYAlignment.Top
 	local function slot(key: string, column: number, row: number, color: Color3): TextButton
-		return button(frame, key, Vector2.new(97, 48), Vector2.new(208 + column * 101, 106 + row * 54), color)
+		return button(frame, key, Vector2.new(94, 48), Vector2.new(208 + column * 102, 146 + row * 58), color)
 	end
-	mainButton = slot("MakeMain", 0, 0, Palette.Gold)
+	mainButton = slot("SetMain", 0, 0, Palette.Gold)
 	companionButton = slot("CompanionOn", 1, 0, Palette.Elements.Wind.light)
 	evolveButton = slot("Evolve", 2, 0, Palette.Elements.Fire.light)
 	sealButton = slot("Seal", 3, 0, Palette.Elements.Storm.light)
 	nameButton = slot("Rename", 0, 1, Palette.Elements.Wind.light)
 	lockButton = slot("Lock", 1, 1, Palette.Elements.Ice.light)
 	releaseButton = slot("Release", 2, 1, Palette.Elements.Fire.light)
-	message = UiKit.label(frame, "", 16, Palette.Brown, UDim2.fromOffset(400, 66), UDim2.fromOffset(208, 218))
+	message = UiKit.label(frame, "", 16, Palette.Brown, UDim2.fromOffset(400, 28), UDim2.fromOffset(208, 257))
 	message.TextYAlignment = Enum.TextYAlignment.Top
 	message.TextXAlignment = Enum.TextXAlignment.Left
 	mainButton.Activated:Connect(function()
