@@ -20,9 +20,7 @@ function YardDress.plaza(add: Add, lantern: (Vector3, number, number, number) ->
 		-- +Z của mesh nhìn vào giữa trống
 		local at = CFrame.new(math.sin(a) * p.radius, APRON, math.cos(a) * p.radius) * CFrame.Angles(0, a + math.pi, 0)
 		add("YardPortal", at, 900, 1, { shadow = true })
-		for _, x in { -6.6, 6.6 } do
-			lantern((at * CFrame.new(x, 23, 0)).Position, 0, 1.4, 300)
-		end
+		lantern((at * CFrame.new(0, 23, 0)).Position, 0, 2, 320)
 	end
 	local s = Plaza.Shrine
 	local shrine = CFrame.new(s.x, APRON, s.z) * CFrame.Angles(0, math.atan2(-s.x, -s.z), 0)
@@ -46,11 +44,11 @@ function YardDress.nests(add: Add)
 		end
 		for level = 1, 5 do
 			put("YardHouse" .. level, CFrame.identity, DETAIL, level, level, { shadow = true })
-			put("YardGate" .. level, CFrame.identity, DETAIL, level, level, { shadow = true })
+			put("YardGate" .. level, CFrame.identity, DETAIL, level, level)
 			put("YardFar" .. level, CFrame.identity, FAR, level, level, { minRange = DETAIL })
 			for i = (if level == 1 then 0 else Plan.Levels[level - 1].pedestals) + 1, Plan.Levels[level].pedestals do
 				local a = math.rad(Plan.PedestalAngles[i])
-				put("YardPedestal", CFrame.new(math.sin(a) * Plan.PedestalRing, 0, math.cos(a) * Plan.PedestalRing), 190, level, 5)
+				put("YardPedestal", CFrame.new(math.sin(a) * Plan.PedestalRing, 0, math.cos(a) * Plan.PedestalRing), 150, level, 5)
 			end
 			for i = (if level == 1 then 0 else Plan.Levels[level - 1].slots) + 1, Plan.Levels[level].slots do
 				local v = Plan.Slots[i]
@@ -67,7 +65,8 @@ function YardDress.nests(add: Add)
 		for _, v in Plan.Statues do
 			put("YardStatue", facing(v, 0, 20), DETAIL, 4, 5)
 		end
-		add("YardIsle", at, 330, 1)
+		add("YardIsle", at, 230, 1)
+		add("YardIslePath", at, DETAIL, 1, { light = false })
 		local side = if nest.index % 4 < 2 then 1 else -1
 		add(if nest.index % 4 < 2 then "WorldBamboo" else "WorldPalm", at * CFrame.new(side * 2.5, 0, -36.6) * CFrame.Angles(0, nest.index, 0), 360, 1.15)
 	end

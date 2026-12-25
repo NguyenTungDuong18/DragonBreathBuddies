@@ -53,9 +53,9 @@ for _, isle in trunk do
 		local rand = rng(floor(isle.seed * 100))
 		for _, c in isle.columns do
 			local cx, cz = isle.x + c.x, isle.z + c.z
-			if isle.name:sub(1, 5) == "HoaLu" then
-				local want, got = math.min(5, floor(c.height / 40)), 0
-				for _ = 1, 60 do
+			do
+				local want, got = math.min(if isle.name:sub(1, 5) == "HoaLu" then 5 else 2, floor(c.height / 40)), 0
+				for _ = 1, 240 do
 					if got >= want then
 						break
 					end
