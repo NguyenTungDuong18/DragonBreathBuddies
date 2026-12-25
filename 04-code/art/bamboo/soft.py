@@ -33,10 +33,10 @@ def crown(g, at, rad, seed, lo, n, L0, card=9.0, drop=.35):
 def branches(g, at, rad, seed, lo, n, L0):
     for i in range(n): q = limb(at, rad, seed, lo, n, L0, i)[3]; g.tube([q(s) for s in (0, .4, .85)], [.2, .13, .05], 3, lambda i, j, p: W1 * .8, (1, [.1, .3, .45]))
 
-GIANTS = {'A': (134, 2.35, 17, 34, 19), 'B': (112, 1.85, 20, 30, 17)}      # cao, bán kính gốc, độ ngả ngọn, số cành, dài cành
+GIANTS = {'A': (134, 2.35, 17, 40, 18), 'B': (112, 1.85, 20, 34, 16)}      # cao, bán kính gốc, độ ngả ngọn, số cành, dài cành
 def giant(v, part):
     h, r, lean, n, L = GIANTS[v]; s = ord(v); g = G(); body = G(); at, rad = culm(body, 0, 0, h, r, lean, 0, s, 12 if part == 'near' else 6, part == 'near', 2)
-    if part == 'leaf': crown(g, at, rad, s, .4, n, L, 11.5); return g
+    if part == 'leaf': crown(g, at, rad, s, .4, n, L, 9.5); return g
     if part == 'near': branches(body, at, rad, s, .4, n, L)
     return body
 WALL = ((-2.6, .4, 86, 1.25, 17), (1.1, -1.2, 70, .95, 14), (3.4, 1.2, 58, .72, 12), (-.6, 2.4, 47, .5, 9), (4.9, -.9, 38, .38, 8))
@@ -64,7 +64,7 @@ def fern():
 def grass():
     """cỏ lá tre mọc bụi: thẻ chùm lá lật ngược"""
     g = G()
-    for i in range(6): o = flat3(i * 2.4) * .8; g.card(o + UP * 2.9, V3(math.cos(i * 1.05), 0, math.sin(i * 1.05)) * 1.5, UP * -3.2 + o * .1, HANG[:1] + (HANG[1],) + HANG[2:], W1 * (.72 + .3 * rnd(i, 4)), UP)
+    for i in range(6): o = flat3(i * 2.4) * .8; g.card(o + UP * 2.9, V3(math.cos(i * 1.05), 0, math.sin(i * 1.05)) * 1.5, UP * -3.2 + o * .1, HANG, W1 * (.72 + .3 * rnd(i, 4)), UP)
     return g
 def litter():
     g = G()
@@ -159,9 +159,25 @@ def ring_steps():
             if math.cos(a) < 0 and abs(math.sin(a)) * r < 9: continue
             if z < .07: tilt = .35 if z < .035 else -.35; y -= .5
             g.slab(flat3(a) * r + UP * y, (6.283 * r / N * .97, 2.8, 3.1), (138, 140, 130) if z < .5 else (118, 122, 116), rotY(a) @ rotX(tilt) @ rotZ((rnd(i, k, 3) - .5) * .04), i * 7 + k, .22, MOSSY if rnd(i, k, 4) > .45 else None)
+    for i in range(15):                                                                                                                  # cự thạch đứng nghiêng trên bậc trên cùng
+        a = i / 15 * 6.283 + .2; h = 8 + 7 * rnd(i, 21)
+        if math.cos(a) < 0 and abs(math.sin(a)) * 78 < 17: continue
+        if rnd(i, 22) < .25: h *= .4
+        g.slab(flat3(a) * 78.5 + UP * (2.2 + h / 2), (3.4 + 1.6 * rnd(i, 23), h, 2), (132, 136, 128), rotY(a) @ rotZ((rnd(i, 24) - .5) * .3) @ rotX((rnd(i, 25) - .5) * .24), 90 + i, .4, MOSSY); g.rock(flat3(a + .04) * 78 + UP * 3.4, (2, 1.1, 1.7), 90 + i, ROCK, MOSSY, 2)
     for i in range(26):
         a = i / 26 * 6.283 + .1; r = 64.5 + 13 * rnd(i, 9)
         if math.cos(a) > 0 or abs(math.sin(a)) * r > 10: g.rock(flat3(a) * r + UP * (3.7 if r > 72 else .3), (1 + rnd(i, 1), .7, 1.1), i, ROCK, MOSSY, 1)
+    return g
+def pillar():
+    """thân cổ thụ chết khổng lồ vây sân Mộc Tinh: bán kính 9, cao 128, thớ sâu, bạnh vè, dây leo to quấn quanh"""
+    g = G(); hi, lo, ms = C3((116, 94, 72)), C3((40, 32, 30)), C3(MOSSY); n = 34; H = [-3, 0, 3, 7, 12, 19, 28, 40, 54, 70, 88, 108, 128]; V = []; C = []
+    for i, y in enumerate(H):
+        for j in range(n):
+            a = j / n * 6.283; w = abs(math.sin(a * 3.5 + y * .012 + .4 * math.sin(a * 2))); r = (7.4 - .022 * y + 6.5 * math.exp(-max(0, y) / 7) * (.35 + w)) + 1.5 * w ** .7 - .8 + .7 * rough(flat3(a) * 3 + UP * y * .07, 2)[0]
+            k = np.clip(.15 + .8 * w + .35 * rough(flat3(a) * 7 + UP * y * .2, 5)[0], 0, 1); m = np.clip(.9 - y / 26 + .8 * rough(flat3(a) * 3 + UP * y * .15, 9)[0], 0, .9); V.append(flat3(a) * r + UP * y + V3(math.sin(y * .03) * 2.4, 0, math.cos(y * .025) * 2)); C.append((lerp(lo, hi, k) * (1 - m) + ms * m) * (.6 + .4 * min(1, max(0, y) / 10 + .2)))
+    g.add(V, grid(len(H), n), np.array(C).clip(0, 1))
+    for i in range(7): a = i / 7 * 6.283 + .2; root(g, [flat3(a) * 7 + UP * 9, flat3(a) * 12 + UP * 4.6, flat3(a + .12) * 18 + UP * 1.6, flat3(a + .25) * 25 - UP * 1.5], [2.6, 2.3, 1.5, .5], 200 + i, 12, 9, .5)
+    for i in range(3): b = i * 2.1; root(g, [flat3(b + t * 4.2) * (9.4 + 5 * math.exp(-t * 6)) + UP * (t * 96 - 1) + V3(math.sin(t * 2.88) * 2.4, 0, math.cos(t * 2.4) * 2) for t in np.linspace(0, 1, 9)], [1.3, 1, .8, .5], 210 + i, 34, 7, .4)
     return g
 def thorn():
     """ác mộng: chùm gai đen tím mọc từ rễ héo; phần sáng là mesh BamThornGlow"""
@@ -191,12 +207,14 @@ def great_gate():
     """cổng Bìa Rừng: hai bó tre khổng lồ chụm vào nhau trên cao 62, chân cách nhau 34; đá và rễ ôm chân"""
     g = G()
     for s in (-1, 1):
+        stems = []
         for k, (dx, dz, r) in enumerate(((0, 0, 2.3), (3.8, 1.6, 1.8), (.9, 3.7, 1.6), (2.4, -3.3, 1.5))):
             n = 11; Q = []; R = []; U = []; C0 = curve([V3(s * (17 + dx), -1.5, dz), V3(s * (15 + dx * .7), 34, dz * .7), V3(s * 7, 54 + 2 * k, dz * .5), V3(-s * (6 + 3 * k), 60 + 3 * k - 5 * (k == 3), dz * .5)], 60)
             for i in range(n):
                 for u in (0, .04, .5, .96): t = (i + u) / n; j = t * 59; a = int(j); Q.append(lerp(C0[a], C0[min(59, a + 1)], j - a)); R.append(r * (1.07 if u == 0 else .98) * (1 - .55 * t ** 1.6)); U.append(-(i + u) * .5)
-            g.tube(Q, R, 11, lambda i, j, p: np.array([.96, .97, .86]) * (.6 + .4 * min(1, max(0, p[1]) / 9 + .1)), (2, U))
-        for y in (7, 19, 32): lash(g, V3(s * (18.4 - y * .045), y, .5), V3(-s * .04, 1, 0), 5.4 - y * .05, 6)
+            g.tube(Q, R, 11, lambda i, j, p: np.array([.96, .97, .86]) * (.6 + .4 * min(1, max(0, p[1]) / 9 + .1)), (2, U)); stems.append((C0, r))
+        for y in (7, 19, 32):                                                                              # vòng mây ôm vừa khít bó thân ở độ cao đó
+            pts = [(C[np.argmin(np.abs(C[:, 1] - y))], r) for C, r in stems]; c = np.mean([p for p, _ in pts], 0); lash(g, V3(c[0], y, c[2]), V3(-s * .06, 1, 0), max(math.hypot(p[0] - c[0], p[2] - c[2]) + r * (1 - .4 * y / 60) for p, r in pts) * .97, 6)
         g.rock((s * 24, 2.2, 1), (5, 4.4, 4.6), 41 + s, ROCK, MOSSY, 3); g.rock((s * 21, .8, -5.4), (3, 2.2, 2.6), 44 + s, ROCK, MOSSY, 2)
         for i in range(5): a = i * 1.2; c = V3(s * 19, 0, 0); root(g, [c + flat3(a) * 4 + UP * 4.5, c + flat3(a) * 7 + UP * 1.4, c + flat3(a + .2) * 11 - UP], [1.1, .9, .3], 140 + i, 9, 8)
     return g
@@ -212,7 +230,9 @@ def arena_gate():
     for s in (-1, 1):
         root(g, [(s * 12.5, -2, 0), (s * 11.6, 6, .4), (s * 10, 13, -.3), (s * 5, 18, 0), (-s * 1.5, 19.4, .3)], [2.6, 1.9, 1.7, 1.5, 1], 60 + s, 24, 13, .35); root(g, [(s * 14.6, -1.5, 1.2), (s * 10.4, 5, -1.4), (s * 11.2, 11, 1.3), (s * 6.6, 16.2, -1.1), (0, 20.8, .4)], [1.5, 1.1, 1, .9, .5], 64 + s, 22, 9, .35)
         for i in range(4): c = V3(s * 12.6, 0, 0); o = flat3(i * 1.5 + .4); root(g, [c + UP * 2, c + o * 4 + UP * .8, c + o * 8 - UP], [1.3, .8, .3], 70 + i, 8, 7)
-    n = 40; m = 16; V = []; C = []; hi, lo = C3((132, 102, 72)), C3((44, 34, 30))
+    for i, (p, q) in enumerate((((-10, 12.6), (6, 21.6)), ((10, 12.8), (-6, 21.8)), ((-9.6, 14.6), (9.6, 13.4)), ((-8, 17), (4, 11.4)), ((8, 17.4), (-3.6, 11.2)))):   # rễ quấn quanh và sau mặt gỗ
+        m_ = V3((p[0] + q[0]) / 2, 0, 0); side = 1 if i < 3 else -1; root(g, [V3(p[0], p[1], .2), V3(p[0] * .55, lerp(p[1], q[1], .3) + 2.6 * side, -.9), V3(m_[0] * .5, 17.4 + 5.6 * side, -.9), V3(q[0] * .7, lerp(p[1], q[1], .8) + 1.6 * side, -.6), V3(q[0] * 1.5, q[1] - 1, .4)], [1.4, 1.2, 1.1, .9, .5], 170 + i, 20, 9, .5)
+    n = 40; m = 16; V = []; C = []; hi, lo = C3((172, 138, 98)), C3((44, 34, 30))
     for i in range(m):
         for j in range(n):
             q = i / (m - 1); a = -j / n * 6.283; x, y = math.sin(a) * q * 4.4, math.cos(a) * q * 5.2; f = old_face(x, y - .1, .92) + .16 * math.sin(x * 5 + y * .7); V.append(V3(x, 17.4 + y, -1.2 - 2.4 * math.sqrt(max(0, 1 - q * q)) - f)); C.append(lerp(lo, hi, np.clip(.55 + .5 * f + .25 * rough(V3(x * 2, y * .7, 0), 3)[0], 0, 1)) * (1 - .4 * q ** 4))
@@ -246,6 +266,6 @@ def guardian():
     L([(0, 5, 5), (0, 8, 6), (0, 11, 5)], [.9, .9, .15], 17); root(g, [(-5, -1, 5), (-3.4, 5, 3.4), (.4, 8.6, 3), (3.2, 5.4, -.6), (4.6, 1.4, -3), (6.4, -1, -4)], [.9, .7, .6, .5, .45, .2], 18, 18, 8, .3); return g
 
 SOFT = {'BamWall': lambda: wall('near'), 'BamWallFar': lambda: wall('far'), 'BamWallLeaf': lambda: wall('leaf'), 'BamBush': lambda: bush('near'), 'BamBushLeaf': lambda: bush('leaf'), 'BamFern': fern, 'BamGrass': grass, 'BamLitter': litter, 'BamBroken': broken, 'BamLog': log, 'BamShoot': shoot,
-        'BamRock': rocks, 'BamBoulder': boulder, 'BamRoot': arch, 'BamRootLow': root_low, 'BamStump': stump, 'BamRing': ring_steps, 'BamThorn': thorn, 'BamThornGlow': thorn_glow, 'BamGate': portal, 'BamGreatGate': great_gate, 'BamGreatGateLeaf': great_gate_leaf, 'BamArenaGate': arena_gate, 'BamShrine': shrine, 'BamGuardian': guardian}
+        'BamRock': rocks, 'BamBoulder': boulder, 'BamRoot': arch, 'BamRootLow': root_low, 'BamStump': stump, 'BamRing': ring_steps, 'BamThorn': thorn, 'BamThornGlow': thorn_glow, 'BamGate': portal, 'BamGreatGate': great_gate, 'BamGreatGateLeaf': great_gate_leaf, 'BamArenaGate': arena_gate, 'BamShrine': shrine, 'BamGuardian': guardian, 'BamPillar': pillar}
 for _v in GIANTS:
     for _p, _n in (('near', ''), ('far', 'Far'), ('leaf', 'Leaf')): SOFT['BamGiant' + _v + _n] = lambda v=_v, p=_p: giant(v, p)

@@ -202,6 +202,11 @@ do
 	for _, r in { { 819, 738, 2.1, 0.4 }, { 852, 736, 2.3, 2.6 }, { 835, 727, 2.5, 1.5 }, { 806, 748, 1.2, 4 }, { 866, 750, 1.3, 5.2 }, { 826, 757, 0.55, 1 }, { 846, 760, 0.6, 3 } } do
 		table.insert(BambooLayout.Landmarks, { mesh = "BamBoulder", x = r[1], z = r[2], yaw = r[4], s = r[3], solids = { { 0, 0, 8 * r[3] } } })
 	end
+	-- tám thân cổ thụ chết khổng lồ vây sân Mộc Tinh, chừa lối vào
+	for k = 1, 8 do
+		local a = math.atan2(BambooLayout.ArenaEntrance.dx, BambooLayout.ArenaEntrance.dz) + (k - 0.5) / 8 * 2 * math.pi
+		table.insert(BambooLayout.Landmarks, { mesh = "BamPillar", x = arena.x + math.sin(a) * 104, z = arena.z + math.cos(a) * 104, yaw = a, s = 0.95 + 0.06 * (k % 3), solids = { { 0, 0, 13 } } })
+	end
 	-- thân tre đổ bắc qua suối phía hạ lưu cầu tre
 	table.insert(BambooLayout.Landmarks, { mesh = "BamLog", x = 844, z = 918, yaw = 0.35, s = 1, solids = {} })
 end
@@ -292,7 +297,16 @@ local function generate(): { Prop }
 	end
 	-- Vật cao: Wall là khóm năm thân 38-86 stud, Tall và Old là tre khổng lồ 112 và 134 stud. Ngọn ngả về hướng -Z của vật.
 	local TRUNK = { Wall = 2.8, Tall = 2.2, Old = 2.8, Broken = 2.4 }
+	local brook = BAM.brooks[1]
 	local function tree(kind: string, x: number, z: number, s: number, area: string, yaw: number)
+		for i = 1, 2 do -- đoạn suối từ cầu tre lên thác để trống cho thấy thác
+			local p0, p1 = brook[i], brook[i + 1]
+			local dx, dz = p1[1] - p0[1], p1[2] - p0[2]
+			local u = math.clamp(((x - p0[1]) * dx + (z - p0[2]) * dz) / (dx * dx + dz * dz), 0, 1)
+			if (x - p0[1] - dx * u) ^ 2 + (z - p0[2] - dz * u) ^ 2 < 18 * 18 then
+				return
+			end
+		end
 		add(kind, x, z, s, TRUNK[kind] * s, area, yaw)
 	end
 	-- 1. Vách tre quanh mỗi trảng: vòng trong khóm vừa xen tre khổng lồ, vòng ngoài toàn cây lớn; ngọn ngả vào trảng thành vòm

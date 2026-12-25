@@ -36,23 +36,26 @@ GREEN = [(142, 172, 82), (122, 158, 72), (98, 138, 66), (164, 184, 92), (84, 122
 DRY = [(176, 138, 86), (148, 108, 66), (196, 164, 106), (122, 88, 58), (160, 128, 88), (104, 76, 52)]
 
 def spray(S, side):
-    """side: gốc cành ở mép trái, vươn ngang; hoặc mép trên, rủ xuống"""
-    im = Image.new('RGBA', (S, S), (0, 0, 0, 0)); d = ImageDraw.Draw(im); jobs = []
-    if side: stems = [((.0, .42), (.96, .5), .10), ((.12, .43), (.8, .2), .05), ((.3, .46), (.86, .78), .07), ((.05, .42), (.5, .72), .06)]
-    else: stems = [((.5, .0), (.5, .72), .03), ((.48, .02), (.2, .6), -.06), ((.52, .02), (.82, .62), .06), ((.5, .1), (.34, .8), -.03), ((.5, .1), (.68, .82), .04)]
-    for (x0, y0), (x1, y1), bow in stems:
-        n = 40; P = []
-        for i in range(n + 1): t = i / n; P.append(((x0 + (x1 - x0) * t) * S, (y0 + (y1 - y0) * t + bow * math.sin(math.pi * t)) * S))
-        d.line(P, fill=(112, 120, 66, 255), width=int(S * .007)); a0 = math.atan2(P[-1][1] - P[0][1], P[-1][0] - P[0][0])
-        for k in range(26):
-            t = .1 + .9 * k / 25; q = P[min(n, int(t * n))]; sgn = 1 if k % 2 else -1
-            a = a0 + sgn * u(.35, .95); a += (math.pi / 2 - a) * u(.2, .5)          # lá rủ xuống
-            jobs.append((q[0], q[1], a, S * u(.15, .25), S * u(.013, .021), k))
-        q = P[-1]; jobs.append((q[0], q[1], a0 + (math.pi / 2 - a0) * .3, S * .2, S * .018, 0))
-    R.shuffle(jobs); N = len(jobs)
-    for i, (x, y, a, L, W, _) in enumerate(jobs):
-        L = min(L, S * .985 - x if math.cos(a) > .2 else L); depth = .62 + .42 * i / N       # lớp sau sẫm, lớp trước sáng
-        leaf(d, x, y, a, max(L, S * .06), W, ink(GREEN[int(R.integers(len(GREEN)))], depth), u(-.05, .2))
+    """cành tre: nhánh con mảnh, đầu mỗi nhánh một chùm 4-7 lá xòe như nan quạt và rủ xuống. side: gốc cành ở mép trái, vươn ngang; hoặc mép trên, rủ xuống"""
+    im = Image.new('RGBA', (S, S), (0, 0, 0, 0)); d = ImageDraw.Draw(im); fans = []; twig = (108, 114, 64, 255)
+    def stem(p, a, L, w, bend, n=16):
+        P = [p]
+        for i in range(n): a += bend / n; P.append((P[-1][0] + math.cos(a) * L / n, P[-1][1] + math.sin(a) * L / n))
+        d.line(P, fill=twig, width=max(2, int(w))); return P, a
+    mains = [((0, .4), .02, .8, .35), ((.1, .41), -.42, .62, .75), ((.14, .42), .55, .6, .25), ((.02, .4), 1.0, .42, .1)] if side else [((.5, 0), 1.57, .7, 0), ((.5, .01), 1.05, .72, .5), ((.5, .01), 2.1, .72, -.5), ((.5, .06), 1.3, .5, .1), ((.5, .06), 1.85, .5, -.1)]
+    for (x, y), a, L, bend in mains:
+        P, end = stem((x * S, y * S), a, L * S, S * .006, bend); fans.append((P[-1], end, 1.0))
+        for k in range(3, 16, 2):
+            sg = 1 if k % 4 == 1 else -1; a1 = a + bend * k / 16 + sg * u(.5, 1.0); Q, e = stem(P[k], a1, S * u(.05, .13), S * .003, u(.1, .5) * (1 if math.cos(a1) > 0 else -1), 5); fans.append((Q[-1], e, u(.7, 1)))
+    R.shuffle(fans); N = len(fans)
+    for i, (p, a, k) in enumerate(fans):
+        a += (math.pi / 2 - a) * .45; n = int(R.integers(4, 8)); spread = u(.9, 1.5); depth = .6 + .46 * i / N; col = GREEN[int(R.integers(len(GREEN)))]
+        for j in sorted(range(n), key=lambda _: u(0, 1)):
+            b = a + spread * ((j + .5) / n - .5) + u(-.1, .1); L = S * u(.1, .19) * k * (1 - .35 * abs((j + .5) / n - .5)); x, y = p
+            for _ in range(8):                                                          # giữ lá trọn trong khung
+                if 0 < x + math.cos(b) * L < S * .995 and y + math.sin(b) * L < S * .995: break
+                L *= .8
+            leaf(d, x, y, b, L, S * u(.008, .0135), ink(mixc(col, GREEN[int(R.integers(len(GREEN)))], .5), depth * u(.9, 1.1)), u(-.12, .22))
     return im
 
 def fern(S):
@@ -101,11 +104,11 @@ def bark(W=512, H=1024):
     return Image.fromarray(np.uint8(c.clip(0, 255))), normal(nd.gaussian_filter(h, .8, mode='wrap'), 1.6)
 
 def floor(S=1024):
-    a = noise(S, S, 5, 5, 6, 11); b = noise(S, S, 40, 40, 3, 12); soil = np.array([84, 66, 48.]) * (.55 + .6 * a)[..., None] * (.75 + .5 * b)[..., None]
-    moss = np.clip((noise(S, S, 4, 4, 5, 13) - .55) * 5, 0, 1)[..., None]; soil = soil * (1 - moss * .8) + np.array([78, 96, 46.]) * (.7 + .5 * b)[..., None] * moss * .8
+    a = noise(S, S, 5, 5, 6, 11); b = noise(S, S, 40, 40, 3, 12); soil = np.array([116, 94, 70.]) * (.55 + .6 * a)[..., None] * (.75 + .5 * b)[..., None]
+    moss = np.clip((noise(S, S, 4, 4, 5, 13) - .55) * 5, 0, 1)[..., None]; soil = soil * (1 - moss * .8) + np.array([104, 124, 62.]) * (.7 + .5 * b)[..., None] * moss * .8
     big = Image.fromarray(np.uint8(soil.clip(0, 255))).convert('RGBA'); hh = Image.new('L', (S, S), 0)
     for i in range(1300):
-        k = i / 1300; x, y, an, L, W = u(0, S), u(0, S), u(0, 6.283), S * u(.04, .085), S * u(.005, .0095); col = ink(DRY[int(R.integers(len(DRY)))], .4 + .32 * k); cu = u(-.25, .25)
+        k = i / 1300; x, y, an, L, W = u(0, S), u(0, S), u(0, 6.283), S * u(.04, .085), S * u(.005, .0095); col = ink(DRY[int(R.integers(len(DRY)))], .52 + .42 * k); cu = u(-.25, .25)
         for ox in (-S, 0, S):
             for oy in (-S, 0, S):
                 if -100 < x + ox < S + 100 and -100 < y + oy < S + 100:
