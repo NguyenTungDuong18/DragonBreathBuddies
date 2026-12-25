@@ -14,6 +14,11 @@ local F = Config.Fusion
 local DUET_WINDOW, DUET_BONUS = 3, 0.5
 local AIM_SLACK = 8 -- nới tầm cho người mạng chậm
 
+-- Rễ đang trói người: phun hơi là đủ cứu, không phí Hợp Hơi vào đó
+local function worth(mob: any): boolean
+	return mob ~= nil and mob.kind ~= "ReTroi"
+end
+
 -- Vai trò từng cặp. hits: số nhịp chia đều sát thương trong seconds giây.
 local ROLES: { [string]: any } = {
 	FireTornado = { radius = 14, hits = 10, seconds = 1.8, pull = 3 }, -- gom quái
@@ -84,6 +89,24 @@ function FusionService.Cast(self: FusionService, userId: number, aim: { x: numbe
 	if not partner then
 		return "Locked"
 	end
+	-- Điểm rơi luôn là một con: con đang nhắm nếu còn trong tầm, không thì con gần nhất quanh mình (tính tới mép thân)
+	local target, best = nil, math.huge
+	local aimed = if targetId then ctx.mobs.get(targetId) else nil
+	local function gap(mob: any): number
+		return math.sqrt((mob.x - position.x) ^ 2 + (mob.z - position.z) ^ 2) - mob.radius
+	end
+	if worth(aimed) and gap(aimed) <= F.lock + AIM_SLACK then
+		target = aimed
+	else
+		for _, mob in ctx.mobs.near(position.x, position.z, F.lock) do
+			if worth(mob) and gap(mob) < best then
+				target, best = mob, gap(mob)
+			end
+		end
+	end
+	if not target then
+		return "NoTarget" -- chưa trừ hồi chiêu
+	end
 	local reason = ctx.combat.useFusion(userId, F.cooldown)
 	if reason then
 		return reason
@@ -92,19 +115,6 @@ function FusionService.Cast(self: FusionService, userId: number, aim: { x: numbe
 		session.profile.tutorial.FusionTry = true
 	end
 
-	-- Điểm rơi: con đang nhắm, hoặc điểm ngắm, không xa quá tầm
-	local reach = F.range + AIM_SLACK
-	local target = if targetId then ctx.mobs.get(targetId) else nil
-	local dx, dz = aim.x - position.x, aim.z - position.z
-	if target and (target.x - position.x) ^ 2 + (target.z - position.z) ^ 2 <= (reach + target.radius) ^ 2 then
-		dx, dz = target.x - position.x, target.z - position.z
-	else
-		local d = math.sqrt(dx * dx + dz * dz)
-		if d > F.range then
-			dx, dz = dx / d * F.range, dz / d * F.range
-		end
-		target = ctx.mobs.near(position.x + dx, position.z + dz, F.radius)[1]
-	end
 	local pair = FusionService.pairOf(session.element, partner.element)
 	local role = ROLES[pair]
 	local level = math.min(main.level, session.levelCap or main.level)
@@ -113,7 +123,7 @@ function FusionService.Cast(self: FusionService, userId: number, aim: { x: numbe
 		second = StatRules.power(partner.basePower, math.min(companion.level, session.levelCap or companion.level), "skill", companion.stats, 0, Config.Stats)
 	end
 	local cast: Cast = {
-		userId = userId, pair = pair, target = target and target.id, at = now, x = position.x + dx, z = position.z + dz,
+		userId = userId, pair = pair, target = target.id, at = now, x = target.x, z = target.z,
 		power = (session.skillPower + F.secondaryShare * second) * F.scale * F.pairs[pair].mult,
 		level = level, element = session.element, next = now + F.hitDelay, left = role.hits, duet = false,
 	}

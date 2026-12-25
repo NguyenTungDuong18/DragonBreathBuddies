@@ -96,7 +96,7 @@ export type SkillFired = {
 	seed: number,
 }
 export type SkillDenied = { slot: number, -- 1, 2 là chiêu, 3 là Hợp Hơi
-	 reason: "Mana" | "Cooldown" | "Down" | "Locked" }
+	 reason: "Mana" | "Cooldown" | "Down" | "Locked" | "NoTarget" }
 export type Hit = { id: string, amount: number, kind: "Breath" | "Skill" | "Burn" | "Fusion", strong: boolean }
 export type MobAct = {
 	id: string,

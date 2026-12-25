@@ -65,6 +65,7 @@ return {
 		hitDelay = 1.6,
 		radius = 14,
 		range = 40,
+		lock = 45, -- không nhắm con nào thì tự chọn con gần nhất trong tầm này, ở mọi hướng; không có con nào thì không tung
 		pairs = {
 			FireTornado = { mult = 1.0, elements = { "Fire", "Wind" } },
 			SteamSpring = { mult = 0.7, elements = { "Fire", "Ice" } },

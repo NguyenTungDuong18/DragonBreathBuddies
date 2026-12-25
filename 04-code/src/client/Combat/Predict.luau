@@ -8,6 +8,7 @@ local AudioBridge = require(script.Parent.Parent.AudioBridge)
 local DragonController = require(script.Parent.Parent.DragonController)
 local EffectsController = require(script.Parent.Parent.EffectsController)
 local RideController = require(script.Parent.Parent.RideController)
+local ProfileStore = require(script.Parent.Parent.ProfileStore)
 local Feedback = require(script.Parent.Feedback)
 local MobView = require(script.Parent.MobView)
 local Net = require(script.Parent.Net)
@@ -41,6 +42,7 @@ local pendingHandle: { [number]: any } = {}
 local predictedAt: { [number]: number } = {} -- giờ server lúc mình đoán chiêu ở ô này
 local castId = { 0, 0 } -- tăng mỗi lần tung hoặc bị từ chối, để bỏ nhịp trúng đã hẹn của lần cũ
 local skillData: any = nil
+local fusionRule = { minLevel = 20, minStage = 2 } -- Balance/Quests ghi đè
 local dashing: { dir: Vector3, t: number, mover: LinearVelocity?, attachment: Attachment? }? = nil
 local dashFrom: { at: number, position: Vector3 }? = nil -- chỗ đứng ngay trước lần lướt gần nhất
 local lastDenied: { slot: number, reason: string, at: number }? = nil
@@ -55,6 +57,13 @@ local function loadBalance()
 		local ok, data = pcall(require, module)
 		if ok and type(data) == "table" and type(data.skills) == "table" then
 			skillData = data
+		end
+	end
+	local quests = balance and balance:FindFirstChild("Quests")
+	if quests and quests:IsA("ModuleScript") then
+		local ok, data = pcall(require, quests)
+		if ok and type(data) == "table" and type(data.fusion) == "table" then
+			fusionRule = data.fusion
 		end
 	end
 end
@@ -109,6 +118,23 @@ function Predict.isDown(): boolean
 	return type(untilAt) == "number" and untilAt > Net.now()
 end
 
+-- Rồng phụ đủ sức Hợp Hơi chưa (cùng luật với FusionService trên server)
+local function partnerReady(): boolean
+	return player:GetAttribute("CompanionSpecies") ~= nil
+		and ((player:GetAttribute("CompanionLevel") :: number?) or 0) >= fusionRule.minLevel
+		and ((player:GetAttribute("CompanionStage") :: number?) or 0) >= fusionRule.minStage
+end
+
+-- Bước học Hợp Hơi: Hồn Rồng Cổ cho mượn rồng phụ một lần
+local function borrowing(): boolean
+	local profile = ProfileStore.get()
+	return profile ~= nil and profile.quests.active.m03_fusion == 0
+end
+
+function Predict.fusionLock(): number
+	return if skillData and skillData.fusion then skillData.fusion.lock else 45
+end
+
 -- Bấm được ngay bây giờ không: (được không, lý do nếu không)
 function Predict.ready(action: string): (boolean, string?)
 	local slot = ACTION_SLOT[action]
@@ -118,7 +144,7 @@ function Predict.ready(action: string): (boolean, string?)
 	if not slot then
 		return true, nil
 	end
-	if (action == "Skill2" and player:GetAttribute("Stage") == "Baby") or (action == "Fusion" and player:GetAttribute("CompanionSpecies") == nil) then
+	if (action == "Skill2" and player:GetAttribute("Stage") == "Baby") or (action == "Fusion" and not partnerReady() and not borrowing()) then
 		return false, "Locked"
 	end
 	if cooldowns[slot].readyAt > Net.now() then
@@ -175,6 +201,9 @@ function Predict.onDenied(payload: Net.SkillDenied)
 	end
 	lastDenied = { slot = slot, reason = payload.reason, at = os.clock() }
 	AudioBridge.cue("Deny", mouthCf() or CFrame.identity)
+	if payload.reason == "NoTarget" then
+		Net.hint("FusionNoTarget", "Chưa có quái nào ở gần để Hợp Hơi")
+	end
 end
 
 -- Chiêu của mình đã được đoán trong 2 giây qua: SkillFired của server không phát lại
@@ -282,10 +311,15 @@ local function castFusion(point: Vector3, targetId: string?)
 	local mouth = mouthCf()
 	local main = Net.elementOfSpecies(player:GetAttribute("Species") :: string?)
 	local companion = Net.elementOfSpecies(player:GetAttribute("CompanionSpecies") :: string?)
-	if not mouth or not main or not companion then
+	if not mouth or not main then
 		return
 	end
 	setCooldown(3, cooldownOf(3))
+	DragonController.cast(myKey, point, 1.6, 0)
+	Net.fire("FusionCast", point, targetId)
+	if not companion or not partnerReady() then
+		return -- rồng mượn: chỉ server biết là con nào, FusionStarted sẽ diễn
+	end
 	predictedAt[3] = Net.now()
 	local pair = if main == companion then "Resonance" else (PAIRS[main .. companion] or PAIRS[companion .. main] or "Resonance")
 	AudioBridge.cue("CastFusion", mouth)
@@ -300,8 +334,6 @@ local function castFusion(point: Vector3, targetId: string?)
 		duet = false,
 		getTargets = Predict.targetsNear(point, 14),
 	})
-	DragonController.cast(myKey, point, 1.6, 0)
-	Net.fire("FusionCast", point, targetId)
 end
 
 local function endDash()

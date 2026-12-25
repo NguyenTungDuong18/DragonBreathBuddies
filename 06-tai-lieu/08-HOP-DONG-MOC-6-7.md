@@ -88,7 +88,7 @@ Server gửi xuống:
 | `BreathBegan` / `BreathEnded` | `{key, element, aim, at}` / `{key}` |
 | `BreathAims` | không tin cậy, hướng phun của người khác: `{ {key, aim} }` |
 | `SkillFired` | `{key, skill, origin, aim, targets: {string}?, at, seed}` |
-| `SkillDenied` | `{slot, reason: "Mana" \| "Cooldown" \| "Down" \| "Locked"}` |
+| `SkillDenied` | `{slot, reason: "Mana" \| "Cooldown" \| "Down" \| "Locked" \| "NoTarget"}` (NoTarget: Hợp Hơi mà không có quái trong 45 stud, không mất hồi chiêu) |
 | `Hits` | không tin cậy, chỉ gửi người đánh: `{ {id, amount, kind: "Breath"\|"Skill"\|"Burn"\|"Fusion", strong: boolean} }` gộp mỗi 0,1 giây |
 | `MobAct` | `{id, act, at, hitAt, shape, origin, yaw, range, radius, angle, points?}`. Vẽ vệt đỏ từ `at` tới `hitAt` |
 | `PlayerHit` | `{amount, from: Vector3, kind, hp}` chỉ gửi người bị trúng |

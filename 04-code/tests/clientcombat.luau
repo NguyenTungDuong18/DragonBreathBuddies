@@ -63,6 +63,24 @@ local pair = { cand("a", -3, 3, -12), cand("b", 3, 3, -11.6) }
 check("đang khóa a, b chỉ gần hơn chút: giữ a", Rules.pickFront(pair, origin, dir, 40, "a") == "a")
 check("hạ xong a thì chuyển sang b", Rules.pickFront({ pair[2] }, origin, dir, 40, "a") == "b")
 
+print("== Hợp Hơi tự chọn mục tiêu ==")
+local function foe(id, x, z, r, kind, alive) return { id = id, kind = kind or "TreGay", alive = alive ~= false, ground = Vector3.new(x, 0, z), radius = r or 2 } end
+check("không có con trỏ trúng: lấy con gần nhất dù ở sau lưng", Rules.fusionTarget({ foe("a", 0, -40), foe("b", 0, 20) }, origin, 45, nil) == "b")
+check("đang nhắm con trong tầm thì giữ", Rules.fusionTarget({ foe("a", 0, -40), foe("b", 0, 20) }, origin, 45, "a") == "a")
+check("đang nhắm con ngoài tầm thì đổi sang con gần", Rules.fusionTarget({ foe("a", 0, -58), foe("b", 0, 20) }, origin, 45, "a") == "b")
+check("boss to tính tới mép thân", Rules.fusionTarget({ foe("m", 0, 52, 9, "MocTinh") }, origin, 45, nil) == "m")
+check("quá 45 stud, đã hạ, rễ trói: không tung", Rules.fusionTarget({ foe("a", 0, 60), foe("b", 0, 9, 2, "TreGay", false), foe("c", 3, 0, 2, "ReTroi") }, origin, 45, nil) == nil)
+
+print("== Không đứng lọt giữa chân boss ==")
+local px, pz = 1, 0
+for _ = 1, 120 do
+	local mx, mz = Rules.pushOut(px, pz, 0, 0, 9, 1 / 60)
+	px, pz = px + mx, pz + mz
+end
+check("đứng giữa sáu chân: hai giây sau gần ra tới mép, không văng", px > 8 and px <= 9 and pz == 0, px)
+check("ngoài thân: không đụng tới", Rules.pushOut(9.1, 0, 0, 0, 9, 1 / 60) == 0)
+check("đúng tâm vẫn ra được", select(2, Rules.pushOut(0, 0, 0, 0, 9, 1 / 60)) > 0)
+
 print("== Đệm phím 0,2 giây ==")
 local pending = {}
 Rules.bufferPress(pending, "Skill1", 10)
