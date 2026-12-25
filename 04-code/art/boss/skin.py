@@ -79,11 +79,14 @@ def bake_skin(soup, S, field, wide=1):
         nh = c.normal(p, c.h*.9); nh = np.where(((nh*Nl[q]).sum(1) < .15)[:, None], Nl[q], nh); oc = (occ[F[t[q]]-soup.v0[i]]*L[mask][q]).sum(1); C[q] = c.paint(p, unit(nh+Nl[q]*.25), own, Gr)*(.38+.68*sstep(oc*1.12))[:, None]
     col = np.zeros((S, X_, 3)); col[mask] = np.clip(C, 0, 1); full = spread(mask, [col], 10); fill(full, col)
     if lf: leaf_cells(col, S, X_, lf, K[leaf])
-    print(f'  ảnh {X_}x{S}: phủ {mask.mean()*100:.0f}%'); return UV, col
+    print(f'  ảnh {X_}x{S}: phủ {mask.mean()*100:.0f}%'); return UV, lift(col)
 def leaf_cells(col, S, X_, lf, K):
     """8 mẫu lá vẽ tay: hai nửa sáng tối, gân giữa, mép cháy; màu lấy từ dải màu đỉnh của lá"""
     h = int(S*lf*.98); w = X_//8; K = K.reshape(-1, 3); pick = K[np.argsort(K.sum(1))[(np.linspace(.4, .97, 8)*(len(K)-1)).astype(int)]]; y, x = np.mgrid[0:h, 0:w]; u = (x+.5)/w*2-1; v = 1-(y+.5)/h
     for i in range(8): c = pick[i]*((.72+.35*v)*np.where(u > 0, 1.18, .9)*(1+.4*np.exp(-(u/.09)**2)))[..., None]; dry = sstep((v-.8)/.15)[..., None]; col[S-h:S, i*w:(i+1)*w] = np.clip(c*(1-dry)+hexc('B0763A')*dry, 0, 1)
+def lift(C):
+    """sáng và tươi hơn một nấc: sân Mộc Tinh trong Studio tối hơn cảnh duyệt trong Blender (đã so bằng mắt từ 60 stud)"""
+    v = np.maximum(C.max(-1, keepdims=True), .004); g = C.mean(-1, keepdims=True); return np.clip((g+(C-g)*1.18)*np.minimum(v**.78, .95)/v, 0, 1)
 def paste(folder, key, x, y, col):
     """dán bản nướng vào atlas 1024 ở góc trên trái (x, y); giữ nguyên phần của món khác"""
     os.makedirs(folder, exist_ok=True); path = os.path.join(folder, key+'.png'); px = np.ones((1024, 1024, 4), np.float32)

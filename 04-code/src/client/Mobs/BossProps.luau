@@ -60,7 +60,9 @@ local function takeThorn(parent: Instance): MeshPart
 	if not part then
 		if not thornMaster then
 			local data = (require :: any)(Shared:WaitForChild("MeshData"):WaitForChild("BossThorn"))
-			thornMaster = MeshLoader.create(BossMesh.open(data.layers.mesh, 1), "mesh", nil)
+			local master = MeshLoader.create(BossMesh.open(data.layers.mesh, 1), "mesh", nil)
+			master.CastShadow = false
+			thornMaster = master
 		end
 		part = (thornMaster :: MeshPart):Clone()
 	end

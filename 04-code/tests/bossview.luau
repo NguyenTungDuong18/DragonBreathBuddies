@@ -332,6 +332,18 @@ do
 	m:Destroy()
 end
 
+-- 7c. Đổ bóng bằng khối gọn, không mesh nào đổ bóng; khối nằm lọt trong thân lúc đứng
+do
+	for _, kind in { "MocTinh", "GocTreMa", "ReTroi" } do
+		local m = boss(kind)
+		local heavy = 0
+		for _, item in m.parts do if item.part.CastShadow then heavy += 1 end end
+		check(kind .. " không mesh nào đổ bóng", heavy == 0 and #m.shades <= 5, heavy)
+		for _, s in m.shades do check(kind .. " khối bóng đi theo thân", s.part.CFrame.Position.Magnitude < 60 and s.part.CFrame.Position.Y > 0, s.part.CFrame.Position) end
+		m:Destroy()
+	end
+end
+
 -- 8. Tạo hủy không rò, không đổi Size, chi phí mỗi khung
 do
 	for _, kind in { "MocTinh", "GocTreMa", "ReTroi" } do

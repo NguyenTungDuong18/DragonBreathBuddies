@@ -11,7 +11,7 @@
 --  * Tay và chân giải bằng IK hai đoạn (aim từng xương), chân bám đất theo nhịp đi hai nhóm ba chân, không trượt.
 --  * Đòn đánh là đường cong theo thời gian: gồng đến đúng `seconds` thì tay ở giữa vòng quét, rồi quất tiếp và thu về.
 --  * Tóc, râu, ngón: lò xo tắt dần, bị đẩy bởi gia tốc thân và bước chân. Dưới nửa máu: hai cành gãy gục (SnapL, SnapR), mạch tím hiện trong khe nứt.
---  * Lớp lưới (art/boss/build_boss.py): mesh, limbs, crown = thân (ảnh màu ở ImageIds, chưa có mã thì màu đỉnh); dark = dây gai ác mộng; eyes, cracks = Neon; bloom = hoa.
+--  * Lớp lưới (art/boss/build_boss.py): mesh, limbs, crown = thân (ảnh màu ở World/Skins, chưa có mã thì màu đỉnh); dark = dây gai ác mộng; eyes, cracks = Neon; bloom = hoa.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("DBB")
 local MeshLoader = require(Shared:WaitForChild("MeshLoader") :: any) :: any
@@ -1084,20 +1084,44 @@ local function imageId(key: string): string
 	return if module then (require :: any)(module)[key] or "" else ""
 end
 
--- Khoác ảnh da khi đã về máy (mesh mang ảnh chưa tải xong hiện thành khối xám); chưa có mã hoặc tải hỏng thì giữ màu đỉnh, cùng bộ màu
-local function wear(part: MeshPart, id: string)
-	if id == "" then
+-- Khoác da vẽ sẵn: bản sao của World/Skins/<khóa> (script trong game không được tự ghi ColorMap). Chỉ gắn khi ảnh đã về máy
+-- (mesh mang ảnh chưa tải xong hiện thành khối xám); chưa có mã hoặc tải hỏng thì giữ màu đỉnh, cùng bộ màu.
+local function wear(part: MeshPart, key: string)
+	local world = script.Parent.Parent:FindFirstChild("World")
+	local skins = world and world:FindFirstChild("Skins")
+	local skin = skins and skins:FindFirstChild(key)
+	if not skin or (skin :: any).ColorMap == "" then
 		return
 	end
-	local fetched = false;
-	(game:GetService("ContentProvider") :: any):PreloadAsync({ id }, function(_, status)
+	local fetched, carrier = false, Instance.new("ImageLabel")
+	carrier.Image = (skin :: any).ColorMap; -- đưa thẳng chuỗi mã ảnh thì PreloadAsync luôn báo hỏng
+	(game:GetService("ContentProvider") :: any):PreloadAsync({ carrier }, function(_, status)
 		fetched = status == Enum.AssetFetchStatus.Success
 	end)
 	if fetched and part.Parent then
-		local surface = Instance.new("SurfaceAppearance") :: any
-		surface.ColorMap = id
-		surface.Parent = part
+		skin:Clone().Parent = part
 	end
+end
+
+-- Khối bầu dục nằm lọt trong thân đổ bóng thay cho mesh (hàng chục nghìn tam giác). Cỡ ngang, cao, dày và chỗ lệch so với xương ở cỡ gốc.
+local SHADES: { [string]: { { bone: string, size: Vector3, at: Vector3 } } } = {
+	MocTinh = {
+		{ bone = "Trunk2", size = V3(8, 17, 7), at = ZERO },
+		{ bone = "Head", size = V3(8, 9, 7), at = V3(0, 4, 0) },
+		{ bone = "Root", size = V3(9, 6, 9), at = V3(0, 1.5, 1) },
+		{ bone = "ArmL2", size = V3(2.8, 5, 2.8), at = ZERO },
+		{ bone = "ArmR2", size = V3(2.8, 5, 2.8), at = ZERO },
+	},
+	GocTreMa = { { bone = "S2", size = V3(3.8, 7.6, 3.6), at = ZERO } },
+	ReTroi = {},
+}
+local function makeShade(self: any, info: { bone: string, size: Vector3, at: Vector3 })
+	local part, ball = Instance.new("Part"), Instance.new("SpecialMesh")
+	part.Name, part.Size, part.Color = "Shade", info.size * self.S, Color3.fromRGB(24, 16, 26)
+	part.Anchored, part.CanCollide, part.CanQuery, part.CanTouch, part.CastShadow = true, false, false, false, true
+	ball.MeshType, ball.Parent = Enum.MeshType.Sphere, part
+	part.Parent = self.model
+	table.insert(self.shades, { part = part, bone = self.index[info.bone], at = CF(info.at) })
 end
 
 -- Hạt: ảnh tự vẽ nếu đã tải lên (ImageIds), không thì ảnh có sẵn; "" = không có gì thay được
@@ -1212,6 +1236,10 @@ function BossAnimator.new(kind: string, parent: Instance, quality: string): Mob
 		BossAnimator.level = quality
 	end
 	makeFx(self)
+	self.shades = {}
+	for _, info in SHADES[kind] do
+		makeShade(self, info)
+	end
 	for _, name in LAYERS do
 		local layer = data.layers[name]
 		if not layer or (low and name ~= "mesh" and name ~= "eyes") then -- Vừa và Nhẹ chung một file: Nhẹ bỏ ảnh và lớp phụ
@@ -1222,7 +1250,7 @@ function BossAnimator.new(kind: string, parent: Instance, quality: string): Mob
 		end)
 		if ok then
 			local part = result :: MeshPart
-			part.Name = name
+			part.Name, part.CastShadow = name, false -- bóng do SHADES lo
 			local bones: { [number]: Bone } = {}
 			for _, item in part:GetDescendants() do
 				if item:IsA("Bone") and self.index[item.Name] then
@@ -1230,9 +1258,9 @@ function BossAnimator.new(kind: string, parent: Instance, quality: string): Mob
 				end
 			end
 			if NEON[name] then
-				part.Material, part.CastShadow = Enum.Material.Neon, false
+				part.Material = Enum.Material.Neon
 			elseif not low and layer.skin then
-				task.spawn(wear, part, imageId(layer.skin))
+				task.spawn(wear, part, layer.skin)
 			end
 			part.Transparency = FADED[name] or 0
 			part.Parent = model
@@ -1362,6 +1390,9 @@ function Mob.Update(self: any, dt: number)
 				bone.Transform = out[i] or pose[i]
 			end
 		end
+	end
+	for _, s in self.shades do
+		s.part.CFrame = parked or toWorld(self, worldOf(self, s.bone) * s.at)
 	end
 	local e = self.extra
 	if e.flames and #e.flames > 0 then

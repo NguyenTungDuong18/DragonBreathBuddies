@@ -265,10 +265,11 @@ class Boss:
             nrm = unit(nrm); u = unit(np.cross(nrm, [.2, .1, 1.])); v = np.cross(nrm, u)
             for i in range(5): a = 2*np.pi*i/5; d = u*np.cos(a)+v*np.sin(a); frond(g, c+d*.08, c+d*r+nrm*.3*r, r*.75, np.cross(d, nrm), [hexc('F2B8C6'), hexc('FFF2EC'), hexc('FFFFFF')], W)
             rope(g, [c, c+nrm*.12*r, c+nrm*.25*r], (.16*r, .2*r, .05), [hexc('D99A2B'), hexc('F6CF5A')], W, 4, 3)
-        for tip, d, W in s.tips[::2]: flower(tip+[0, -.3, .2], unit(d+[0, -1.2, .4]), W, rng.uniform(.7, 1.2))
-        for i in range(5): a = 2*np.pi*i/5; d = np.array([np.cos(a), 0, np.sin(a)]); flower(CAV+d*[1.5, 0, 2.2]+[0, -.6, 0], unit(d*.4+[0, -1, .1]), 'Trunk2', 1.1)
+        for tip, d, W in s.tips[::2]: flower(tip+[0, -.3, .2], unit(d+[0, -1.2, .4]), W, rng.uniform(1.5, 2.3))
+        for i in range(5): a = 2*np.pi*i/5; d = np.array([np.cos(a), 0, np.sin(a)]); flower(CAV+d*[1.5, 0, 2.2]+[0, -.6, 0], unit(d*.4+[0, -1, .1]), 'Trunk2', 1.5)
         for x, n in SIDES:
-            for q in ((.4, -1, 3.0), (1.6, -.4, 2.6), (-.8, -1.4, 2.7)): flower(s.H[f'Arm{n}1']+np.array(q)*[x, 1, 1], (x*.2, -.5, 1), f'Arm{n}1', 1.0)
+            for q in ((.4, -1, 3.0), (1.6, -.4, 2.6), (-.8, -1.4, 2.7)): flower(s.H[f'Arm{n}1']+np.array(q)*[x, 1, 1], (x*.2, -.5, 1), f'Arm{n}1', 1.7)
+            for q in ((3.4, -5.6, 30.6), (5.4, -4.0, 29.8)): flower(np.array(q)*[x, 1, 1], (x*.3, -.9, .7), 'Head', 1.6)
     # ---------------------------------------------------------------- các mức
     def layers(s, lv):
         """High: ba lưới gỗ; Low (mức Vừa có ảnh, mức Nhẹ dùng màu đỉnh) và Potato: gộp thành một lưới"""

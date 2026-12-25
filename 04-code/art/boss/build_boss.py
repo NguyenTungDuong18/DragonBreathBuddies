@@ -1,7 +1,7 @@
 """Nặn, nướng ảnh và xuất mesh boss. Chạy trong Blender:
   blender -b --python art/boss/build_boss.py -- High|Low|Potato|root|stump|thorn ... [--nhap thư-mục]   (ghi src/shared/MeshData/Boss*.luau)
   --nhap: lưu thêm bản nháp <tên>.pkl cho render_boss.py xem, khỏi nặn lại
-Mỗi file: bones = cả bộ xương; layers[tên] = { mesh = lưới nén (BossMesh.luau giải), bones = phần xương lớp đó cần, skin = khóa ảnh trong ImageIds }.
+Mỗi file: bones = cả bộ xương; layers[tên] = { mesh = lưới nén (BossMesh.luau giải), bones = phần xương lớp đó cần, skin = khóa mẫu da trong src/client/World/Skins }.
 Màu đỉnh vẫn là màu thật để chưa có mã ảnh thì vẫn đẹp. Ảnh ở art/boss/tex."""
 import sys, os, base64, time, pickle
 HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.abspath(os.path.join(HERE, '../..')); sys.path[:0] = [HERE]
