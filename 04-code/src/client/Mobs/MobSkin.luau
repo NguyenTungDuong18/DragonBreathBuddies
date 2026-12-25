@@ -82,7 +82,21 @@ function MobSkin.uploaded(name: string, ids: { [string]: string }): SurfaceAppea
 	return look
 end
 
+-- Chờ cả bốn ảnh về máy. Sai: có ảnh không tải được (chưa duyệt, mất mạng).
+local function arrived(name: string, ids: { [string]: string }): boolean
+	local list: { any } = {}
+	for _, suffix in MAPS do
+		table.insert(list, ids[name .. suffix])
+	end
+	local ok = true
+	service("ContentProvider"):PreloadAsync(list, function(_, status)
+		ok = ok and status == Enum.AssetFetchStatus.Success
+	end)
+	return ok
+end
+
 -- Bản mới của SurfaceAppearance cho một MeshPart (mỗi bộ ảnh chỉ dựng một lần). nil: máy không dựng được, dùng màu đỉnh.
+-- Hàm này chờ tới khi ảnh sẵn sàng, nên gọi trong task.spawn và để thân mang màu đỉnh trong lúc chờ.
 -- skin: bảng Skin, hoặc ModuleScript trả về nó (chỉ nạp khi thiếu ảnh đã tải). name: tên bộ ảnh trong ImageIds.
 -- Đổi được lúc chạy: Color (nhuộm), EmissiveStrength, EmissiveTint.
 function MobSkin.get(skin: (Skin | ModuleScript)?, name: string?): SurfaceAppearance?
@@ -93,7 +107,11 @@ function MobSkin.get(skin: (Skin | ModuleScript)?, name: string?): SurfaceAppear
 	if made[key] == nil then
 		busy = true
 		local ok, result = pcall(function(): any
-			local look = if name then MobSkin.uploaded(name, (require :: any)(script.Parent.Parent.ImageIds)) else nil
+			local ids = (require :: any)(script.Parent.Parent.ImageIds)
+			local look = if name then MobSkin.uploaded(name, ids) else nil
+			if look and not arrived(name :: string, ids) then
+				look = nil
+			end
 			return look or build(if typeof(skin) == "Instance" then (require :: any)(skin) else assert(skin, "thiếu cả mã ảnh lẫn bản nhúng") :: any)
 		end)
 		busy = false
@@ -104,20 +122,6 @@ function MobSkin.get(skin: (Skin | ModuleScript)?, name: string?): SurfaceAppear
 	end
 	local first = made[key]
 	return if first then first:Clone() else nil
-end
-
--- Mesh đi kèm ảnh phải có màu đỉnh trắng, không thì màu bị nhân hai lần. Chỉ thay chuỗi màu, giữ nguyên mọi thứ khác.
-local whites: { [any]: any } = {}
-function MobSkin.white(data: any): any
-	local copy = whites[data]
-	if not copy then
-		local mesh = table.clone(data.mesh)
-		mesh.col = string.rep("////", math.ceil(mesh.vertices * 4 / 3)) -- base64 của toàn byte 255
-		copy = table.clone(data)
-		copy.mesh = mesh
-		whites[data] = copy
-	end
-	return copy
 end
 
 return MobSkin

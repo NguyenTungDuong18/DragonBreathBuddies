@@ -79,7 +79,7 @@ type Fields = {
 	frozenTint: boolean,
 	tint: Color3,
 	fadeOn: boolean,
-	veilStep: ((any, Camera?, number, (Vector3, Vector3) -> boolean) -> (number, CFrame?))?, -- Veil.step, chỉ có ở con to (Tre Trăm Đốt)
+	veilStep: ((any, Camera?, number, (Vector3, Vector3) -> boolean) -> (number, CFrame?))?, -- Veil.step
 	height: number,
 	radius: number,
 	dead: boolean,
@@ -94,6 +94,7 @@ local LOD_FAR = 150
 local SHINE, SHINE_PURE = 1.5, 5 -- EmissiveStrength của vết nứt: thường, lúc vỏ vỡ
 local WHITE = Color3.new(1, 1, 1)
 local LITE_IN, LITE_OUT = 56, 62 -- xa hơn 62 stud dùng bản gọn, về dưới 56 mới trở lại bản đầy đủ
+local NEAR = 8 -- quái thường chỉ mờ khi che ngay trước mắt; tinh anh to thì mờ cả khi đứng giữa đường nhìn
 local PARK = 80 -- mảnh không dùng nằm sau camera: ẩn bằng Transparency thì Roblox dựng lại cả cụm mesh có xương
 local ACT_TAIL = 0.95 -- sau lúc trúng chừng này thì mọi dáng đánh đã về không
 local BLEND = 0.1 -- giây hòa dáng khi đòn mới chồng lên đòn cũ; dài hơn thì tay roi lệch quá nửa vòng, Lerp đi đường tắt
@@ -609,7 +610,7 @@ function MobAnimator.new(kind: string, parent: Instance, quality: string, varian
 	local data = (require :: any)(m.data:WaitForChild("Mob" .. kind))
 	local self = newState(kind, data.bones, data.meta)
 	self.quality = quality
-	self.veilStep = if kind == "TreTramDot" then m.veil.step else nil -- chỉ con to mới che kín được màn hình
+	self.veilStep = m.veil.step
 	local model = Instance.new("Model")
 	model.Name = kind
 	self.model = model
@@ -617,8 +618,7 @@ function MobAnimator.new(kind: string, parent: Instance, quality: string, varian
 	-- máy nhẹ: chỉ bản gọn. Còn lại: bản đầy đủ mang ảnh nướng; không dựng được ảnh thì chính mesh đó có sẵn màu đỉnh
 	local names = if quality == "Light" or quality == "Potato" then { "lite" } else { "mesh", "lite" }
 	for _, name in names do
-		local skin = if name == "mesh" and m.skin then m.skin.get(m.data:FindFirstChild("Tex" .. data.meta.skin), data.meta.skin) else nil
-		local ok, result = pcall(m.loader.create, if skin then m.skin.white(data) else data, name)
+		local ok, result = pcall(m.loader.create, data, name)
 		if not ok then
 			if #self.parts == 0 and name == "lite" then
 				model:Destroy()
@@ -630,10 +630,6 @@ function MobAnimator.new(kind: string, parent: Instance, quality: string, varian
 		local mp = result :: MeshPart
 		mp.Name = if name == "mesh" then "body" else "lite"
 		mp.CastShadow = true
-		if skin then
-			skin.EmissiveStrength = SHINE
-			skin.Parent = mp
-		end
 		local bones: { Bone | false } = table.create(self.N, false)
 		local found = 0
 		for _, item in mp:GetDescendants() do
@@ -647,7 +643,21 @@ function MobAnimator.new(kind: string, parent: Instance, quality: string, varian
 			model.PrimaryPart = mp
 			self.skinned = found >= self.N
 		end
-		self.parts[#self.parts + 1] = { part = mp, bones = bones, lite = name == "lite", skin = skin }
+		local item = { part = mp, bones = bones, lite = name == "lite", skin = nil :: SurfaceAppearance? }
+		self.parts[#self.parts + 1] = item
+		if name == "mesh" and m.skin then
+			-- ảnh chưa về thì thân mang màu đỉnh: gắn ColorMap chưa tải xong là cả con hiện thành khối nhạt
+			task.spawn(function()
+				local skin = m.skin.get(m.data:FindFirstChild("Tex" .. data.meta.skin), data.meta.skin)
+				if skin and not self.dead then
+					skin.Color = mp.Color
+					skin.EmissiveStrength = if self.fadeOn then SHINE_PURE else SHINE
+					skin.EmissiveTint = if self.fadeOn then EYE_PURE else WHITE
+					skin.Parent = mp
+					item.skin = skin
+				end
+			end)
+		end
 	end
 	dye(self, self.tint)
 	for _, e in data.meta.eyes do
@@ -842,7 +852,8 @@ local function present(self: Mob, dt: number)
 	local clear, parked = 0, nil :: CFrame?
 	if self.veilStep and not fading then
 		clear, parked = self.veilStep(self, camera, dt, function(eye: Vector3, head: Vector3): boolean
-			return self:Covers(eye, head)
+			local way = head - eye
+			return self:Covers(eye, if self.kind == "TreTramDot" or way.Magnitude < NEAR then head else eye + way.Unit * NEAR)
 		end)
 	end
 	local hidden = if camera then CF(camera.CFrame.Position - camera.CFrame.LookVector * PARK) else CF(0, -5000, 0)

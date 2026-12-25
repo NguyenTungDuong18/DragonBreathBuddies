@@ -20,7 +20,7 @@ local player = { GetAttribute = function(_, k: string) return attrs[k] end }
 local mock = { GetService = function(_, name: string) return if name == "Players" then { LocalPlayer = player } else {} end }
 local ws = { CurrentCamera = nil :: any }
 local mod = luau.load(luau.compile(fs.readFile(R .. "client/Mobs/MobAnimator.luau")), {
-	environment = { game = mock, workspace = ws, require = function(x: any) return x end, CFrame = CF, Vector3 = V3, Color3 = roblox.Color3, Enum = roblox.Enum, Instance = Instance, NumberRange = roblox.NumberRange, NumberSequence = roblox.NumberSequence, NumberSequenceKeypoint = roblox.NumberSequenceKeypoint, ColorSequence = roblox.ColorSequence, Vector2 = roblox.Vector2, warn = warn, print = print },
+	environment = { task = require("@lune/task"), game = mock, workspace = ws, require = function(x: any) return x end, CFrame = CF, Vector3 = V3, Color3 = roblox.Color3, Enum = roblox.Enum, Instance = Instance, NumberRange = roblox.NumberRange, NumberSequence = roblox.NumberSequence, NumberSequenceKeypoint = roblox.NumberSequenceKeypoint, ColorSequence = roblox.ColorSequence, Vector2 = roblox.Vector2, warn = warn, print = print },
 	injectGlobals = true, debugName = "anim",
 })()
 local T = mod._test
@@ -138,8 +138,6 @@ for _, k in KINDS do
 			flat += buffer.readu8(normal, i * 4 + 2)
 		end
 		check(k .. " ảnh nướng: đặc, có vết sáng (0,2-20%), không chìm trong đen (dưới 25%)", solid and lit / n > 0.002 and lit / n < 0.2 and dark / n < 0.25 and flat / n > 200, string.format("sáng %.1f%%, đen %.1f%%", lit / n * 100, dark / n * 100))
-		local white = skins.white(d)
-		check(k .. " mesh đi với ảnh có màu đỉnh trắng, đủ số đỉnh", #decode(white.mesh.col) >= d.mesh.vertices * 4 and string.find(white.mesh.col, "[^/]") == nil and white.mesh.pos == d.mesh.pos)
 	end
 	check(k .. " có ít nhất 10 xương", #d.bones >= 10, #d.bones)
 	for _, part in { "mesh", "lite" } do
@@ -482,7 +480,6 @@ do
 	-- mỗi lần ghi là Roblox dựng lại cụm mesh có xương (FastCluster::updateGeometry, đo trong Studio 25/12)
 	local writes = 0
 	local fake = {
-		white = function(d: any) return d end,
 		get = function() return setmetatable({}, { __newindex = function(_, key: string) if string.find(key, "Emissive") then writes += 1 end end }) end,
 	}
 	T.setDeps({ veil = veil, loader = loader, skin = fake, data = { WaitForChild = function(_, n: string) return data[string.sub(n, 4)] end, FindFirstChild = function() return nil end } })
@@ -499,6 +496,30 @@ do
 	for _ = 1, 80 do m:Update(H) end
 	check("tan: chỉ ghi một lượt (độ sáng và màu)", writes == 2, writes)
 	m:Destroy()
+	T.setDeps({ veil = veil, loader = loader, data = { WaitForChild = function(_, n: string) return data[string.sub(n, 4)] end } })
+end
+
+print("== Chờ ảnh da: thân mang màu đỉnh, không gắn ảnh chưa về ==")
+do
+	-- lỗi 25/12: ColorMap chưa tải xong thì cả con hiện thành khối nhạt gần như trắng
+	local waiting: any, used: any = nil, nil
+	local fake = { get = function() waiting = coroutine.running() return coroutine.yield() end }
+	local plain = { create = function(d: any, part: string) if part == "mesh" then used = d end return loader.create(d, part) end }
+	T.setDeps({ veil = veil, loader = plain, skin = fake, data = { WaitForChild = function(_, n: string) return data[string.sub(n, 4)] end, FindFirstChild = function() return nil end } })
+	local root = holder()
+	local m = newMob("MangTinh", root)
+	m:Update(H)
+	check("ảnh chưa về: con quái đã dựng, chưa có SurfaceAppearance, mesh còn nguyên màu đỉnh", waiting ~= nil and m.parts[1].skin == nil and used == data.MangTinh)
+	local seen: any = {}
+	local look = setmetatable({}, { __newindex = function(_, key, value) seen[key] = value end })
+	coroutine.resume(waiting, look)
+	check("ảnh về: gắn vào thân, nhuộm theo màu đang có", m.parts[1].skin == look and seen.Parent == m.parts[1].part and seen.Color == m.parts[1].part.Color)
+	m:Destroy()
+	local late = newMob("MangTinh", root)
+	late:Destroy()
+	table.clear(seen)
+	coroutine.resume(waiting, look)
+	check("ảnh về sau khi quái đã hủy: không gắn", next(seen) == nil)
 	T.setDeps({ veil = veil, loader = loader, data = { WaitForChild = function(_, n: string) return data[string.sub(n, 4)] end } })
 end
 
@@ -531,7 +552,7 @@ do
 	check("hủy hết: không còn vật thể", count(root) == 0, count(root))
 end
 
--- ---- Tre Trăm Đốt chen giữa camera và người: mờ đi, viền và mắt giấu sau camera; thoáng thì hiện lại; loài nhỏ không đổi
+-- ---- Tre Trăm Đốt chen giữa camera và người: mờ đi, viền và mắt giấu sau camera; thoáng thì hiện lại; loài nhỏ chỉ mờ khi sát camera
 do
 	local root = holder()
 	local hero = { Position = V3.new(0, 3, 8) }
@@ -574,7 +595,11 @@ do
 	check("mức Nhẹ: chỉ dựng bản gọn, vẫn hiện khi ở gần", #cheap.parts == 1 and shown(cheap) == "lite", shown(cheap))
 	cheap:Destroy()
 	local small, plain = run("TreGay", V3.new(0, 7, -5))
-	check("quái nhỏ không mờ", plain.clear == 0)
+	-- đổi 25/12 theo điều phối: quái đã to gấp rưỡi, đứng sát camera cũng che kín màn hình nên phải mờ
+	check("quái nhỏ sát camera: mờ", math.abs(plain.clear - 0.75) < 0.01, plain.clear)
+	ws.CurrentCamera = { CFrame = CF.lookAt(V3.new(0, 9, -16), hero.Position) }
+	for _ = 1, 90 do small:Update(H) end
+	check("quái nhỏ giữa đường nhìn nhưng cách camera 16 stud: không mờ", small.parts[1].part.Transparency == 0)
 	m:Destroy()
 	small:Destroy()
 	veilPlayer.LocalPlayer, ws.CurrentCamera = nil, kept
