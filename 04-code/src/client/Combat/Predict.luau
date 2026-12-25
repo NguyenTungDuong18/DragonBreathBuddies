@@ -350,6 +350,11 @@ end
 
 -- action: "Skill1" | "Skill2" | "Fusion" | "Dash". point, targetId lấy từ Aim.
 function Predict.fire(action: string, point: Vector3, targetId: string?)
+	-- Bay mà nhìn thẳng xuống thì điểm ngắm nằm ngay dưới chân, không có hướng: bắn về phía trước mặt
+	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+	if root and root:IsA("BasePart") and Vector3.new(point.X - root.Position.X, 0, point.Z - root.Position.Z).Magnitude < 1 then
+		point += Vector3.new(root.CFrame.LookVector.X, 0, root.CFrame.LookVector.Z).Unit * 8
+	end
 	if action == "Skill1" then
 		castSkill(1, point, targetId)
 	elseif action == "Skill2" then
