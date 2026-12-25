@@ -274,6 +274,18 @@ local function generate(): { Prop }
 			end
 		end
 	end
+	-- Rừng khép quanh sân Mộc Tinh, phía sau viền rễ
+	for lap, spec in { { 100, 8.6 }, { 111, 10 } } do
+		local n = floor(2 * math.pi * spec[1] / spec[2])
+		for k = 1, n do
+			local a = (k + lap * 0.5 + (rand() - 0.5) * 0.3) / n * 2 * math.pi
+			local d = spec[1] + (rand() - 0.5) * 3
+			local x, z = arena.x + math.sin(a) * d, arena.z + math.cos(a) * d
+			if free(x, z, 14, 6) then
+				add(if (k + lap) % 3 == 0 then "Old" else "Wall", x, z, 1.15 + rand() * 0.3, nil, "RungSau", a)
+			end
+		end
+	end
 	-- 2. Rừng nền giữa các trảng: lưới 17 stud lệch ngẫu nhiên, đậm dần theo khu; Rừng Sâu có tre già cao vút và tre gãy
 	local density = { BiaRung = 0.55, SuoiDomDom = 0.6, RungSau = 0.75 }
 	for gx = 440, 1010, 17 do

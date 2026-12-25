@@ -285,6 +285,13 @@ function KarstShape.landMaterial(x: number, y: number, z: number, g: number, own
 		return "Sand" -- bãi cạn và bờ
 	end
 	if d < 5 then
+		-- Sàn đá cổ của sân Mộc Tinh: tâm, một vành (có bốn chỗ mọc gốc tre ma) và bốn lối ra
+		local arena = WorldLayout.Bamboo.arena
+		local ax, az = x - arena.x, z - arena.z
+		local ar = math.sqrt(ax * ax + az * az)
+		if ar < arena.radius and (ar < 17 or math.abs(ar - 38) < 5 or math.min(math.abs(ax), math.abs(az)) < 4) then
+			return "Cobblestone"
+		end
 		if trail < 0 and slope < 0.7 then
 			return if kind == "Dune" then "Sandstone" else "Cobblestone"
 		elseif trail < 3 and slope < 0.7 and n > 0 then

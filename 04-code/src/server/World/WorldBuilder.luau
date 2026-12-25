@@ -202,6 +202,31 @@ local function writeLand(islet: KarstShape.Islet)
 	Workspace.Terrain:WriteVoxels(Region3.new(low, low + Vector3.new(n, ny, n) * VOXEL), VOXEL, materials, occupancy)
 end
 
+-- Suối cạn: đất lấp dở ô lưới 4 stud nên nước của ô đó không nổi lên mặt; rót thêm một lớp mỏng vào ô ngay trên
+-- lòng suối (mặt nước khoảng y = -3,2, sâu khoảng 2 stud, lội qua được).
+local BROOK_FILL = 0.2
+local function fillBrooks()
+	local terrain = Workspace.Terrain
+	for _, brook in WorldLayout.Bamboo.brooks do
+		for i = 1, #brook - 1 do
+			local a, b = brook[i], brook[i + 1]
+			local low = Vector3.new((math.min(a[1], b[1]) - 16) // VOXEL * VOXEL, SEA, (math.min(a[2], b[2]) - 16) // VOXEL * VOXEL)
+			local high = Vector3.new((math.max(a[1], b[1]) + 16) // VOXEL * VOXEL, SEA + VOXEL, (math.max(a[2], b[2]) + 16) // VOXEL * VOXEL)
+			local region = Region3.new(low, high)
+			local liquid = terrain:ReadVoxelChannels(region, VOXEL, { "LiquidOccupancy" }).LiquidOccupancy
+			for ix, plane in liquid do
+				for iz in plane[1] do
+					if WorldLayout.landHeight(low.X + (ix - 0.5) * VOXEL, low.Z + (iz - 0.5) * VOXEL) + WorldLayout.TerrainBias < SEA + 0.8 then
+						plane[1][iz] = BROOK_FILL
+					end
+				end
+			end
+			terrain:WriteVoxelChannels(region, VOXEL, { LiquidOccupancy = liquid })
+			task.wait()
+		end
+	end
+end
+
 local RING_SEGMENTS = 8
 local function buildRings(parent: Instance)
 	local rings = WorldBuilder.RINGS
@@ -393,6 +418,7 @@ function WorldBuilder.build(yard: Model): Result
 			end
 			task.wait() -- mỗi khung hình nhiều nhất một ô
 		end
+		fillBrooks()
 		world:SetAttribute("TerrainReady", true)
 	end)
 	local stands = YardBuilder.stands

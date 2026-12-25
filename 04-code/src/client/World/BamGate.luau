@@ -82,8 +82,8 @@ function BamGate.new(placeId: string, cf: CFrame, parent: Instance, options: Opt
 	local disc = Instance.new("Part")
 	disc.Name = "MatCong"
 	disc.Shape = Enum.PartType.Cylinder
-	disc.Size = Vector3.new(0.3, 9, 9)
-	disc.CFrame = cf * CFrame.new(0, 5.6, 0) * CFrame.Angles(0, math.pi / 2, 0)
+	disc.Size = Vector3.new(0.3, 8.6, 8.6)
+	disc.CFrame = cf * CFrame.new(0, 5, 0) * CFrame.Angles(0, math.pi / 2, 0)
 	disc.Material = Enum.Material.Neon
 	disc.Color = tint
 	disc.Transparency = 0.55
