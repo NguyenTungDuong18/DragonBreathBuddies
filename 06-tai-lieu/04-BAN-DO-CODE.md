@@ -79,6 +79,7 @@ Bấm R -> CombatInput -> Combat.press("Skill1") -> Aim chọn hướng, hút nh
 | Số sát thương, khựng, rung, chớp | `Combat/Feedback`, hình ở `Vfx/HitFx` |
 | Quái hiện, thanh máu, nội suy | `Combat/MobView`; mờ đi khi che camera `Mobs/Veil` |
 | Chuyển động quái, boss, đồ của boss | `Mobs/{MobAnimator,BossAnimator,BossProps}` |
+| Ảnh nướng của quái (màu, pháp tuyến, phát sáng) thành SurfaceAppearance | `Mobs/MobSkin`; dữ liệu `skin` trong `MeshData/Mob*`, sơn ở `art/mobs/sonquai.py`, dựng `art/mobs/build_mobs.py`, xem `render_mobs.py` |
 | Chiêu | `Vfx/Skill/{Fire,Ice,Storm,Wind,Fusion}`, khung chung `Vfx/Skill/Kit` |
 | Phun hơi, vệt báo đòn | `Vfx/{Breath,Telegraph}` |
 

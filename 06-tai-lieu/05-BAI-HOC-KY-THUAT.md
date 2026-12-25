@@ -29,6 +29,7 @@
 | Sân nhìn từ dưới đất đầy mảng trắng nhọn | Phù điêu mặt trống màu kem quá tương phản với nền đồng khi nhìn xiên | Nhuộm phù điêu màu đồng (`tint` ở SceneList). Xem tay |
 | Mái vàng ngả xanh | Vàng chanh cộng PointLight màu hệ | Dùng vàng ấm; đèn nhà luôn màu ấm, màu hệ chỉ ở vòng ổ ấp và cờ |
 | Boss, Tre Trăm Đốt bít kín màn hình | Quái to chen giữa camera và người, hoặc camera lọt vào thân | `Mobs/Veil`: thân trong 75%, viền và lớp phụ dời ra sau camera. Canh: `bossview` mục 7, `mobs` |
+| Quái có thanh máu, ăn đòn nhưng không thấy hình | Con lấy lại từ kho của `MobView` vẫn giữ `purifyT` của lần tan trước nên trong suốt mãi | `MobAnimator:SetState` rời `Purify` thì xóa. Canh: `mobs.luau` "lấy lại từ kho sau khi tan" |
 | Rồng mới nở vừa chọn làm chính đã cấp 10 | Luật cũ: lần đầu làm chính thì được nửa cấp con cũ | Dương bỏ luật này 25/12/2026: rồng mới luôn từ cấp 1. Canh: `combat` "đổi rồng chính" |
 | Bước học "Dùng Hợp Hơi một lần" bấm không ra | Máy người chơi tự khóa vì chưa có rồng phụ, dù server cho mượn | `Predict.borrowing`. Canh: `sim` "mượn rồng phụ" |
 | `Remotes.get("BreathAim")` báo remote không tồn tại | `Remotes.get` chỉ trả RemoteEvent; bốn kênh không tin cậy có danh sách riêng | Dùng `Remotes.unreliable(tên)` cho `BreathAim, BreathAims, Hits, MobMove` |
