@@ -215,7 +215,7 @@ local function buildMe()
 	hpText.ZIndex = 5
 	hpText.TextStrokeColor3 = Palette.Brown
 	hpText.TextStrokeTransparency = 0.25
-	manaMeter = UiKit.meter(meBox, UDim2.fromOffset(146, 14), UDim2.fromOffset(64, 36), Palette.Elements.Ice.mid)
+	manaMeter = UiKit.meter(meBox, UDim2.fromOffset(146, 14), UDim2.fromOffset(64, 36), Palette.Elements.Ice.dark)
 	-- Rồng phụ nhỏ bên dưới
 	partnerBox = Instance.new("Frame")
 	partnerBox.Name = "RongPhu"
