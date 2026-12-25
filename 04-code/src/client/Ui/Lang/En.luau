@@ -65,6 +65,8 @@ return {
 	Release_main = "Your main dragon stays with you",
 	Release_locked = "Unlock this dragon first",
 	Release_companion = "This dragon is your companion",
+	BoundHint = "Rooted! Ask a friend to burn the roots",
+	PerfectDodge = "Perfect dodge!",
 	BookTitle = "Dragon Book",
 	BookProgress = "%d of %d found",
 	BookHint = "Hatch %s eggs to find it",

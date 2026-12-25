@@ -65,6 +65,8 @@ return {
 	Release_main = "Rồng chính luôn ở bên bạn",
 	Release_locked = "Mở khóa con rồng này trước nhé",
 	Release_companion = "Rồng này đang làm rồng phụ",
+	BoundHint = "Bị trói! Nhờ bạn phun vào rễ",
+	PerfectDodge = "Né đẹp!",
 	BookTitle = "Sổ Tay Rồng",
 	BookProgress = "Đã gặp %d trên %d loài",
 	BookHint = "Ấp trứng %s để tìm nhé",
