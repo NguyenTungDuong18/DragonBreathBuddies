@@ -472,7 +472,7 @@ local function world(clock)
 	local air = roblox.Instance.new("Atmosphere")
 	air.Density = 0.3
 	air.Parent = lighting
-	W.Terrain.WaterWaveSize, W.Terrain.WaterReflectance = 0.15, 0.6
+	m.Sea = m.scene.require(c.World.SeaView)
 	local post = roblox.Instance.new("Part")
 	post.Name = "KhoiTrangTri"
 	post.Parent = W
@@ -495,6 +495,8 @@ local function world(clock)
 			m.Terrace.step(eye, m.S.get("viewDistance"))
 		end
 		m.Ambience.step(0, eye, 0)
+		m.Sea.step(0, eye, nil, false)
+		assert((W.DBBSea.MatBien.Reflectance > 0) == m.S.get("water"), "mặt biển không theo cài đặt Nước")
 	end
 	function m.count()
 		local mesh, all = 0, 0
@@ -519,7 +521,7 @@ local function world(clock)
 			table.insert(list, text)
 		end
 		table.sort(list)
-		table.insert(list, `{lighting.GlobalShadows}|{air.Density}|{W.Terrain.WaterWaveSize}|{W.Terrain.WaterReflectance}`)
+		table.insert(list, `{lighting.GlobalShadows}|{air.Density}|{W.DBBSea.MatBien.Reflectance}`)
 		return list
 	end
 	return m
@@ -549,6 +551,33 @@ for place, eye in PLACES do
 		end
 	end)
 end
+test("mặt biển đi theo người chơi: phủ 1700 stud mỗi phía ở mọi nơi, đáy đỡ người mà vẫn tính là dưới nước", function()
+	local m = world()
+	local SEA = m.scene.require(m.scene.game:GetService("ReplicatedStorage").DBB.WorldLayout).SeaLevel
+	for _, at in { V.new(0, 5, 0), V.new(3999, 5, -3990), V.new(-255, 5, 257) } do
+		m.Sea.step(0.1, at, at, false)
+		for _, name in { "MatBien", "DayBien" } do
+			for _, probe in { V.new(0, 0, 0), V.new(1700, 0, 1700), V.new(-1700, 0, 1700), V.new(1700, 0, -1700), V.new(-1700, 0, -1700) } do
+				local covered = false
+				for _, p in m.scene.Workspace.DBBSea:GetChildren() do
+					local d = p.CFrame.Position - at - probe
+					if p.Name == name and math.abs(d.X) <= p.Size.X / 2 and math.abs(d.Z) <= p.Size.Z / 2 then
+						covered = true
+						local top = p.CFrame.Position.Y + p.Size.Y / 2
+						assert(not p.CanQuery, "tia dò mặt đất trúng biển")
+						assert(p.CanCollide == (name == "DayBien"), name .. " va chạm sai")
+						if name == "MatBien" then
+							eq(top, SEA)
+						else
+							assert(top + 3 < SEA + 1, "đứng trên đáy phải thấp hơn mức MotionService đưa lên bờ")
+						end
+					end
+				end
+				assert(covered, name .. " hở")
+			end
+		end
+	end
+end)
 test("bay qua vùng mới: mỗi khung hình dừng dựng khi hết hạn mức thời gian, gần dựng trước", function()
 	local now = 0
 	local m = world(function() -- mỗi lần nhìn đồng hồ trôi 1 ms: giả máy chậm
