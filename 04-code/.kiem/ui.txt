@@ -127,7 +127,7 @@
   OK   cần cưỡi mà có quái trước mặt thì nhắc lên rồng
   OK   bàn phím: ô chưa mở thì khóa mờ kèm cấp 20
   OK   lên cấp, tiến hóa, nhận kinh nghiệm đều có chữ
-       HUD: 0.683 ms mỗi khung (lune, Roblox giả chậm hơn thật)
+       HUD: 0.238 ms mỗi khung (lune, Roblox giả chậm hơn thật)
   OK   không lỗi ngầm trong coroutine
   OK   mọi bảng nạp và init không lỗi
   OK   ô nhiệm vụ lấy chữ từ QuestText và có tiến độ

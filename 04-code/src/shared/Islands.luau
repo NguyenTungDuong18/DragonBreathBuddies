@@ -14,13 +14,17 @@ export type Island = {
 	r: number, -- bán kính: ngoài mức này là biển
 	land: boolean, -- có đất liền (bản đồ cao độ); không thì chỉ có trụ đá, bè
 	reach: number?, -- bán kính nhận vật khi hai đảo giành nhau (mặc định r)
+	dock: boolean?, -- bến thuộc đảo khác (cuối cầu Nam của Sảnh): chỉ có đất
 }
 -- dx, dz: độ dời, phải là bội của 4 (ô Terrain) thì đá và cây nướng sẵn mới khớp nhau
 local function isle(id: string, vi: string, en: string, ox: number, oz: number, dx: number, dz: number, r: number, land: boolean, reach: number?): Island
 	assert(dx % 4 == 0 and dz % 4 == 0, id)
 	return { id = id, vi = vi, en = en, ox = ox, oz = oz, x = ox + dx, z = oz + dz, r = r, land = land, reach = reach }
 end
+local ben = isle("BenNam", "Bến Nam", "South Landing", 0, 440, 0, 0, 90, true, 0.01)
+ben.dock = true
 Islands.LIST = {
+	ben, -- đứng trước Sảnh vì nằm trong vòng của Sảnh
 	isle("Sanh", "Sảnh Trống Đồng", "Bronze Drum Hall", 0, 0, 0, 0, 650, false, 520),
 	isle("RungTre", "Rừng tre", "Bamboo Forest", 720, 950, 1180, 552, 450, true),
 	isle("HoaLu", "Cố đô Hoa Lư", "Hoa Lu Ancient Capital", 0, 640, 0, 1460, 380, true),
@@ -95,14 +99,15 @@ local function clip(a: { number }, b: { number }, cx: number, cz: number, r: num
 	if t1 - t0 < 1e-3 then
 		return nil, nil
 	end
-	return { a[1] + dx * t0, a[2] + dz * t0 }, { a[1] + dx * t1, a[2] + dz * t1 }
+	-- đầu đoạn không bị cắt thì giữ nguyên số, để các đường mòn vẫn gặp nhau đúng một điểm
+	return if t0 == 0 then a else { a[1] + dx * t0, a[2] + dz * t0 }, if t1 == 1 then b else { a[1] + dx * t1, a[2] + dz * t1 }
 end
 
 -- Đất hạ dần thành bãi cát quanh đảo: 40 stud ngoài cùng thoai thoải, vào trong dốc dần rồi trả về đất gốc
 local function shore(i: Island, x: number, z: number, g: number, sea: number, floor: number): number
 	local dx, dz = x - i.ox, z - i.oz
 	local s = i.r * (1 + 0.05 * math.noise(x * 0.006, z * 0.006, 4.7)) - sqrt(dx * dx + dz * dz)
-	local cap = sea + (if s < 0 then s * 0.3 else s * 0.09 + math.max(0, s - 40) * 0.55)
+	local cap = sea + (if s < 0 then s * 0.3 else s * 0.09 + math.max(0, s - 40) * 0.55 + math.max(0, s - 100) ^ 2 * 0.01)
 	local h = math.clamp(0.5 + 0.5 * (cap - g) / 5, 0, 1) -- nối mượt, không gãy khúc
 	return math.max(cap + (g - cap) * h - 5 * h * (1 - h), floor)
 end
@@ -122,6 +127,9 @@ function Islands.apply(source: any): any
 		own[i] = {}
 		for _, c in source.Comps do
 			own[i][c] = c.kind == "Plain" or of(c.x, c.z) == i
+		end
+		for _, p in source.Pads do
+			own[i][p] = i.dock or of(p.x, p.z) == i
 		end
 	end
 
@@ -239,12 +247,14 @@ function Islands.apply(source: any): any
 	for k, t in source.Tunnels do
 		world.Tunnels[k] = moved(t, of((t.ax + t.bx) / 2, (t.az + t.bz) / 2))
 	end
-	-- Đường mòn: cắt theo bờ từng đảo, đoạn vượt biển bỏ
+	-- Đường mòn: cắt theo bờ từng đảo; đoạn vượt biển bỏ, mẩu cụt ngắn còn dính ở mép đảo khác cũng bỏ
 	world.Trails = {}
+	local STUB = 150
 	for _, i in Islands.LIST do
 		if i.land then
 			for _, t in source.Trails do
 				local run: any = nil
+				local pieces: { any } = {}
 				for n = 1, #t.pts - 1 do
 					local a, b = clip(t.pts[n], t.pts[n + 1], i.ox, i.oz, i.r - 30)
 					if a and b then
@@ -252,9 +262,18 @@ function Islands.apply(source: any): any
 						local last = run and run[#run]
 						if not (last and math.abs(last[1] - p[1]) + math.abs(last[2] - p[2]) < 0.01) then
 							run = { p }
-							table.insert(world.Trails, { id = t.id, width = t.width, steep = t.steep, pts = run })
+							table.insert(pieces, { id = t.id, width = t.width, steep = t.steep, pts = run, cut = false, goal = false, length = 0 })
 						end
 						table.insert(run, pair(b, i))
+						local piece = pieces[#pieces]
+						piece.cut = piece.cut or a ~= t.pts[n] or b ~= t.pts[n + 1]
+						piece.goal = piece.goal or a == t.pts[1] or b == t.pts[#t.pts] -- có đầu mút thật (nhà, rừng già...)
+						piece.length += sqrt((b[1] - a[1]) ^ 2 + (b[2] - a[2]) ^ 2)
+					end
+				end
+				for _, piece in pieces do
+					if i.dock or not piece.cut or piece.length > (if piece.goal then 30 else STUB) then
+						table.insert(world.Trails, piece)
 					end
 				end
 			end

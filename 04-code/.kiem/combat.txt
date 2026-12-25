@@ -36,7 +36,7 @@ Người chơi
   OK   đổi rồng chính: rồng phụ lên làm chính thì ô phụ trống; chọn rồng cấp 1 thì vẫn cấp 1; không thả được rồng phụ
   OK   cài đặt: khóa lạ và giá trị hỏng bị bỏ, khóa đúng được giữ
 Tốc độ và bộ nhớ
-       trung vị quy về máy rảnh 1.378 ms, đo thô 1.603 ms, 60 quái
+       trung vị quy về máy rảnh 1.463 ms, đo thô 1.725 ms, 60 quái
   OK   một nhịp MobService với 54+ quái và 16 người dưới 1,5 ms
   OK   3 phút, 16 người đánh và ra vào: không lỗi, không để sót trạng thái
 

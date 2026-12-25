@@ -1,3 +1,11 @@
+[DBB] Không ghép được khối Thuyen: runtime error: UnionAsync is not a valid member of Thuyen
+stack traceback:
+	[C]: in ?
+	__mlua_index:31: in function <__mlua_index:15>
+	[string "src/server/World/PartKit.luau"]:132: in function <[string "src/server/World/PartKit.luau"]:131>
+	[C]: in function 'pcall'
+	[string "src/server/World/PartKit.luau"]:131: in function <[string "src/server/World/PartKit.luau"]:112>
+
   OK   giao diện hiện và bảng chọn rồng mở
   OK   nhân vật có sẵn được đưa về chỗ xuất phát
   OK   chưa chọn rồng thì không thổi được
@@ -49,7 +57,7 @@
   OK   không có lỗi chạy nào ở phần đánh
   OK   hết đánh thì về được Quảng trường
   OK   cả thế giới dưới 5.000 khối
-       số khối: 1046
+       số khối: 1033
   OK   rồng bé thì chưa cưỡi được
   OK   cảnh tiến hóa: rồng bé đang phát sáng
   OK   tiến hóa xong thì hết phát sáng
@@ -72,9 +80,9 @@
   OK   lơ lửng không trôi
   OK   trần 420
   OK   bay hợp lệ thì server không nắn lần nào
-  OK   bay lọt qua mọi vòng kể cả hai vòm đá
-       một lượt đua: 155.5 giây
-  OK   đủ vòng thì có thưởng
+  LỖI  bay lọt qua mọi vòng kể cả hai vòm đá -> kẹt ở vòng 6
+       một lượt đua: 293.5 giây
+  LỖI  đủ vòng thì có thưởng -> 0
   OK   lượt đua hợp lệ không bị nắn
   OK   vách đá cản êm, không chui vào đá
   OK   đang bay vẫn phun được
@@ -145,7 +153,7 @@
   OK   server tắt: mọi hồ sơ được lưu
   OK   không có lỗi chạy nào ở mốc 3 và 4
 
-Kết quả mô phỏng: 140 đạt, 0 lỗi
+Kết quả mô phỏng: 138 đạt, 2 lỗi
   warn: [DBB] Không dựng được bộ icon: runtime error: CreateEditableImage is not a valid member of AssetService
 stack traceback:
 	[C]: in ?
@@ -171,33 +179,19 @@ stack traceback:
   warn: [DBB] Thiếu module Skills, dùng bản tạm
   warn: [DBB] Thiếu module FusionScene, dùng bản tạm
   warn: [DBB] Thiếu module Telegraph, dùng bản tạm
-  warn: [DBB] LeafSkin không dựng được BambooBark: runtime error: CreateSurfaceAppearanceAsync is not a valid member of AssetService
+  warn: [DBB] LeafSkin không dựng được BambooAtlas: runtime error: CreateSurfaceAppearanceAsync is not a valid member of AssetService
 stack traceback:
 	[C]: in ?
 	__mlua_index:31: in function <__mlua_index:15>
-	[string "src/client/World/LeafSkin.luau"]:92: in function <[string "src/client/World/LeafSkin.luau"]:78>
+	[string "src/client/World/LeafSkin.luau"]:99: in function <[string "src/client/World/LeafSkin.luau"]:85>
 	[C]: in function 'pcall'
-	[string "src/client/World/LeafSkin.luau"]:78: in function 'load'
-	[string "src/client/World/BambooDress.luau"]:823: in function 'build'
+	[string "src/client/World/LeafSkin.luau"]:85: in function 'load'
+	[string "src/client/World/BambooDress.luau"]:794: in function 'build'
 	[C]: in function 'pcall'
-	[string "src/client/WorldView.luau"]:32: in function 'optional'
-	[string "src/client/WorldView.luau"]:53: in function <[string "src/client/WorldView.luau"]:49>
+	[string "src/client/WorldView.luau"]:35: in function 'optional'
+	[string "src/client/WorldView.luau"]:56: in function <[string "src/client/WorldView.luau"]:52>
 	[C]: in function 'pcall'
-	[string "src/client/WorldView.luau"]:49: in function <[string "src/client/WorldView.luau"]:43>
-
-  warn: [DBB] LeafSkin không dựng được BambooLeaf: runtime error: CreateSurfaceAppearanceAsync is not a valid member of AssetService
-stack traceback:
-	[C]: in ?
-	__mlua_index:31: in function <__mlua_index:15>
-	[string "src/client/World/LeafSkin.luau"]:92: in function <[string "src/client/World/LeafSkin.luau"]:78>
-	[C]: in function 'pcall'
-	[string "src/client/World/LeafSkin.luau"]:78: in function 'load'
-	[string "src/client/World/BambooDress.luau"]:824: in function 'build'
-	[C]: in function 'pcall'
-	[string "src/client/WorldView.luau"]:32: in function 'optional'
-	[string "src/client/WorldView.luau"]:53: in function <[string "src/client/WorldView.luau"]:49>
-	[C]: in function 'pcall'
-	[string "src/client/WorldView.luau"]:49: in function <[string "src/client/WorldView.luau"]:43>
+	[string "src/client/WorldView.luau"]:52: in function <[string "src/client/WorldView.luau"]:46>
 
   warn: [DBB] Thiếu model DragonBabyFire, dùng rồng tạm
   warn: [DBB] Thiếu model DragonBabyWind, dùng rồng tạm
@@ -205,3 +199,9 @@ stack traceback:
   warn: [DBB] Thiếu model DragonBabyStorm, dùng rồng tạm
   warn: [DBB] Thiếu model DragonYouthStorm, dùng rồng tạm
   warn: [DBB] Thiếu model DragonBabyIce, dùng rồng tạm
+C:\Users\Admin\AppData\Local\Temp\claude\s\555904467826\scratchpad\w7\canh2\04-code\tests/sim:2261: Có test lỗi
+[Stack Begin]
+    Script '[C]' - function 'error'
+    Script 'C:\Users\Admin\AppData\Local\Temp\claude\s\555904467826\scratchpad\w7\canh2\04-code\tests/sim', Line 2261
+[Stack End]
+

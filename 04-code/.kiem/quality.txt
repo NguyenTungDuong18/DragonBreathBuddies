@@ -55,10 +55,11 @@ Auto
   OK   Auto: đoán mức xuất phát theo loại máy
   OK   Auto nối với Settings: khung chậm thì mức và các khóa hình ảnh đi theo
 Mức đồ họa trên cảnh thật
-       sảnh: High 463 mesh, 903 Instance, 120 bản gốc · Medium 400 mesh, 768 Instance, 120 bản gốc · Light 301 mesh, 584 Instance, 112 bản gốc · Potato 214 mesh, 449 Instance, 111 bản gốc
-  LỖI  sảnh: High -> Potato -> High giống hệt; Potato bớt ít nhất 60% mesh, 50% Instance -> C:\Users\Admin\AppData\Local\Temp\claude\s\555904467826\scratchpad\w7\canh2\04-code\tests/quality:541: mesh còn quá nhiều
-       Rừng tre: High 2460 mesh, 4923 Instance, 120 bản gốc · Medium 2108 mesh, 4233 Instance, 120 bản gốc · Light 1023 mesh, 2167 Instance, 112 bản gốc · Potato 573 mesh, 1252 Instance, 111 bản gốc
-  OK   Rừng tre: High -> Potato -> High giống hệt; Potato bớt ít nhất 60% mesh, 50% Instance
+       sảnh: High 358 mesh, 746 Instance, 121 bản gốc · Medium 305 mesh, 639 Instance, 121 bản gốc · Light 220 mesh, 480 Instance, 111 bản gốc · Potato 145 mesh, 362 Instance, 110 bản gốc
+  OK   sảnh: High -> Potato -> High giống hệt; Potato bớt ít nhất 60% mesh, 50% Instance
+       Rừng tre: High 160 mesh, 401 Instance, 121 bản gốc · Medium 87 mesh, 315 Instance, 121 bản gốc · Light 48 mesh, 238 Instance, 111 bản gốc · Potato 48 mesh, 238 Instance, 110 bản gốc
+  LỖI  Rừng tre: High -> Potato -> High giống hệt; Potato bớt ít nhất 60% mesh, 50% Instance -> C:\Users\Admin\AppData\Local\Temp\claude\s\555904467826\scratchpad\w7\canh2\04-code\tests/quality:545: Instance còn quá nhiều
+  OK   mặt biển đi theo người chơi: phủ 1700 stud mỗi phía ở mọi nơi, đáy đỡ người mà vẫn tính là dưới nước
   OK   bay qua vùng mới: mỗi khung hình dừng dựng khi hết hạn mức thời gian, gần dựng trước
   OK   Auto không tính khung hình lúc đang tải cảnh
 Đổi phím và điều khiển
@@ -75,11 +76,11 @@ stack traceback:
 	[string "src/client/PanelKit.luau"]:158: in function 'dress'
 	[string "src/client/PanelKit.luau"]:182: in function 'window'
 	[string "src/client/SettingsPanel.luau"]:251: in function 'init'
-	C:\Users\Admin\AppData\Local\Temp\claude\s\555904467826\scratchpad\w7\canh2\04-code\tests/quality:587: in function 'panelMachine'
-	C:\Users\Admin\AppData\Local\Temp\claude\s\555904467826\scratchpad\w7\canh2\04-code\tests/quality:591: in function <C:\Users\Admin\AppData\Local\Temp\claude\s\555904467826\scratchpad\w7\canh2\04-code\tests/quality:590>
+	C:\Users\Admin\AppData\Local\Temp\claude\s\555904467826\scratchpad\w7\canh2\04-code\tests/quality:617: in function 'panelMachine'
+	C:\Users\Admin\AppData\Local\Temp\claude\s\555904467826\scratchpad\w7\canh2\04-code\tests/quality:621: in function <C:\Users\Admin\AppData\Local\Temp\claude\s\555904467826\scratchpad\w7\canh2\04-code\tests/quality:620>
 	[C]: in function 'pcall'
 	C:\Users\Admin\AppData\Local\Temp\claude\s\555904467826\scratchpad\w7\canh2\04-code\tests\kit:5: in function 'test'
-	C:\Users\Admin\AppData\Local\Temp\claude\s\555904467826\scratchpad\w7\canh2\04-code\tests/quality:590: in function <C:\Users\Admin\AppData\Local\Temp\claude\s\555904467826\scratchpad\w7\canh2\04-code\tests/quality:1>
+	C:\Users\Admin\AppData\Local\Temp\claude\s\555904467826\scratchpad\w7\canh2\04-code\tests/quality:620: in function <C:\Users\Admin\AppData\Local\Temp\claude\s\555904467826\scratchpad\w7\canh2\04-code\tests/quality:1>
 
   OK   thanh kéo làm tròn theo bước và kẹp biên
 WARN [DBB] Không dựng được bộ icon: runtime error: CreateEditableImage is not a valid member of AssetService
@@ -95,11 +96,11 @@ stack traceback:
 	[string "src/client/PanelKit.luau"]:158: in function 'dress'
 	[string "src/client/PanelKit.luau"]:182: in function 'window'
 	[string "src/client/SettingsPanel.luau"]:251: in function 'init'
-	C:\Users\Admin\AppData\Local\Temp\claude\s\555904467826\scratchpad\w7\canh2\04-code\tests/quality:587: in function 'panelMachine'
-	C:\Users\Admin\AppData\Local\Temp\claude\s\555904467826\scratchpad\w7\canh2\04-code\tests/quality:598: in function <C:\Users\Admin\AppData\Local\Temp\claude\s\555904467826\scratchpad\w7\canh2\04-code\tests/quality:597>
+	C:\Users\Admin\AppData\Local\Temp\claude\s\555904467826\scratchpad\w7\canh2\04-code\tests/quality:617: in function 'panelMachine'
+	C:\Users\Admin\AppData\Local\Temp\claude\s\555904467826\scratchpad\w7\canh2\04-code\tests/quality:628: in function <C:\Users\Admin\AppData\Local\Temp\claude\s\555904467826\scratchpad\w7\canh2\04-code\tests/quality:627>
 	[C]: in function 'pcall'
 	C:\Users\Admin\AppData\Local\Temp\claude\s\555904467826\scratchpad\w7\canh2\04-code\tests\kit:5: in function 'test'
-	C:\Users\Admin\AppData\Local\Temp\claude\s\555904467826\scratchpad\w7\canh2\04-code\tests/quality:597: in function <C:\Users\Admin\AppData\Local\Temp\claude\s\555904467826\scratchpad\w7\canh2\04-code\tests/quality:1>
+	C:\Users\Admin\AppData\Local\Temp\claude\s\555904467826\scratchpad\w7\canh2\04-code\tests/quality:627: in function <C:\Users\Admin\AppData\Local\Temp\claude\s\555904467826\scratchpad\w7\canh2\04-code\tests/quality:1>
 
   OK   bảng Cài đặt: sáu trang đều dựng được, trang Hình ảnh có nút Máy yếu ở đầu
 WARN [DBB] Không dựng được bộ icon: runtime error: CreateEditableImage is not a valid member of AssetService
@@ -115,11 +116,11 @@ stack traceback:
 	[string "src/client/PanelKit.luau"]:158: in function 'dress'
 	[string "src/client/PanelKit.luau"]:182: in function 'window'
 	[string "src/client/SettingsPanel.luau"]:251: in function 'init'
-	C:\Users\Admin\AppData\Local\Temp\claude\s\555904467826\scratchpad\w7\canh2\04-code\tests/quality:587: in function 'panelMachine'
-	C:\Users\Admin\AppData\Local\Temp\claude\s\555904467826\scratchpad\w7\canh2\04-code\tests/quality:614: in function <C:\Users\Admin\AppData\Local\Temp\claude\s\555904467826\scratchpad\w7\canh2\04-code\tests/quality:613>
+	C:\Users\Admin\AppData\Local\Temp\claude\s\555904467826\scratchpad\w7\canh2\04-code\tests/quality:617: in function 'panelMachine'
+	C:\Users\Admin\AppData\Local\Temp\claude\s\555904467826\scratchpad\w7\canh2\04-code\tests/quality:644: in function <C:\Users\Admin\AppData\Local\Temp\claude\s\555904467826\scratchpad\w7\canh2\04-code\tests/quality:643>
 	[C]: in function 'pcall'
 	C:\Users\Admin\AppData\Local\Temp\claude\s\555904467826\scratchpad\w7\canh2\04-code\tests\kit:5: in function 'test'
-	C:\Users\Admin\AppData\Local\Temp\claude\s\555904467826\scratchpad\w7\canh2\04-code\tests/quality:613: in function <C:\Users\Admin\AppData\Local\Temp\claude\s\555904467826\scratchpad\w7\canh2\04-code\tests/quality:1>
+	C:\Users\Admin\AppData\Local\Temp\claude\s\555904467826\scratchpad\w7\canh2\04-code\tests/quality:643: in function <C:\Users\Admin\AppData\Local\Temp\claude\s\555904467826\scratchpad\w7\canh2\04-code\tests/quality:1>
 
   OK   đổi ngôn ngữ: mọi chữ trên bảng đổi ngay, trang đang mở được dựng lại
 WARN [DBB] Không dựng được bộ icon: runtime error: CreateEditableImage is not a valid member of AssetService
@@ -135,19 +136,19 @@ stack traceback:
 	[string "src/client/PanelKit.luau"]:158: in function 'dress'
 	[string "src/client/PanelKit.luau"]:182: in function 'window'
 	[string "src/client/SettingsPanel.luau"]:251: in function 'init'
-	C:\Users\Admin\AppData\Local\Temp\claude\s\555904467826\scratchpad\w7\canh2\04-code\tests/quality:587: in function 'panelMachine'
-	C:\Users\Admin\AppData\Local\Temp\claude\s\555904467826\scratchpad\w7\canh2\04-code\tests/quality:629: in function <C:\Users\Admin\AppData\Local\Temp\claude\s\555904467826\scratchpad\w7\canh2\04-code\tests/quality:628>
+	C:\Users\Admin\AppData\Local\Temp\claude\s\555904467826\scratchpad\w7\canh2\04-code\tests/quality:617: in function 'panelMachine'
+	C:\Users\Admin\AppData\Local\Temp\claude\s\555904467826\scratchpad\w7\canh2\04-code\tests/quality:659: in function <C:\Users\Admin\AppData\Local\Temp\claude\s\555904467826\scratchpad\w7\canh2\04-code\tests/quality:658>
 	[C]: in function 'pcall'
 	C:\Users\Admin\AppData\Local\Temp\claude\s\555904467826\scratchpad\w7\canh2\04-code\tests\kit:5: in function 'test'
-	C:\Users\Admin\AppData\Local\Temp\claude\s\555904467826\scratchpad\w7\canh2\04-code\tests/quality:628: in function <C:\Users\Admin\AppData\Local\Temp\claude\s\555904467826\scratchpad\w7\canh2\04-code\tests/quality:1>
+	C:\Users\Admin\AppData\Local\Temp\claude\s\555904467826\scratchpad\w7\canh2\04-code\tests/quality:658: in function <C:\Users\Admin\AppData\Local\Temp\claude\s\555904467826\scratchpad\w7\canh2\04-code\tests/quality:1>
 
   OK   đổi phím: nhận phím mới, báo trùng và giữ nguyên, về mặc định thì bỏ khỏi bảng
 
-Kết quả quality: 60 đạt, 1 lỗi
+Kết quả quality: 61 đạt, 1 lỗi
 C:\Users\Admin\AppData\Local\Temp\claude\s\555904467826\scratchpad\w7\canh2\04-code\tests\kit:66: Có test lỗi
 [Stack Begin]
     Script '[C]' - function 'error'
     Script 'C:\Users\Admin\AppData\Local\Temp\claude\s\555904467826\scratchpad\w7\canh2\04-code\tests\kit', Line 66
-    Script 'C:\Users\Admin\AppData\Local\Temp\claude\s\555904467826\scratchpad\w7\canh2\04-code\tests/quality', Line 639
+    Script 'C:\Users\Admin\AppData\Local\Temp\claude\s\555904467826\scratchpad\w7\canh2\04-code\tests/quality', Line 669
 [Stack End]
 

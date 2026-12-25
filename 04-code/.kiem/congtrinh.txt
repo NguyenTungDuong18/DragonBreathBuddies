@@ -222,4 +222,4 @@ Mặt trống
 Dung lượng
   OK   tổng MeshData/World* <= 2,2 lần bản gốc (2.382.840 byte)
 
-Kết quả: 218 đạt, 0 lỗi (tổng 5125297 byte, mặt trống 2800 tam giác)
+Kết quả: 218 đạt, 0 lỗi (tổng 5004822 byte, mặt trống 2800 tam giác)

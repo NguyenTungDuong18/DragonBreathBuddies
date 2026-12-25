@@ -96,6 +96,9 @@ function CountryDress.add(add: Add, lantern: Lantern)
 	-- 5. Núi xa: ba vòng cung đá vôi quanh đảo đang đứng, mỗi mesh một cung 45 độ; càng xa càng nhạt (đã nướng trong mesh).
 	-- Các đảo cách nhau trên 1700 stud, vòng của mỗi đảo chỉ hiện trong 1100 stud quanh tâm nên không bao giờ hiện hai vòng
 	for n, isle in WorldLayout.Islands do
+		if isle.dock then
+			continue
+		end
 		local around = CFrame.new(isle.x, SEA, isle.z)
 		for i = 0, 7 do
 			local function arc(mesh: string, turn: number, tall: number)

@@ -1,16 +1,16 @@
 == Mộc Tinh: tỉ lệ thắng và thời gian (phút), rồng Thường cấp 20 cộng đều ==
- 1 người, né 90%: thắng  77%, hạ trong 11.6 phút, phá 4 gốc 21.2 giây
- 1 người, né 75%: thắng  10%, hạ trong 13.8 phút, phá 4 gốc 21.1 giây
- 1 người, né 50%: thắng   0%, hạ trong  0.0 phút, phá 4 gốc 21.5 giây
+ 1 người, né 90%: thắng  77%, hạ trong 11.4 phút, phá 4 gốc 21.1 giây
+ 1 người, né 75%: thắng  20%, hạ trong 13.4 phút, phá 4 gốc 21.1 giây
+ 1 người, né 50%: thắng   0%, hạ trong  0.0 phút, phá 4 gốc 21.1 giây
  3 người, né 90%: thắng 100%, hạ trong  5.3 phút, phá 4 gốc 10.0 giây
- 3 người, né 75%: thắng 100%, hạ trong  6.6 phút, phá 4 gốc 10.5 giây
- 3 người, né 50%: thắng  72%, hạ trong  8.2 phút, phá 4 gốc 12.3 giây
+ 3 người, né 75%: thắng  97%, hạ trong  6.4 phút, phá 4 gốc 10.6 giây
+ 3 người, né 50%: thắng  65%, hạ trong  8.1 phút, phá 4 gốc 12.3 giây
  5 người, né 90%: thắng 100%, hạ trong  4.2 phút, phá 4 gốc  8.1 giây
- 5 người, né 75%: thắng 100%, hạ trong  5.2 phút, phá 4 gốc  8.6 giây
- 5 người, né 50%: thắng  92%, hạ trong  6.1 phút, phá 4 gốc 10.0 giây
-16 người, né 90%: thắng 100%, hạ trong  2.8 phút, phá 4 gốc  5.9 giây
-16 người, né 75%: thắng 100%, hạ trong  3.1 phút, phá 4 gốc  5.9 giây
-16 người, né 50%: thắng 100%, hạ trong  3.6 phút, phá 4 gốc  6.3 giây
+ 5 người, né 75%: thắng 100%, hạ trong  5.1 phút, phá 4 gốc  8.3 giây
+ 5 người, né 50%: thắng 100%, hạ trong  6.1 phút, phá 4 gốc  9.8 giây
+16 người, né 90%: thắng 100%, hạ trong  2.7 phút, phá 4 gốc  5.5 giây
+16 người, né 75%: thắng 100%, hạ trong  3.0 phút, phá 4 gốc  5.8 giây
+16 người, né 50%: thắng 100%, hạ trong  3.5 phút, phá 4 gốc  6.0 giây
 
 Kiểm mục tiêu
   OK   đi một mình: né 90% thì thắng được, né 50% thì thua

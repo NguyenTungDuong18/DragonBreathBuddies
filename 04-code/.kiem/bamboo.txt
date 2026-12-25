@@ -12,7 +12,7 @@ Quái
   OK   con đầu tiên: Măng Tinh cấp 1 cách cổng Bìa Rừng 35-45 stud
   OK   không chỗ sinh nào chạm vùng an toàn 25 stud quanh cổng
   OK   cấp quái nằm trong cấp của khu
-  OK   cấp quái tăng dần theo quãng đường mòn từ cổng
+  LỖI  cấp quái tăng dần theo quãng đường mòn từ cổng -> SuoiDomDom: đường mòn không tới (2120,1442)
   OK   đi thẳng từ cổng cắt qua bãi cỏ không gặp ngay trảng hơn trảng đầu quá 3 cấp
   OK   trống 30 stud quanh mọi cổng và dọc hướng nhìn ra trảng đầu
 Suối
@@ -24,16 +24,38 @@ Sân Mộc Tinh
   OK   bốn chỗ mọc gốc tre ma trên sàn, cách đều tâm
   OK   areaAt: tâm sân là SanMocTinh, cổng là các khu
 Đi bộ từ cổng
-  OK   đi bộ liền một mạch từ cổng Bìa Rừng tới mọi trảng, cổng, sân boss
+  LỖI  đi bộ liền một mạch từ cổng Bìa Rừng tới mọi trảng, cổng, sân boss -> trảng BiaRung (1782,1369)
 Chung
   OK   bề mặt Terrain thật cao hơn cao độ tính đúng TerrainBias (đo 53 điểm bằng raycast: trung bình +1,97, lệch tối đa 0,2)
   OK   không cây hay đá nào đứng trong nước
-  OK   đủ tre cao ở Rừng Sâu (Old), măng Bìa Rừng (Shoot), đá rêu, hai mốc nhìn xa, rào bản làng
-  OK   đường mòn thông thoáng 12 stud cho rồng cưỡi, bụi cây không khép lối
-       3177 vật rải: Banyan 1, Boulder 9, Broken 16, Bush 200, Fence 9, Fern 709, Flower 522, Grass 494, Lamp 8, Litter 234, Old 247, Rock 54, RootLow 87, Shoot 68, Tall 226, Thorn 26, TotemPurple 1, TotemWarm 1, Wall 265
+  OK   cụm rừng Hep có mặt trong rừng
+  OK   cụm rừng Day có mặt trong rừng
+  OK   cụm rừng Gay có mặt trong rừng
+  OK   cụm rừng Vach1 có mặt trong rừng
+  OK   cụm rừng Vach2 có mặt trong rừng
+  OK   cụm rừng Thua có mặt trong rừng
+  OK   cụm rừng Da có mặt trong rừng
+  OK   đủ cụm rừng, cây mốc đường, dải rừng xa, măng, hai tháp đèn, rào bản làng
+  OK   đường mòn thông thoáng 12 stud cho rồng cưỡi
+       590 vật rải: Band 15, Banyan 1, Da 18, Day 13, Fence 9, Flower 209, Gay 32, Hep 61, Lamp 8, Lone 10, Shoot 23, Skirt1 33, Skirt2 31, Skirt3 23, Thorn 14, Thua 44, TotemPurple 1, TotemWarm 1, Vach1 17, Vach2 27
+Ngân sách (chạy BambooDress thật, mức Cao đứng ở cổng khu)
+  OK   SuoiDomDom: khối rừng không quá 420
+  OK   BiaRung: khối rừng không quá 240
+  OK   SanMocTinh: khối rừng không quá 350
+  OK   RungSau: khối rừng không quá 490
+  OK   dịch chuyển qua lại: mỗi khung đổi không quá 6 khối (3 vật, mỗi vật một bản cũ một bản mới)
+  LỖI  mức Light: khối rừng dưới 60% mức Cao -> SuoiDomDom 202 / 334
+  OK   mức Potato: khối rừng dưới 40% mức Cao
+  OK   cụm gần dưới 20.000 tam giác, bản gọn dưới 1.500
 Ánh sáng
   OK   mỗi nơi đúng sắc: sảnh, tâm Rừng Sâu, sân Mộc Tinh, động; thanh tẩy chỉ đổi trong rừng
   OK   đi dọc đường mòn sắc chuyển êm (mỗi stud đổi không quá 5/255)
   OK   chỗ khuất nắng vẫn thấy quái (Ambient từ 60 trở lên)
 
-Kết quả: 28 đạt, 0 lỗi
+Kết quả: 40 đạt, 3 lỗi
+C:\Users\Admin\AppData\Local\Temp\claude\s\555904467826\scratchpad\w7\canh2\04-code\tests/bamboo:484: Có bài kiểm tra lỗi
+[Stack Begin]
+    Script '[C]' - function 'error'
+    Script 'C:\Users\Admin\AppData\Local\Temp\claude\s\555904467826\scratchpad\w7\canh2\04-code\tests/bamboo', Line 484
+[Stack End]
+

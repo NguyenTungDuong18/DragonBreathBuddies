@@ -135,7 +135,7 @@
   OK   TreTramDot 600 khung: không đổi Size MeshPart, không thêm vật thể  [0]
   OK   Flash khi giảm hiệu ứng: tối đa 3 lần/giây  [3]
 == Hiệu năng: 16 con mỗi khung ==
-  OK   16 con: dưới 1,5 ms mỗi khung (quy đổi)  [0.71 ms quy đổi, 4.32 ms thô]
+  OK   16 con: dưới 1,5 ms mỗi khung (quy đổi)  [0.84 ms quy đổi, 6.25 ms thô]
   OK   hủy hết: không còn vật thể  [0]
   OK   Tre Trăm Đốt che camera: thân mờ 75%, mắt giấu sau camera  [0.75]
   OK   cách 40 stud thấy đúng một bản: body  [body]

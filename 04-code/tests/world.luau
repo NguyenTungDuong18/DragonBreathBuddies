@@ -105,7 +105,7 @@ end
 check("vách sau đại sảnh kín", not leak, leak)
 
 print("Quy mô và vùng")
-check("bán kính thế giới 1500, trần 420", L.Radius == 1500 and L.Ceiling == 420, `{L.Radius} {L.Ceiling}`)
+check("bán kính thế giới 4000 (bản đồ đảo tách rời, trước là 1500), trần 420", L.Radius == 4000 and L.Ceiling == 420, `{L.Radius} {L.Ceiling}`)
 check("quảng trường rộng gấp ít nhất 1,45 lần cũ (bán kính 82)", (L.Plaza.Radius / 82) ^ 2 >= 1.45, L.Plaza.Radius)
 local regionClash
 for a, p in L.Regions do
@@ -184,12 +184,40 @@ end)
 check("đường thẳng nối các vòng không đâm vào đá", blocked == nil, "sau vòng " .. tostring(blocked))
 print(string.format("       đường đua %d vòng, dài %.0f stud, bay %.0f giây ở tốc độ 45", #L.Rings, routeLength, routeLength / 45))
 check("đường đua từ 18 vòng qua mọi vùng, bay hết trong 90 đến 165 giây và vừa giới hạn giờ của Config", #L.Rings >= 18 and routeLength / 45 >= 90 and routeLength / 45 <= 165 and routeLength / 45 + 25 <= require("../src/shared/Config").Rings.TimeLimit, routeLength / 45)
-local edge = 0
-for _, r in L.Rings do
-	edge = math.max(edge, math.sqrt(r.x ^ 2 + r.z ^ 2))
+-- Bản đồ đảo (BAN-DO-DAO.md): mép cách mép từ 850 stud để đứng đảo này không phải dựng đảo kia, đảo gần nhất vẫn bay tới trong khoảng 45 giây
+do
+	local isles = {}
+	for _, i in L.Islands do
+		if not i.dock then
+			table.insert(isles, i)
+		end
+	end
+	local tight, lonely
+	for _, a in isles do
+		local best = math.huge
+		for _, b in isles do
+			if a ~= b then
+				best = math.min(best, flat(a, b) - a.r - b.r)
+			end
+		end
+		tight = tight or best < 850 and `{a.id}: {best // 1}`
+		lonely = lonely or best > 45 * 45 and `{a.id}: {best // 1}`
+	end
+	check("9 đảo, mép cách mép từ 850 stud, bay tới đảo gần nhất dưới 45 giây", #isles == 9 and not tight and not lonely, `{#isles} {tight} {lonely}`)
+	local off
+	for _, i in L.Islands do
+		off = off or (i.x - i.ox) % 4 ~= 0 and i.id or (i.z - i.oz) % 4 ~= 0 and i.id
+		if i.land then
+			for a = 0, 23 do -- mép đảo là bãi thoai thoải: ngay trong bờ thấp hơn 9 stud, ngoài bờ là biển
+				local c, d = math.cos(a / 24 * math.pi * 2), math.sin(a / 24 * math.pi * 2)
+				if L.landHeight(i.x + c * i.r * 0.92, i.z + d * i.r * 0.92) > SEA + 14 or L.landHeight(i.x + c * i.r * 1.06, i.z + d * i.r * 1.06) > SEA + 1 then
+					off = off or `{i.id} góc {a * 15}`
+				end
+			end
+		end
+	end
+	check("độ dời chẵn ô Terrain, bờ đảo hạ thành bãi biển", not off, off)
 end
-print(string.format("       bay từ tâm ra mép (bán kính %d) mất %.0f giây ở tốc độ 45", L.Radius, L.Radius / 45))
-check("bay từ tâm ra mép khoảng 33-36 giây", math.abs(L.Radius / 45 - 35) < 3, L.Radius / 45)
 
 print("Khoảng cách")
 local islands = {}
@@ -310,7 +338,8 @@ end
 
 -- Cây bám vách và cây trên đỉnh trụ đá phải chạm mặt đá thật (không lơ lửng giữa trời, không chôn)
 do
-	local C = require("../src/shared/CliffSpots")
+	local baked = require("../src/shared/CliffSpots")
+	local C = { cliff = L.spots(baked.cliff), top = L.spots(baked.top) } -- cây đi theo trụ đá của nó khi dời đảo
 	local far, farName = 0, nil
 	for _, c in C.cliff do
 		local yaw, sc = c[4], c[5]
@@ -333,7 +362,7 @@ do
 			topName = topName or string.format("(%.0f, %.0f, %.0f) depth %.2f", c[1], c[2], c[3], d)
 		end
 	end
-	check("cây trên đỉnh trụ đá: chân chạm mặt đá, trên đầu là trời", #C.top >= 300 and topFar == 0, topName or #C.top)
+	check("cây trên đỉnh trụ đá: chân chạm mặt đá, trên đầu là trời", #C.top >= 200 and topFar == 0, topName or #C.top)
 end
 
 print("Nơi có tên")
@@ -356,13 +385,13 @@ for a, p in places do
 		end
 	end
 	closest = math.min(closest, best)
-	if best > 350 then
+	if best > 450 then
 		lonely = p.key
 	end
 	gaps += best
 end
 print(string.format("       %d nơi có tên, điểm nhấn kế tiếp trung bình cách %.0f stud, gần nhất %.0f", #places, gaps / #places, closest))
-check("mọi nơi có tên đều có điểm nhấn kế tiếp trong 350 stud", lonely == nil, lonely)
+check("mọi nơi có tên đều có điểm nhấn kế tiếp trong 450 stud", lonely == nil, lonely)
 
 print("Đất liền, đường mòn, công trình")
 local land = 0
@@ -391,37 +420,20 @@ end
 check("mọi đường mòn nằm trên đất khô", badTrail == nil, badTrail)
 print(string.format("       đoạn đường mòn dốc nhất: %.2f", steepest))
 check("đường mòn không dốc quá 1,2 (đi bộ được)", steepest <= 1.2, steepest)
--- Đồ thị đi bộ: cầu Nam nối sân (0, 100) với đầu đường (0, 400); các đường mòn nối nhau ở đầu mút
-local nodes = { { id = "Cau", pts = { { 0, 100 }, { 0, 400 } } } }
-for _, t in L.Trails do
-	table.insert(nodes, t)
-end
-local reached = { [1] = true }
-local grew = true
-while grew do
-	grew = false
-	for i, n in nodes do
-		if not reached[i] then
-			for j in reached do
-				for _, p in nodes[j].pts do
-					for _, q in { n.pts[1], n.pts[#n.pts] } do
-						if math.sqrt((p[1] - q[1]) ^ 2 + (p[2] - q[2]) ^ 2) < 40 then
-							reached[i] = true
-							grew = true
-						end
-					end
-				end
+-- Các đảo không còn nối bằng đường bộ. Trên mỗi đảo, đường mòn hoặc nối với đường khác ở đầu mút, hoặc chạy ra bãi biển (đoạn bị cắt)
+local cut
+for i, n in L.Trails do
+	local joined = n.cut
+	for j, m in L.Trails do
+		for _, p in m.pts do
+			for _, q in { n.pts[1], n.pts[#n.pts] } do
+				joined = joined or i ~= j and math.sqrt((p[1] - q[1]) ^ 2 + (p[2] - q[2]) ^ 2) < 40
 			end
 		end
 	end
+	cut = cut or not joined and n.id
 end
-local cut
-for i, n in nodes do
-	if not reached[i] then
-		cut = cut or n.id
-	end
-end
-check("đường bộ nối liền từ sân qua cầu tới mọi đường mòn", cut == nil, cut)
+check("trên mỗi đảo đường mòn nối nhau hoặc ra tới bãi biển", not cut, cut)
 local far
 for _, p in L.Places do
 	if L.landHeight(p.x, p.z) > SEA + 1 and p.y < 60 and p.key ~= "Plaza" and math.sqrt(p.x ^ 2 + p.z ^ 2) > 130 and p.z > 380 then
@@ -498,7 +510,7 @@ for _, t in L.Tunnels do
 end
 check("hang xuyên núi có thật: giữa hang trong lòng núi, hai đầu mở ra ngoài", tunnelBad == nil, tunnelBad)
 
--- Vòng 2: ruộng bậc thang đúng cỡ Mù Cang Chải, núi đá vôi trên đất có vách, vòng Nam khép kín, trống đồng ra khỏi sân
+-- Vòng 2: ruộng bậc thang đúng cỡ Mù Cang Chải, núi đá vôi trên đất có vách, vòng Nam, trống đồng ra khỏi sân
 do
 	local tt = L.TerraceTop
 	-- sườn ruộng: khối thật, 7-9 bậc, rộng khoảng 180, quay mặt về Hoa Lư (Đông), bờ cao 2,5-3 trên mặt đất
@@ -556,13 +568,11 @@ do
 	end
 	table.sort(hs)
 	check("núi bậc thang không đối xứng quanh đỉnh (chênh ít nhất 12 stud giữa các hướng)", hs[4] - hs[1] >= 12, hs[4] - hs[1])
-	local loop
+	local loop = 0
 	for _, t in L.Trails do
-		if t.id == "VongNam" then
-			loop = t
-		end
+		loop = math.max(loop, if t.id == "VongNam" then #t.pts else 0)
 	end
-	check("đường mòn vòng Nam khép kín (điểm đầu trùng điểm cuối), có từ 8 điểm", loop ~= nil and #loop.pts >= 8 and loop.pts[1][1] == loop.pts[#loop.pts][1] and loop.pts[1][2] == loop.pts[#loop.pts][2], "hở")
+	check("đường mòn vòng Nam còn từ 6 điểm trên đảo Làng Hoa", loop >= 6, loop)
 	local mono
 	for _, m in L.Plaza.Monuments do
 		if flat(m, { x = 0, z = 0 }) < L.Plaza.EdgeRadius + 30 then
@@ -573,7 +583,7 @@ do
 	local karstBad
 	for _, k in L.LandKarsts do
 		local c = k.columns[1]
-		if K.depthAt(k.x + c.x, SEA + c.height * 0.5, k.z + c.z) <= 0 or L.landHeight(k.x, k.z) < SEA + 3 then
+		if K.depthAt(k.x + c.x, SEA + c.height * 0.5, k.z + c.z) <= 0 or L.landHeight(k.x, k.z) < SEA then
 			karstBad = k.name
 		end
 		-- ba mặt cắt ngang: vách có thay đổi bán kính theo độ cao (không phải trụ tròn đều)

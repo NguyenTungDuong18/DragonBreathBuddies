@@ -210,6 +210,7 @@ comp("Spire", 760, -700, 215, 354, 19.1, { tp = 0.22, wob = 0.03, q = 1.25, p = 
 
 -- Sàn phẳng cho công trình: hộp (hx, hz) cộng dải chuyển mượt `blend`
 local pads: { Pad } = {}
+WorldLayout.Pads = pads
 local function pad(x: number, z: number, hx: number, hz: number, blend: number, y: number, round: boolean?)
 	table.insert(pads, { x = x, z = z, hx = hx, hz = hz, blend = blend, y = y, round = round })
 end
@@ -376,8 +377,8 @@ local function slopeWeight(u: number, v: number): number
 end
 
 -- Cao độ mặt đất (y thật) tại (x, z); trả thêm thành phần cao nhất để chọn chất liệu. Dưới đáy thì là Floor.
--- own: chỉ tính các thành phần này (Islands: đất của một đảo)
-function WorldLayout.landHeight(x: number, z: number, own: { [Comp]: boolean }?): (number, Comp?)
+-- own: chỉ tính các thành phần và sàn này (Islands: đất của một đảo)
+function WorldLayout.landHeight(x: number, z: number, own: { [any]: boolean }?): (number, Comp?)
 	local best, owner, top = -100, nil :: Comp?, -100
 	for _, c in comps do
 		if own and not own[c] then
@@ -435,6 +436,9 @@ function WorldLayout.landHeight(x: number, z: number, own: { [Comp]: boolean }?)
 		end
 	end
 	for _, p in pads do
+		if own and not own[p] then
+			continue
+		end
 		local dx, dz = math.max(math.abs(x - p.x) - p.hx, 0), math.max(math.abs(z - p.z) - p.hz, 0)
 		local d = sqrt(dx * dx + dz * dz)
 		if p.round then

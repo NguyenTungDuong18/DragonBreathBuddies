@@ -8,12 +8,12 @@ Youth Ice   xương 43, tam giác 9499 + viền 6433 | yên nhanh nhất 3.7 stu
 Youth Storm xương 43, tam giác 8963 + viền 5943 | yên nhanh nhất 1.7 stud/s | khớp nhanh nhất 39 rad/s (LegFL2@Run) | GetSpine bước 1/160: 0.08 stud, 12 độ
 Youth ngắm: 285 hướng, lệch lớn nhất trong tầm 4.2 độ, ngoảnh tối đa 100 độ, tia chạm thân 0 lần
 Youth hơi thở cách người cưỡi gần nhất 3.2 stud
-Youth 16 con mỗi khung hình (lune, chậm hơn Roblox): tư thế 7.31 ms, 40 lần GetSpine mỗi con 19.05 ms
+Youth 16 con mỗi khung hình (lune, chậm hơn Roblox): tư thế 7.63 ms, 40 lần GetSpine mỗi con 22.91 ms
 Adult Fire  xương 49, tam giác 19247 + viền 7546 | yên nhanh nhất 1.7 stud/s | khớp nhanh nhất 26 rad/s (LegBR1@Rest) | GetSpine bước 1/160: 0.24 stud, 13 độ
 Adult Wind  xương 49, tam giác 19398 + viền 7482 | yên nhanh nhất 6.0 stud/s | khớp nhanh nhất 30 rad/s (LegBL1@Run) | GetSpine bước 1/160: 0.24 stud, 10 độ
 Adult Ice   xương 49, tam giác 18666 + viền 7083 | yên nhanh nhất 6.1 stud/s | khớp nhanh nhất 29 rad/s (LegBR1@Run) | GetSpine bước 1/160: 0.24 stud, 11 độ
 Adult Storm xương 49, tam giác 19194 + viền 7031 | yên nhanh nhất 6.1 stud/s | khớp nhanh nhất 25 rad/s (LegBL1@Idle) | GetSpine bước 1/160: 0.24 stud, 11 độ
 Adult ngắm: 285 hướng, lệch lớn nhất trong tầm 4.4 độ, ngoảnh tối đa 100 độ, tia chạm thân 0 lần
 Adult hơi thở cách người cưỡi gần nhất 5.9 stud
-Adult 16 con mỗi khung hình (lune, chậm hơn Roblox): tư thế 5.65 ms, 40 lần GetSpine mỗi con 14.71 ms
+Adult 16 con mỗi khung hình (lune, chậm hơn Roblox): tư thế 6.74 ms, 40 lần GetSpine mỗi con 16.51 ms
 ĐẠT
