@@ -98,6 +98,60 @@ function PartKit.glow(p: BasePart): BasePart
 	return p
 end
 
+-- Gộp nhiều khối đứng yên cùng vật liệu thành MỘT khối ghép (UnionAsync), chạy nền; màu và va chạm từng khối giữ nguyên.
+-- key, frame: nhóm giống hệt nhau (16 chuồng) chỉ ghép một lần rồi nhân bản theo frame. Máy không ghép được thì giữ khối rời.
+local shared: { [string]: { made: any, at: CFrame } | false } = {}
+PartKit.saved = 0 -- số khối bớt được khi ghép xong hết (bài kiểm tra đọc)
+function PartKit.merge(name: string, parts: { BasePart }, key: string?, frame: CFrame?)
+	local first = parts[1]
+	if #parts < 2 then
+		return
+	end
+	PartKit.saved += #parts - 1
+	task.spawn(function()
+		while key and shared[key] == false do
+			task.wait()
+		end
+		local known = if key then shared[key] else nil
+		local made: any = nil
+		if known and frame then
+			made = known.made:Clone()
+			made.CFrame = frame * known.at
+		else
+			if key then
+				shared[key] = false
+			end
+			local ok, result = pcall(function()
+				return (first :: any):UnionAsync(table.move(parts, 2, #parts, 1, {}), Enum.CollisionFidelity.PreciseConvexDecomposition, Enum.RenderFidelity.Automatic)
+			end)
+			if key then
+				shared[key] = nil
+			end
+			if not ok then
+				return
+			end
+			made = result
+			made.Name = name
+			made.Anchored = true
+			made.UsePartColor = false
+			made.SmoothingAngle = 40
+			made.Material, made.Transparency, made.CastShadow = first.Material, first.Transparency, first.CastShadow
+			made.CanCollide, made.CanQuery, made.CanTouch = first.CanCollide, first.CanQuery, false
+			if key and frame then
+				shared[key] = { made = made:Clone(), at = frame:ToObjectSpace(made.CFrame) }
+			end
+		end
+		if first.Parent then
+			made.Parent = first.Parent
+			for _, p in parts do
+				p:Destroy()
+			end
+		else
+			made:Destroy() -- nhóm đã bị gỡ (đổi cấp chuồng) trong lúc ghép
+		end
+	end)
+end
+
 -- Chữ trên một mặt khối. Trả về TextLabel để đổi chữ sau.
 function PartKit.text(on: BasePart, face: Enum.NormalId, content: string, color: Color3, stroke: Color3): TextLabel
 	local gui = Instance.new("SurfaceGui")

@@ -1,5 +1,5 @@
-"""Ảnh dùng chung của cảnh ngoài rừng -> art/world/tex/*.png, bản nhỏ nhúng -> src/shared/MeshData/{TexTrim,TexTree}.luau.  Chạy: python art/world/paint_scene.py
-SceneTrim 1024 (xám, nhân với màu đỉnh) + SceneTrimN: 4 dải ngang, lặp khít theo u; mỗi dải cao 8 stud và lặp mỗi 2 stud nên weather.py dời mặt nào cũng lọt một dải.
+"""Ảnh dùng chung của cảnh ngoài rừng -> art/world/tex/*.png, bản nhỏ nhúng -> src/shared/MeshData/TexTree.luau.  Chạy: python art/world/paint_scene.py
+SceneTrimN (pháp tuyến) + SceneTrimR (nhám), 1024; KHÔNG có ảnh màu vì ColorMap xoá hẳn màu đỉnh của mesh. 4 dải ngang, lặp khít theo u; mỗi dải cao 8 stud và lặp mỗi 2 stud nên weather.py dời mặt nào cũng lọt một dải.
   dải 0 ngói âm dương, 1 gạch, 2 gỗ (thớ dọc theo u), 3 đá/vữa.   TreeLeaf 1024: 4 ô chùm lá rộng, kim thông, tàu cọ, khóm cỏ bụi."""
 import os, sys, math
 import numpy as np
@@ -29,8 +29,9 @@ def band_stone():
     a = noise(P, W, 2, 32, 5, 13); b = noise(P, W, 32, 512, 1, 14); c = np.abs(noise(P, W, 1, 16, 5, 15) - .5); crack = np.clip(1 - c / .018, 0, 1); pit = np.clip((noise(P, W, 16, 256, 2, 16) - .7) * 5, 0, 1)
     return (.74 + .34 * a) * (.92 + .14 * b) * (1 - .42 * crack) * (1 - .3 * pit), a * 3 + b * .8 - crack * 2.4 - pit * 2
 def trim():
-    C, H = zip(*(f() for f in (band_tile, band_brick, band_wood, band_stone))); C = [np.tile(c / c.mean() * .8, (4, 1)) for c in C]; H = [np.tile(h, (4, 1)) for h in H]
-    return Image.fromarray(np.uint8((np.vstack(C) * 255).clip(0, 255))).convert('RGB'), Image.fromarray(np.vstack([np.asarray(normal(nd.gaussian_filter(h, .6, mode='wrap'), .55)) for h in H]))
+    C, H = zip(*(f() for f in (band_tile, band_brick, band_wood, band_stone))); base = (.62, .86, .7, .84)      # ngói tráng men hơi bóng, gỗ sơn, đá và gạch nhám; khe luôn nhám hơn mặt
+    R = [np.clip(b + .55 * (1 - c / c.mean()), .3, 1) for b, c in zip(base, C)]; tile4 = lambda a: np.tile(a, (4, 1))
+    return Image.fromarray(np.uint8(np.vstack([tile4(r) for r in R]) * 255)), Image.fromarray(np.vstack([np.asarray(normal(nd.gaussian_filter(tile4(h), .6, mode='wrap'), .85)) for h in H]))
 
 LEAF = [(112, 140, 66), (92, 120, 58), (132, 152, 74), (78, 104, 56), (150, 160, 82), (104, 128, 70)]
 def clump(S, n=420):
@@ -70,7 +71,7 @@ def bark(h, w):
     """vỏ cây nứt dọc theo u, nằm ở dải trên cùng của ô tàu cọ"""
     g = noise(h, w, 24, 4, 3, 31); c = np.clip((np.abs(noise(h, w, 10, 5, 4, 32) - .5)) / .09, 0, 1); k = (.5 + .5 * c) * (.72 + .5 * g); return Image.fromarray(np.uint8((np.array([150, 128, 104.]) * k[..., None]).clip(0, 255))).convert('RGBA')
 if __name__ == '__main__':
-    os.makedirs(TEX, exist_ok=True); c, n = trim(); c.save(TEX + '/SceneTrim.png'); n.save(TEX + '/SceneTrimN.png'); pack(c, 'TexTrim', (512, 512)); B = 1024; at = Image.new('RGBA', (2 * B, 2 * B), (0, 0, 0, 0))
+    os.makedirs(TEX, exist_ok=True); r, n = trim(); r.save(TEX + '/SceneTrimR.png'); n.save(TEX + '/SceneTrimN.png'); B = 1024; at = Image.new('RGBA', (2 * B, 2 * B), (0, 0, 0, 0))
     for f, p in ((clump, (0, 0)), (pine, (B, 0)), (frond, (0, B)), (tuft, (B, B))): at.paste(f(B), p)
     at.paste(bark(190, B), (0, B))
     t = bleed(at.resize((B, B), Image.LANCZOS)); t.save(TEX + '/TreeLeaf.png'); pack(t, 'TexTree', (512, 512))
