@@ -95,7 +95,46 @@ check("tổng quái cùng lúc 45-60", total >= 45 and total <= 60, total)
 check("mọi điểm sinh đứng trên đất, đi được, đúng khu, y khớp mặt đất", spawnBad == nil, spawnBad)
 local gate = B.Gates.BiaRung
 local first = B.Spawns[1]
-check("người mới ở cổng Bìa Rừng thấy Măng Tinh đầu tiên trong 40 stud", first.kind == "MangTinh" and dist(gate.x, gate.z, first.x, first.z) <= 40, dist(gate.x, gate.z, first.x, first.z))
+local firstD = dist(gate.x, gate.z, first.x, first.z)
+check("con đầu tiên: Măng Tinh cấp 1 cách cổng Bìa Rừng 35-45 stud", first.kind == "MangTinh" and first.count == 1 and first.levelMin == 1 and first.levelMax == 1 and firstD - first.radius >= 35 and firstD + first.radius <= 45, firstD)
+local levelBad, safeBad = nil, nil
+for _, s in B.Spawns do
+	for id, g in B.Gates do
+		if dist(g.x, g.z, s.x, s.z) - s.radius < 25 then
+			safeBad = `{s.kind} ({s.x},{s.z}) lọt vùng an toàn cổng {id}`
+		end
+	end
+	for _, a in B.Areas do
+		if a.id == s.area and (s.levelMin < a.levelMin or s.levelMax > a.levelMax or s.levelMin > s.levelMax) then
+			levelBad = `{s.kind} cấp {s.levelMin}-{s.levelMax} ngoài khu {a.id}`
+		end
+	end
+	for _, o in B.Spawns do
+		local g = B.Gates[s.area]
+		if o.area == s.area and s.kind ~= "TreTramDot" and o.kind == s.kind and dist(g.x, g.z, o.x, o.z) > dist(g.x, g.z, s.x, s.z) and o.levelMin < s.levelMin then
+			levelBad = `{s.area}: ({o.x},{o.z}) xa cổng hơn ({s.x},{s.z}) mà cấp thấp hơn`
+		end
+	end
+end
+check("không chỗ sinh nào chạm vùng an toàn 25 stud quanh cổng", safeBad == nil, safeBad)
+check("cấp quái nằm trong cấp khu và tăng dần theo khoảng cách từ cổng", levelBad == nil, levelBad)
+local crowd = nil
+for id, g in B.Gates do
+	local fx, fz = math.sin(g.yaw), math.cos(g.yaw)
+	for _, p in B.props() do
+		local dx, dz = p.x - g.x, p.z - g.z
+		local along = dx * fx + dz * fz
+		if dist(p.x, p.z, g.x, g.z) < 30 or (id ~= "SanMocTinh" and along > 0 and along < 45 and math.abs(dx * fz - dz * fx) < 10) then
+			crowd = `{p.kind} ({p.x // 1},{p.z // 1}) chen vào cổng {id}`
+		end
+	end
+	for _, s in L.Structures do
+		if dist(s.x, s.z, g.x, g.z) < 30 then
+			crowd = `{s.mesh} ({s.x // 1},{s.z // 1}) chen vào cổng {id}`
+		end
+	end
+end
+check("trống 30 stud quanh mọi cổng và dọc hướng nhìn ra trảng đầu", crowd == nil, crowd)
 
 print("Suối")
 local deepest, wetCells, bankBad = math.huge, 0, nil

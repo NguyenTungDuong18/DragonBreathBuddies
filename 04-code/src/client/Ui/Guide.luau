@@ -16,6 +16,7 @@ local UiKit = require(script.Parent.Parent.UiKit)
 local Assign = require(script.Parent.Assign)
 local Data = require(script.Parent.Data)
 local Prefs = require(script.Parent.Prefs)
+local Screen = require(script.Parent.Screen)
 
 local Guide = {}
 
@@ -29,6 +30,7 @@ local root: Frame
 local bubble: Frame
 local bubbleText: TextLabel
 local tail: Frame
+local ring: Frame -- vòng vàng quanh nút đang được chỉ
 local arrow: Frame
 local arrowTip: Frame
 local distance: TextLabel
@@ -48,7 +50,25 @@ local function attr(name: string): number
 end
 
 -- Năm phút đầu (06 mục 9), mỗi bước tự xong khi người chơi làm đúng việc
+local function onQuest(id: string): boolean
+	local profile = ProfileStore.get()
+	return profile ~= nil and profile.quests.tracked == id and profile.quests.active[id] == 0
+end
+local function never(): boolean
+	return false
+end
+
 local STEPS: { Step } = {
+	{
+		id = "Fusion", key = "GuideFusion", target = "Fusion",
+		when = function() return onQuest("m03_fusion") end,
+		done = never,
+	},
+	{
+		id = "Whistle", key = "GuideWhistle", target = "Whistle",
+		when = function() return onQuest("m05_tour") end,
+		done = never,
+	},
 	{
 		id = "Breath", key = "GuideBreath", target = "fire",
 		when = function() return attr("Level") <= 3 end,
@@ -83,6 +103,7 @@ end
 local function hideBubble()
 	current = nil
 	bubble.Visible = false
+	ring.Visible = false
 end
 
 function Guide.skip()
@@ -97,8 +118,16 @@ local function placeBubble(object: GuiObject)
 	local center = object.AbsolutePosition + object.AbsoluteSize / 2
 	local width, height = math.min(260, screen.X - 16), 56
 	local above = center.Y > screen.Y * 0.5
+	local top = object.AbsolutePosition.Y
+	if above then -- đứng trên cả cụm nút đánh, không che nút nào
+		for _, name in { "Skill1", "Skill2", "Fusion", "Dash" } do
+			top = math.min(top, Screen.item(name).y)
+		end
+	end
+	set(ring, "Position", UDim2.fromOffset(center.X, center.Y))
+	set(ring, "Size", UDim2.fromOffset(object.AbsoluteSize.X + 14, object.AbsoluteSize.Y + 14))
 	local x = math.clamp(center.X - width / 2, 8, screen.X - width - 8)
-	local y = if above then object.AbsolutePosition.Y - height - 14 else object.AbsolutePosition.Y + object.AbsoluteSize.Y + 14
+	local y = if above then top - height - 14 else object.AbsolutePosition.Y + object.AbsoluteSize.Y + 14
 	set(bubble, "Size", UDim2.fromOffset(width, height))
 	set(bubble, "Position", UDim2.fromOffset(x, math.clamp(y, 4, screen.Y - height - 4)))
 	set(tail, "Position", UDim2.fromOffset(math.clamp(center.X - x, 16, width - 16), if above then height - 2 else 2))
@@ -108,12 +137,13 @@ local function showStep(step: Step, object: GuiObject)
 	current = step.id
 	Strings.bind(bubbleText, step.key)
 	bubble.Visible = true
+	ring.Visible = true
 	placeBubble(object)
 end
 
 -- Chỉ đường: mũi tên bám điểm đích trên thế giới, ra mép màn hình khi điểm nằm ngoài tầm nhìn
 function Guide.navigate(target: Vector3 | string)
-	local point = if typeof(target) == "Vector3" then target else Data.areaPosition(target :: string)
+	local point = if typeof(target) == "Vector3" then target else Data.placePosition(target :: string)
 	navPoint = point
 	navUntil = Workspace:GetServerTimeNow() + NAVIGATE_SECONDS
 	arrow.Visible = point ~= nil
@@ -192,7 +222,14 @@ local function evaluate()
 	hideBubble()
 end
 
-function Guide.step(dt: number)
+-- active = false (đang ngất, đang chọn trứng...): cất bong bóng ngay
+function Guide.step(dt: number, active: boolean)
+	if not active then
+		if current then
+			hideBubble()
+		end
+		return
+	end
 	if navPoint then
 		updateArrow()
 	end
@@ -217,6 +254,8 @@ function Guide.init(screenGui: ScreenGui)
 	bubble = UiKit.frame(root, UDim2.fromOffset(240, 56), UDim2.new(), Palette.Cream, 14)
 	bubble.Visible = false
 	UiKit.stroke(bubble, Palette.Gold, 3)
+	ring = UiKit.ring(root, 60, UDim2.new(), Palette.Gold, 5)
+	ring.Visible = false
 	tail = UiKit.frame(bubble, UDim2.fromOffset(16, 16), UDim2.new(), Palette.Cream, 3)
 	tail.AnchorPoint = Vector2.new(0.5, 0.5)
 	tail.Rotation = 45

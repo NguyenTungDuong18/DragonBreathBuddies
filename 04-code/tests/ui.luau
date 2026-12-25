@@ -86,7 +86,7 @@ for _, path in clientFiles do
 		for key in text:gmatch('Strings%.get%("([%w_]+)"%)') do
 			used[key] = path
 		end
-		for key in text:gmatch('Strings%.format%("([%w_]+)"') do
+		for key in text:gmatch('Strings%.format%("([%w_]+)"[,%)]') do
 			used[key] = path
 		end
 		for key in text:gmatch('Strings%.bind%([%w_%.]+,%s*"([%w_]+)"') do
@@ -98,7 +98,7 @@ for _, path in clientFiles do
 		for key in text:gmatch('window%(gui, "%w+", "([%w_]+)"') do
 			used[key] = path
 		end
-		for key in text:gmatch('{ "(Tab%w+)"') do
+		for key in text:gmatch('"(Tab%u%w+)"') do
 			used[key] = path
 		end
 	end
@@ -111,13 +111,48 @@ end
 table.sort(unknown)
 check("khóa chữ trong mã đều có trong Ui/Lang", #unknown == 0, table.concat(unknown, ", "))
 
+-- Khóa server gửi qua Notice, và khóa ghép từ id của bảng số liệu
+do
+	local list = {}
+	for _, path in walk("src/server", {}) do
+		for line in sourceOf(path):gmatch("[^\n]+") do
+			local key = line:match('[nN]otice.-, "([%u][%w_]+)"')
+			if key == "SealDrop" then
+				for tier = 1, 3 do
+					list["SealDrop" .. tier] = true
+				end
+			elseif key and not line:find('"' .. key .. '" %.%.') then
+				list[key] = true
+			end
+		end
+	end
+	local Items = require("../src/shared/Balance/Items")
+	for _, id in Items.materials do
+		list["Item_" .. id] = true
+	end
+	for kind, seal in Items.seals do
+		list["Seal_" .. kind], list["Boss_" .. seal.boss] = true, true
+	end
+	for _, area in { "BiaRung", "SuoiDomDom", "RungSau", "SanMocTinh", "Plaza" } do
+		list["Area_" .. area] = true
+	end
+	local lost = {}
+	for key in list do
+		if En[key] == nil then
+			table.insert(lost, key)
+		end
+	end
+	table.sort(lost)
+	check("lời nhắc của server và tên vật phẩm, Ấn, khu đều có chữ", count(list) > 25 and #lost == 0, table.concat(lost, ","))
+end
+
 -- ===== 2. Bố cục năm cỡ màn hình =====
-local SIZES = { { 667, 375 }, { 844, 390 }, { 1024, 768 }, { 1366, 768 }, { 1920, 1080 } }
+local SIZES = { { 667, 317 }, { 749, 332 }, { 1024, 710 }, { 1366, 710 }, { 1920, 1022 } } -- 5 cỡ của đặc tả, trừ dải thanh Roblox 58 và tai thỏ (đo thật trong Device Simulator)
 local BUTTONS = { "fire", "Skill1", "Skill2", "Fusion", "Dash", "ride", "down", "questNav", "menuEgg", "menuDragons", "menuMap", "menuBook", "menuNest", "menuSettings" }
 for _, size in SIZES do
 	for _, input in { "Touch", "Keyboard", "Gamepad" } do
 		local label = `{size[1]}x{size[2]} {input}`
-		local items = Layout.compute({ w = size[1], h = size[2], input = input, touchScale = 1 })
+		local items = Layout.compute({ w = size[1], h = size[2], input = input, touchScale = 1, band = 58, bandLeft = 215 })
 		local clash = {}
 		for i, a in Layout.CHECKED do
 			for j = i + 1, #Layout.CHECKED do
@@ -140,7 +175,7 @@ for _, size in SIZES do
 		check("nút >= 48 điểm: " .. label, #small == 0, table.concat(small, ","))
 		local off = {}
 		for name, item in items do
-			if item.x < -0.5 or item.y < -0.5 or item.x + item.w > size[1] + 0.5 or item.y + item.h > size[2] + 0.5 then
+			if item.x < -0.5 or item.y < -58 or item.x + item.w > size[1] + 0.5 or item.y + item.h > size[2] + 0.5 then
 				table.insert(off, name)
 			end
 		end
@@ -149,9 +184,9 @@ for _, size in SIZES do
 end
 -- Cỡ nút nhỏ nhất vẫn >= 48 và cụm nút dời được
 do
-	local tiny = Layout.compute({ w = 667, h = 375, input = "Touch", touchScale = 0.7 })
+	local tiny = Layout.compute({ w = 667, h = 317, input = "Touch", touchScale = 0.7, band = 58 })
 	check("touchScale 0.7 vẫn không có nút dưới 48", tiny.Skill1.w >= 48 and tiny.Dash.w >= 48 and tiny.fire.w >= 48, tiny.Skill1.w)
-	local big = Layout.compute({ w = 844, h = 390, input = "Touch", touchScale = 1.5 })
+	local big = Layout.compute({ w = 749, h = 332, input = "Touch", touchScale = 1.5, band = 58 })
 	local clash = {}
 	for i, a in Layout.CHECKED do
 		for j = i + 1, #Layout.CHECKED do
@@ -160,7 +195,7 @@ do
 			end
 		end
 	end
-	check("touchScale 1.5 ở 844x390 không đè nhau", #clash == 0, table.concat(clash, ","))
+	check("touchScale 1.5 ở 844x390 (còn 749x332) không đè nhau", #clash == 0, table.concat(clash, ","))
 	local moved = Layout.compute({ w = 844, h = 390, input = "Touch", offset = { x = -60, y = -20 } })
 	local base = Layout.compute({ w = 844, h = 390, input = "Touch" })
 	check("touchLayout dời cụm nút", moved.fire.x < base.fire.x and moved.fire.y < base.fire.y, `{moved.fire.x} {base.fire.x}`)
@@ -303,6 +338,7 @@ local game = Instance.new("DataModel")
 local localPlayer
 for class, names in {
 	RemoteEvent = { "OnClientEvent", "OnServerEvent" },
+	UnreliableRemoteEvent = { "OnClientEvent", "OnServerEvent" },
 	UserInputService = { "InputBegan", "InputEnded" },
 	GuiButton = { "Activated", "MouseButton1Down", "MouseButton1Up", "MouseLeave" },
 	GuiObject = { "InputBegan", "InputEnded" },
@@ -320,10 +356,8 @@ valueProperty("GuiBase2d", "AbsolutePosition", Vector2.new(0, 0))
 valueProperty("UserInputService", "PreferredInput", roblox.Enum.PreferredInput.Touch)
 valueProperty("GuiService", "ReducedMotionEnabled", false)
 valueProperty("GuiService", "SelectedObject", nil)
+valueProperty("GuiService", "TopbarInset", roblox.Rect.new(215, 0, 844, 58))
 valueProperty("LocalizationService", "RobloxLocaleId", "en-us")
-roblox.implementProperty("Players", "LocalPlayer", function()
-	return localPlayer
-end)
 local function applyDefaults(instance)
 	for _, item in defaults do
 		if instance:IsA(item.class) then
@@ -344,7 +378,7 @@ for _, name in { "Players", "UserInputService", "GuiService", "LocalizationServi
 		applyDefaults(game:GetService(name))
 	end)
 end
-local propertySignals = {}
+game:GetService("Players").LocalPlayer = localPlayer
 local function propertySignal(instance, name)
 	local data = dataOf(instance)
 	local key = "ps_" .. name
@@ -379,6 +413,9 @@ roblox.implementMethod("TweenService", "Create", function(_, instance, _, goal)
 		end
 	end, Cancel = function() end }
 end)
+roblox.implementMethod("GuiService", "GetGuiInset", function()
+	return Vector2.new(0, 58), Vector2.zero
+end)
 roblox.implementMethod("GuiService", "Select", function() end)
 
 -- Cây mã nguồn: shared -> ReplicatedStorage.DBB, client -> thư mục Root
@@ -409,11 +446,14 @@ local remotes = newInstance("Folder")
 remotes.Name = "DBBRemotes"
 remotes.Parent = replicated
 local remoteNames = {}
-for name in sources["src/shared/Remotes.luau"]:match("local NAMES = (%b{})"):gmatch('"(%w+)"') do
-	remoteNames[name] = true
-	local remote = newInstance("RemoteEvent")
-	remote.Name = name
-	remote.Parent = remotes
+for list, class in { NAMES = "RemoteEvent", UNRELIABLE = "UnreliableRemoteEvent" } do
+	local text = sources["src/shared/Remotes.luau"]:match(`local {list} = (%b\{})`):gsub("%-%-[^\n]*", "")
+	for name in text:gmatch('"(%w+)"') do
+		remoteNames[name] = true
+		local remote = newInstance(class)
+		remote.Name = name
+		remote.Parent = remotes
+	end
 end
 local root = mount("src/client", newInstance("Folder"), "Root")
 
@@ -477,6 +517,14 @@ end)
 check("CombatHud nạp và init không lỗi", ok, hudOrErr)
 if ok then
 	local hud = hudOrErr.hud
+	-- Người mới: rồng bé, chưa có rồng phụ ngay từ khung đầu
+	localPlayer:SetAttribute("Stage", "Baby")
+	localPlayer:SetAttribute("CompanionSpecies", nil)
+	pcall(hud.step, 0, { active = true })
+	local fresh = hudOrErr.gui.HudDanh
+	check("người mới: ẩn hẳn chiêu 2 và Hợp Hơi", fresh.Skill1.Visible and not fresh.Skill2.Visible and not fresh.Fusion.Visible, "")
+	localPlayer:SetAttribute("Stage", "Youth")
+	localPlayer:SetAttribute("CompanionSpecies", "IceCommon")
 	local stepOk, stepErr = pcall(function()
 		for _ = 1, 5 do
 			clock += 1 / 60
@@ -491,12 +539,138 @@ if ok then
 		end
 	end)
 	check("120 khung đứng yên: HUD không gán thừa", steady and Assign.writes == before, `{steadyErr} writes={Assign.writes - before}`)
+	local panel = hudOrErr.gui.HudDanh
+	hud.step(0, { active = true, down = true })
+	check("ngất: ẩn mọi nút đánh", not (panel.NutPhun.Visible or panel.Skill1.Visible or panel.Dash.Visible), "")
+	hud.step(0, { active = true })
 	-- Đổi một giá trị thì chỉ vài thuộc tính được ghi
 	localPlayer:SetAttribute("Hp", 60)
 	local base = Assign.writes
 	hud.step(0, { active = true })
 	check("máu đổi: chỉ ghi vài thuộc tính (<= 6)", Assign.writes - base <= 6, Assign.writes - base)
 	check("không lỗi ngầm trong coroutine", #errors == 0, errors[1])
+end
+
+-- ===== 6. Mọi bảng với hồ sơ thật: mở, đổi trang, đổi ngôn ngữ, đóng =====
+do
+	local sent = {}
+	roblox.implementMethod("RemoteEvent", "FireServer", function(remote, ...)
+		table.insert(sent, { name = remote.Name, args = { ... } })
+	end)
+	roblox.implementMethod("Players", "GetPlayers", function()
+		return { localPlayer }
+	end)
+	local stats = newInstance("Folder")
+	stats.Name = "leaderstats"
+	for _, name in { "Vảy Vàng", "Tim Rồng" } do
+		local value = newInstance("IntValue")
+		value.Name = name
+		value.Parent = stats
+	end
+	stats.Parent = localPlayer
+	localPlayer:SetAttribute("Nest", 1)
+	localPlayer:SetAttribute("Points", 6)
+	local function dragon(id, species, level, stage)
+		return { id = id, species = species, level = level, xp = 0, nameKey = "", locked = false, zone = 1, trained = true, stage = stage, stats = { hp = 5, atk = 5, skill = 0, mana = 0 }, autoStats = false, overflowXp = 0, kills = 40, elites = 0 }
+	end
+	local profile = {
+		dragons = { dragon("d1", "FireCommon", 20, 1), dragon("d2", "IceRare", 8, 1) }, mainId = "d1", pity = 3, discovered = { FireCommon = true }, settings = {}, tutorial = {}, saving = true,
+		companionId = "d2", items = { LaTre = 12, NhuaThieng = 1 }, seals = {}, bossShards = { MocTinh = 60 }, freeReset = true,
+		quests = { active = { m02_purify = 1 }, done = {}, tracked = "m02_purify" }, bossKills = {}, titles = {}, whistleAt = 0,
+	}
+	local gui = newInstance("ScreenGui")
+	local ui = {}
+	-- Phần 3D và âm thanh không thuộc bài này: thay bằng module rỗng, hàm nào cũng gọi được
+	for _, name in { "DragonPreview", "HatchScene", "RideController", "CinemaCamera", "AudioBridge" } do
+		local stub
+		stub = setmetatable({}, { __index = function()
+			return function()
+				return stub
+			end
+		end })
+		loadedModules[`src/client/{name}.luau`] = stub
+	end
+	local loaded, loadErr = pcall(function()
+		runModule(root.ProfileStore).init()
+		for _, name in { "Hud", "MenuBar", "EggPanel", "BookPanel" } do
+			ui[name] = runModule(root[name])
+			ui[name].init(gui)
+		end
+		for _, name in { "BossBar", "Notices", "QuestTracker", "DownScreen", "StatPanel", "EvolvePanel", "SealPanel", "MapPanel", "AdminPanel" } do
+			ui[name] = runModule(root.Ui[name])
+			ui[name].init(gui)
+		end
+		localPlayer:SetAttribute("IsAdmin", true)
+		propertySignal(localPlayer, "attr_IsAdmin"):Fire()
+		remotes.ProfileSync.OnClientEvent:Fire(profile)
+	end)
+	check("mọi bảng nạp và init không lỗi", loaded and #errors == 0, loadErr or errors[1])
+	if loaded then
+		local Strings, PanelKit = runModule(root.Strings), runModule(root.PanelKit)
+		local quest = gui.HudDanh.NhiemVu
+		check("ô nhiệm vụ lấy chữ từ QuestText và có tiến độ", quest.Visible and quest:FindFirstChildOfClass("TextLabel").Text == "Thanh tẩy 3 Măng Tinh", quest:FindFirstChildOfClass("TextLabel").Text)
+		for _, code in { "vi", "en" } do
+			Strings.setLanguage(code)
+			for _, name in { "StatPanel", "EvolvePanel", "SealPanel", "MapPanel", "AdminPanel", "EggPanel", "BookPanel" } do
+				local ok, err = pcall(ui[name].toggle)
+				local raw = {}
+				for _, item in gui:GetDescendants() do
+					if (item.ClassName == "TextLabel" or item.ClassName == "TextButton") and (item.Text:match("^%u%w+_%w+$") or item.Text:find("%%[sd]")) then
+						table.insert(raw, item.Text)
+					end
+				end
+				check(`{name} mở ({code}) không lỗi, không lộ khóa chữ`, ok and #errors == 0 and #raw == 0 and PanelKit.anyOpen(), `{err} {errors[1]} {table.concat(raw, ",")}`)
+				PanelKit.close(true)
+			end
+		end
+		-- Tiến hóa: đủ dòng, rồng còn thiếu thì nút mờ
+		ui.EvolvePanel.toggle("d1")
+		local body = gui.BangTienHoa.Khung.Than
+		check("bảng tiến hóa hiện đủ mọi điều kiện của Balance/Evolution", body.Dong4.Visible and body.Dong4:FindFirstChildOfClass("TextLabel").Text == "Collect Sacred Sap" and not body.TienHoa.Active, body.Dong4:FindFirstChildOfClass("TextLabel").Text)
+		PanelKit.close(true)
+		-- Chưa có Ấn nào vẫn đổi được 60 Mảnh
+		ui.SealPanel.toggle("d1")
+		for _, item in gui.BangAn:GetDescendants() do
+			if item.ClassName == "TextButton" and item.Text == "Exchange for a Gold seal" and item.Active then
+				item.Activated:Fire()
+			end
+		end
+		local last = sent[#sent]
+		check("chưa có Ấn vẫn đổi được Mảnh", last and last.name == "ExchangeShards" and last.args[1] == "RenThieng", last and last.name)
+		PanelKit.close(true)
+		-- Thanh boss cộng phần mình góp từ remote Hits (không tin cậy)
+		local mobs = newInstance("Folder")
+		mobs.Name = "DBBMobs"
+		local boss = newInstance("Configuration")
+		boss.Name = "m1"
+		for key, value in { Kind = "MocTinh", Hp = 900, HpMax = 1000, Phase = 1 } do
+			boss:SetAttribute(key, value)
+		end
+		boss.Parent = mobs
+		mobs.Parent = replicated
+		localPlayer:SetAttribute("Area", "SanMocTinh")
+		for _ = 1, 3 do -- chạy các luồng đang task.wait
+			clock += 1
+			local due = queue
+			queue = {}
+			for _, item in due do
+				if item.at <= clock then
+					resume(item.thread)
+				else
+					table.insert(queue, item)
+				end
+			end
+		end
+		remotes.Hits.OnClientEvent:Fire({ { id = "m1", amount = 40 } })
+		local mine = ""
+		for _, item in gui.HudDanh.ThanhBoss:GetDescendants() do
+			if item.ClassName == "TextLabel" and item.Text:find("/3%%") then
+				mine = item.Text
+			end
+		end
+		check("thanh boss hiện phần mình góp", gui.HudDanh.ThanhBoss.Visible and mine == "✓ 4.0%/3%", mine)
+		check("không lỗi ngầm sau khi dùng mọi bảng", #errors == 0, errors[1])
+	end
 end
 
 -- Mọi remote mà giao diện gọi hoặc nghe phải có trong Remotes.luau

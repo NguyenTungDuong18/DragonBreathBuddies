@@ -1,4 +1,6 @@
 --!strict
+--!native
+--!optimize 2
 -- Chiêu Lửa. Cầu Lửa: giọt lửa nhọn bay rồi nổ mặt trời trống đồng. Hỏa Long Cuộn: rồng lửa có đầu, thân xoáy lao thẳng.
 local AuraChoreo = require(script.Parent.Parent.AuraChoreo)
 local Kit = require(script.Parent.Kit)
@@ -10,7 +12,7 @@ local sin, cos, pi, tau, min, max = math.sin, math.cos, math.pi, math.pi * 2, ma
 
 local Fire = {}
 local FLAT_A, FLAT_B = Vector3.xAxis, -Vector3.zAxis -- mặt phẳng nằm trên đất (pháp tuyến lên)
-local TONGUES = { [0] = 0, 3, 5, 8 }
+local TONGUES = { [0] = 0, 4, 7, 11 }
 local LICKS = { [0] = 0, 2, 3, 4 }
 local TAILS = { [0] = 0, 1, 2, 2 }
 
@@ -102,10 +104,10 @@ Fire.FireBall = {
 			local u = (t - tBlast) / 0.7
 			if not blasted then
 				blasted = true
-				scene.spark(ground + Vector3.new(0, 0.6, 0), Vector3.yAxis, 30, 40, 75)
+				scene.spark(ground + Vector3.new(0, 0.6, 0), Vector3.yAxis, 14, 26, 75)
 				for k = 1, 6 do
 					local a = k / 6 * tau + seed
-					scene.spark(ground + Vector3.new(0, 0.4, 0), Vector3.new(cos(a), 0.15, sin(a)), 5, 26, 12)
+					scene.spark(ground + Vector3.new(0, 0.4, 0), Vector3.new(cos(a), 0.15, sin(a)), 2, 22, 12)
 				end
 				scene.puff(ground + Vector3.new(0, 1, 0), Vector3.yAxis, 8, 9, 70)
 			end
@@ -114,16 +116,26 @@ Fire.FireBall = {
 				scene.put("sunC", "VfxDrumCore", 0, ground.X, ground.Y, ground.Z, 0, 0, u * 2.6, sun, sun, sun, 1 - smooth(u, 0, 0.05) * fade, 1, 1, 1)
 				scene.put("sunD", "VfxDrumDots", 0, ground.X, ground.Y + 0.03, ground.Z, 0, 0, -u * 1.9, sun, sun, sun, 1 - smooth(u, 0.04, 0.12) * fade, 1, 1, 1)
 				if u < 0.14 and scene.flash() then
-					scene.put("flash", "VfxHit", 1, ground.X, ground.Y + 2.5, ground.Z, 2, 0.4, 0, sun, sun, sun, 0, 1, 1, 1)
+					scene.put("flash", "VfxHit", 1, ground.X, ground.Y + 1.5, ground.Z, 0, 0.4, 0, 0.5, 0.5, 0.5, 0, 1, 1, 1)
 				end
-				for i = 1, TONGUES[detail] do
-					local a = i / TONGUES[detail] * tau + seed
-					-- vương miện lửa: bật cao thật nhanh rồi ngả ra, tan
-					local grow = outCubic(span(u, 0, 0.22))
-					local d = Vector3.new(cos(a), 0, sin(a))
-					local len = P.radius * (0.35 + 0.3 * hash(i, seed)) * grow * (1 + 0.5 * u)
-					local tall = P.radius * (0.75 + 0.45 * hash(i, 4)) * grow * (1 - 0.5 * u)
-					lick(scene, "t" .. i, ground + d * (P.radius * (0.15 + 0.3 * u)), d, len, tall, 2.4, span(u, 0.3, 0.85))
+				-- lưỡi lửa mảnh quét xoáy sát đất từ tâm ra đúng mép nổ, ngọn cong lên, tan trong 0,32 giây
+				local w = (t - tBlast) / 0.32
+				if w < 1 then
+					local head, tail = outCubic(min(1, w * 1.4)), smooth(w, 0.25, 1)
+					for i = 1, TONGUES[detail] do
+						local a0 = i / TONGUES[detail] * tau + seed
+						local reach = P.radius * (0.82 + 0.18 * hash(i, seed))
+						local lift = 1.6 + 1.6 * hash(i, 4)
+						for j = 1, 5 do
+							local f = 1 - (j - 1) / 4 -- xương 1 là đầu nhọn
+							local r = 0.6 + (reach - 0.6) * (tail + (head - tail) * f)
+							local a = a0 + 0.09 * r
+							PX[j], PY[j], PZ[j] = ground.X + cos(a) * r, ground.Y + 0.4 + lift * sin(pi * min(1, r / reach)) * (0.4 + 0.6 * f), ground.Z + sin(a) * r
+							NX[j], NY[j], NZ[j] = -sin(a) * 0.5, 0.86, cos(a) * 0.5
+						end
+						AuraChoreo.strandBones(5)
+						scene.skin("t" .. i, "VfxAuTongue", PX[3], PY[3], PZ[3], 1.25, 0.05 + 0.95 * smooth(w, 0.55, 1), 1, 1, 1, 5)
+					end
 				end
 				scene.glow(ground + Vector3.new(0, 3, 0), 1 - u)
 			end
@@ -220,7 +232,7 @@ Fire.FireCoil = {
 				if hit[5] == 0 and reach >= hit[1] then
 					hit[5] = 1
 					local p = Vector3.new(hit[2], hit[3], hit[4])
-					scene.spark(p, Vector3.yAxis, 22, 30, 70)
+					scene.spark(p, Vector3.yAxis, 9, 26, 70)
 					scene.puff(p, Vector3.yAxis, 4, 8, 60)
 				end
 			end

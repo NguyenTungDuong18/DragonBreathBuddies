@@ -1,17 +1,15 @@
 --!strict
 -- QuestTracker: nhiệm vụ đang theo, hai dòng (tên, tiến độ) và một nút: chỉ đường, hoặc Nhận khi xong.
-local ReplicatedStorage = game:GetService("ReplicatedStorage")
-
 local AudioBridge = require(script.Parent.Parent.AudioBridge)
 local Palette = require(script.Parent.Parent.Palette)
 local ProfileStore = require(script.Parent.Parent.ProfileStore)
 local Strings = require(script.Parent.Parent.Strings)
 local UiKit = require(script.Parent.Parent.UiKit)
-local Types = require(ReplicatedStorage.DBB.Types)
 local Assign = require(script.Parent.Assign)
 local Data = require(script.Parent.Data)
 local Guide = require(script.Parent.Guide)
 local Net = require(script.Parent.Net)
+local Notices = require(script.Parent.Notices)
 local Prefs = require(script.Parent.Prefs)
 local Screen = require(script.Parent.Screen)
 
@@ -25,63 +23,45 @@ local nav: TextButton
 local navIcon: Frame
 local questId: string? = nil
 local complete = false
-local goalArea: string? = nil
-
-local function nameOf(id: string): string
-	local key = "Quest_" .. id
-	local text = Strings.get(key)
-	return if text == key then id else text
-end
-
-local function pick(view: Types.ProfileView): string?
-	local quests = view.quests
-	if quests.tracked and quests.active[quests.tracked] ~= nil then
-		return quests.tracked
-	end
-	local first: string? = nil
-	for id in quests.active do
-		if first == nil or id < first then
-			first = id
-		end
-	end
-	return first
-end
+local goalPlace: string? = nil
 
 local function refresh()
-	local view = ProfileStore.get() :: Types.ProfileView?
-	if not view then
-		set(box, "Visible", false)
+	local view = ProfileStore.get()
+	local id = if view and #view.dragons > 0 then view.quests.tracked else nil
+	local def = if id then Data.quest(id) else nil
+	set(box, "Visible", def ~= nil and Prefs.get("compactHud") ~= true)
+	if not view or not id or not def then
+		questId = nil
 		return
 	end
-	local id = pick(view)
-	questId = id
-	set(box, "Visible", id ~= nil and Prefs.get("compactHud") ~= true and Prefs.get("hideHud") ~= true)
-	if not id then
-		return
-	end
-	local def = Data.quest(id)
 	local have = view.quests.active[id] or 0
-	local goal = if def and def.goal then def.goal else nil
-	goalArea = if def then def.area else nil
-	complete = goal ~= nil and have >= goal
-	set(titleLabel, "Text", nameOf(id))
-	local detailKey = "Quest_" .. id .. "_goal"
-	local detail = if Strings.get(detailKey) ~= detailKey then Strings.format(detailKey, have, goal or 0) elseif goal then `{have}/{goal}` else tostring(have)
-	set(progressLabel, "Text", detail)
+	local wasComplete = complete
+	complete = have >= def.goal
+	goalPlace = def.place
+	-- Việc cần đếm: dòng 2 là tiến độ. Việc làm một lần: chữ được cả hai dòng
+	local counted = def.goal > 1
+	set(titleLabel, "Text", def.hint)
+	set(titleLabel, "TextWrapped", not counted)
+	set(titleLabel, "Size", UDim2.new(1, -66, 0, if counted then 24 else 48))
+	set(progressLabel, "Text", if counted then `{have}/{def.goal}` else "")
 	set(progressLabel, "TextColor3", if complete then Palette.Elements.Wind.dark else Palette.Brown)
-	set(nav, "Visible", complete or goalArea ~= nil)
+	set(nav, "Visible", complete or goalPlace ~= nil)
 	set(nav, "BackgroundColor3", if complete then Palette.Gold else Palette.Elements.Wind.light)
-	navIcon:ClearAllChildren()
-	if complete then
-		UiKit.icon(navIcon, "Check", 32, UDim2.fromScale(0.5, 0.5), Vector2.new(0.5, 0.5))
-	else
-		UiKit.icon(navIcon, "Map", 32, UDim2.fromScale(0.5, 0.5), Vector2.new(0.5, 0.5))
+	if id ~= questId then
+		questId = id
+		if have == 0 then
+			Notices.show({ title = def.line, color = Palette.Gold, seconds = 7, priority = 0 })
+		end
+	elseif complete == wasComplete then
+		return
 	end
+	navIcon:ClearAllChildren()
+	UiKit.icon(navIcon, if complete then "Check" else "Map", 32, UDim2.fromScale(0.5, 0.5), Vector2.new(0.5, 0.5))
 end
 
 function QuestTracker.init(gui: ScreenGui)
 	Screen.init(gui)
-	box = UiKit.frame(gui, UDim2.fromOffset(236, 52), UDim2.new(), Palette.Cream, 12)
+	box = UiKit.frame(Screen.hud(gui), UDim2.fromOffset(236, 52), UDim2.new(), Palette.Cream, 12)
 	box.Name = "NhiemVu"
 	box.BackgroundTransparency = 0.12
 	box.Visible = false
@@ -104,8 +84,8 @@ function QuestTracker.init(gui: ScreenGui)
 		AudioBridge.ui("Click")
 		if complete and questId then
 			Net.fire("ClaimQuest", questId)
-		elseif goalArea then
-			Guide.navigate(goalArea)
+		elseif goalPlace then
+			Guide.navigate(goalPlace)
 		end
 	end)
 	Screen.onChanged(function()
@@ -116,12 +96,6 @@ function QuestTracker.init(gui: ScreenGui)
 	ProfileStore.onChanged(refresh)
 	Strings.onChanged(refresh)
 	Prefs.onChanged("compactHud", refresh)
-end
-
-function QuestTracker.toggle()
-	if box then
-		box.Visible = not box.Visible
-	end
 end
 
 return QuestTracker

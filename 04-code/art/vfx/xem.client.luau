@@ -156,6 +156,29 @@ function handlers.fx(c) -- purify, dash, levelUp, heal
 	end
 	run() task.wait(c.wait or 3.5) go(c) run()
 end
+-- màn Hợp Hơi: rồng chính thật (Thiếu niên) đứng tại gốc, rồng phụ do FusionScene tự dựng
+local mainDragon
+function handlers.fusion(c)
+	local Factory = require(script.Parent.DragonFactory)
+	if not Factory.isReady() then Factory.load(script.Parent) end
+	local FusionScene = require(Vfx.FusionScene)
+	local me = Players.LocalPlayer
+	me:SetAttribute("CompanionStage", c.stage or 2)
+	if mainDragon then mainDragon:Destroy() end
+	mainDragon = Factory.new(c.main, "Youth", Workspace, "High")
+	local dragon = mainDragon
+	dragon:SetState("Idle")
+	dragon:SetTarget(CFrame.new(0, 0, 0))
+	RunService:UnbindFromRenderStep("XemRong")
+	RunService:BindToRenderStep("XemRong", Enum.RenderPriority.Camera.Value - 5, function(dt) dragon:Update(dt * Common.pace) end)
+	FusionScene.preload(me, c.companion, "High")
+	task.wait(c.wait or 5)
+	for _, p in c.dummies or {} do dummy(v3(p), 5) end
+	go(c)
+	table.insert(live, FusionScene.play({ pair = c.pair, mainKey = "p" .. me.UserId, getMain = function() return dragon:GetMouth() end, main = c.main, companion = c.companion,
+		aim = v3(c.aim), at = Workspace:GetServerTimeNow(), duet = c.duet == true, quality = c.quality or "High", reduced = false,
+		getPartner = c.partner and function() return v3(c.partner) end }))
+end
 function handlers.tele(c)
 	go(c)
 	local now = Workspace:GetServerTimeNow()

@@ -1,13 +1,10 @@
 --!strict
 -- EvolvePanel: tiến hóa lần 1: còn thiếu gì, kiếm ở đâu (nút chỉ đường), nút Tiến hóa khi đủ.
-local ReplicatedStorage = game:GetService("ReplicatedStorage")
-
 local AudioBridge = require(script.Parent.Parent.AudioBridge)
 local Palette = require(script.Parent.Parent.Palette)
 local PanelKit = require(script.Parent.Parent.PanelKit)
 local ProfileStore = require(script.Parent.Parent.ProfileStore)
 local Strings = require(script.Parent.Parent.Strings)
-local Types = require(ReplicatedStorage.DBB.Types)
 local UiKit = require(script.Parent.Parent.UiKit)
 local Data = require(script.Parent.Data)
 local Guide = require(script.Parent.Guide)
@@ -18,51 +15,58 @@ local EvolvePanel = {}
 local ROWS = 4
 local window: PanelKit.Window
 local rowFrames: { { frame: Frame, label: TextLabel, where: TextLabel, count: TextLabel, nav: TextButton, mark: Frame } } = {}
+local levelLabel: TextLabel
 local evolveButton: TextButton
 local dragonId: string? = nil
 
-local function targetName(row: Data.Row): string
-	if row.kind == "Item" or row.kind == "Shard" then
+local function targetName(row: any): any
+	if row.kind == "Item" then
 		return Strings.get("Item_" .. row.id)
-	elseif row.kind == "Level" then
-		return ""
+	elseif row.kind == "Elite" then
+		return Data.mobName(row.id)
 	end
-	return Data.mobName(row.id)
+	return row.need
 end
 
 local function refresh()
-	local view = ProfileStore.get() :: Types.ProfileView?
 	local dragon = ProfileStore.dragon(dragonId)
-	if not view or not dragon or not PanelKit.isOpen(window) then
+	if not dragon or not PanelKit.isOpen(window) then
 		return
 	end
 	window.title.Text = `{Strings.get("EvolveTitle")}: {ProfileStore.nameOf(dragon)}`
 	local result = Data.evolution(dragon)
-	for i, widgets in rowFrames do
-		local row = result.rows[i]
-		widgets.frame.Visible = row ~= nil
-		if row then
-			local done = row.have >= row.need
-			widgets.label.Text = Strings.format("Req_" .. row.kind, targetName(row))
-			widgets.where.Text = if done then Strings.get("ReqDone") elseif row.area then Strings.format("ReqWhere", Strings.get("Area_" .. row.area)) else ""
-			widgets.count.Text = `{math.min(row.have, row.need)}/{row.need}`
-			widgets.frame.BackgroundColor3 = if done then Palette.Elements.Wind.light else Palette.Sand
-			widgets.mark.Visible = done
-			widgets.nav.Visible = not done and row.area ~= nil
-			widgets.nav:SetAttribute("Area", row.area)
+	local index = 0
+	for _, row in result.rows do
+		local done = row.have >= row.need
+		local name = Strings.format("Req_" .. row.kind, targetName(row))
+		if row.kind == "Level" then
+			levelLabel.Text = `{if done then "✓ " else ""}{name}: {math.min(row.have, row.need)}/{row.need}`
+			levelLabel.TextColor3 = if done then Palette.Elements.Wind.dark else Palette.Brown
+			continue
 		end
+		index += 1
+		local widgets = rowFrames[index]
+		widgets.label.Text = name
+		widgets.where.Text = if done then Strings.get("ReqDone") elseif row.area then Strings.format("ReqWhere", Strings.get("Area_" .. row.area)) else ""
+		widgets.count.Text = `{math.min(row.have, row.need)}/{row.need}`
+		widgets.frame.BackgroundColor3 = if done then Palette.Elements.Wind.light else Palette.Sand
+		widgets.mark.Visible = done
+		widgets.nav.Visible = not done and row.area ~= nil
+		widgets.nav:SetAttribute("Area", row.area)
 	end
-	UiKit.enable(evolveButton, result.ok and dragon.stage < 2)
+	UiKit.enable(evolveButton, result.ok)
 end
 
 function EvolvePanel.init(gui: ScreenGui)
 	if window then
 		return
 	end
-	window = PanelKit.window(gui, "BangTienHoa", "EvolveTitle", 600, 330)
+	window = PanelKit.window(gui, "BangTienHoa", "EvolveTitle", 600, 358)
 	local body = window.body
+	levelLabel = UiKit.label(body, "", 18, Palette.Brown, UDim2.new(1, -24, 0, 24), UDim2.fromOffset(12, 0))
+	levelLabel.TextXAlignment = Enum.TextXAlignment.Left
 	for i = 1, ROWS do
-		local frame = UiKit.frame(body, UDim2.new(1, 0, 0, 48), UDim2.fromOffset(0, (i - 1) * 52), Palette.Sand, 12)
+		local frame = UiKit.frame(body, UDim2.new(1, 0, 0, 48), UDim2.fromOffset(0, 26 + (i - 1) * 52), Palette.Sand, 12)
 		frame.Name = "Dong" .. i
 		local label = UiKit.label(frame, "", 18, Palette.Brown, UDim2.new(1, -250, 0, 24), UDim2.fromOffset(12, 2))
 		label.TextXAlignment = Enum.TextXAlignment.Left
@@ -73,7 +77,7 @@ function EvolvePanel.init(gui: ScreenGui)
 		where.TextTruncate = Enum.TextTruncate.AtEnd
 		where.TextWrapped = false
 		local count = UiKit.label(frame, "", 20, Palette.Brown, UDim2.fromOffset(90, 48), UDim2.new(1, -180, 0, 0))
-		local nav = UiKit.button(frame, "", 16, UDim2.fromOffset(48, 44), UDim2.new(1, -54, 0, 2), Palette.Elements.Wind.light, Palette.Brown)
+		local nav = UiKit.button(frame, "", 16, UDim2.fromOffset(48, 48), UDim2.new(1, -48, 0, 0), Palette.Elements.Wind.light, Palette.Brown)
 		nav.Name = "ChiDuong"
 		UiKit.icon(nav, "Map", 30, UDim2.fromScale(0.5, 0.5), Vector2.new(0.5, 0.5))
 		local mark = Instance.new("Frame")
@@ -92,7 +96,7 @@ function EvolvePanel.init(gui: ScreenGui)
 		end)
 		rowFrames[i] = { frame = frame, label = label, where = where, count = count, nav = nav, mark = mark }
 	end
-	evolveButton = UiKit.button(body, "", 22, UDim2.new(1, 0, 0, 48), UDim2.fromOffset(0, ROWS * 52 + 2), Palette.Gold, Palette.Brown)
+	evolveButton = UiKit.button(body, "", 22, UDim2.new(1, 0, 0, 48), UDim2.fromOffset(0, ROWS * 52 + 28), Palette.Gold, Palette.Brown)
 	Strings.bind(evolveButton, "EvolveNow")
 	evolveButton.Name = "TienHoa"
 	window.focus = evolveButton
