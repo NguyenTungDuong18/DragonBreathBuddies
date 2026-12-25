@@ -278,13 +278,13 @@ function SceneDress.add(add: Add)
 	-- Đèn đá quanh mép sân
 	for _, deg in { 50, 84, 122, 238, 276, 310 } do
 		local a = math.rad(deg)
-		add("WorldStoneLantern", CFrame.new(sin(a) * 95, -0.45, cos(a) * 95) * CFrame.Angles(0, a + math.pi, 0), 420, 1.7, { shadow = true })
+		add("WorldStoneLantern", CFrame.new(sin(a) * 95, -0.45, cos(a) * 95) * CFrame.Angles(0, a + math.pi, 0), 420, 1.7, { light = false })
 	end
 
 	-- 5. Đá biển
 	for _, s in WorldLayout.Stacks do
 		local at = CFrame.new(s.x, SEA, s.z) * CFrame.Angles(0, s.yaw, 0)
-		add("WorldStack", at, 700, s.size, { shadow = true })
+		add("WorldStack", at, 700, s.size)
 		add("WorldTreeA", at * CFrame.new(0.2 * s.size, 11.4 * s.size, 0), 420, 0.42 * s.size, { light = false })
 	end
 end

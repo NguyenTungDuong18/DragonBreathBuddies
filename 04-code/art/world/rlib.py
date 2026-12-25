@@ -38,7 +38,8 @@ _skins = {}
 def skinned(kind, fog=None):
     """vật liệu nhân màu đỉnh với ảnh art/world/tex/<kind>.png; ảnh lá có nền trong"""
     if (kind, fog) in _skins: return _skins[kind, fog]
-    mt = material('skin' + kind, fog=fog); N, L = mt.node_tree.nodes, mt.node_tree.links; im = N.new('ShaderNodeTexImage'); im.image = bpy.data.images.load(f'{ROOT}/art/world/tex/{kind}.png'); at = next(n for n in N if n.type == 'ATTRIBUTE'); sh = next(n for n in N if n.type == 'BSDF_DIFFUSE'); mx = N.new('ShaderNodeVectorMath'); mx.operation = 'MULTIPLY'; L.new(at.outputs[0], mx.inputs[0]); L.new(im.outputs[0], mx.inputs[1]); L.new(mx.outputs[0], sh.inputs[0])
+    mt = material('skin' + kind, fog=fog); N, L = mt.node_tree.nodes, mt.node_tree.links; tex = f'{ROOT}/art/world/tex/{kind}.png'; at = next(n for n in N if n.type == 'ATTRIBUTE'); sh = next(n for n in N if n.type == 'BSDF_DIFFUSE'); mx = N.new('ShaderNodeVectorMath'); mx.operation = 'MULTIPLY'; mx.inputs[1].default_value = (1, 1, 1); L.new(at.outputs[0], mx.inputs[0]); L.new(mx.outputs[0], sh.inputs[0])
+    if os.path.exists(tex): im = N.new('ShaderNodeTexImage'); im.image = bpy.data.images.load(tex); L.new(im.outputs[0], mx.inputs[1])      # SceneTrim chỉ có ảnh pháp tuyến
     if kind == 'TreeLeaf':
         o = next(n for n in N if n.type == 'OUTPUT_MATERIAL'); src = next(n for n in N if n.type == 'MIX_SHADER' and n.outputs[0].links and n.outputs[0].links[0].to_node == o); th = N.new('ShaderNodeMath'); th.operation = 'LESS_THAN'; th.inputs[1].default_value = .5; L.new(im.outputs[1], th.inputs[0]); L.new(th.outputs[0], src.inputs[0])
         tr = N.new('ShaderNodeBsdfTranslucent'); ad = N.new('ShaderNodeAddShader'); to = sh.outputs[0].links[0].to_socket; L.new(mx.outputs[0], tr.inputs[0]); L.new(sh.outputs[0], ad.inputs[0]); L.new(tr.outputs[0], ad.inputs[1]); L.new(ad.outputs[0], to)      # thẻ lá sáng cả hai mặt như DoubleSided

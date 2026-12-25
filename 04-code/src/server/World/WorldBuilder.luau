@@ -305,7 +305,7 @@ local function buildMother(parent: Instance)
 	end
 	local k = m.scale
 	solid(part(model, "Dau", Vector3.new(22, 14, 40) * k, base * CFrame.new(0, SEA + (24 - SEA) * k, 40 * k), C.Jade))
-	PartKit.pack(model)
+	-- không ghép: UnionAsync 22 quả cầu chồng nhau mất gần 5 phút và chặn mọi khối ghép sau nó
 	model.Parent = parent
 end
 
