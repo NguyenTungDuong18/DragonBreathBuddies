@@ -1,6 +1,6 @@
 --!strict
 -- Applier: áp từng cài đặt hình ảnh lên thế giới. Đổi là thấy ngay; trả cài đặt về cũ thì mọi thứ về đúng như lúc đầu
--- (giá trị gốc của ánh sáng, nước, tên người chơi được giữ lại ở lần áp đầu tiên).
+-- (giá trị gốc của ánh sáng, tên người chơi được giữ lại ở lần áp đầu tiên).
 local CollectionService = game:GetService("CollectionService")
 local Lighting = game:GetService("Lighting")
 local Players = game:GetService("Players")
@@ -9,6 +9,7 @@ local Workspace = game:GetService("Workspace")
 local Ambience = require(script.Parent.Parent.World.Ambience)
 local LightRig = require(script.Parent.Parent.World.LightRig)
 local Scenery = require(script.Parent.Parent.World.Scenery)
+local SeaView = require(script.Parent.Parent.World.SeaView)
 local Settings = require(script.Parent.Parent.Settings)
 local Spec = require(script.Parent.Spec)
 
@@ -23,7 +24,7 @@ local TAG = "DBBDecor" -- khối chỉ để trang trí do server gắn; máy y�
 
 local applied: { [string]: any } = {}
 local dirty = true
-local base: { shadows: boolean?, wave: number?, reflectance: number? } = {}
+local base: { shadows: boolean? } = {}
 local hidden: { [Instance]: Instance } = {} -- khối decor đã gỡ -> chỗ cũ
 local names: { [Humanoid]: Enum.HumanoidDisplayDistanceType } = {}
 local unhide: ScreenGui? = nil
@@ -131,11 +132,7 @@ function Applier.apply()
 		LightRig.setQuality(Settings.level(), 1 + (1 - view) * 0.8) -- sương dày thêm khi tầm nhìn ngắn để che mép cắt
 	end
 	if diff.water then
-		local terrain = Workspace.Terrain
-		base.wave = base.wave or terrain.WaterWaveSize
-		base.reflectance = base.reflectance or terrain.WaterReflectance
-		terrain.WaterWaveSize = if applied.water then base.wave :: number else 0
-		terrain.WaterReflectance = if applied.water then base.reflectance :: number else 0
+		SeaView.configure(applied.water)
 	end
 	if bamboo and (diff.viewDistance or diff.decor or diff.outlines) then
 		pcall(bamboo.setQuality, { decor = decor, view = Spec.viewScale(view), outlines = applied.outlines, level = Settings.level() })
