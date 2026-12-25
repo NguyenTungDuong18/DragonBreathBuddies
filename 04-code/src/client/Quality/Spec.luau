@@ -19,8 +19,8 @@ Spec.PRESETS = {
 } :: { [string]: Preset }
 
 -- Phím mặc định; người chơi đổi được, bảng "keys" chỉ chứa phần đã đổi
-Spec.KEYS = { Breath = "E", Skill1 = "R", Skill2 = "V", Fusion = "X", Dash = "Q", Ride = "F", Home = "N", Book = "B" } :: { [string]: string }
-Spec.KEY_ORDER = { "Breath", "Skill1", "Skill2", "Fusion", "Dash", "Ride", "Home", "Book" }
+Spec.KEYS = { Breath = "E", Skill1 = "R", Skill2 = "V", Fusion = "X", Ride = "F", Home = "N", Book = "B" } :: { [string]: string }
+Spec.KEY_ORDER = { "Breath", "Skill1", "Skill2", "Fusion", "Ride", "Home", "Book" }
 
 local function bool(default: boolean): Def
 	return { kind = "bool", default = default }

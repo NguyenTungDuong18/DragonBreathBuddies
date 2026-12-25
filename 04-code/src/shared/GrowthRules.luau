@@ -95,6 +95,11 @@ function GrowthRules.canRide(stage: number | string): boolean
 	return if type(stage) == "number" then stage >= 2 else stage == "Youth" or stage == "Adult"
 end
 
+-- Rồng từ Thiếu niên chỉ đánh được khi chủ ngồi trên lưng
+function GrowthRules.needMount(stage: number | string, mounted: boolean): boolean
+	return not mounted and GrowthRules.canRide(stage)
+end
+
 -- Giai đoạn theo cấp mẫu, chỉ cho khung xem trước (DragonPreview); rồng thật đọc dragon.stage
 function GrowthRules.stageOf(level: number, rules: Rules): Stage
 	local best = rules.Stages[1]

@@ -35,14 +35,15 @@ end
 local AT = { Youth = CF.new(7.5, 0, 1.2), Adult = CF.new(14, 0, 5) * CF.Angles(0, 1, 0) }
 for _, kind in { "Youth", "Adult" } do
 	for _, fps in { 60, 25 } do
-		for _, case in { "Full", "Short", "Catch", "Skip" } do
+		for _, case in { "Full", "Short", "Catch", "Quick", "Skip" } do
 			local s = Scene.new({ kind = kind, dragonAt = AT[kind] })
-			if case == "Catch" then s.root = CF.new(0, s.seat.Y, 0) s.body.frame = s.root end -- lên giữa trời
+			if case == "Catch" or case == "Quick" then s.root = CF.new(0, s.seat.Y, 0) s.body.frame = s.root end -- lên giữa trời
 			local m = meter(s)
 			local dt = 1 / fps
-			local ch = s:mount({ reduced = case == "Short", late = case == "Catch" })
+			local ch = s:mount({ reduced = case == "Short", late = case == "Catch", quick = case == "Quick" })
 			local want = if case == "Skip" then "Full" else case
 			check(`{kind} {fps} hình/giây {case}: chọn đúng màn`, ch.variant == want, ch.variant)
+			if case == "Quick" then check("  nhảy nhanh dưới 0,6 giây", ch.length <= 0.6, ch.length) end
 			local skipAt = if case == "Skip" then (if kind == "Adult" then 1.6 else 0.7) else 99
 			local settled
 			local rootBefore, rootFast = s.root.Position, 0
@@ -56,7 +57,7 @@ for _, kind in { "Youth", "Adult" } do
 			end
 			local limit = 30.5
 			check(`  khớp không giật`, m.joint < limit, string.format("%.1f rad/s ở %s", m.joint, m.jointName))
-			check(`  thân không nhảy chỗ`, m.body < 46, string.format("%.1f stud/s lúc %.2f", m.body, m.bodyAt))
+			check(`  thân không nhảy chỗ`, m.body < (if case == "Quick" then 52 else 46), string.format("%.1f stud/s lúc %.2f", m.body, m.bodyAt))
 			check(`  nhân vật vật lý đi hợp lệ`, rootFast < 42, string.format("%.1f stud/s", rootFast))
 			check(`  không lún xuống đất`, m.low > -0.15, string.format("%.2f lúc %.2f", m.low, m.lowAt))
 			local home = Scene.Style.frame(kind, s.dragon, s.rig)
@@ -124,6 +125,22 @@ do
 	check("lơ lửng, mục tiêu sau lưng: rồng xoay lại trong 1,5 giây", look:Dot(V3.new(4, 0, 25).Unit) > 0.85, look)
 	for _ = 1, 120 do Flight.step(state, { move = V3.new(0, 0, -1), look = -V3.zAxis, climb = false, descend = false, jump = false, face = V3.new(20, 0, 8) }, env, 1 / 60) env.actual = state.velocity end
 	look = Flight.rotation(state).LookVector
+	do -- sân boss: trần riêng, đang ở cao thì được ép xuống êm, giữ nút bay lên cũng không vượt
+		local s = Flight.new(0, V3.zero)
+		s.flying = true
+		local e = { position = V3.new(0, 80, 0), actual = V3.zero, groundY = 0, seatHeight = 4, wall = nil, ceiling = 10, steer = env.steer }
+		local fastest, top = 0, 0
+		for i = 1, 600 do
+			Flight.step(s, { move = V3.zero, look = -V3.zAxis, climb = true, descend = false, jump = false }, e, 1 / 60)
+			e.actual = s.velocity
+			e.position += s.velocity / 60
+			fastest = math.max(fastest, -s.velocity.Y)
+			if i > 400 then
+				top = math.max(top, e.position.Y)
+			end
+		end
+		check("sân boss: trần bay 10 stud", top < 11 and top > 6 and fastest <= 41, `{top} {fastest}`)
+	end
 	do -- độ nhạy camera, đảo trục dọc: `eye` giả script camera của Roblox, mỗi khung xoay thêm đúng phần chuột đưa vào, ngẩng cúi kẹp ở 80 độ
 		local function drag(sensitivity, invert, yawEach, pitchEach, frames, from)
 			local yaw, pitch = 0, from or 0
@@ -302,7 +319,7 @@ do
 	for _, kind in { "Youth", "Adult" } do
 		for _, case in { "Full", "Short", "Catch" } do
 			local s = Scene.new({ kind = kind, dragonAt = AT[kind] })
-			if case == "Catch" then s.root = CF.new(0, s.seat.Y, 0) s.body.frame = s.root end
+			if case == "Catch" or case == "Quick" then s.root = CF.new(0, s.seat.Y, 0) s.body.frame = s.root end
 			local ch = s:mount({ reduced = case == "Short", late = case == "Catch" })
 			local history, seed, held, worst = {}, 99, s.root, 0
 			local clean = Pose.newBody(s.rig)

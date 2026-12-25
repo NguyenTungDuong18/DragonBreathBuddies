@@ -28,7 +28,7 @@ class G:
             for k in range(3): np.add.at(N, T[:, k], f)
         N = np.asarray(N, float).reshape(-1, 3); N = N / np.maximum(np.linalg.norm(N, axis=1, keepdims=True), 1e-9)
         C = np.asarray(C, float); C = np.tile(C, (len(P), 1)) if C.ndim == 1 else C
-        s.P.append(P); s.N.append(N); s.C.append(C); s.U.append(np.zeros((len(P), 2)) if U is None else np.asarray(U, float)); s.T.append(T + s.n); s.n += len(P); return s
+        s.P.append(P); s.N.append(N); s.C.append(C); s.U.append(np.full((len(P), 2), .27) if U is None else np.asarray(U, float)); s.T.append(T + s.n); s.n += len(P); return s
     def join(s, g, R=None, t=(0, 0, 0), k=1.0):
         R = np.eye(3) if R is None else R
         for P, N, C, U, T in zip(g.P, g.N, g.C, g.U, g.T): s.P.append((P * k) @ R.T + np.asarray(t, float)); s.N.append(N @ R.T); s.C.append(C); s.U.append(U); s.T.append(T - T.min() * 0 + s.n)
@@ -104,6 +104,9 @@ class G:
                     for e, w in ((-1, 0), (1, 0), (1, 1), (-1, 1)):
                         p = np.zeros(3); p[ax] = e * (h[ax] - b); p[u_] = a * (h[u_] - (b if w else 0)); p[v_] = d * (h[v_] - (0 if w else b)); q.append(p)
                     n = np.zeros(3); n[u_] = a; n[v_] = d; quad(q, n, 1.12)
+        for a in (-1, 1):                                                                      # tám góc
+            for d in (-1, 1):
+                for e in (-1, 1): k = np.array([a, d, e], float); quad([k * (h - b * (1 - np.eye(3)[i])) for i in range(3)], k, 1.1)
         return s
     def tris(s): return sum(len(t) for t in s.T)
     def arrays(s): return np.vstack(s.P), np.vstack(s.N), np.vstack(s.C), np.vstack(s.U), np.vstack(s.T)
@@ -125,6 +128,6 @@ def ico(k):
 
 def export_g(g, name, out):
     import meshpack
-    P, N, C, U, T = g.arrays(); n = len(P); K = np.ones((n, 4), np.float32); K[:, :3] = C.clip(0, 1); uv = np.abs(U).max() > 0; Z = np.zeros((n, 4), np.uint8)
+    P, N, C, U, T = g.arrays(); n = len(P); K = np.ones((n, 4), np.float32); K[:, :3] = C.clip(0, 1); uv = np.ptp(U) > 0; Z = np.zeros((n, 4), np.uint8)
     body, nv, nt = meshpack._pack(P.astype(np.float32), N.astype(np.float32), K, U.astype(np.float32), Z, Z.astype(np.float32), T.astype(np.int32).reshape(-1), uv, False)
     p = os.path.join(out, name + '.luau'); open(p, 'w', newline='\n', encoding='utf8').write('-- Tự sinh bởi art/bamboo/build_bamboo.py, đừng sửa tay\nreturn {mesh=' + body + '}\n'); print(name, 'đỉnh', nv, 'tam giác', nt, 'KB', os.path.getsize(p) // 1024)

@@ -27,13 +27,13 @@ return {
 		appear = 4, -- trồi từ đất, chưa nhận sát thương
 		walk = 5, -- đi chậm về phía người gần nhất khi chưa có đòn
 		glide = 45, -- lao tới mục tiêu trong lúc gồng Quật Cành
-		-- Quật Cành: quét nửa vòng trước mặt
-		swing = { windup = 0.9, cooldown = 8, reach = 14, range = 20, angle = 180, damagePct = 0.18, fastFactor = 0.8, recover = 0.5 },
-		-- Rễ Trói: rễ dưới đất khóa vị trí rồi trồi lên, trượt thì đuổi một lần nữa. damagePct là cú trồi lên; cộng Quật Cành đi kèm (18%) là 30% như tài liệu
+		-- Quật Cành: quét nửa vòng trước mặt. windup, khe vòng gai và tốc độ vòng chọn để đi bộ (16 stud/giây) né kịp, canh ở tests/balance.luau
+		swing = { windup = 1.3, cooldown = 8, reach = 14, range = 20, angle = 180, damagePct = 0.21, fastFactor = 0.85, recover = 0.5 },
+		-- Rễ Trói: rễ dưới đất khóa vị trí rồi trồi lên, trượt thì đuổi một lần nữa. damagePct là cú trồi lên; cộng Quật Cành đi kèm là khoảng một phần ba máu
 		roots = {
 			count = 5, countRage = 8, -- 8 đường khi dưới 50% máu
 			 spread = 7.5, windup = 1.2, chaseWindup = 0.9, cooldown = 16,
-			bindSeconds = 2, damagePct = 0.12, hp = 150, radius = 3, grace = 1.5, comboAt = 0.8,
+			bindSeconds = 2, damagePct = 0.12, hp = 150, radius = 3, grace = 1.5, comboAt = 0.4,
 		},
 		-- Rừng Nổi Giận: miễn nhiễm, 4 gốc tre ma, vòng gai lan ra chừa khe.
 		-- stumpHp: một người cấp 20 (khoảng 68 sát thương mỗi giây) phá đủ 4 gốc trong khoảng 20 giây kể cả chạy giữa các gốc, nhóm 5 người khoảng 6 giây.
@@ -43,7 +43,7 @@ return {
 			stunSeconds = 6, stunBonus = 0.5, -- phá đủ 4 gốc thì choáng, nhận thêm 50%
 			healPct = 1, -- và nhựa cây chữa lành người còn đứng: đánh một mình chia thành 4 chặng
 			timeout = 25, timeoutHeal = 0.10,
-			ring = { interval = 3.5, speed = 20, width = 3, damagePct = 0.45, gaps = 2, gapWidth = 45 },
+			ring = { interval = 2.5, speed = 16, width = 3, damagePct = 0.45, gaps = 4, gapWidth = 46 },
 		},
 	},
 }

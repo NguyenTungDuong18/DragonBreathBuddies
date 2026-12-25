@@ -14,6 +14,8 @@ local ProfileStore = require(script.Parent.ProfileStore)
 local Strings = require(script.Parent.Strings)
 local UiKit = require(script.Parent.UiKit)
 
+local C = Palette.Ui
+local SIZE = Vector2.new(748, 356)
 local ElementPicker = {}
 
 local overlay: Frame
@@ -42,17 +44,12 @@ end
 
 local function makeCard(parent: Instance, element: string): TextButton
 	local colors = Palette.of(element)
-	local card = UiKit.button(parent, "", 20, UDim2.fromOffset(164, 224), UDim2.new(), colors.core, colors.ink)
+	local card = UiKit.button(parent, "", 20, UDim2.fromOffset(164, 224), UDim2.new(), C.Row:Lerp(colors.dark, 0.45), C.Text)
 	card.Name = element
-	local egg = Instance.new("Frame")
-	egg.BackgroundTransparency = 1
-	egg.Size = UDim2.fromOffset(112, 112)
-	egg.Position = UDim2.fromOffset(26, 8)
-	egg.Parent = card
-	UiKit.egg(egg, colors.light, colors.dark, colors.mid)
-	UiKit.icon(card, element :: UiKit.Icon, 38, UDim2.fromOffset(8, 8))
-	UiKit.label(card, Strings.get(element), 28, colors.ink, UDim2.new(1, -16, 0, 38), UDim2.fromOffset(8, 126))
-	UiKit.label(card, Strings.get(element .. "Info"), 17, colors.ink, UDim2.new(1, -16, 0, 48), UDim2.fromOffset(8, 166))
+	UiKit.egg(card, element, UDim2.fromOffset(112, 112), UDim2.new(0.5, 0, 0, 12))
+	UiKit.icon(card, element, 32, UDim2.fromOffset(8, 8))
+	UiKit.outline(UiKit.title(card, Strings.get(element), 28, colors.light, UDim2.new(1, -16, 0, 38), UDim2.fromOffset(8, 128)), 2)
+	UiKit.label(card, Strings.get(element .. "Info"), 17, C.Text, UDim2.new(1, -16, 0, 48), UDim2.fromOffset(8, 168))
 	card.Activated:Connect(function()
 		if os.clock() - askedAt > 1.5 then -- chờ server trả lời, tránh bấm liên tục
 			askedAt = os.clock()
@@ -69,20 +66,20 @@ function ElementPicker.init(gui: ScreenGui)
 	overlay.Name = "ChonRong"
 	overlay.Size = UDim2.new(1, 0, 1, 200) -- phủ cả phần dưới thanh trên cùng
 	overlay.Position = UDim2.fromOffset(0, -100)
-	overlay.BackgroundColor3 = Palette.Brown
-	overlay.BackgroundTransparency = 0.45
+	overlay.BackgroundColor3 = C.Ink
+	overlay.BackgroundTransparency = 0.35
 	overlay.BorderSizePixel = 0
 	overlay.Active = true
 	overlay.Visible = false -- chờ hồ sơ tới mới biết là người mới hay người cũ
 	overlay.ZIndex = 10
 	overlay.Parent = gui
 
-	local panel = UiKit.frame(overlay, UDim2.fromOffset(748, 356), UDim2.fromScale(0.5, 0.5), Palette.Cream, 26)
+	local panel = UiKit.frame(overlay, UDim2.new(), UDim2.fromScale(0.5, 0.5), C.Panel, UiKit.RADIUS)
 	panel.AnchorPoint = Vector2.new(0.5, 0.5)
-	UiKit.stroke(panel, Palette.Brown, 4)
-	PanelKit.fit(gui, panel, 748, 356)
-	UiKit.label(panel, Strings.get("PickTitle"), 30, Palette.Brown, UDim2.new(1, -24, 0, 40), UDim2.fromOffset(12, 14))
-	UiKit.label(panel, Strings.get("PickSubtitle"), 18, Palette.Brown, UDim2.new(1, -24, 0, 26), UDim2.fromOffset(12, 54))
+	PanelKit.dress(panel)
+	PanelKit.fit(gui, panel, SIZE, SIZE, function() end)
+	UiKit.title(panel, Strings.get("PickTitle"), 30, C.Text, UDim2.new(1, -24, 0, 46), UDim2.fromOffset(12, 6))
+	UiKit.label(panel, Strings.get("PickSubtitle"), 18, C.Dim, UDim2.new(1, -24, 0, 26), UDim2.fromOffset(12, 66))
 	for i, element in Config.Elements do
 		local card = makeCard(panel, element)
 		card.Position = UDim2.fromOffset(22 + (i - 1) * 180, 106)

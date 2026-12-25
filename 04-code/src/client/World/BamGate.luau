@@ -7,6 +7,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local MeshLoader = require(ReplicatedStorage.DBB.MeshLoader)
+local LeafSkin = require(script.Parent.LeafSkin)
 local Remotes = require(ReplicatedStorage.DBB.Remotes)
 
 local BamGate = {}
@@ -74,6 +75,9 @@ function BamGate.new(placeId: string, cf: CFrame, parent: Instance, options: Opt
 		body.CanQuery = false
 		body.CanTouch = false
 		body.CastShadow = true
+		if not opts.mesh and LeafSkin.load("BambooBark") then
+			LeafSkin.put(body, "BambooBark", Color3.fromRGB(206, 222, 170))
+		end
 		body:PivotTo(cf)
 		body.Parent = model
 	end

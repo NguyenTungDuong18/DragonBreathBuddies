@@ -27,8 +27,10 @@ local myKey = "p" .. Players.LocalPlayer.UserId
 local fov, bank, bankRate = BASE_FOV, 0, 0
 local kick, wasFast = 0, false -- cú giật góc nhìn khi vọt nhanh
 local pull, lift, dodge = 0, 0, 0 -- lùi, nâng, tránh thân rồng (stud)
+local foePoint: Vector3? = nil -- quái đang đánh: lùi đủ thấy cả rồng lẫn nó
 local steering = false -- màn leo lên đang xoay camera
 local lastLook: Vector3? = nil
+local stageMove = Vector3.zero
 local turn: { point: () -> Vector3?, untilAt: number }? = nil -- Hợp Hơi vào con sau lưng: camera ngoái theo
 local changedFov = false
 type CloseUp = {
@@ -132,14 +134,20 @@ local function frameDragon(camera: Camera, dt: number, info: { velocity: Vector3
 		wantPull = if speed > 32 then 13 else 10
 		wantLift = if not info.flying then 5 elseif speed > 8 then 6 else 1.5
 	end
+	if info and not shot and foePoint then
+		-- quái càng gần rồng càng phải lùi: nó nằm sát chân thì thân rồng che mất
+		local gap = (foePoint - camera.Focus.Position).Magnitude
+		wantPull += math.clamp(9 - gap * 0.2, 2, 7)
+		wantLift += 2.5
+	end
 	pull, lift = approach(pull, wantPull, 2.6, dt), approach(lift, wantLift, 2.2, dt)
 	if not info and pull < 0.05 and math.abs(lift) < 0.05 then
-		dodge, dragonWall = 0, 1
+		dodge, dragonWall, stageMove = 0, 1, Vector3.zero
 		return
 	end
 	local base = camera.CFrame
 	clean = base
-	local aim = camera.Focus.Position
+	local aim = camera.Focus.Position + stageMove
 	local offset = -base.LookVector * pull + Vector3.yAxis * (lift + dodge)
 	-- có vách đá phía sau thì chỉ lùi tới sát vách
 	local length = offset.Magnitude
@@ -153,7 +161,9 @@ local function frameDragon(camera: Camera, dt: number, info: { velocity: Vector3
 	-- vách hiện ra hay mất đi thì camera co vào, giãn ra êm chứ không bật cái một
 	dragonWall = approach(dragonWall, free, if free < dragonWall then 14 else 3, dt)
 	offset *= dragonWall
-	local position = base.Position + offset
+	-- Hợp Hơi chở rồng bay lên: camera theo mềm một phần
+	stageMove = stageMove:Lerp(DragonController.stageOffset(myKey) * 0.6, 1 - math.exp(-5 * dt))
+	local position = base.Position + offset + stageMove
 	local floor = Ground.below(position + Vector3.new(0, 3, 0), 6)
 	if floor and position.Y < floor + 1.2 then
 		position = Vector3.new(position.X, floor + 1.2, position.Z)
@@ -348,6 +358,11 @@ end
 function RideCamera.turnTo(point: () -> Vector3?, seconds: number)
 	turn = { point = point, untilAt = os.clock() + seconds }
 	lastLook = nil
+end
+
+-- Quái đang đánh, nil khi thôi
+function RideCamera.setFoe(point: Vector3?)
+	foePoint = point
 end
 
 function RideCamera.showCloseUp(focus: () -> Vector3, seconds: number, away: Vector3?, distance: number?, still: (() -> boolean)?)

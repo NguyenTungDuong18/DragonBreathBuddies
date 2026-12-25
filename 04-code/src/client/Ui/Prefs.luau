@@ -19,8 +19,8 @@ local DEFAULTS: { [string]: any } = {
 }
 
 -- Phím mặc định (khớp Settings.key của TOIUU); Settings.key(action).Name ghi đè khi người chơi đổi phím
-Prefs.KEYS = { Breath = "E", Skill1 = "R", Skill2 = "V", Fusion = "X", Dash = "Q", Ride = "F" }
-Prefs.PAD = { Breath = "R2", Skill1 = "X", Skill2 = "Y", Fusion = "R1", Dash = "B", Ride = "L3" }
+Prefs.KEYS = { Breath = "E", Skill1 = "R", Skill2 = "V", Fusion = "X", Ride = "F" }
+Prefs.PAD = { Breath = "R2", Skill1 = "X", Skill2 = "Y", Fusion = "R1", Ride = "L3" }
 
 local settings: any = nil
 local tried = false

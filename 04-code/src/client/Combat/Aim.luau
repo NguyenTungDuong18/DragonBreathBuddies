@@ -1,9 +1,12 @@
 --!strict
 -- Aim: ngắm cho combat. Máy tính: theo con trỏ (hoặc tâm màn hình), hút nhẹ vào quái gần đường ngắm.
 -- Điện thoại, tay cầm: tự khóa quái gần nhất phía trước. Giữ mục tiêu ổn định, hạ xong thì tự đổi.
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UserInputService = game:GetService("UserInputService")
 local Workspace = game:GetService("Workspace")
 
+local Config = require(ReplicatedStorage.DBB.Config)
 local MobView = require(script.Parent.MobView)
 local Net = require(script.Parent.Net)
 local Rules = require(script.Parent.Rules)
@@ -55,6 +58,8 @@ function Aim.step(dt: number, root: BasePart?, riding: boolean)
 		refreshParams()
 	end
 	local rootPos = root.Position
+	local stage = Players.LocalPlayer:GetAttribute("Stage")
+	local reach = if riding and type(stage) == "string" then Config.Ride.MouthReach[stage] else 0
 	local assist = Net.setting("autoAim", true) == true
 	local pointer = UserInputService.PreferredInput == Enum.PreferredInput.KeyboardAndMouse
 	local picked: string? = nil
@@ -65,21 +70,21 @@ function Aim.step(dt: number, root: BasePart?, riding: boolean)
 		local cands = MobView.candidates(rootPos, Rules.AIM_RANGE)
 		picked = Rules.pickByRay(cands, origin, dir, Rules.AIM_RANGE + (origin - rootPos).Magnitude, assist, current)
 		if assist and not picked then -- con trỏ không gần quái nào: khóa con gần nhất trước mặt, trong tầm phun
-			picked = Rules.pickFront(cands, rootPos, look, NEAR_LOCK, current) or Rules.pickClosest(cands, rootPos, TOUCH_LOCK)
+			picked = Rules.pickFront(cands, rootPos, look, NEAR_LOCK + reach, current) or Rules.pickClosest(cands, rootPos, TOUCH_LOCK + reach)
 		end
 		local hit = Workspace:Raycast(origin, dir * 300, params)
 		fallback = if hit then hit.Position + Vector3.new(0, HEIGHT, 0) else origin + dir * 80
 	else
 		if assist then
 			local cands = MobView.candidates(rootPos, Rules.AIM_RANGE)
-			picked = Rules.pickFront(cands, rootPos, root.CFrame.LookVector, Rules.AIM_RANGE, current) or Rules.pickClosest(cands, rootPos, TOUCH_LOCK)
+			picked = Rules.pickFront(cands, rootPos, root.CFrame.LookVector, Rules.AIM_RANGE, current) or Rules.pickClosest(cands, rootPos, TOUCH_LOCK + reach)
 		end
 		local forward = if riding then look else Vector3.new(look.X, 0, look.Z)
 		forward = if forward.Magnitude > 1e-3 then forward.Unit else root.CFrame.LookVector
 		fallback = rootPos + forward * 40 + Vector3.new(0, HEIGHT, 0)
 	end
 	current = picked
-	local info = if picked then MobView.get(picked) else nil
+	local info = if picked then MobView.get(picked :: string) else nil
 	if info then
 		point, focus, hasFocus = info.position, info.ground, true
 	else

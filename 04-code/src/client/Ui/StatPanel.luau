@@ -2,7 +2,7 @@
 -- StatPanel: bảng Rồng mới (gộp DragonsPanel). Hai trang:
 --   Chỉ số: mô hình xoay, 4 chỉ số có nút cộng (giữ để cộng nhanh), số trước -> sau, Xác nhận, Hoàn tác, Tự cộng, Tẩy điểm.
 --   Bộ rồng: chọn rồng, đặt rồng chính và rồng phụ, tiến hóa, Ấn, đổi tên, khóa, thả.
--- Thiết kế 640x358 để ở màn hình điện thoại 667x375 vẫn không phải thu nhỏ: mọi nút >= 48 điểm.
+-- Hai cỡ: 640x358 vừa điện thoại 667x375, 960x560 cho máy tính; mọi nút >= 48 điểm.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -25,9 +25,10 @@ local Net = require(script.Parent.Net)
 
 local StatPanel = {}
 
+local C = Palette.Ui
 local STATS = StatRules.NAMES
 local STAT_KEY: { [string]: string } = { hp = "StatHp", atk = "StatAtk", skill = "StatSkill", mana = "StatMana" }
-local STAT_ICON: { [string]: UiKit.Icon } = { hp = "Heart", atk = "Fire", skill = "Storm", mana = "Ice" }
+local STAT_ICON: { [string]: UiKit.Icon } = { hp = "Heart", atk = "Sword", skill = "Star", mana = "Mana" }
 local MAX_POINTS = Config.Stats.Max
 
 local player = Players.LocalPlayer
@@ -42,7 +43,7 @@ local autoButton: TextButton
 local resetButton: TextButton
 local confirmButton: TextButton
 local undoButton: TextButton
-local rows: { [string]: { value: TextLabel, plus: TextButton, minus: TextButton } } = {}
+local rows: { [string]: { frame: Frame, name: TextLabel, value: TextLabel, spent: Frame, plus: TextButton, minus: TextButton } } = {}
 local scroll: ScrollingFrame
 local detailName: TextLabel
 local detailInfo: TextLabel
@@ -88,7 +89,7 @@ local function refreshStats()
 	nameLabel.Text = ProfileStore.nameOf(dragon)
 	infoLabel.Text = Strings.format("LevelPower", level, math.floor(ProfileStore.powerOf(dragon) + 0.5))
 	pointsLabel.Text = Strings.format("PointsLeft", left)
-	pointsLabel.TextColor3 = if left > 0 then Palette.Elements.Fire.dark else Palette.Brown
+	pointsLabel.TextColor3 = if left > 0 then C.Gold else C.Dim
 	local before = Data.preview(dragon, StatRules.empty())
 	local after = Data.preview(dragon, pending)
 	for _, stat in STATS do
@@ -97,7 +98,8 @@ local function refreshStats()
 		local total = (dragon.stats :: any)[stat] + (pending :: any)[stat]
 		local form = if stat == "atk" or stat == "skill" then "%.1f" else "%d" -- sức nhỏ: hiện một số lẻ để một điểm cũng thấy tăng
 		row.value.Text = if to ~= from then string.format(form .. " ▲ " .. form, from, to) else string.format(form, from)
-		row.value.TextColor3 = if to ~= from then Palette.Elements.Wind.dark else Palette.Brown
+		row.value.TextColor3 = if to ~= from then C.GoodText else C.Text
+		row.spent.Size = UDim2.new(total / MAX_POINTS, -4 * total / MAX_POINTS, 0, 3)
 		UiKit.enable(row.plus, left > 0 and total < MAX_POINTS)
 		row.plus.Text = if total >= MAX_POINTS then "MAX" else "+"
 		UiKit.enable(row.minus, (pending :: any)[stat] > 0)
@@ -145,7 +147,7 @@ local function refreshDetail()
 	UiKit.enable(releaseButton, not isMain and not dragon.locked)
 end
 
--- Khung nâu trong thẻ rồng đang xem
+-- Khung sáng trong thẻ rồng đang xem
 local function highlight()
 	for _, card in scroll:GetChildren() do
 		local old = card:FindFirstChild("DangXem")
@@ -155,10 +157,10 @@ local function highlight()
 	end
 	local card = if selectedId then scroll:FindFirstChild(selectedId) else nil
 	if card then
-		local mark = UiKit.frame(card, UDim2.new(1, -8, 1, -8), UDim2.fromOffset(4, 4), Palette.Brown, 11)
+		local mark = UiKit.frame(card, UDim2.new(1, -4, 1, -4), UDim2.fromOffset(2, 2), C.Text, 5)
 		mark.Name = "DangXem"
 		mark.BackgroundTransparency = 1
-		UiKit.stroke(mark, Palette.Brown, 3)
+		UiKit.stroke(mark, C.Text, 2)
 	end
 end
 
@@ -188,9 +190,9 @@ local function refresh()
 		})
 		card.Name = dragon.id
 		if ProfileStore.isMain(dragon) then
-			card.BackgroundColor3 = Palette.Gold
+			card.BackgroundColor3 = C.Gold:Lerp(C.Row, 0.5)
 		elseif view.companionId == dragon.id then
-			card.BackgroundColor3 = Palette.Elements.Wind.light
+			card.BackgroundColor3 = C.Good:Lerp(C.Row, 0.4)
 		end
 		card.Activated:Connect(function()
 			AudioBridge.ui("Click")
@@ -206,8 +208,8 @@ local function refresh()
 	refreshStats()
 end
 
-local function button(parent: Instance, key: string, size: Vector2, at: Vector2, color: Color3): TextButton
-	local new = UiKit.button(parent, "", 17, UDim2.fromOffset(size.X, size.Y), UDim2.fromOffset(at.X, at.Y), color, Palette.Brown)
+local function button(parent: Instance, key: string, color: Color3): TextButton
+	local new = UiKit.button(parent, "", 17, UDim2.new(), UDim2.new(), color, if color == C.Gold then C.Ink else C.Text)
 	Strings.bind(new, key)
 	return new
 end
@@ -259,25 +261,24 @@ local function addPoint(stat: string, delta: number): boolean
 end
 
 local function buildStats(frame: Frame)
-	preview = DragonPreview.new(frame, UDim2.fromOffset(190, 122), UDim2.new())
-	nameLabel = UiKit.label(frame, "", 19, Palette.Brown, UDim2.fromOffset(190, 22), UDim2.fromOffset(0, 126))
-	infoLabel = UiKit.label(frame, "", 16, Palette.Brown, UDim2.fromOffset(190, 22), UDim2.fromOffset(0, 150))
-	autoButton = button(frame, "AutoOff", Vector2.new(190, 48), Vector2.new(0, 180), Palette.Elements.Wind.light)
-	resetButton = button(frame, "ResetCost", Vector2.new(190, 48), Vector2.new(0, 236), Palette.Elements.Fire.light)
-	pointsLabel = UiKit.label(frame, "", 19, Palette.Brown, UDim2.fromOffset(408, 24), UDim2.fromOffset(200, 0))
-	pointsLabel.TextXAlignment = Enum.TextXAlignment.Left
-	for i, stat in STATS do
-		local row = UiKit.frame(frame, UDim2.fromOffset(408, 48), UDim2.fromOffset(200, 26 + (i - 1) * 52), Palette.Sand, 12)
+	preview = DragonPreview.new(frame)
+	nameLabel = UiKit.title(frame, "", 22, C.Text, UDim2.new(), UDim2.new())
+	infoLabel = UiKit.label(frame, "", 16, C.Dim, UDim2.new(), UDim2.new())
+	autoButton = button(frame, "AutoOff", C.Button)
+	resetButton = button(frame, "ResetCost", C.Button)
+	pointsLabel = UiKit.oneLine(UiKit.title(frame, "", 20, C.Text, UDim2.new(), UDim2.new()))
+	for _, stat in STATS do
+		local row = UiKit.row(frame, UDim2.new(), UDim2.new())
 		row.Name = stat
-		UiKit.icon(row, STAT_ICON[stat], 28, UDim2.fromOffset(8, 10))
-		local label = UiKit.label(row, "", 18, Palette.Brown, UDim2.fromOffset(86, 48), UDim2.fromOffset(42, 0))
+		UiKit.icon(row, STAT_ICON[stat], 32, UDim2.new(0, 8, 0.5, 0), Vector2.new(0, 0.5))
+		local label = UiKit.oneLine(UiKit.label(row, "", 18, C.Text, UDim2.new(0, 160, 1, 0), UDim2.fromOffset(48, 0)))
 		Strings.bind(label, STAT_KEY[stat])
-		label.TextXAlignment = Enum.TextXAlignment.Left
-		local value = UiKit.label(row, "", 18, Palette.Brown, UDim2.fromOffset(120, 48), UDim2.fromOffset(132, 0))
-		local minus = UiKit.button(row, "−", 26, UDim2.fromOffset(48, 48), UDim2.fromOffset(256, 0), Palette.Cream, Palette.Brown)
-		local plus = UiKit.button(row, "+", 26, UDim2.fromOffset(96, 48), UDim2.fromOffset(310, 0), Palette.Gold, Palette.Brown)
+		local value = UiKit.title(row, "", 20, C.Text, UDim2.new(), UDim2.new())
+		local minus = UiKit.button(row, "−", 26, UDim2.fromOffset(48, 48), UDim2.new(1, -152, 0.5, -24), C.Button, C.Text)
+		local plus = UiKit.button(row, "+", 26, UDim2.fromOffset(96, 48), UDim2.new(1, -98, 0.5, -24), C.Gold, C.Ink)
 		minus.Name, plus.Name = "Tru", "Cong"
-		rows[stat] = { value = value, plus = plus, minus = minus }
+		local spent = UiKit.frame(row, UDim2.new(0, 0, 0, 3), UDim2.new(0, 2, 1, -5), C.Gold, 2) -- điểm đã cộng so với trần
+		rows[stat] = { frame = row, name = label, value = value, spent = spent, plus = plus, minus = minus }
 		holdable(plus, function()
 			return addPoint(stat, 1)
 		end)
@@ -285,8 +286,8 @@ local function buildStats(frame: Frame)
 			return addPoint(stat, -1)
 		end)
 	end
-	confirmButton = button(frame, "Confirm", Vector2.new(268, 48), Vector2.new(200, 236), Palette.Elements.Wind.mid)
-	undoButton = button(frame, "Undo", Vector2.new(132, 48), Vector2.new(476, 236), Palette.Cream)
+	confirmButton = button(frame, "Confirm", C.Good)
+	undoButton = button(frame, "Undo", C.Button)
 	confirmButton.Activated:Connect(function()
 		local dragon = selected()
 		if dragon and pendingCount() > 0 then
@@ -331,22 +332,20 @@ local function optionalPanel(name: string): any
 end
 
 local function buildDragons(frame: Frame)
-	scroll = PanelKit.grid(frame, UDim2.fromOffset(196, 286), UDim2.new(), Vector2.new(86, 104), 6)
-	detailPreview = DragonPreview.new(frame, UDim2.fromOffset(200, 134), UDim2.fromOffset(208, 0))
-	detailName = UiKit.label(frame, "", 20, Palette.Brown, UDim2.fromOffset(196, 28), UDim2.fromOffset(412, 24))
-	detailInfo = UiKit.label(frame, "", 16, Palette.Brown, UDim2.fromOffset(196, 66), UDim2.fromOffset(412, 56))
+	scroll = PanelKit.grid(frame, Vector2.new(86, 104), 6)
+	detailPreview = DragonPreview.new(frame)
+	detailName = UiKit.oneLine(UiKit.title(frame, "", 22, C.Text, UDim2.new(), UDim2.new()))
+	detailInfo = UiKit.label(frame, "", 16, C.Dim, UDim2.new(), UDim2.new())
+	detailInfo.TextXAlignment = Enum.TextXAlignment.Left
 	detailInfo.TextYAlignment = Enum.TextYAlignment.Top
-	local function slot(key: string, column: number, row: number, color: Color3): TextButton
-		return button(frame, key, Vector2.new(94, 48), Vector2.new(208 + column * 102, 146 + row * 58), color)
-	end
-	mainButton = slot("SetMain", 0, 0, Palette.Gold)
-	companionButton = slot("CompanionOn", 1, 0, Palette.Elements.Wind.light)
-	evolveButton = slot("Evolve", 2, 0, Palette.Elements.Fire.light)
-	sealButton = slot("Seal", 3, 0, Palette.Elements.Storm.light)
-	nameButton = slot("Rename", 0, 1, Palette.Elements.Wind.light)
-	lockButton = slot("Lock", 1, 1, Palette.Elements.Ice.light)
-	releaseButton = slot("Release", 2, 1, Palette.Elements.Fire.light)
-	message = UiKit.label(frame, "", 16, Palette.Brown, UDim2.fromOffset(400, 28), UDim2.fromOffset(208, 257))
+	mainButton = button(frame, "SetMain", C.Gold)
+	companionButton = button(frame, "CompanionOn", C.Good)
+	evolveButton = button(frame, "Evolve", C.Cool)
+	sealButton = button(frame, "Seal", C.Button)
+	nameButton = button(frame, "Rename", C.Button)
+	lockButton = button(frame, "Lock", C.Button)
+	releaseButton = button(frame, "Release", C.Bad)
+	message = UiKit.label(frame, "", 16, C.BadText, UDim2.new(), UDim2.new())
 	message.TextYAlignment = Enum.TextYAlignment.Top
 	message.TextXAlignment = Enum.TextXAlignment.Left
 	mainButton.Activated:Connect(function()
@@ -409,25 +408,67 @@ local function buildDragons(frame: Frame)
 	end)
 end
 
+-- Xếp chỗ hai trang cho bản gọn (thân 608x286) và bản rộng (928x488)
+local function arrange(wide: boolean)
+	local left = if wide then 300 else 190
+	local right, wideRow = left + (if wide then 24 else 10), if wide then 604 else 408
+	local tall = if wide then 268 else 122
+	preview.frame.Size = UDim2.fromOffset(left, tall)
+	UiKit.place(nameLabel, 0, tall + 4, left, 26)
+	UiKit.place(infoLabel, 0, tall + 30, left, 22)
+	UiKit.place(autoButton, 0, if wide then 376 else 180, left, 48)
+	UiKit.place(resetButton, 0, if wide then 436 else 236, left, 48)
+	UiKit.place(pointsLabel, right, 0, wideRow, if wide then 34 else 24)
+	local first, step, height = if wide then 42 else 26, if wide then 92 else 52, if wide then 80 else 50
+	for i, stat in STATS do
+		local row = rows[stat]
+		UiKit.place(row.frame, right, first + (i - 1) * step, wideRow, height)
+		row.name.Size = UDim2.new(0, if wide then 200 else 90, 1, 0)
+		row.value.Position = UDim2.fromOffset(if wide then 230 else 132, 0)
+		row.value.Size = UDim2.new(0, if wide then 200 else 120, 1, 0)
+	end
+	local confirmWidth = math.floor(wideRow * 0.66)
+	UiKit.place(confirmButton, right, if wide then 436 else 236, confirmWidth, 48)
+	UiKit.place(undoButton, right + confirmWidth + 8, if wide then 436 else 236, wideRow - confirmWidth - 8, 48)
+
+	local gridWide = if wide then 424 else 196
+	UiKit.place(scroll, 0, 0, gridWide, if wide then 488 else 286)
+	local layout = scroll:FindFirstChildOfClass("UIGridLayout") :: UIGridLayout
+	layout.CellSize = if wide then UDim2.fromOffset(96, 114) else UDim2.fromOffset(86, 104)
+	layout.CellPadding = if wide then UDim2.fromOffset(8, 8) else UDim2.fromOffset(6, 6)
+	local x = gridWide + (if wide then 24 else 12)
+	local room = (if wide then 928 else 608) - x
+	local viewWide, viewTall = if wide then room else 200, if wide then 250 else 134
+	detailPreview.frame.Position, detailPreview.frame.Size = UDim2.fromOffset(x, 0), UDim2.fromOffset(viewWide, viewTall)
+	if wide then
+		UiKit.place(detailName, x, viewTall + 6, room, 30)
+		UiKit.place(detailInfo, x, viewTall + 36, room, 44)
+	else
+		UiKit.place(detailName, x + viewWide + 10, 10, room - viewWide - 10, 30)
+		UiKit.place(detailInfo, x + viewWide + 10, 44, room - viewWide - 10, 88)
+	end
+	local top, cell, gap = if wide then viewTall + 88 else 146, math.floor((room - 24) / 4), if wide then 60 else 56
+	for i, item in { mainButton, companionButton, evolveButton, sealButton, nameButton, lockButton, releaseButton } do
+		UiKit.place(item, x + (i - 1) % 4 * (cell + 8), top + (i - 1) // 4 * gap, cell, 50)
+	end
+	UiKit.place(message, x, top + 2 * gap, room, 28)
+end
+
 function StatPanel.init(gui: ScreenGui)
 	if window then
 		return
 	end
-	window = PanelKit.window(gui, "BangRong", "StatTitle", 640, 358)
+	window = PanelKit.window(gui, "BangRong", "StatTitle", 640, 358, 960, 560)
 	local frameOf = window.overlay:FindFirstChild("Khung") :: Instance
 	for i = 1, 2 do
-		local frame = Instance.new("Frame")
-		frame.Name = "Trang" .. i
-		frame.BackgroundTransparency = 1
-		frame.Size = UDim2.fromScale(1, 1)
-		frame.Parent = window.body
-		pages[i] = frame
+		pages[i] = PanelKit.page(window, i)
 	end
 	showPage = PanelKit.tabs(window, { "TabStats", "TabDragons" }, 132, pages, function(index)
 		page = index
 	end)
 	buildStats(pages[1])
 	buildDragons(pages[2])
+	PanelKit.arrange(window, arrange)
 	window.focus = confirmButton
 	window.onOpen = function()
 		Guide.mark("statsOpened")

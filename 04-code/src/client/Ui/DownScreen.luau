@@ -14,6 +14,7 @@ local Notices = require(script.Parent.Notices)
 local DownScreen = {}
 
 local DOWN_SECONDS = 8
+local C = Palette.Ui
 local player = Players.LocalPlayer
 local set = Assign.set
 local box: Frame
@@ -61,26 +62,28 @@ end
 function DownScreen.init(gui: ScreenGui)
 	box = Instance.new("Frame")
 	box.Name = "BiHa"
-	box.BackgroundColor3 = Palette.Elements.Ice.ink
-	box.BackgroundTransparency = 0.55
+	box.BackgroundColor3 = Color3.fromHex("1A0A0C")
+	box.BackgroundTransparency = 0.45
 	box.Size = UDim2.new(1, 0, 1, 200) -- phủ cả dải thanh Roblox
 	box.Position = UDim2.fromOffset(0, -100)
 	box.Active = false
 	box.Visible = false
 	box.ZIndex = 15
 	box.Parent = gui
-	local ring = UiKit.frame(box, UDim2.fromOffset(110, 110), UDim2.fromScale(0.5, 0.49), Palette.Cream, -1)
+	local ring = UiKit.frame(box, UDim2.fromOffset(110, 110), UDim2.fromScale(0.5, 0.49), C.Panel, -1)
 	ring.AnchorPoint = Vector2.new(0.5, 0.5)
+	ring.BackgroundTransparency = 0.1
 	ring.ZIndex = 16
-	UiKit.stroke(ring, Palette.Brown, 4)
-	sweep = UiKit.radial(ring, Palette.Gold, 0.15)
-	numberLabel = UiKit.label(ring, "", 44, Palette.Brown, UDim2.fromScale(1, 1), UDim2.new())
+	UiKit.stroke(ring, C.Bronze, 2)
+	UiKit.drum(ring, UDim2.fromScale(0.5, 0.5), 104, 0.6)
+	sweep = UiKit.radial(ring, C.Hp, 0.45, -1)
+	numberLabel = UiKit.title(ring, "", 48, C.Text, UDim2.fromScale(1, 1), UDim2.new())
 	numberLabel.ZIndex = 20
-	byLabel = UiKit.label(box, "", 22, Palette.Cream, UDim2.new(1, -40, 0, 30), UDim2.new(0, 20, 0.49, 62))
+	UiKit.outline(numberLabel, 2.5)
+	byLabel = UiKit.title(box, "", 28, C.Text, UDim2.new(1, -40, 0, 36), UDim2.new(0, 20, 0.49, 58))
 	byLabel.ZIndex = 16
-	byLabel.TextStrokeColor3 = Palette.Brown
-	byLabel.TextStrokeTransparency = 0.2
-	local home = UiKit.button(box, "", 19, UDim2.fromOffset(220, 48), UDim2.new(0.5, -110, 0.49, 98), Palette.Gold, Palette.Brown)
+	UiKit.outline(byLabel, 2)
+	local home = UiKit.button(box, "", 18, UDim2.fromOffset(240, 50), UDim2.new(0.5, -120, 0.49, 100), C.Gold, C.Ink)
 	Strings.bind(home, "WakeAtNest")
 	home.ZIndex = 17
 	home.Activated:Connect(function()

@@ -2,9 +2,9 @@
 local fake = require("./fakeblox")
 local CFrame, Vector3 = fake.roblox.CFrame, fake.roblox.Vector3
 local Real = {}
-function Real.new(element)
-	local Animator = fake.load("AdultAnimator")
-	if not Animator or not fake.has("DragonAdult" .. element) then return nil end
+function Real.new(element, look)
+	local Animator = fake.load((look or "Adult") .. "Animator")
+	if not Animator or not fake.has("Dragon" .. (look or "Adult") .. element) then return nil end
 	local parent = fake.new("Folder")
 	local dragon = Animator.new(element, parent, "High")
 	local d = { t = 0, speed = 0, inner = dragon, element = element }
@@ -23,23 +23,24 @@ function Real.new(element)
 	function d:GetSeat() return dragon:GetSeat() end
 	function d:GetMouth() return dragon:GetMouth() end
 	-- ma trận da-xương: thế giới * nghịch đảo tư thế nghỉ, 12 số mỗi xương, theo thứ tự data.bones
-	function d:skin()
-		local part = dragon.model:FindFirstChild("mesh")
-		local out = {}
-		local function walk(node, world)
-			for _, bone in node._children do
-				if bone.ClassName == "Bone" then
-					local parentRest = if node.ClassName == "Bone" then Vector3.new(table.unpack(node.rest)) else Vector3.zero
-					local rest = Vector3.new(table.unpack(bone.rest))
-					local w = world * CFrame.new(rest - parentRest) * bone.Transform
-					out[bone.Name] = { (w * CFrame.new(-rest)):GetComponents() }
-					walk(bone, w)
-				end
+	function d:skin() return Real.skinOf(dragon) end
+	return d
+end
+function Real.skinOf(dragon)
+	local part = dragon.model:FindFirstChild("mesh")
+	local out = {}
+	local function walk(node, world)
+		for _, bone in node._children do
+			if bone.ClassName == "Bone" then
+				local parentRest = if node.ClassName == "Bone" then Vector3.new(table.unpack(node.rest)) else Vector3.zero
+				local rest = Vector3.new(table.unpack(bone.rest))
+				local w = world * CFrame.new(rest - parentRest) * bone.Transform
+				out[bone.Name] = { (w * CFrame.new(-rest)):GetComponents() }
+				walk(bone, w)
 			end
 		end
-		walk(part, part.CFrame)
-		return out
 	end
-	return d
+	walk(part, part.CFrame)
+	return out
 end
 return Real

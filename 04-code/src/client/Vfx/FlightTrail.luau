@@ -1,50 +1,71 @@
 --!strict
--- FlightTrail: dải nguyên tố kéo sau rồng đang bay (Thiếu niên và Trưởng thành). Cùng giao diện với Aura.
+--!optimize 2
+-- FlightTrail: khí của hệ rứt ra sau rồng đang bay (Thiếu niên và Trưởng thành), càng nhanh càng dày. Cùng giao diện với Aura.
 -- Đứng yên hoặc đi bộ thì không hiện gì.
-local AuraChoreo = require(script.Parent.AuraChoreo)
 local Aura = require(script.Parent.Aura)
-local Common = require(script.Parent.Common)
-local SpineReader = require(script.Parent.SpineReader)
+local Kit = require(script.Parent.Skill.Kit)
+local Soft = require(script.Parent.Soft)
 
 local FlightTrail = {}
 
 local random = Random.new()
+local BODY: { [string]: string } = { Fire = "FireBody", Ice = "IceBody", Storm = "StormBody", Wind = "WindBody" }
 
 function FlightTrail.attach(dragon: any, element: string, opts: Aura.Options): Aura.Handle
-	local quality = if AuraChoreo.QUALITY[opts.quality] then opts.quality else "Medium"
-	local kind = if AuraChoreo.VEIL[element] then element else "Fire"
-	local reader = SpineReader.new(dragon, if quality == "High" then 12 else 8, false)
-	local choreo = AuraChoreo.newTrail(kind, reader.body, {
-		quality = quality, rarity = opts.rarity, reduced = opts.reduced == true, mine = opts.mine == true, seed = random:NextNumber(0, 50),
-	})
-	Common.need({ AuraChoreo.VEIL[kind] })
-	local stage = Common.newStage()
-	local alive = true
+	local el = if BODY[element] then element else "Fire"
+	local level = Kit.LEVEL[opts.quality] or Kit.LEVEL.Medium
+	local soft = Soft.open(level.fx * (if opts.reduced then 0.5 else 1) * (if opts.mine then 1 else 0.6), opts.reduced == true)
+	local alive, shown = true, true
+	local power = 0
+	local last: Vector3? = nil
+
+	local function draw(dt: number, info: Aura.Info)
+		local want = if shown and info.flying and info.distance < 200 then Kit.smooth(info.speed, 10, 34) else 0
+		power += (want - power) * (1 - math.exp(-4 * dt))
+		local tail, r = Aura.spineOf(dragon, 0.97)
+		local from = last or tail.Position
+		last = tail.Position
+		if power < 0.03 then
+			return
+		end
+		-- rải dọc quãng chóp đuôi vừa quét để vệt liền
+		local back = -tail.LookVector
+		for _ = 1, if level.detail >= 2 then 3 else 1 do
+			local at = from:Lerp(tail.Position, random:NextNumber())
+			soft.emit(BODY[el], at, back, 30 * dt * power, 4, 24, 0.34 + 0.12 * r)
+			soft.emit(el .. "Bit", at, back, 9 * dt * power, 5, 50, 1)
+			soft.emit(el .. "Haze", at, back, 12 * dt * power, 2, 40, 0.5)
+		end
+		if level.detail >= 2 then -- hai luồng khí mảnh rứt khỏi vai
+			for side = -1, 1, 2 do
+				local cf, wide = Aura.spineOf(dragon, 0.32)
+				soft.emit("WindGust", cf.Position + cf.RightVector * side * (wide + 0.8), -cf.LookVector, 16 * dt * power, 6, 8, 0.55)
+			end
+		end
+	end
 
 	local handle = {}
 	function handle.Update(_self: Aura.Handle, dt: number, info: Aura.Info)
-		if not alive or dt ~= dt or dt <= 0 or info.distance > 200 or not reader:read() then
+		if not alive or dt ~= dt or dt <= 0 then
 			return
 		end
-		stage.begin(Vector3.zero)
-		local ok, err = pcall(choreo.step, dt, info, stage :: any)
-		stage.finish()
-		Common.flush()
+		local ok, err = pcall(draw, dt, info)
+		soft.finish()
 		if not ok then
 			warn("[Vfx] vệt bay lỗi, đã dọn: " .. tostring(err))
 			alive = false
-			stage.destroy()
+			soft.close()
 		end
 	end
 	function handle.SetVisible(_self: Aura.Handle, on: boolean)
-		choreo.show(on)
+		shown = on
 	end
-	function handle.Pulse(_self: Aura.Handle)
-		choreo.pulse()
-	end
+	function handle.Pulse(_self: Aura.Handle) end
 	function handle.Destroy(_self: Aura.Handle)
-		alive = false
-		stage.destroy()
+		if alive then
+			alive = false
+			soft.close()
+		end
 	end
 	return handle :: Aura.Handle
 end

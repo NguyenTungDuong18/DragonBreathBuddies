@@ -17,6 +17,9 @@
      "Xem": {
       "$path": "xem.client.luau"
      },
+     "ImageIds": {
+      "$path": "../../src/client/ImageIds.luau"
+     },
      "DragonFactory": {
       "$path": "../../src/client/DragonFactory.luau"
      },
