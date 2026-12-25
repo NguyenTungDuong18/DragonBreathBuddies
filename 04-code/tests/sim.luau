@@ -1864,6 +1864,35 @@ else
 	check("thiếu module thì cảnh báo rồi vẫn chạy", #warnings >= (if useReal then 2 else 4), #warnings)
 end
 check("không có lỗi chạy nào", #errors == 0, errors[1])
+-- Hợp Hơi lúc cưỡi: rồng thật bay theo phần dời, nhân vật vật lý đứng yên; quên trả thì tự về
+ride(true)
+advance(4, nil, 60)
+do
+	local Dragons = clientModule("DragonController")
+	local key = "p" .. me.UserId
+	local mouth, stay = Dragons.getMouth(key).Position.Y, myRoot.CFrame.Position
+	advance(1, function()
+		Dragons.setStage(key, CFrame.new(0, 8, 0))
+	end, 60)
+	check("Hợp Hơi khi cưỡi: dời hình rồng lên, không dời nhân vật", Dragons.getMouth(key).Position.Y - mouth > 6 and (myRoot.CFrame.Position - stay).Magnitude < 1, Dragons.getMouth(key).Position.Y - mouth)
+	check("Hợp Hơi khi cưỡi: chỗ gốc của rồng không tính phần dời", Dragons.standPose(key) ~= nil and Dragons.standPose(key).Position.Y < 2, tostring(Dragons.standPose(key)))
+	advance(1.5, nil, 60)
+	check("màn diễn hỏng giữa chừng thì rồng tự về chỗ", math.abs(Dragons.getMouth(key).Position.Y - mouth) < 1.5, Dragons.getMouth(key).Position.Y - mouth)
+end
+-- Bị hạ khi đang bay: rơi khỏi rồng xuống nằm, không nhảy lộn
+key("Space", true)
+advance(1, nil, 60)
+key("Space", false)
+local fellFrom = myRoot.CFrame.Y
+me:SetAttribute("DownUntil", clock + 3)
+local rose = 0
+advance(2.5, function()
+	rose = math.max(rose, myRoot.CFrame.Y - fellFrom)
+end, 60)
+check("bị hạ khi đang cưỡi: rơi khỏi rồng, nằm dưới đất", fellFrom > 8 and rose < 1 and myRoot.CFrame.Y < fellFrom - 5 and humanoid.PlatformStand and myRoot:FindFirstChildOfClass("LinearVelocity") == nil, myRoot.CFrame.Y)
+remote("Mount"):FireServer(false)
+me:SetAttribute("DownUntil", nil)
+advance(1)
 -- ===== Mốc 3 và 4: bộ sưu tập, Sổ Tay, tổ, lưu hồ sơ =====
 ride(false)
 key("E", false)

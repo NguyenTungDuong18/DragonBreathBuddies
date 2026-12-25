@@ -124,6 +124,22 @@ do
 	check("lơ lửng, mục tiêu sau lưng: rồng xoay lại trong 1,5 giây", look:Dot(V3.new(4, 0, 25).Unit) > 0.85, look)
 	for _ = 1, 120 do Flight.step(state, { move = V3.new(0, 0, -1), look = -V3.zAxis, climb = false, descend = false, jump = false, face = V3.new(20, 0, 8) }, env, 1 / 60) env.actual = state.velocity end
 	look = Flight.rotation(state).LookVector
+	do -- sân boss: trần riêng, đang ở cao thì được ép xuống êm, giữ nút bay lên cũng không vượt
+		local s = Flight.new(0, V3.zero)
+		s.flying = true
+		local e = { position = V3.new(0, 80, 0), actual = V3.zero, groundY = 0, seatHeight = 4, wall = nil, ceiling = 10, steer = env.steer }
+		local fastest, top = 0, 0
+		for i = 1, 600 do
+			Flight.step(s, { move = V3.zero, look = -V3.zAxis, climb = true, descend = false, jump = false }, e, 1 / 60)
+			e.actual = s.velocity
+			e.position += s.velocity / 60
+			fastest = math.max(fastest, -s.velocity.Y)
+			if i > 400 then
+				top = math.max(top, e.position.Y)
+			end
+		end
+		check("sân boss: trần bay 10 stud", top < 11 and top > 6 and fastest <= 41, `{top} {fastest}`)
+	end
 	do -- độ nhạy camera, đảo trục dọc: `eye` giả script camera của Roblox, mỗi khung xoay thêm đúng phần chuột đưa vào, ngẩng cúi kẹp ở 80 độ
 		local function drag(sensitivity, invert, yawEach, pitchEach, frames, from)
 			local yaw, pitch = 0, from or 0

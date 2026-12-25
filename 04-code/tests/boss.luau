@@ -272,6 +272,7 @@ test("khe của vòng gai an toàn, ngoài khe thì trúng", function()
 	untilTrue(w, 20, function() return w.boss.fight.state == "Idle" end, "xuất hiện xong")
 	bossOf(w).hp = bossOf(w).hpMax * 0.7
 	untilTrue(w, 20, function() return #w.boss.fight.rings > 0 end, "vòng gai")
+	w.boss.fight.nextRing = math.huge -- chỉ xét một vòng
 	local gap = w.boss.fight.rings[1].gaps[1].angle
 	local a = w.ctx.arena
 	for userId, degrees in { gap, gap + 180 / M.rage.ring.gaps } do -- giữa khe, và chính giữa hai khe
