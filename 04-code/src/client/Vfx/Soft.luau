@@ -23,7 +23,7 @@ local TEX: { [string]: { spare: string, grid: number? } } = {
 	Shard = { spare = "sparkles_main.dds", grid = 4 }, Leaf = { spare = "smoke_main.dds", grid = 4 }, Flash = { spare = "explosion01_implosion_main.dds", grid = 2 },
 	Bolt = { spare = "explosion01_implosion_main.dds" }, Stream = { spare = "explosion01_implosion_main.dds" }, Ring = { spare = "explosion01_shockwave_main.dds" },
 	Swirl = { spare = "forcefield_vortex_main.dds" }, Drum = { spare = "explosion01_shockwave_main.dds" }, Scorch = { spare = "explosion01_smoke_main.dds" },
-	Frost = { spare = "smoke_main.dds" }, Glow = { spare = "explosion01_implosion_main.dds" }, Star = { spare = "sparkles_main.dds" },
+	Frost = { spare = "smoke_main.dds" }, Rubble = { spare = "explosion01_smoke_main.dds", grid = 4 }, Glow = { spare = "explosion01_implosion_main.dds" }, Star = { spare = "sparkles_main.dds" },
 }
 local ids: { [string]: string } = {}
 do
@@ -66,6 +66,8 @@ local RECIPES: { [string]: Recipe } = {
 	FireTrail = { tex = "Fire", size = { { 0, 3.2, 0.5 }, { 0.5, 3, 0.6 }, { 1, 1 } }, clear = { { 0, 0.15 }, { 0.6, 0.35 }, { 1, 1 } }, color = { WHITE, hex("FFC08A"), hex("FF7A3A") }, life = { 0.14, 0.24 }, glow = 0.6, bright = 1.6, drag = 1, rise = 4, spin = 180, turn = 120, play = "OneShot" },
 	FireLick = { tex = "Flame", size = { { 0, 1.6, 0.3 }, { 0.4, 3.4, 0.6 }, { 1, 2.4, 0.4 } }, clear = { { 0, 1 }, { 0.15, 0.08 }, { 0.6, 0.25 }, { 1, 1 } }, color = { WHITE, hex("FFC79A") }, life = { 0.4, 0.7 }, glow = 0.6, bright = 1.5, drag = 2, rise = 7, spin = 12, turn = 20, play = "Loop", rate = 24 },
 	FireSmoke = { tex = "Smoke", size = { { 0, 1.8 }, { 0.5, 4.6, 1 }, { 1, 7, 1 } }, clear = { { 0, 1 }, { 0.2, 0.62 }, { 0.6, 0.78 }, { 1, 1 } }, color = { hex("5A3A2C"), hex("3A3230"), hex("2B2A2B") }, life = { 0.8, 1.3 }, lit = 0.6, drag = 1.6, rise = 7, spin = 180, turn = 35, play = "OneShot", z = -1 },
+	FireBoom = { tex = "Fire", size = { { 0, 2 }, { 0.25, 5.4, 1 }, { 1, 7.6, 1.2 } }, clear = { { 0, 0.1 }, { 0.45, 0.08 }, { 0.75, 0.5 }, { 1, 1 } }, color = { WHITE, hex("FFE2C4"), hex("FF9A66") }, life = { 0.55, 0.9 }, glow = 0.5, bright = 1.6, drag = 3.4, rise = 12, spin = 180, turn = 60, play = "OneShot" }, -- cầu lửa nổ
+	FirePlume = { tex = "Smoke", size = { { 0, 2.4 }, { 0.4, 6, 1 }, { 1, 9.5, 1.4 } }, clear = { { 0, 1 }, { 0.25, 0.5 }, { 0.6, 0.72 }, { 1, 1 } }, color = { hex("6A4030"), hex("38302D"), hex("2A2829") }, life = { 1.2, 1.9 }, lit = 0.6, drag = 2, rise = 11, spin = 180, turn = 30, play = "OneShot", z = -2 }, -- cột khói sau vụ nổ
 	FireBit = { tex = "Glow", size = { { 0, 0.34, 0.14 }, { 0.6, 0.26, 0.1 }, { 1, 0 } }, clear = SPARK, color = { hex("FFF1B8"), hex("FFA53A"), hex("E0401C") }, life = { 0.5, 1.1 }, glow = 1, bright = 1.8, drag = 1.4, rise = 5, squash = 0.9, along = true },
 	Ash = { tex = "Glow", size = { { 0, 0.4, 0.2 }, { 0.7, 0.32, 0.15 }, { 1, 0 } }, clear = SPARK, color = { hex("FFD98A"), hex("FF7A2F"), hex("7A1E10") }, life = { 1.2, 1.9 }, glow = 1, bright = 1.6, drag = 1.2, rise = -4 }, -- tàn lửa rơi chậm
 	-- BĂNG: sương đặc, lõi lạnh, mảnh băng nhỏ, bụi lấp lánh, sương trôi sát đất
@@ -90,6 +92,9 @@ local RECIPES: { [string]: Recipe } = {
 	-- CHUNG: lóe, vòng khí đứng (quay về camera), vòng khí sát đất, bụi đất, hạt thanh tẩy
 	Flash = { tex = "Flash", size = { { 0, 2.4 }, { 0.3, 6.4, 1 }, { 1, 7.5, 1 } }, clear = { { 0, 0 }, { 0.35, 0.3 }, { 1, 1 } }, color = { WHITE }, life = { 0.14, 0.2 }, glow = 1, bright = 1.6, spin = 180, z = 1 },
 	GroundRing = { tex = "Ring", size = { { 0, 0.5 }, { 0.3, 1.36 }, { 0.6, 1.85 }, { 1, 2.1 } }, clear = { { 0, 0.15 }, { 0.4, 0.4 }, { 1, 1 } }, color = { WHITE }, life = { 0.5, 0.5 }, glow = 0.9, spin = 180, across = true },
+	Shock = { tex = "Ring", size = { { 0, 0.4 }, { 0.35, 1.5 }, { 1, 2.1 } }, clear = { { 0, 0.1 }, { 0.5, 0.5 }, { 1, 1 } }, color = { WHITE }, life = { 0.26, 0.3 }, glow = 1, spin = 180, z = 1 }, -- vòng khí đứng, quay về camera
+	Rubble = { tex = "Rubble", size = { { 0, 0.9, 0.5 }, { 0.85, 0.9, 0.5 }, { 1, 0 } }, clear = { { 0, 0 }, { 0.85, 0 }, { 1, 1 } }, color = { WHITE }, life = { 0.8, 1.2 }, lit = 0.9, drag = 0.4, rise = -78, spin = 180, turn = 420 }, -- đất đá văng
+	Roll = { tex = "Smoke", size = { { 0, 1.6 }, { 0.3, 4.2, 0.8 }, { 1, 6.4, 1 } }, clear = { { 0, 0.7 }, { 0.12, 0.35 }, { 0.6, 0.72 }, { 1, 1 } }, color = { hex("A08E70"), hex("6B6250") }, life = { 0.7, 1.1 }, lit = 0.8, drag = 3.4, rise = 2, spin = 180, turn = 70, play = "OneShot", z = -0.5 }, -- bụi cuộn sát đất theo sóng xung kích
 	Dust = { tex = "Smoke", size = { { 0, 1.4 }, { 0.4, 4.4, 1 }, { 1, 7, 1.4 } }, clear = { { 0, 1 }, { 0.15, 0.5 }, { 0.6, 0.75 }, { 1, 1 } }, color = { hex("8B7A5E"), hex("5F5747") }, life = { 0.8, 1.4 }, lit = 0.8, drag = 3, rise = 1.5, spin = 180, turn = 25, play = "OneShot", z = -0.5 },
 	Mote = { tex = "Glow", size = { { 0, 0.4, 0.15 }, { 0.6, 0.32, 0.12 }, { 1, 0 } }, clear = SPARK, color = { WHITE }, life = { 0.6, 1.2 }, glow = 1, bright = 1.4, drag = 1.8, rise = 4, squash = 0.5, along = true },
 	Haze = { tex = "Mist", size = { { 0, 2 }, { 0.5, 4.6, 0.8 }, { 1, 6.6, 1 } }, clear = { { 0, 1 }, { 0.2, 0.55 }, { 0.6, 0.7 }, { 1, 1 } }, color = { WHITE }, life = { 0.6, 1 }, glow = 0.6, bright = 1.2, drag = 2, rise = 3, spin = 180, turn = 60 },
@@ -109,7 +114,7 @@ local HUE: { [string]: { Color3 } } = {
 }
 Soft.HUE = HUE
 for element, colors in HUE do
-	for _, name in { "Flash", "GroundRing", "Mote", "Haze", "Halo", "Cocoon" } do
+	for _, name in { "Flash", "GroundRing", "Shock", "Mote", "Haze", "Halo", "Cocoon" } do
 		local copy = table.clone(RECIPES[name])
 		copy.color = colors
 		RECIPES[element .. name] = copy
@@ -249,6 +254,24 @@ export type Soft = {
 }
 local random = Random.new()
 
+-- Trần chung cho mọi hiệu ứng: quá FULL hạt sống thì bớt dần, tới CAP thì thôi bắn thêm (hạt exact vẫn ra)
+local FULL, CAP, SLOT = 560, 960, 0.1
+local dying: { [number]: number } = {} -- số hạt hết đời trong từng khoảng 0,1 giây
+local crowd, swept = 0, 0
+local function room(): number
+	local now = floor(os.clock() / SLOT)
+	if now - swept > 50 then
+		table.clear(dying)
+		crowd, swept = 0, now
+	end
+	while swept < now do
+		crowd -= dying[swept] or 0
+		dying[swept] = nil
+		swept += 1
+	end
+	return math.clamp((CAP - crowd) / (CAP - FULL), 0, 1)
+end
+
 local function ends(clear: number, soft0: boolean?, soft1: boolean?): NumberSequence
 	if not soft0 and not soft1 then
 		return NumberSequence.new(clear)
@@ -270,7 +293,7 @@ function Soft.open(fx: number, reduced: boolean): Soft
 	local soft = { fx = fx, big = math.clamp(fx, 0.12, 1) ^ -0.22 }
 
 	function soft.emit(recipe: string, pos: Vector3, dir: Vector3, n: number, speed: number, spread: number, scale: number?, exact: boolean?)
-		local count = if exact then floor(n + 0.5) else floor(n * fx + random:NextNumber())
+		local count = if exact then floor(n + 0.5) else floor(n * fx * room() + random:NextNumber())
 		if count <= 0 then
 			return
 		end
@@ -307,6 +330,9 @@ function Soft.open(fx: number, reduced: boolean): Soft
 		end
 		e:Emit(count)
 		use.dead = os.clock() + RECIPES[recipe].life[2]
+		local last = floor(use.dead / SLOT) + 1
+		dying[last] = (dying[last] or 0) + count
+		crowd += count
 		dead = max(dead, use.dead)
 	end
 

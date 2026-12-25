@@ -30,6 +30,8 @@ local LOOK: { [string]: Look } = {
 	Wind = { reach = 0.44, wide = 10, core = 8, body = 64, bit = 14, smoke = 18, heart = 0.86, light = hex("BFF5E2"), hot = hex("F0FFF9"), veil = hex("8FDCC4") },
 }
 
+local LINGER = { Fire = "FireLick", Ice = "IceSmoke", Storm = "StormArc", Wind = "Roll" } :: { [string]: string }
+
 local random = Random.new()
 local rayParams = RaycastParams.new()
 rayParams.FilterType = Enum.RaycastFilterType.Exclude
@@ -49,6 +51,11 @@ local function wallAt(mouth: Vector3, target: Vector3): (Vector3?, Vector3)
 	return nil, up
 end
 
+-- Luồng to theo rồng nhanh hơn tỉ lệ thật: Bé 0,7 -> 0,8; Thiếu niên 1 -> 1,3; Trưởng thành 1,5 -> 2,2. Đầu luồng rộng nhất vẫn nằm trong nón trúng (18 độ).
+local function girth(scale: number): number
+	return min(1.3 * scale ^ 1.3, 3)
+end
+
 function Breath.start(element: string, getMouth: () -> CFrame, getTarget: () -> Vector3, quality: string, reduced: boolean, getScale: (() -> number)?): Handle
 	local kind = if LOOK[element] then element else "Fire"
 	local look = LOOK[kind]
@@ -65,6 +72,7 @@ function Breath.start(element: string, getMouth: () -> CFrame, getTarget: () -> 
 	local scale = 1
 	local wall: Vector3? = nil
 	local normal, looked = up, -1
+	local roared = false
 
 	Common.run(function(dt: number): boolean
 		dt = min(dt, 0.1)
@@ -77,7 +85,7 @@ function Breath.start(element: string, getMouth: () -> CFrame, getTarget: () -> 
 				drift = if drift.Magnitude > 90 then drift.Unit * 90 else drift
 			end
 			mouth, target, face = cf.Position, to, cf.LookVector
-			scale = if getScale then getScale() else 1
+			scale = girth(if getScale then getScale() else 1)
 			known = true
 		end)
 		if not ok and not stopAt then
@@ -112,18 +120,24 @@ function Breath.start(element: string, getMouth: () -> CFrame, getTarget: () -> 
 			local k = t / INHALE
 			for i = 1, if detail >= 2 then 3 else 1 do
 				local a = random:NextNumber(0, tau)
-				local from = mouth + around(a, 2.6 * scale) + dir * 2.4
+				local from = mouth + around(a, 2.6 * scale) + dir * 2.4 * scale
 				soft.emit(kind .. "Bit", from, mouth - from, 60 * dt, 3.4 / INHALE, 5, 0.8)
 			end
 			soft.emit(kind .. "Core", mouth + dir * 0.3, dir, (30 + 40 * k) * dt, 1, 20, (0.5 + 0.7 * k) * scale)
-			soft.light(mouth + dir, 1.2 * k, look.light, 12)
+			soft.light(mouth + dir, 2 * k, look.light, 20)
 			soft.finish()
 			return true
 		end
 
 		-- phun: áp lực dập dình nhẹ theo nhịp cổ họng
 		blown += dt
-		local press = 1 + 0.18 * sin(17 * t + seed) + 0.1 * sin(31 * t)
+		if not roared then -- bật hơi: vòng khí và chùm tia tóe ở miệng
+			roared = true
+			soft.emit(kind .. "Shock", mouth + dir * scale, dir, 1, 0.1, 0, 1.9 * scale, true)
+			soft.emit(kind .. "Bit", mouth + dir, dir, 14, 34, 55, 1.3)
+			soft.emit(kind .. "Smoke", mouth + dir, dir, 3, 16, 60, 0.45 * scale)
+		end
+		local press = 1 + 0.2 * sin(17 * t + seed) + 0.1 * sin(31 * t)
 		local rush = smooth(blown, 0, 0.12)
 		if t - looked > 0.1 then
 			looked = t
@@ -139,16 +153,16 @@ function Breath.start(element: string, getMouth: () -> CFrame, getTarget: () -> 
 		-- thân: cụm to dần, chồng nhiều lớp
 		soft.emit(kind .. "Body", vent + around(random:NextNumber(0, tau), 0.25 * scale), throw, look.body * dt * press, fast, look.wide, (0.72 + 0.12 * press) * scale * (if kind == "Wind" then 1.2 else 1))
 		if detail >= 2 then
-			soft.emit(kind .. "Body", vent + dir * far * 0.3, throw, look.body * 0.35 * dt, fast * 0.62, look.wide * 1.5, 0.95 * scale)
-			soft.emit(kind .. "Smoke", vent + dir * far * 0.45 + over * 0.6, throw * 0.3 + up * 4, look.smoke * dt, fast * 0.32, 26, 0.75 * scale)
+			soft.emit(kind .. "Body", vent + dir * far * 0.3, throw, look.body * 0.4 * dt, fast * 0.62, look.wide * 1.3, 1.05 * scale)
+			soft.emit(kind .. "Smoke", vent + dir * far * random:NextNumber(0.35, 0.9) + over * scale, throw * 0.3 + up * 6, look.smoke * dt, fast * 0.32, 26, 0.9 * scale)
 		end
 		-- lõi: sáng, nhanh, hẹp
 		soft.emit(kind .. "Core", vent, throw, look.core * dt * press, fast * 1.05, 2.5, 0.95 * scale)
-		soft.emit(kind .. "Bit", vent, throw, look.bit * dt, fast * 0.95, look.wide * 1.7, scale)
+		soft.emit(kind .. "Bit", vent, throw, look.bit * dt, fast * 0.95, look.wide * 1.7, 0.8 + 0.4 * scale)
 
 		if kind == "Fire" then
 			if detail >= 1 then -- lưỡi lửa bong khỏi thân, bốc lên
-				soft.emit("FireLick", vent + dir * far * random:NextNumber(0.35, 0.95), throw * 0.4 + up * 6, 16 * dt, fast * 0.35, 25, 0.85 * scale)
+				soft.emit("FireLick", vent + dir * far * random:NextNumber(0.35, 0.95), throw * 0.4 + up * 6, 20 * dt, fast * 0.35, 25, 0.9 * scale)
 			end
 		elseif kind == "Storm" then
 			-- luồng điện: nhiều nhánh tách rồi nhập, mỗi 1/20 giây đổi dáng một lần
@@ -190,13 +204,19 @@ function Breath.start(element: string, getMouth: () -> CFrame, getTarget: () -> 
 		if wall and blown > reach * 0.8 then
 			local at = wall + normal * 0.6
 			local splash = (dir - normal * dir:Dot(normal) * 1.6)
-			soft.emit(kind .. "Body", at, splash, 26 * dt, 13, 60, 1.05 * scale)
-			soft.emit(kind .. "Bit", at, splash + normal * 0.5, 30 * dt, 22, 60, scale)
+			soft.emit(kind .. "Body", at, splash, 26 * dt, 16, 60, 1.05 * scale)
+			soft.emit(kind .. "Bit", at, splash + normal * 0.5, 30 * dt, 26, 60, 0.8 + 0.4 * scale)
 			if detail >= 2 then
-				soft.emit("Dust", at, normal, 5 * dt, 9, 70, 0.9 * scale)
+				soft.emit("Dust", at, normal, 5 * dt, 9, 70, 0.7 * scale)
+				soft.emit("Rubble", at, normal, 7 * dt, 24, 45, 0.9)
+			end
+			-- dư âm nằm lại chỗ bị phun: lửa còn cháy, sương còn bò, điện còn nhảy
+			if normal.Y > 0.5 and detail >= 1 then
+				local r = 2.2 * scale * random:NextNumber() ^ 0.5
+				soft.emit(LINGER[kind], wall + Vector3.new(cos(9 * t) * r, 0.9, sin(9 * t) * r), up, 14 * dt, 1.5, 20, 0.7 * scale)
 			end
 		end
-		soft.light(vent + dir * far * 0.45, (1.5 + 0.35 * sin(23 * t) + 0.2 * sin(41 * t)) * rush, look.light, 24)
+		soft.light(vent + dir * far * 0.45, (2.4 + 0.5 * sin(23 * t) + 0.3 * sin(41 * t)) * rush, look.light, 26 + 6 * scale)
 		soft.finish()
 		return true
 	end, function()

@@ -123,7 +123,7 @@ export type Scene = {
 	core: (pos: Vector3, dir: Vector3, n: number, speed: number, spread: number, size: number?) -> (),
 	spark: (pos: Vector3, dir: Vector3, n: number, speed: number, spread: number, size: number?) -> (),
 	puff: (pos: Vector3, dir: Vector3, n: number, speed: number, spread: number, size: number?) -> (),
-	burst: (pos: Vector3, radius: number) -> (), -- lóe và vòng khí sát đất, một lần
+	burst: (pos: Vector3, radius: number) -> (), -- va chạm: chớp, sóng xung kích, đất đá, bụi; một lần
 	flat: (slot: string, tex: string, center: Vector3, radius: number, turn: number, alpha: number, color: Color3?, glow: number?) -> (), -- ảnh trải đất, alpha 0..1
 	flow: (slot: string, a: Vector3, b: Vector3, w0: number, w1: number, alpha: number, color: Color3, slide: number) -> (), -- dải khí chảy
 	bolt: (slot: string, a: Vector3, b: Vector3, width: number, alpha: number, id: number, bow: number?, color: Color3?) -> (), -- tia sét đổi dáng 20 lần mỗi giây
@@ -211,12 +211,24 @@ function Kit.run(ctx: Ctx, spec: Spec, cleanup: (() -> ())?): Handle
 			scene.emit(element .. layer, pos, if dir.Magnitude < 1e-3 then Vector3.yAxis else dir, n, speed, spread, size)
 		end
 	end
+	-- Va chạm đủ tầng: chớp, hai vòng xung kích (sát đất và đứng), đất đá văng, bụi cuộn ra sát mép vùng trúng
 	scene.burst = function(pos: Vector3, radius: number)
 		if scene.flash() then
-			soft.emit(element .. "Flash", pos + Vector3.new(0, 1.6, 0), Vector3.yAxis, 1, 0.1, 0, radius / 5, true)
+			soft.emit(element .. "Flash", pos + Vector3.new(0, 1.6, 0), Vector3.yAxis, 1, 0.1, 0, radius / 4, true)
 		end
 		soft.emit(element .. "GroundRing", pos + Vector3.new(0, 0.25, 0), Vector3.yAxis, 1, 0.1, 0, radius / 0.84, true)
-		scene.emit("Dust", pos + Vector3.new(0, 0.4, 0), Vector3.yAxis, 8, radius * 2, 85, radius / 9)
+		if level.detail >= 2 then
+			soft.emit(element .. "Shock", pos + Vector3.new(0, radius * 0.25, 0), Vector3.yAxis, 1, 0.1, 0, radius * 0.9, true)
+			local spokes = if level.detail >= 3 then 10 else 6
+			for i = 1, spokes do
+				local a = i / spokes * pi * 2 + seed
+				local out = Vector3.new(cos(a), 0.06, sin(a))
+				scene.emit("Roll", pos + out * radius * 0.25 + Vector3.new(0, 0.8, 0), out, 1.6, radius * 1.9, 8, radius / 9)
+			end
+		else
+			scene.emit("Roll", pos + Vector3.new(0, 0.6, 0), Vector3.yAxis, 8, radius * 1.6, 85, radius / 8)
+		end
+		scene.emit("Rubble", pos + Vector3.new(0, 0.4, 0), Vector3.yAxis, 14, 22 + radius * 1.6, 48, 0.8 + radius / 14)
 	end
 	scene.flat = function(slot: string, tex: string, center: Vector3, radius: number, turn: number, alpha: number, color: Color3?, glow: number?)
 		soft.flat(slot, tex, center, radius, turn, color or colors[2], 1 - alpha * fade, glow)

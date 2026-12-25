@@ -5,6 +5,7 @@ local fake = require("../art/vfx/fakeblox")
 local CFrame, Vector3 = fake.roblox.CFrame, fake.roblox.Vector3
 local Balance = require("../src/shared/Balance/Skills")
 local H = 1 / 60
+local RING = require("../src/client/ImageIds").VfxRing -- ảnh vòng xung kích
 local passed, failed = 0, 0
 local function check(name, ok, detail)
 	if ok then passed += 1 else failed += 1 end
@@ -65,7 +66,7 @@ for _, id in IDS do
 		local sizes, writes = {}, 0
 		local t = 0
 		if id == "IceGarden" then -- sóng băng trồi rải hạt trước đó, nên nhìn vòng xung kích lúc đóng băng
-			fake.onEmit = function(e) if e.Texture:find("shockwave") then blastSeen = blastSeen or t + H end end
+			fake.onEmit = function(e) if e.Texture == RING then blastSeen = blastSeen or t + H end end
 		end
 		while fake.running() and t < 8 do
 			fake.frame(H)

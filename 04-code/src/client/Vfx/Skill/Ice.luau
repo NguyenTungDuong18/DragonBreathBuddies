@@ -22,10 +22,23 @@ Ice.IceLance = {
 		local dir = Kit.aimFrom(origin, ctx.aim, P.range)
 		local right, up = Kit.basis(dir)
 		local gather, fly = P.windup or 0.18, P.range / P.speed
-		local w = P.width * 0.6
+		local w = P.width * 0.85
 		local hits = scene.hits(origin, dir, P.range + 4)
 		local ended = false
-		local tEnd = gather + fly + 0.45
+		local tEnd = gather + fly + 1.3
+		-- băng mọc theo vệt giáo: cụm tinh thể trồi khỏi đất ngay sau khi giáo lướt qua
+		local trail: { { at: Vector3, lean: Vector3, turn: number, size: number, from: number } } = {}
+		local count = ({ [0] = 0, 2, 5, 8 })[scene.detail]
+		for i = 1, count do
+			local d = 8 + (P.range - 8) * i / count
+			local side = right * ((i % 2) * 2 - 1) * (0.6 + 1.2 * hash(i, 4))
+			local p = origin + dir * d + side
+			local y = Kit.ground(p, 99)
+			if p.Y - y < 14 then
+				table.insert(trail, { at = Vector3.new(p.X, y, p.Z), lean = (UP + dir * 0.45 + side * 0.2).Unit, turn = i * 2.1, size = if i == count then 1.25 else 0.5 + 0.3 * hash(i, 8), from = gather + d / P.speed })
+			end
+		end
+		local grown, crushed = {} :: { [number]: boolean }, false
 
 		return function(t: number): boolean
 			if t >= tEnd then
@@ -39,52 +52,77 @@ Ice.IceLance = {
 				for i = 1, 3 do
 					local a = i * tau / 3 + 5 * t
 					local out = right * cos(a) + up * sin(a)
-					scene.solid("g" .. i, "VfxCrystal", m + out * (3.6 * (1 - k) + 0.25), dir, up, a, w * 0.6, w * 0.6, w * 0.7, CLEAR)
-					scene.puff(m + out * 3, -out, 26 * dt, 12, 10, 0.4)
+					scene.solid("g" .. i, "VfxCrystal", m + out * (4.6 * (1 - k) + 0.25), dir, up, a, w * 0.6, w * 0.6, w * 0.7, CLEAR)
+					scene.puff(m + out * 4, -out, 26 * dt, 16, 10, 0.55)
+					scene.emit("IceGlint", m + out * 5, -out, 40 * dt, 24, 10, 1.5)
 				end
-				scene.core(m, dir, 50 * dt, 1, 180, 1.2 * k)
-				scene.glow(m, 0.8 * k)
+				scene.core(m, dir, 50 * dt, 1, 180, 2 * k)
+				scene.glow(m, 1.3 * k, 28)
 				return true
 			end
 			local d = min(P.range, 2.4 + P.speed * lt)
 			local pos = origin + dir * d
 			local flying = lt < fly
 			if flying then
-				scene.solid("spear", "VfxCrystal", pos, dir, up, lt * 7, w, w, w * 1.25, 0.05)
+				scene.solid("spear", "VfxCrystal", pos, dir, up, lt * 7, w, w, w * 1.6, 0.05)
 				for k = 1, 2 do
 					local a = 14 * lt + k * tau / 2
-					scene.solid("sat" .. k, "VfxCrystal", pos - dir * (2.2 + k * 0.6) + (right * cos(a) + up * sin(a)) * 1.3, dir, up, a, w * 0.34, w * 0.34, w * 0.5, CLEAR)
+					scene.solid("sat" .. k, "VfxCrystal", pos - dir * (2.6 + k * 0.8) + (right * cos(a) + up * sin(a)) * 2, dir, up, a, w * 0.34, w * 0.34, w * 0.5, CLEAR)
 				end
 				local back = pos - dir * (P.speed * dt * 0.5 + 1.4)
 				for _ = 1, 3 do
-					scene.body(back - dir * P.speed * dt * scene.rng:NextNumber(), -dir, 60 * dt, 6, 50, 0.8)
+					scene.body(back - dir * P.speed * dt * scene.rng:NextNumber(), -dir, 60 * dt, 6, 50, 1.05)
 				end
-				scene.puff(back, UP, 40 * dt, 3, 90, 0.7)
+				scene.puff(back, UP, 34 * dt, 3, 90, 1)
 				scene.spark(back, -dir, 60 * dt, 10, 50, 0.8)
 				scene.emit("IceGlint", back, -dir, 60 * dt, 6, 90)
 				for _ = 1, 2 do -- băng tự sáng từ trong lòng: trong rừng tối vẫn đọc ra ngọn giáo
-					scene.emit("IceHalo", pos + dir * (3.6 * scene.rng:NextNumber() - 2), dir, 60 * dt, P.speed * 0.9, 2, 0.6)
+					scene.emit("IceHalo", pos + dir * (3.6 * scene.rng:NextNumber() - 2), dir, 60 * dt, P.speed * 0.9, 2, 0.95)
 				end
-				scene.core(pos, dir, 80 * dt, P.speed * 0.85, 3, 1.6)
+				scene.core(pos, dir, 80 * dt, P.speed * 0.85, 3, 2.3)
 			end
 			-- vệt lạnh nằm lại dọc đường bay
 			local fade = 1 - smooth(lt, fly * 0.7, fly + 0.4)
-			scene.flow("wake", pos - dir * 1.2, origin + dir * (d * 0.8 * smooth(lt, 0.08, fly + 0.3)), 3.4, 1.6, 0.65 * fade, COLD, t * 3)
+			scene.flow("wake", pos - dir * 1.2, origin + dir * (d * 0.8 * smooth(lt, 0.08, fly + 0.3)), 5, 2.4, 0.7 * fade, COLD, t * 3)
 			scene.strike(hits, d, function(p)
-				scene.body(p, dir, 6, 14, 70, 0.75)
-				scene.spark(p, dir + UP * 0.6, 14, 24, 55)
+				scene.body(p, dir, 6, 18, 70, 1)
+				scene.spark(p, dir + UP * 0.6, 16, 32, 55, 1.4)
+				scene.soft.emit("IceShock", p, UP, 1, 0.1, 0, 3, true)
 				scene.emit("IceGlint", p, UP, 8, 9, 180)
 			end)
 			if not flying and not ended then -- giáo vỡ
 				ended = true
-				scene.spark(pos, dir + UP * 0.3, 44, 30, 75, 1.6)
-				scene.body(pos, dir, 12, 17, 90, 1.1)
-				scene.puff(pos, UP, 6, 6, 90, 0.9)
+				scene.spark(pos, dir + UP * 0.3, 46, 38, 75, 2)
+				scene.body(pos, dir, 12, 24, 90, 1.5)
+				scene.puff(pos, UP, 7, 10, 90, 1.4)
+				scene.emit("IceGlint", pos, UP, 24, 26, 180, 2)
+				scene.soft.emit("IceShock", pos, UP, 1, 0.1, 0, 6, true)
+				local last = trail[#trail]
+				if last and scene.detail >= 2 then
+					scene.burst(last.at, P.width * 1.1)
+				end
 				if scene.flash() then
 					scene.soft.emit("IceFlash", pos, dir, 1, 0.1, 0, 0.9, true)
 				end
 			end
-			scene.glow(pos, 0.9 * fade)
+			-- băng mọc rồi vỡ. Có mặt trong cảnh từ đầu (chìm dưới đất) để Roblox chỉ dựng cụm mesh một lần
+			if t < tEnd - 0.25 then
+				for i, bud in trail do
+					local grow = max(0, Kit.spring(t - bud.from, 14, 18))
+					scene.solid("t" .. i, "VfxIceCluster", bud.at - bud.lean * (6 * bud.size * (1 - grow) + 0.2 + (if grow <= 0 then 6 else 0)), Vector3.new(cos(bud.turn), 0, sin(bud.turn)), bud.lean, 0, bud.size, bud.size, bud.size, 0.05)
+					if grow > 0 and not grown[i] then
+						grown[i] = true
+						scene.puff(bud.at + UP * 0.6, UP, 3, 9, 70, 0.8 * bud.size + 0.3)
+						scene.spark(bud.at + UP, bud.lean, 4, 22, 40)
+					end
+				end
+			elseif not crushed then
+				crushed = true
+				for _, bud in trail do
+					scene.spark(bud.at + UP * 2 * bud.size, UP, 6, 20, 80, 1.2)
+				end
+			end
+			scene.glow(pos, 1.5 * fade, 32)
 			return true
 		end
 	end,
@@ -94,8 +132,8 @@ Ice.IceLance = {
 local BEDS: { [number]: { { number } } } = {
 	[0] = { { 0.5, 3, 0.8 } },
 	{ { 0.5, 4, 0.85 } },
-	{ { 0.38, 2, 0.6 }, { 0.8, 6, 0.95 } },
-	{ { 0.34, 3, 0.6 }, { 0.6, 4, 0.8 }, { 0.88, 8, 1.05 } },
+	{ { 0.4, 2, 0.7 }, { 0.85, 6, 1.4 } },
+	{ { 0.36, 3, 0.7 }, { 0.6, 4, 1 }, { 0.88, 8, 1.65 } },
 }
 local FEET = { [0] = 2, 4, 6, 8 } -- số quái có băng bám chân
 local SHATTER = 0.38
@@ -166,6 +204,13 @@ Ice.IceGarden = {
 					end
 				end
 				scene.burst(center, R)
+				-- cột hàn khí phụt thẳng lên từ vành ngoài: cả vùng băng dựng thành một vương miện
+				for k = 1, 8 do
+					local a = k / 8 * tau + seed
+					local rim = center + Vector3.new(cos(a), 0, sin(a)) * R * 0.85 + UP
+					scene.body(rim, UP, 3, 34, 12, 1.1)
+					scene.emit("IceGlint", rim, UP, 5, 40, 20, 1.8)
+				end
 				for k = 1, 10 do
 					local a = k / 10 * tau + seed
 					scene.spark(center + UP * 0.8, Vector3.new(cos(a), 0.18, sin(a)), 3, R * 2, 8)
@@ -185,7 +230,7 @@ Ice.IceGarden = {
 			if shatter > 0 and not broken then
 				broken = true
 				for _, bud in buds do
-					scene.spark(bud.at + UP * 2 * bud.size, UP, 9, 22, 75, 1.3)
+					scene.spark(bud.at + UP * 2 * bud.size, UP, 9, 28, 75, 1 + 0.6 * bud.size)
 					scene.puff(bud.at + UP * 1.4, UP, 2, 6, 80, bud.size)
 				end
 				for _, at in feet do
@@ -197,7 +242,7 @@ Ice.IceGarden = {
 				scene.emit("IceGlint", at + UP * 3 * scene.rng:NextNumber(), UP, 40 * dt, 1.5, 90)
 				scene.puff(at, Vector3.new(-sin(a), 0.1, cos(a)), 9 * dt, 3, 20, 0.8)
 			end
-			scene.glow(center + UP * 3, 0.9 * alive * smooth(t, 0, delay), 30)
+			scene.glow(center + UP * 4, (1.1 + 1.6 * (1 - span(t, delay, delay + 0.4))) * alive * smooth(t, 0, delay), 44)
 			return true
 		end
 	end,

@@ -152,7 +152,7 @@ def frame(F):
     return np.clip(img, 0, 1)
 if __name__ == "__main__":
     from multiprocessing import Pool
-    with Pool(8) as p: L = p.map(frame, J["frames"])
+    with Pool(4) as p: L = p.map(frame, J["frames"])
     n = int(A.get("cot", 2)); O = np.zeros((H * ((len(L) + n - 1) // n), W * n, 3), np.uint8)
     for i, im in enumerate(L):
         im = (im * 255).astype(np.uint8); cv2.putText(im, "%.2f s" % J["times"][i], (8, 20), 0, .55, (255, 255, 255), 1, cv2.LINE_AA); O[i // n * H:i // n * H + H, i % n * W:i % n * W + W] = im

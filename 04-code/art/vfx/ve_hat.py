@@ -244,6 +244,21 @@ def shard():
             fr.append(np.dstack([np.where(tot[..., None] > 0, C * mix + np.array([.75, .92, 1]) * (1 - mix), 1), tot * edge(256, .86, .99)]))
         save("shard", sheet(fr, 4))
     return go
+def rubble():
+    """cuc dat da vang len: khoi nhieu mat duc, sang tu tren, 16 dang"""
+    def go(p):
+        fr = []
+        for i in range(16):
+            r = rng(1100 + i); s = 512; im = Image.new("RGBA", (s, s), (70, 58, 44, 0)); d = ImageDraw.Draw(im); c = s / 2
+            n = r.integers(6, 10); ang = np.sort(r.uniform(0, 2 * np.pi, n) * .35 + np.arange(n) * 2 * np.pi / n); rad = s * r.uniform(.20, .38, n)
+            ring = [np.array([c + q * np.cos(a), c + q * np.sin(a) * .8]) for a, q in zip(ang, rad)]; hub = np.array([c, c]) + r.uniform(-.07, .07, 2) * s
+            for j in range(n):
+                a, b = ring[j], ring[(j + 1) % n]; m = (a + b) / 2 - hub; g = .62 - .42 * m[1] / np.hypot(*m) + r.uniform(-.1, .1)
+                d.polygon([tuple(a), tuple(b), tuple(hub)], fill=(int(150 * g), int(126 * g), int(96 * g), 255))
+            v = np.asarray(im.resize((256, 256), Image.LANCZOS), np.float32) / 255; k = 1 + .22 * field((256, 256), 2.4, 1120 + i, 4)[..., None]
+            fr.append(np.dstack([np.clip(v[..., :3] * k, 0, 1), v[..., 3]]))
+        save("rubble", sheet(fr, 4), (512, 512))
+    return go
 def leaf():
     def go(p):
         fr = []
@@ -362,7 +377,7 @@ def drum():
         save("drum", gray(np.full_like(A, 1), A * np.clip(.82 + .16 * n, .3, 1) * (1 - ss(.94, 1, r))))
     return go
 
-ALL = dict(drum=drum, smoke=smoke, fire=fire, flame=flame, mist=mist, arc=arc, bolt=bolt, stream=stream, gust=gust, shard=shard, leaf=leaf, ring=ring, swirl=swirl, flash=flash, scorch=scorch, frost=frost)
+ALL = dict(drum=drum, smoke=smoke, fire=fire, flame=flame, mist=mist, arc=arc, bolt=bolt, stream=stream, gust=gust, shard=shard, leaf=leaf, rubble=rubble, ring=ring, swirl=swirl, flash=flash, scorch=scorch, frost=frost)
 if __name__ == "__main__":
     os.makedirs(OUT, exist_ok=True)
     with Pool(6) as p:
