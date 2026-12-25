@@ -201,6 +201,10 @@ local function evaluate()
 		return
 	end
 	local profile = ProfileStore.get()
+	if profile and profile.tutorial.Skipped then
+		hideBubble() -- người chơi đã bấm "Bỏ hướng dẫn"
+		return
+	end
 	for _, step in STEPS do
 		local saved = seen[step.id] or (profile ~= nil and profile.tutorial[step.id] == true)
 		if not saved then

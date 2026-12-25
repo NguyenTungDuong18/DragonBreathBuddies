@@ -7,6 +7,7 @@ local Workspace = game:GetService("Workspace")
 
 local OptionalModules = require(script.Parent.Parent.OptionalModules)
 local Palette = require(script.Parent.Parent.Palette)
+local ProfileStore = require(script.Parent.Parent.ProfileStore)
 local MobTemp = require(script.Parent.MobTemp)
 local Net = require(script.Parent.Net)
 local Rules = require(script.Parent.Rules)
@@ -91,6 +92,7 @@ local codec: any = nil
 local evictTimer = 0
 local blobs: { Rules.Blob } = {} -- quái, người và rồng quanh mình trong khung này, để tách hình
 local bossProps: any = nil -- rễ chạy và vòng gai của Mộc Tinh
+local APPEAR_QUICK = 1 -- giây, cảnh boss trồi lên khi đã xem
 local onImpact: ((Vector3, number) -> ())? = nil -- boss dậm chân, đập đất: Feedback rung camera theo khoảng cách
 
 local function sizeOf(kind: string): (number, number)
@@ -248,6 +250,12 @@ local function makeBar(entry: Entry)
 	entry.barPart, entry.bar, entry.fill, entry.mark = part, bar, fill, mark
 end
 
+-- Đã hạ boss này rồi thì coi như đã xem cảnh trồi lên; người chơi chọn bỏ qua thì boss đứng dậy ngay
+local function seenAppear(entry: Entry): boolean
+	local profile = ProfileStore.get()
+	return entry.info.boss and Net.setting("skipSeenCutscenes", false) == true and profile ~= nil and (profile.bossKills[entry.info.kind] or 0) > 0
+end
+
 local function startBuild(entry: Entry)
 	entry.building = true
 	building += 1
@@ -266,6 +274,9 @@ local function startBuild(entry: Entry)
 		entry.info.radius = mob.radius or entry.info.radius
 		entry.info.height = mob.height or entry.info.height
 		pcall(mob.SetState, mob, entry.info.state)
+		if entry.info.state == "Spawn" and seenAppear(entry) then
+			pcall(mob.Act, mob, "Appear", APPEAR_QUICK)
+		end
 		if entry.info.boss then
 			local function feel(position: Vector3, strength: number)
 				if onImpact then
@@ -694,7 +705,12 @@ function MobView.act(act: Net.MobAct)
 	local entry = entries[act.id]
 	local mob = entry and entry.mob
 	if mob then
-		mob.Act(mob, act.act, math.max(0, act.hitAt - Net.now()))
+		local seconds = math.max(0, act.hitAt - Net.now())
+		if act.act ~= "Appear" or not seenAppear(entry) then
+			mob.Act(mob, act.act, seconds)
+		elseif not mob.appeared then
+			mob.Act(mob, act.act, math.min(seconds, APPEAR_QUICK))
+		end
 		if bossProps and entry.info.boss then
 			bossProps.onAct(act, Net.now(), entry.info.ground, folder)
 		end

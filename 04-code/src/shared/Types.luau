@@ -2,7 +2,7 @@
 -- Types: hình dạng dữ liệu gửi qua mạng.
 export type Reward = { gold: number, xp: number, items: { { id: string, count: number } }?, position: Vector3?, source: string }
 
-export type Evolved = { userId: number, stage: string }
+export type Evolved = { userId: number, stage: string, seen: boolean } -- seen: tài khoản đã xem cảnh lên bậc này
 
 export type Stats = { hp: number, atk: number, skill: number, mana: number }
 

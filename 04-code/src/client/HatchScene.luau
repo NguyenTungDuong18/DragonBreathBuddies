@@ -70,6 +70,8 @@ local player = Players.LocalPlayer
 -- Mốc thời gian (giây). Bản đầy đủ ~9,4 giây; bản "Giảm hiệu ứng" ngắn và camera đứng yên.
 local FULL: Timeline = { stir = 0.7, crack = { 1.5, 2.7, 3.8 }, hold = 4.4, open = 5.2, card = 8.2, cineEnd = 9.0 }
 local SHORT: Timeline = { stir = 0.25, crack = { 0.7, 1.4, 2.1 }, hold = 2.4, open = 2.6, card = 4.2, cineEnd = 5.0 }
+-- Đã xem rồi và chọn bỏ qua: vỏ bung gần như ngay, thẻ tên hiện liền, không chiếm camera
+local QUICK: Timeline = { stir = 0.05, crack = { 0.15, 0.35, 0.55 }, hold = 0.6, open = 0.8, card = 1.2, cineEnd = 1.2 }
 local BABY_LEAD = 0.35 -- rồng con bắt đầu cựa trong vỏ trước lúc bung chừng này (hoạt ảnh Hatch cuộn mình 0,35 giây đầu)
 local BARS_IN, BARS_OUT, RELEASE = 0.7, 0.55, 0.9
 local OTHERS_LEAVE = 8 -- rồng con của người khác đứng thêm chút rồi thôi
@@ -712,7 +714,8 @@ function HatchScene.play(payload: Types.Hatched)
 	local root = owner and owner.Character and owner.Character:FindFirstChild("HumanoidRootPart")
 	local toOwner = if root and root:IsA("BasePart") then root.Position - payload.position else Vector3.zAxis
 	local flat = flatOf(toOwner)
-	local line = if Settings.reduced() and mine then SHORT else FULL
+	local seen = mine and not payload.isFirst and Settings.get("skipSeenCutscenes") == true
+	local line = if seen then QUICK elseif Settings.reduced() and mine then SHORT else FULL
 	local scene: Scene = {
 		payload = payload,
 		mine = mine,
@@ -753,8 +756,10 @@ function HatchScene.play(payload: Types.Hatched)
 	table.insert(scenes, scene)
 	HatchScene.preload(payload.element) -- thường đã dựng sẵn lúc mở bảng trứng; chưa thì dựng ngay, nhờ vậy nhịp nứt đầu tiên cũng đủ mảnh
 	if mine then
-		skipButton.Visible = not payload.isFirst
-		beginCinematic(scene)
+		if line ~= QUICK then
+			skipButton.Visible = not payload.isFirst
+			beginCinematic(scene)
+		end
 	else
 		scene.front = flat -- rồng con của người khác quay mặt về chủ
 	end

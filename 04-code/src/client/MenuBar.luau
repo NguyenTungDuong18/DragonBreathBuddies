@@ -1,6 +1,6 @@
 --!strict
 -- MenuBar: sáu nút một hàng ở góc phải trên: Trứng, Rồng, Bản đồ, Sổ Tay, Về tổ, Cài đặt. Chỉ hình, không chữ (hình rõ, 48 điểm trở lên).
--- Vị trí do Ui/Layout tính. Phím tắt máy tính: N về tổ, B Sổ Tay, M Bản đồ.
+-- Vị trí do Ui/Layout tính. Phím tắt máy tính: về tổ (N), Sổ Tay (B) đổi được trong Cài đặt, M Bản đồ.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local StarterGui = game:GetService("StarterGui")
@@ -12,6 +12,7 @@ local BookPanel = require(script.Parent.BookPanel)
 local DragonsPanel = require(script.Parent.DragonsPanel)
 local EggPanel = require(script.Parent.EggPanel)
 local Palette = require(script.Parent.Palette)
+local Settings = require(script.Parent.Settings)
 local SettingsPanel = require(script.Parent.SettingsPanel)
 local UiKit = require(script.Parent.UiKit)
 local Net = require(script.Parent.Ui.Net)
@@ -96,9 +97,9 @@ function MenuBar.init(gui: ScreenGui)
 	UserInputService.InputBegan:Connect(function(input, processed)
 		if processed or not bar.Visible then
 			return
-		elseif input.KeyCode == Enum.KeyCode.N then
+		elseif input.KeyCode == Settings.key("Home") then
 			goHome()
-		elseif input.KeyCode == Enum.KeyCode.B then
+		elseif input.KeyCode == Settings.key("Book") then
 			BookPanel.toggle()
 		elseif input.KeyCode == Enum.KeyCode.M then
 			toggleMap()

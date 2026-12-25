@@ -4,8 +4,9 @@ local Prefs = {}
 
 local DEFAULTS: { [string]: any } = {
 	touchScale = 1,
-	touchLayout = false, -- hoặc { x = số, y = số }: dời cụm nút (pixel)
+	touchLayout = "Right",
 	textScale = 1,
+	colorBlind = false,
 	compactHud = false,
 	hideHud = false,
 	hideNames = false,

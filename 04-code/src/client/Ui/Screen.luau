@@ -31,7 +31,6 @@ local function recompute()
 	if size.X < 100 or size.Y < 100 then
 		return
 	end
-	local offset = Prefs.get("touchLayout")
 	input = inputKind()
 	items = Layout.compute({
 		w = size.X,
@@ -40,7 +39,7 @@ local function recompute()
 		touchScale = Prefs.get("touchScale") :: number,
 		band = GuiService:GetGuiInset().Y,
 		bandLeft = GuiService.TopbarInset.Min.X,
-		offset = if type(offset) == "table" then { x = offset.x or 0, y = offset.y or 0 } else nil,
+		inward = Prefs.get("touchLayout") == "Left",
 	})
 	for _, listener in listeners do
 		listener()

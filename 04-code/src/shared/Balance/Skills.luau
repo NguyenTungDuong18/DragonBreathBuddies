@@ -61,8 +61,7 @@ return {
 		cooldown = 45,
 		secondaryShare = 0.5,
 		scale = 12,
-		castTime = 3.2, -- từ lúc bấm tới lúc chiêu nổ là 1.6 giây (diễn hoạt), xem FusionScene
-		hitDelay = 1.6,
+		hitDelay = 1.6, -- từ lúc bấm tới lúc chiêu nổ; diễn hoạt dài 3,2 giây, xem FusionScene
 		radius = 14,
 		range = 40,
 		lock = 45, -- không nhắm con nào thì tự chọn con gần nhất trong tầm này, ở mọi hướng; không có con nào thì không tung

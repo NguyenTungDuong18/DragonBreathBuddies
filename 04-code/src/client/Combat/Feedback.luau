@@ -89,7 +89,7 @@ end
 local function popText(world: Vector3, text: string, size: number, color: Color3, stroke: Color3): Floating
 	local label, scale = takeLabel()
 	label.Text = text
-	label.TextSize = size
+	label.TextSize = size * Net.setting("textScale", 1)
 	label.TextColor3 = color
 	label.TextTransparency = 0
 	local line = label:FindFirstChildOfClass("UIStroke") :: UIStroke
@@ -112,7 +112,7 @@ local function showNumber(id: string, world: Vector3, amount: number, strong: bo
 		old.number = merged
 		old.age = math.min(old.age, 0.12) -- nảy lại một nhịp
 		old.label.Text = numberText(merged.amount)
-		old.label.TextSize = Rules.numberSize(merged.strong, kind, merged.amount)
+		old.label.TextSize = Rules.numberSize(merged.strong, kind, merged.amount) * Net.setting("textScale", 1)
 		return
 	end
 	if #active >= (if Net.potato() then 6 else 16) then

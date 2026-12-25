@@ -65,7 +65,7 @@ ProfileSchema.SETTINGS = {
 	camSensitivity = { "number", 0.3, 2 }, invertFly = { "boolean" }, holdBreath = { "boolean" }, autoAim = { "boolean" },
 	touchScale = { "number", 0.7, 1.5 }, touchLayout = { "enum", SETTING_ENUMS.touchLayout }, haptics = { "boolean" },
 	keys = { "keys" },
-	reducedEffects = { "boolean" }, cameraShake = { "boolean" }, textScale = { "number", 0.8, 1.4 }, colorBlind = { "boolean" },
+	reducedEffects = { "boolean" }, cameraShake = { "boolean" }, textScale = { "number", 1, 1.4 }, colorBlind = { "boolean" },
 	strongTelegraph = { "boolean" },
 	language = { "enum", SETTING_ENUMS.language }, compactHud = { "boolean" }, hideNames = { "boolean" }, hideHud = { "boolean" },
 	skipSeenCutscenes = { "boolean" },

@@ -22,7 +22,7 @@ function DragonCard.paint(target: Instance, rarity: string)
 	if old then
 		old:Destroy()
 	end
-	local color = if rarity == "Mythic" then Color3.new(1, 1, 1) else Species.rarityColor[rarity] or Color3.new(1, 1, 1)
+	local color = if rarity == "Mythic" then Color3.new(1, 1, 1) else (if Palette.safe() then Palette.SafeRarity else Species.rarityColor)[rarity] or Color3.new(1, 1, 1)
 	if target:IsA("UIStroke") then
 		target.Color = color
 	elseif target:IsA("GuiObject") then
@@ -68,6 +68,13 @@ function DragonCard.face(parent: Instance, element: string, rarity: string, know
 			UiKit.bar(box, 0.5 + side * 0.17, 0.53, 0.14, 0.2, colors.ink)
 			UiKit.bar(box, 0.5 + side * 0.17 - 0.02, 0.48, 0.05, 0.07, Color3.new(1, 1, 1))
 			UiKit.bar(box, 0.5 + side * 0.07, 0.7, 0.04, 0.05, colors.ink)
+		end
+		if Palette.safe() then -- khuôn mặt chỉ khác nhau ở màu: đeo thêm biểu tượng hệ
+			local badge = UiKit.frame(box, UDim2.fromScale(0.44, 0.44), UDim2.fromScale(0.8, 0.84), Palette.Cream, -1)
+			badge.Name = "He"
+			badge.AnchorPoint = Vector2.new(0.5, 0.5)
+			UiKit.stroke(badge, Palette.Brown, 1.5)
+			UiKit.icon(badge, element :: UiKit.Icon, pixels * 0.34, UDim2.fromScale(0.5, 0.5), Vector2.new(0.5, 0.5))
 		end
 	else
 		UiKit.label(box, "?", math.floor(pixels * 0.42), Palette.Cream, UDim2.fromScale(1, 0.6), UDim2.fromScale(0, 0.28))

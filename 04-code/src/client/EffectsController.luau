@@ -298,7 +298,7 @@ function EffectsController.telegraph(act: Net.MobAct)
 	if not mods.telegraph or act.range <= 0 and act.radius <= 0 or not isNear(act.origin) then
 		return
 	end
-	local ok, err = pcall(mods.telegraph.show, act, { strong = Net.setting("strongTelegraph", false) == true, reduced = Net.reduced() })
+	local ok, err = pcall(mods.telegraph.show, act, { strong = Net.setting("strongTelegraph", false) == true, reduced = Net.reduced(), safe = Net.setting("colorBlind", false) == true })
 	if not ok then
 		warn("[DBB] Vệt báo đòn lỗi: " .. tostring(err))
 	end

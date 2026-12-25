@@ -1,7 +1,7 @@
 --!strict
 -- CombatInput: nhập liệu combat bằng Input Action System (InputContext, InputAction, InputBinding).
 -- Hành động: Breath, Skill1, Skill2, Fusion, Dash. Phím chính theo Settings.key(action) (người chơi đổi được),
--- phím phụ cố định bên dưới. Tránh phím cũ F (cưỡi), N (về tổ), B (Sổ Tay), C (hạ độ cao), Space (bay lên).
+-- phím phụ cố định bên dưới. Tránh C (hạ độ cao), Space (bay lên), M (bản đồ).
 -- Nút cảm ứng của GIAODIEN gọi thẳng Combat.press/release nên không qua đây.
 -- Không dựng được InputContext (ví dụ chạy ngoài Roblox) thì dùng UserInputService.
 local GuiService = game:GetService("GuiService")
@@ -18,11 +18,11 @@ export type Handler = (action: string) -> ()
 local ACTIONS = { "Breath", "Skill1", "Skill2", "Fusion", "Dash" }
 local KEYCODE = Enum.KeyCode
 local FIXED: { [string]: { Enum.KeyCode } } = {
-	Breath = { KEYCODE.MouseLeftButton, KEYCODE.E, KEYCODE.ButtonR2 },
-	Skill1 = { KEYCODE.One, KEYCODE.R, KEYCODE.ButtonX },
-	Skill2 = { KEYCODE.Two, KEYCODE.V, KEYCODE.ButtonY },
-	Fusion = { KEYCODE.Four, KEYCODE.X, KEYCODE.ButtonR1 },
-	Dash = { KEYCODE.Q, KEYCODE.LeftShift, KEYCODE.ButtonB, KEYCODE.ButtonL1 },
+	Breath = { KEYCODE.MouseLeftButton, KEYCODE.ButtonR2 },
+	Skill1 = { KEYCODE.One, KEYCODE.ButtonX },
+	Skill2 = { KEYCODE.Two, KEYCODE.ButtonY },
+	Fusion = { KEYCODE.Four, KEYCODE.ButtonR1 },
+	Dash = { KEYCODE.LeftShift, KEYCODE.ButtonB, KEYCODE.ButtonL1 },
 }
 
 local player = Players.LocalPlayer

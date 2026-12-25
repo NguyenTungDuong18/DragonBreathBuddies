@@ -10,7 +10,7 @@ export type Options = {
 	h: number,
 	input: string, -- "Touch" | "Gamepad" | "Keyboard"
 	touchScale: number?, -- 0.7..1.5
-	offset: { x: number, y: number }?, -- touchLayout: dời cụm nút (pixel)
+	inward: boolean?, -- touchLayout "Left": cụm nút rời góc, lùi vào trong và lên trên cho tay dài, máy to
 	band: number?, -- dải thanh Roblox nằm TRÊN y = 0 (ScreenGui chừa sẵn); nửa phải của dải còn trống
 	bandLeft: number?, -- nút Roblox chiếm từ trái tới đây
 }
@@ -63,6 +63,7 @@ function Layout.compute(o: Options): { [string]: Item }
 	out.me = rect(L, T, 212, 60)
 	out.partner = rect(L, T + 64, 132, 28)
 	out.quest = rect(L, T + 100, 236, 52)
+	out.questSkip = rect(L, T + 156, 148, 48, true) -- chỉ có trong lúc học; băng rôn lùi xuống đây thì đè lên nó vài giây
 	out.questNav = rect(L + 236 - 50, T + 101, 48, 48, true)
 
 	-- Trên phải: sáu nút menu một hàng, dưới là ví tiền
@@ -104,7 +105,7 @@ function Layout.compute(o: Options): { [string]: Item }
 	local gap = math.round(8 * scale)
 	local rho = fire / 2 + skill / 2 + gap
 	local jump = Layout.jumpZone(w, h)
-	local dx, dy = (o.offset and o.offset.x) or 0, (o.offset and o.offset.y) or 0
+	local dx, dy = if touch and o.inward then -math.round(w * 0.08) else 0, if touch and o.inward then -math.round(math.max(0, h - 300) * 0.1) else 0
 	local fy = h - B - fire / 2 - 12
 	local reach = rho * math.cos(math.rad(ANGLES.Dash)) + skill / 2
 	local fx = if touch then jump.x - 12 - fire / 2 else w - R - 16 - reach

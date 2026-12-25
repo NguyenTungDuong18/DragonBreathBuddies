@@ -64,6 +64,7 @@ local levelLabel: TextLabel
 local hpMeter: UiKit.Meter
 local hpText: TextLabel
 local manaMeter: UiKit.Meter
+local signs: { Frame } = {} -- trái tim, giọt nước trên hai thanh: chỉ hiện khi bật chế độ mù màu
 local partnerBox: Frame
 local partnerLevel: TextLabel
 local xpBar: Frame
@@ -216,6 +217,12 @@ local function buildMe()
 	hpText.TextStrokeColor3 = Palette.Brown
 	hpText.TextStrokeTransparency = 0.25
 	manaMeter = UiKit.meter(meBox, UDim2.fromOffset(146, 14), UDim2.fromOffset(64, 36), Palette.Elements.Ice.dark)
+	local heart = UiKit.frame(hpMeter.root, UDim2.fromOffset(20, 20), UDim2.fromOffset(4, 3), Palette.Cream, -1)
+	UiKit.icon(heart, "Heart", 16, UDim2.fromScale(0.5, 0.5), Vector2.new(0.5, 0.5))
+	local water = UiKit.frame(manaMeter.root, UDim2.fromOffset(20, 20), UDim2.fromOffset(4, -3), Palette.Cream, -1)
+	UiKit.drop(water, 0.56, 0.56, Palette.Elements.Ice.dark)
+	heart.ZIndex, water.ZIndex = 5, 5
+	signs = { heart, water }
 	-- Rồng phụ nhỏ bên dưới
 	partnerBox = Instance.new("Frame")
 	partnerBox.Name = "RongPhu"
@@ -309,6 +316,17 @@ function CombatHud.init(gui: ScreenGui)
 	PanelKit.setBusyCheck(CombatHud.busy)
 	Screen.onChanged(applyLayout)
 	Prefs.onChanged("keys", applyLayout)
+	local function redraw()
+		shownElement, shownSpecies, shownPartner = "", "", ""
+		for _, slot in slots do
+			slot.iconKey = ""
+		end
+		for _, sign in signs do
+			sign.Visible = Palette.safe()
+		end
+	end
+	Prefs.onChanged("colorBlind", redraw)
+	redraw()
 	task.spawn(loadCombat)
 	-- Nhả ngón: nhả đúng nút ngón đó đã bấm
 	UserInputService.InputEnded:Connect(function(input: InputObject)

@@ -17,7 +17,6 @@ return {
 		sealChance = { 0.25, 0.05, 0.01 }, -- Đồng, Bạc, Vàng (chia riêng nhau, tổng 31%)
 		blessSeconds = 600, -- vùng sáng 10 phút
 		blessBonus = 0.25,
-		momDragonBonus = 0.10,
 		sap = 1, -- Nhựa Thiêng chắc chắn mỗi lần đủ ngưỡng
 		title = "MocTinh", -- danh hiệu lần đầu
 		blessAreas = { "BiaRung", "SuoiDomDom", "RungSau" }, -- vùng sáng sau khi hạ Mộc Tinh

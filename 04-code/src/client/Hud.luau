@@ -117,6 +117,9 @@ function Hud.init(gui: ScreenGui)
 	if type(saved) == "string" then
 		Strings.setLanguage(saved)
 	end
+	Prefs.onChanged("textScale", function()
+		UiKit.refitText(gui.Parent or gui) -- cả giao diện của cảnh nở
+	end)
 	rideButton = roundButton("NutCuoi", "Ride", Palette.Elements.Wind.light)
 	-- Cùng một chỗ: rồng còn bé thì là Còi Rồng Cổ, biết bay rồi thì là Cưỡi
 	rideButton.Activated:Connect(function()

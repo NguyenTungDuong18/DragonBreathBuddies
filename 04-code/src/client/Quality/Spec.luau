@@ -59,7 +59,7 @@ Spec.DEFS = {
 	keys = { kind = "keys", default = {} },
 	reducedEffects = bool(false),
 	cameraShake = bool(true),
-	textScale = num(1, 0.8, 1.4),
+	textScale = num(1, 1, 1.4),
 	colorBlind = bool(false),
 	strongTelegraph = bool(false),
 	language = enum("en", { "vi", "en" }),

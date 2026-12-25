@@ -64,7 +64,9 @@ local function publish(self: GrowthService, session: PlayerService.Session, anno
 	player:SetAttribute("CompanionLevel", if companion and companionInfo then companion.level else nil)
 	player:SetAttribute("CompanionStage", if companion and companionInfo then companion.stage else nil)
 	if announce and stage ~= oldStage then
-		local payload: Types.Evolved = { userId = player.UserId, stage = stage }
+		local seen, flag = session.profile.tutorial, "Evolve" .. stage
+		local payload: Types.Evolved = { userId = player.UserId, stage = stage, seen = seen[flag] == true }
+		seen[flag] = true
 		Remotes.get("Evolved"):FireAllClients(payload) -- gửi trước để client kịp chuẩn bị cảnh tiến hóa
 	end
 	player:SetAttribute("Stage", stage)

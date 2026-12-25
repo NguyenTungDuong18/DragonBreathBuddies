@@ -1,6 +1,7 @@
 --!strict
 -- RideCamera: mở rộng góc nhìn theo tốc độ, nghiêng nhẹ khi rẽ, lùi ra cho thấy trọn rồng lớn, xoay theo màn leo lên
 -- rồng, và cận cảnh lúc rồng tiến hóa. Không bao giờ chui vào thân rồng, bờm hay vách đá.
+-- Độ nhạy camera và đảo trục dọc khi bay cũng ở đây: mọi kiểu nhập (chuột, chạm, tay cầm) đều đi qua script camera của Roblox.
 -- Chạy sau script camera của Roblox. "Giảm hiệu ứng" thì không nghiêng, không đổi góc nhìn, không cận cảnh.
 local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
@@ -11,6 +12,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Config = require(ReplicatedStorage.DBB.Config)
 local CinemaCamera = require(script.Parent.CinemaCamera)
 local DragonController = require(script.Parent.DragonController)
+local FlightModel = require(script.Parent.FlightModel)
 local Ground = require(script.Parent.Ground)
 local Perf = require(script.Parent.Perf)
 local RideController = require(script.Parent.RideController)
@@ -45,6 +47,7 @@ local mountFloor = 0 -- nâng camera khỏi mặt đất trong màn leo lên (st
 local mountWall, dragonWall = 1, 1 -- tỷ lệ khoảng lùi còn lại khi có vách sau lưng camera (1 = thoáng)
 local mounting = false
 local clean: CFrame? = nil
+local lookBefore: Vector3? = nil -- hướng nhìn ngay trước khi script camera chạy
 
 -- Trả khung hình gốc trước khi script camera chạy, để góc nhìn của người chơi không bị trôi
 local function restore(dt: number)
@@ -89,6 +92,27 @@ local function restore(dt: number)
 		camera.CFrame = CFrame.Angles(0, turn, 0) * camera.CFrame.Rotation + position
 	end
 	lastLook = camera.CFrame.LookVector
+end
+
+local function before(dt: number)
+	restore(dt)
+	local camera = Workspace.CurrentCamera
+	lookBefore = if camera and camera.CameraType == Enum.CameraType.Custom then camera.CFrame.LookVector else nil
+end
+
+-- Ngay sau script camera: nhân lại phần góc nó vừa xoay, giữ nguyên khoảng cách tới điểm ngắm
+local function sense()
+	local camera, from = Workspace.CurrentCamera, lookBefore
+	if not camera or not from or camera.CameraType ~= Enum.CameraType.Custom then
+		return
+	end
+	local info = RideController.info()
+	local look = FlightModel.turn(from, camera.CFrame.LookVector, Settings.get("camSensitivity"), info ~= nil and info.flying and Settings.get("invertFly") == true)
+	if look then
+		local focus = camera.Focus.Position
+		local eye = focus - look * (camera.CFrame.Position - focus).Magnitude
+		camera.CFrame = CFrame.lookAt(eye, eye + look)
+	end
 end
 
 local function approach(now: number, goal: number, rate: number, dt: number): number
@@ -315,7 +339,8 @@ local function apply(dt: number)
 end
 
 function RideCamera.init()
-	RunService:BindToRenderStep("DBB_RideCamRestore", Enum.RenderPriority.Camera.Value - 1, restore)
+	RunService:BindToRenderStep("DBB_RideCamRestore", Enum.RenderPriority.Camera.Value - 1, before)
+	RunService:BindToRenderStep("DBB_CamSense", Enum.RenderPriority.Camera.Value + 1, sense)
 	RunService:BindToRenderStep("DBB_RideCam", Enum.RenderPriority.Camera.Value + 3, apply)
 end
 
