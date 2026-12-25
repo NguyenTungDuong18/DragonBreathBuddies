@@ -21,7 +21,9 @@
   },
   "Lighting": {
    "$properties": {
-    "Technology": "ShadowMap"
+    "Technology": "Future",
+    "LightingStyle": "Realistic",
+    "PrioritizeLightingQuality": true
    }
   },
   "Workspace": {
