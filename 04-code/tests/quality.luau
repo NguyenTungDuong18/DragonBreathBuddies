@@ -14,7 +14,7 @@ end)
 roblox.implementMethod("Instance", "WaitForChild", function(instance, name)
 	return instance:FindFirstChild(name)
 end)
-for class, names in { RemoteEvent = { "OnClientEvent" }, ProximityPrompt = { "Triggered" }, GuiButton = { "Activated", "MouseButton1Down", "MouseButton1Up", "MouseLeave" }, GuiObject = { "InputBegan", "InputEnded" } } do
+for class, names in { RemoteEvent = { "OnClientEvent" }, ProximityPrompt = { "Triggered" }, GuiButton = { "Activated", "MouseButton1Down", "MouseButton1Up", "MouseEnter", "MouseLeave", "SelectionGained", "SelectionLost" }, GuiObject = { "InputBegan", "InputEnded" } } do
 	for _, name in names do
 		roblox.implementProperty(class, name, function()
 			return { Connect = function() end }

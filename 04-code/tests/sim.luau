@@ -148,7 +148,7 @@ for class, names in {
 	RunService = { "Heartbeat", "RenderStepped" },
 	UserInputService = { "InputBegan", "InputEnded", "InputChanged", "WindowFocusReleased", "JumpRequest" },
 	Player = { "CharacterAdded" },
-	GuiButton = { "Activated", "MouseButton1Down", "MouseButton1Up", "MouseLeave" },
+	GuiButton = { "Activated", "MouseButton1Down", "MouseButton1Up", "MouseEnter", "MouseLeave", "SelectionGained", "SelectionLost" },
 	GuiObject = { "InputBegan", "InputEnded", "InputChanged" },
 	ValueBase = { "Changed" },
 	Instance = { "ChildAdded", "ChildRemoved", "Destroying" },

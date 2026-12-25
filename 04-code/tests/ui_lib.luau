@@ -18,8 +18,8 @@ local task = {
 		resume(thread, ...)
 		return thread
 	end,
-	delay = function(seconds, f)
-		table.insert(H.queue, { at = H.clock + seconds, thread = coroutine.create(f) })
+	delay = function(seconds, f, ...)
+		table.insert(H.queue, { at = H.clock + seconds, thread = coroutine.create(f), args = { ... } })
 	end,
 	defer = function(f, ...)
 		resume(coroutine.create(f), ...)
@@ -88,7 +88,7 @@ local localPlayer
 for class, names in {
 	RemoteEvent = { "OnClientEvent", "OnServerEvent" },
 	UnreliableRemoteEvent = { "OnClientEvent", "OnServerEvent" },
-	UserInputService = { "InputBegan", "InputEnded" },
+	UserInputService = { "InputBegan", "InputEnded", "InputChanged" },
 	GuiButton = { "Activated", "MouseButton1Down", "MouseButton1Up" },
 	GuiObject = { "InputBegan", "InputEnded", "MouseEnter", "MouseLeave", "SelectionGained", "SelectionLost" },
 	ValueBase = { "Changed" },
@@ -111,6 +111,7 @@ valueProperty("GuiService", "ReducedMotionEnabled", false)
 valueProperty("GuiService", "SelectedObject", nil)
 valueProperty("GuiService", "TouchControlsEnabled", true)
 valueProperty("GuiService", "TopbarInset", roblox.Rect.new(215, 0, 844, 58))
+valueProperty("Player", "UserId", 1)
 valueProperty("LocalizationService", "RobloxLocaleId", "en-us")
 local function applyDefaults(instance)
 	for _, item in defaults do
@@ -253,7 +254,7 @@ function H.flush()
 	H.queue = {}
 	for _, item in due do
 		if item.at <= H.clock then
-			resume(item.thread)
+			resume(item.thread, table.unpack(item.args or {}))
 		else
 			table.insert(H.queue, item)
 		end

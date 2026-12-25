@@ -22,7 +22,7 @@ local Screen = require(script.Parent.Ui.Screen)
 
 local MenuBar = {}
 
-type Entry = { name: string, icon: string, title: string, key: Enum.KeyCode?, action: string?, run: () -> () }
+type Entry = { name: string, icon: string, title: string, key: () -> Enum.KeyCode?, run: () -> () }
 
 local C = Palette.Ui
 local player = Players.LocalPlayer
@@ -61,17 +61,16 @@ local function dot(button: TextButton): Frame
 	return mark
 end
 
--- Phím của một nút; người chơi đã gán phím đó cho việc khác thì nút này thôi không dùng nữa
-local function keyOf(entry: Entry): Enum.KeyCode?
-	if entry.action then
-		return Settings.key(entry.action)
-	end
-	for action in Spec.KEYS do
-		if Settings.key(action) == entry.key then
-			return nil
+-- Phím cố định của một nút; người chơi đã gán phím đó cho việc khác thì nút này thôi không dùng nữa
+local function fixed(key: Enum.KeyCode): () -> Enum.KeyCode?
+	return function()
+		for action in Spec.KEYS do
+			if Settings.key(action) == key then
+				return nil
+			end
 		end
+		return key
 	end
-	return entry.key
 end
 
 function MenuBar.init(gui: ScreenGui)
@@ -85,12 +84,12 @@ function MenuBar.init(gui: ScreenGui)
 	bar.BackgroundTransparency = 1
 	bar.Parent = gui
 	local list: { Entry } = {
-		{ name = "Egg", icon = "Egg", title = "EggTitle", key = Enum.KeyCode.O, run = EggPanel.toggle },
-		{ name = "Dragons", icon = "Dragon", title = "StatTitle", key = Enum.KeyCode.I, run = DragonsPanel.toggle },
-		{ name = "Map", icon = "Map", title = "MapTitle", key = Enum.KeyCode.M, run = toggleMap },
-		{ name = "Book", icon = "Book", title = "BookTitle", action = "Book", run = BookPanel.toggle },
-		{ name = "Nest", icon = "Nest", title = "GoHome", action = "Home", run = goHome },
-		{ name = "Settings", icon = "Gear", title = "Settings", key = Enum.KeyCode.Comma, run = SettingsPanel.toggle },
+		{ name = "Egg", icon = "Egg", title = "EggTitle", key = fixed(Enum.KeyCode.O), run = EggPanel.toggle },
+		{ name = "Dragons", icon = "Dragon", title = "StatTitle", key = fixed(Enum.KeyCode.I), run = DragonsPanel.toggle },
+		{ name = "Map", icon = "Map", title = "MapTitle", key = fixed(Enum.KeyCode.M), run = toggleMap },
+		{ name = "Book", icon = "Book", title = "BookTitle", key = function() return Settings.key("Book") end, run = BookPanel.toggle },
+		{ name = "Nest", icon = "Nest", title = "GoHome", key = function() return Settings.key("Home") end, run = goHome },
+		{ name = "Settings", icon = "Gear", title = "Settings", key = fixed(Enum.KeyCode.Comma), run = SettingsPanel.toggle },
 	}
 	for _, entry in list do
 		local button = UiKit.button(bar, "", 16, UDim2.fromOffset(48, 48), UDim2.new(), C.Panel, C.Text)
@@ -101,7 +100,7 @@ function MenuBar.init(gui: ScreenGui)
 			entry.run()
 		end)
 		UiKit.tooltip(button, function()
-			local key = keyOf(entry)
+			local key = entry.key()
 			return Strings.get(entry.title) .. (if key then `  [{if key == Enum.KeyCode.Comma then "," else key.Name}]` else ""), nil
 		end, true)
 		buttons[entry.name] = button
@@ -121,7 +120,7 @@ function MenuBar.init(gui: ScreenGui)
 			return
 		end
 		for _, entry in list do
-			if input.KeyCode == keyOf(entry) then
+			if input.KeyCode == entry.key() then
 				entry.run()
 				return
 			end
