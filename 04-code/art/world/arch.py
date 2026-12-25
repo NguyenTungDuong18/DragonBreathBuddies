@@ -21,7 +21,7 @@ TILE = [(226, 112, 74), (196, 82, 60), (146, 52, 52)]             # ngói đỏ
 TILE_OLD = [(176, 128, 98), (146, 106, 84), (104, 78, 70)]         # ngói mốc
 TILE_JADE = [(96, 170, 150), (64, 134, 122), (40, 96, 96)]         # ngói men ngọc (thủy đình, tháp)
 CREAM = (255, 238, 204); CREAMD = (232, 206, 168); GILT = (255, 200, 88); GILTD = (206, 142, 58)
-STONE = [(224, 228, 224), (186, 196, 200), (132, 146, 164)]
+STONE = [(200, 200, 188), (164, 168, 162), (114, 122, 126)]
 LIME = [(238, 232, 214), (206, 198, 180), (160, 152, 142)]         # đá vôi, vữa
 BRICK = [(214, 122, 84), (190, 100, 70), (156, 78, 60)]            # gạch nung
 BRICKC = [(208, 112, 74), (182, 90, 62), (146, 72, 54)]            # gạch Chăm đỏ sẫm
@@ -347,12 +347,13 @@ def saddle_roof(m, w, d, h, y0, sag=2.0, tile=THATCH, rows=5, colw=1.6, over=1.6
                 col = sh(tile[r % 2], .92 + .12 * tb + .06 * (rnd(seed, i, r) - .5)) if rnd(seed, i, r) > .06 else tile[2]
                 face(m, [P(xa, ta), P(xb, ta), P(xb, tb), P(xa, tb)], col, V3(0, 1, sd * .8))
     for sd in (-1, 1):
-        a = [V3(x, eave(x) - .35, sd * (hd + over * .5)) for x in np.linspace(-hw, hw, 9)]
-        for i in range(8): face(m, [a[i], a[i + 1], a[i + 1] + V3(0, -.5, 0), a[i] + V3(0, -.5, 0)], WOOD[2], V3(0, 0, sd))
+        a = [V3(x, eave(x) + .02, sd * (hd + over * .5)) for x in np.linspace(-hw, hw, 9)]
+        for i in range(8): U = [V3(p[0], p[1] + .1, sd * (hd - over)) for p in (a[i], a[i + 1])]; face(m, [a[i], a[i + 1], U[1], U[0]], WOOD[2], (0, -1, 0)); face(m, [a[i], a[i + 1], a[i + 1] + V3(0, -.5, 0), a[i] + V3(0, -.5, 0)], WOOD[2], V3(0, 0, sd))
     for sx in (-1, 1):                                          # đầu hồi: tam giác ván đứng
         x = sx * hw; e = eave(x)
-        face(m, [V3(x, e - .3, -hd - over * .5), V3(x, e - .3, hd + over * .5), V3(x, ridge(x), 0)], WOOD[1], V3(sx, 0, 0))
-        face(m, [V3(x, e - .3, -hd - over * .5), V3(x, e - .3, hd + over * .5), V3(x, ridge(x), 0)], WOOD[2], V3(-sx, 0, 0))
+        G = lambda t, o: [V3(x - sx * o, e - .3 * (t == 0) + (ridge(x) - e) * t ** 1.25, g * (hd + over * .5) * (1 - t)) for g in (-1, 1)]          # viền cong đúng theo mái, không lòi ra ngoài
+        for ta, tb in ((0, .3), (.3, .65), (.65, 1)):
+            for o, c in ((0, WOOD[1]), (.2, WOOD[2])): a, b = G(ta, o), G(tb, o); face(m, [a[0], a[1], b[1], b[0]] if tb < 1 else [a[0], a[1], b[0]], c, V3(sx if o == 0 else -sx, 0, 0))
     npt = 5 if light else 13; m.tube([V3(x, ridge(x) + .25, 0) for x in np.linspace(-hw, hw, npt)], [.5] * npt, lambda i, j: ridgecol if i % 2 else WOOD[2], 4 if light else 5)
     for sx in ((-1, 1) if not light else ()):
         for sg in (-1, 1): m.tube(curve([V3(sx * hw * .98, ridge(hw) - 1.2, sg * .1), V3(sx * (hw * .98 + .4), ridge(hw) + 1.4, sg * 1.0), V3(sx * (hw * .98 + .9), ridge(hw) + 3.4, sg * 2.0)], 4), lambda t: .38 - .22 * t, WOOD[2], 4)

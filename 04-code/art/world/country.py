@@ -26,7 +26,7 @@ def deck(m, w, d, y, k=0, th=.8):
     for i in range(n):
         e = rnd(k, i) * .7; x = -w / 2 + (i + .5) * b; h = th + rnd(k, i, 2) * .12; block(m, (x, y - th, (rnd(k, i, 3) - .5) * .5), (b * .94, h, d + e), lambda f, j, i=i: sh(WOOD[0 if f == 't' and i % 3 else 1], .86 + .2 * rnd(k, i, 5)), 0, 1)
 def floats(m, w, d, y, r, n):
-    for i in range(n): x = -w / 2 + r + (w - 2 * r) * i / (n - 1); log(m, (x, y, -d / 2 - 1), (x, y, d / 2 + 1), r, BAMB if i % 2 else BAMB[1:], 6)
+    for i in range(n): x = -w / 2 + r + (w - 2 * r) * i / (n - 1); log(m, (x, y, -d / 2 - 1), (x, y, d / 2 + 1), r, BAMB if i % 2 else BAMB[1:], 8)
 def raft_house(v, tint):
     """nhà bè: bè tre, sàn ván, nhà gỗ trụ tròn, mái lá dày hai tầng dốc, hiên, lưới phơi, chum, thúng. Mặt tiền -Z, y = 0 là mặt nước"""
     arch.set_lod(0); m = M(); wall = [[(178, 132, 86), (150, 104, 68)], [(150, 122, 94), (124, 98, 74)], [(120, 134, 118), (98, 112, 100)]][tint - 1]; top = 1.9
@@ -153,10 +153,13 @@ def village_far():
 # ---------------- ruộng bậc thang ----------------
 EARTH = [(134, 104, 74), (112, 86, 62), (90, 68, 50)]; GREEN = [(150, 186, 84), (116, 158, 66), (84, 124, 54)]; GOLD = [(226, 192, 98), (200, 160, 74), (150, 120, 58)]
 def frame(p): return rotY(p['yaw']), V3(p['x'] - D['slope']['x'], 0, p['z'] - D['slope']['z'])
-def blade2(m, b, tip, w, c, k, o):
-    """lá lúa hai khúc: gốc tối, ngọn sáng ngả ra ngoài; chỉ một mặt, khóm ba lá quay ba hướng nên phía nào cũng thấy lá"""
-    h = lerp(b, tip, .5) - o * .12; col = sh(c[k % 2], .92 + .16 * rnd(k, b[0], b[2]))
-    f = V3(o[0], .4, o[2]); face(m, [b - w * .8, b + w * .8, h + w, h - w], mix(c[2], EARTH[2], .3), f); face(m, [h - w, h + w, tip], col, f)
+def crop(m, x0, x1, z, y, h, w, c, n, sd):
+    """một hàng lúa liền: gờ hai mái ngọn lượn răng cưa, gốc tối ngọn sáng (màu loang theo đỉnh khi nướng)"""
+    X = np.linspace(x0, x1, n + 1); T = [V3(X[i] + .5 * (rnd(sd, i) - .5) * (x1 - x0) / n, y + h * (.42 + .5 * (i % 2) + .45 * (rnd(sd, i, 2) - .5)), z + (rnd(sd, i, 3) - .5) * w * .5) for i in range(n + 1)]
+    for i in range(n):
+        for g in (-1, 1):
+            B = [V3(X[k], y, z + g * w) for k in (i, i + 1)]; o = V3(0, .6, g); lo, hi = sh(c[2], .45), sh(c[i // 2 % 2], 1.15); up, dn = (0, 1) if i % 2 else (1, 0)          # i lẻ: đỉnh nhọn ở mép trái
+            face(m, [B[0], B[1], T[i + up]], lo, o); face(m, [B[dn], T[i + up], T[i + dn]], hi, o)
 def terrace(k):
     """một dải dọc sườn gồm tám thửa: bờ đất đắp gồ ghề có cỏ rủ, mặt ruộng, lúa cấy thành hàng. Mặt nước là Part phản chiếu (TerraceDress)"""
     m = M(); B = D['bank']
@@ -170,16 +173,9 @@ def terrace(k):
         C = GREEN if p['kind'] == 'green' else GOLD; wet = p['kind'] == 'water'
         for i in range(4):                                                                         # mặt bùn dưới lúa (dưới nước ở thửa ngập)
             xa, xb = -L / 2 + L * i / 4, -L / 2 + L * (i + 1) / 4; face(q, [V3(xa, y - (.75 if wet else .35), f + B), V3(xb, y - (.75 if wet else .35), f + B), V3(xb, y - (.75 if wet else .35), d / 2 + .4), V3(xa, y - (.75 if wet else .35), d / 2 + .4)], EARTH[2] if wet else mix(C[2], EARTH[2], .4), (0, 1, 0))
-        def tuft(x, z, y0, h, c, s):
-            for j in range(3):
-                a = s * 6.28 + j * 2.1; o = V3(math.cos(a), 0, math.sin(a)); w = V3(-o[2], 0, o[0]) * .5; b = V3(x, y0, z); tip = b + o * h * .5 + V3(0, h * (.8 + .3 * rnd(s, j)), 0)
-                blade2(q, b - o * .1, tip, w, c, j + int(s * 9), o)
-        for i in range(7): x = -L / 2 + (i + rnd(sd, i)) * L / 7; tuft(x, f + .1 + .5 * rnd(sd, i, 2), y + .1, .9 + .7 * rnd(sd, i, 3), GREEN, rnd(sd, i, 4))                                  # cỏ rủ mép bờ
-        nx, nz = (9, 2) if wet else (12, max(3, round((d - B) / 2.7)))
-        if wet and (p['tread'] + k) % 2: nx = 0
-        for i in range(nx):
-            for j in range(nz):
-                x = -L / 2 + (i + .5 + .4 * (rnd(sd, i, j) - .5)) * L / nx; z = f + B + .6 + (j + .5 + .4 * (rnd(sd, j, i, 7) - .5)) * (d - B - .8) / nz; tuft(x, z, y - (.7 if wet else .4), (1.3 if wet else 2.0) * (.8 + .4 * rnd(sd, i, j, 3)), GREEN if wet else C, rnd(sd, i, j, 5))
+        crop(q, -L / 2, L / 2, f + .55, y + .1, .8, .5, GREEN, 16, sd)                                # cỏ mép bờ
+        rows = 2 if wet and (p['tread'] + k) % 2 else 0 if wet else max(3, round((d - B) / 3)); step = (d - B) / max(rows, 1)
+        for j in range(rows): crop(q, -L / 2 + .4 * wet, L / 2 - .4 * wet, f + B + step * (j + .5), y - (.7 if wet else .4), 1.3 if wet else 2.1, step * (.2 if wet else .52), GREEN if wet else C, 30, sd * 7 + j)
         if rnd(sd, 8) < .5: x = (rnd(sd, 9) - .5) * L * .7; q.blob((x, y - 1.6, f - .5), (1.4, 1.1, .9), [(128, 126, 114), (106, 104, 94), (82, 82, 74)], sd, .1, 7, 4)          # đá kè bờ
         m.join(q, R, t)
     return m
@@ -194,15 +190,10 @@ def paddy_patch(gold):
     m = M(); C = GOLD if gold else GREEN; W, H = 14.0, 8.0
     for a, b in (((-W, -H), (W, -H)), ((W, -H), (W, H)), ((W, H), (-W, H)), ((-W, H), (-W, -H))): m.tube([lerp(V3(a[0], .1, a[1]), V3(b[0], .1, b[1]), q / 5) + V3((rnd(q, a[0]) - .5) * .4, rnd(q, a[1], 3) * .3, 0) for q in range(6)], .8, lambda i, j: mix(EARTH[1], GREEN[1], .5 * (j % 3 > 0)), 5)
     face(m, [V3(-W, .15, -H), V3(W, .15, -H), V3(W, .15, H), V3(-W, .15, H)], mix(C[2], EARTH[2], .4), (0, 1, 0))
-    for i in range(15):
-        for j in range(8):
-            x, z = -W + 1.2 + (i + .4 * rnd(i, j)) * 1.78, -H + 1.2 + (j + .4 * rnd(j, i, 2)) * 1.85; h = 2.0 + .7 * rnd(i, j, 3); s = rnd(i, j, 5)
-            for k in range(3):
-                a = s * 6.28 + k * 2.1; o = V3(math.cos(a), 0, math.sin(a)); w = V3(-o[2], 0, o[0]) * .55; b = V3(x, .1, z); tip = b + o * h * .45 + V3(0, h, 0)
-                blade2(m, b, tip, w, C, k + i, o)
+    for j in range(6): crop(m, -W + .6, W - .6, -H + 1.6 + j * 2.55, .1, 2.8, 1.4, C, 44, j * 5 + gold)
     return m
 # ---------------- núi xa: dải đá vôi Hạ Long ----------------
-SKY = np.array([176, 200, 210.])
+SKY = np.array([112, 150, 172.])          # trong game sáng hơn hẳn ở đây: để tối để lớp xa không thành trắng
 # dáng trụ: hệ số bán kính ở các độ cao 0, .06, .3, .55, .78, .93; đỉnh khép ở 1
 SHAPE = [(1.1, .94, 1.0, .9, .66, .34), (1.15, .9, .86, .8, .72, .46), (1.2, 1.0, .82, .58, .38, .2), (1.05, .88, .98, 1.02, .82, .44)]
 def range_strip(seed, r0, r1, hmin, hmax, groups, haze, sides):
@@ -215,10 +206,10 @@ def range_strip(seed, r0, r1, hmin, hmax, groups, haze, sides):
             h = H if i == 0 else max(hmin, H * rng.uniform(.3, .7)); w = h * (rng.uniform(.24, .32) if i == 0 else rng.uniform(.3, .46)); side = 0 if i == 0 else (-1) ** i * H * (.16 + .17 * i) * rng.uniform(.85, 1.15)
             r = rng.uniform(r0, r1) if i == 0 else R0 + rng.uniform(-.25, .1) * H; R0 = r if i == 0 else R0; a = a0 + side / r; cx, cz = math.sin(a) * r, math.cos(a) * r; pr = SHAPE[rng.integers(4)]; ph = rng.uniform(0, 6.28); lean = rng.uniform(-.09, .09) * h; sq = rng.uniform(.85, 1.2); P = []; K = []
             def tint(y, j, t):                                                                         # y: cao thật, t: 0..1 trong trụ
-                rock = np.array([142, 156, 158.]) * (1.08 if j % 2 else .74); g = np.clip((t - .52 - .16 * rnd(seed, q, i, j)) * 5, 0, 1); c = rock * (1 - g) + np.array([74, 108, 74.]) * (.85 + .3 * t) * g; f = haze + (1 - haze) * .7 * max(0, 1 - y / (hmax * .32)) ** 1.5; return c * (1 - f) + SKY * f
+                rock = np.array([104, 118, 120.]) * (1.12 if j % 2 else .66); g = np.clip((t - .44 - .3 * rnd(seed, q, i, j)) * 5, 0, 1); c = rock * (1 - g) + np.array([52, 84, 54.]) * (.85 + .3 * t) * g; f = haze + (1 - haze) * .7 * max(0, 1 - y / (hmax * .32)) ** 1.5; return c * (1 - f) + SKY * f
             for k, t in enumerate(T):
                 for j in range(sides):
-                    b = ph + (j + .5 * (k % 2)) / sides * 6.2832; rr = w * pr[k] * (.74 + .5 * rnd(seed, q, i, j, k // 2)); P.append(V3(cx + math.cos(b) * rr * sq + lean * t, t * h + (rnd(seed, i, j, k) - .5) * h * .05 * (k > 1), cz + math.sin(b) * rr / sq)); K.append(tint(t * h, j, t))
+                    b = ph + (j + .5 * (k % 2)) / sides * 6.2832; rr = w * pr[k] * (.68 + .6 * rnd(seed, q, i, j, k // 2)); P.append(V3(cx + math.cos(b) * rr * sq + lean * t, t * h + (rnd(seed, i, j, k) - .5) * h * .05 * (k > 1), cz + math.sin(b) * rr / sq)); K.append(tint(t * h, j, t))
             P.append(V3(cx + lean, h * 1.02, cz)); K.append(tint(h, 1, 1)); F = []; C = []
             for k in range(len(T)):
                 for j in range(sides):
@@ -232,6 +223,6 @@ JOBS = {
     'WorldVillageA': (village((0, 3, 4), (2, 3)), {}), 'WorldVillageB': (village((1, 5, 6), (0, 4, 5)), {}), 'WorldVillageC': (village((2, 7, 8), tuple(q for q in range(_n) if q not in (0, 2, 3, 4, 5))), {}),
     'WorldVillageMarket': (market, {}), 'WorldVillageFar': (village_far, {}), 'WorldLiftNet': (lift_net, {}),
     **{f'WorldTerrace{k + 1}': ((lambda k=k: terrace(k)), {}) for k in range(8)}, 'WorldTerraceFar': (terrace_far, {}), 'WorldPaddyGreen': (lambda: paddy_patch(False), {}), 'WorldPaddyGold': (lambda: paddy_patch(True), {}),
-    'WorldFarA': (lambda: range_strip(11, 1600, 1740, 45, 270, 4, .16, 9), {'smooth': True}), 'WorldFarB': (lambda: range_strip(23, 1600, 1740, 45, 320, 4, .18, 9), {'smooth': True}),
-    'WorldFarC': (lambda: range_strip(37, 1920, 2080, 90, 470, 3, .46, 8), {'smooth': True}), 'WorldFarD': (lambda: range_strip(51, 2280, 2420, 160, 660, 3, .7, 8), {'smooth': True}),
+    'WorldFarA': (lambda: range_strip(11, 1620, 1760, 45, 230, 4, .1, 9), {'smooth': True}), 'WorldFarB': (lambda: range_strip(23, 1620, 1760, 45, 280, 4, .12, 9), {'smooth': True}),
+    'WorldFarC': (lambda: range_strip(37, 1920, 2080, 90, 430, 3, .5, 8), {'smooth': True}), 'WorldFarD': (lambda: range_strip(51, 2280, 2420, 160, 640, 3, .82, 8), {'smooth': True}),
 }

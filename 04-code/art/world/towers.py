@@ -42,7 +42,7 @@ def pagoda(lod=0):
     arch.set_lod(lod); m = M(); CH = quad4([(-.84, 0), (.84, 0)])
     ybase = 7.0; loft(m, CH, [(1, 0), (1, 1.6), (.97, 2.0), (.95, 2.0), (.95, 4.0), (.98, 4.6), (.98, 5.0), (.93, 5.2), (.9, 5.2), (.9, 6.4), (.92, 6.6), (.92, 7.0)], lambda i, j, y: STONE[0 if i in (4, 5, 10) else 1 if (i + j) % 3 else 2], 21.5, dy=9, dx=8, jit=.35, seed=4)
     g = M(); steps(g, (0, 0, 27), 9.0, 8.0, ybase, 9, toward=(0, 0, -1))                               # thềm bốn mặt, má rồng cuộn
-    for sx in (-1, 1): g.tube(curve([(sx * 5.2, .8, 27.4), (sx * 5.2, 2.6, 26.2), (sx * 5.2, 4.4, 23.0), (sx * 5.2, 8.0, 19.4)], 6), [1.3, 1.0, .95, .9, .85, .5], lambda i, j: STONE[(i + j) % 2], 5); g.blob((sx * 5.2, 1.4, 27.2), (1.5, 1.5, 1.5), STONE, sx, .06, 7, 4)
+    for sx in (-1, 1): g.tube(curve([(sx * 5.2, .8, 27.4), (sx * 5.2, 2.6, 26.2), (sx * 5.2, 4.4, 23.0), (sx * 5.2, 8.0, 19.4)], 6), [1.3, 1.0, .95, .9, .85, .5], lambda i, j: STONE[(i + j) % 2], 5); g.blob((sx * 5.2, 1.4, 27.2), (1.5, 1.5, 1.5), STONE, sx, .02, 9, 6)
     for q in range(4):
         for sx in (-1, 1):
             x = sx * (7.6 + q * 3.1); block(g, (x, ybase, 18.6), (.8, 2.5, .8), stone_cols(STONE), .15, 1)
@@ -211,7 +211,7 @@ SAND = [(226, 186, 136), (200, 160, 112), (150, 118, 86)]
 def cham_great(lod=0):
     """Tháp chính cụm Tháp Chăm: thân giật cấp nhiều trụ ốp, vòm nhọn chồng lớp, phù điêu, tháp góc, tiền sảnh"""
     arch.set_lod(lod); m = M(); B = BRICKC + [(120, 56, 44)]
-    loft(m, quad4([(-1, 0), (-.7, 0), (-.7, .04), (.7, .04), (.7, 0)]), [(1, 0), (1, 1.6), (.96, 2.0), (.93, 2.0), (.93, 4.2), (.96, 4.8), (.96, 5.4), (.88, 5.6), (.86, 5.6), (.86, 7.6), (.88, 8.0)], lambda i, j, y: SAND[0 if i in (5, 9) else 1 if (i * 3 + j) % 4 else 2], 21, jit=.5, seed=3); y = 8.0
+    loft(m, quad4([(-1, 0), (-.7, 0), (-.7, .04), (.7, .04), (.7, 0)]), [(1, 0), (1, 1.6), (.96, 2.0), (.93, 2.0), (.93, 4.2), (.96, 4.8), (.96, 5.4), (.88, 5.6), (.86, 5.6), (.86, 7.6), (.88, 8.0)], lambda i, j, y: SAND[0 if i in (5, 9) else 1 if (i * 3 + j) % 4 else 2], 21, dy=99, dx=99, jit=.12, seed=3); y = 8.0
     slim = quad4([(-1, 0), (-.8, 0), (-.8, -.07), (-.42, -.07), (-.42, .08), (.42, .08), (.42, -.07), (.8, -.07), (.8, 0)]); side = [(-1, 0), (-.83, 0), (-.83, -.07), (-.72, -.07), (-.72, -.01), (-.56, -.01), (-.56, -.08), (-.42, -.08), (-.42, .08), (-.3, .08), (-.3, .02), (.3, .02), (.3, .08), (.42, .08), (.42, -.08), (.56, -.08), (.56, -.01), (.72, -.01), (.72, -.07), (.83, -.07), (.83, 0)]; plan = quad4(side)
     tiers = ((28.0, 33.0), (20.6, 18.5), (15.0, 13.0), (10.6, 9.0))
     def cornice(yy, k, s): return [(k * a, yy + b * s) for a, b in ((1, 0), (1.05, .2), (1.05, 1.1), (1.12, 1.4), (1.12, 2.4), (1.05, 2.7), (.98, 3.4))]
@@ -244,7 +244,7 @@ def cham_great(lod=0):
     loft(p, pl, [(1.08, 5.0), (1.08, 9.4), (1, 9.8), (1, 20.5), (1.06, 20.7), (1.06, 21.5), (1.14, 21.7), (1.14, 22.8), (.86, 23), (.8, 25.4), (.92, 25.6), (.92, 26.5), (.55, 26.8), (.45, 29.4), (.1, 32)], lambda k, j, yy: SAND[(k + j) % 2] if k in (0, 5, 7, 11) else pick(B[:3], 9, j, int(yy / 1.6)), 6.4, dy=99, dx=99, seed=9, c=(0, 17.0))
     for q in range(2): arch_door(p, 0, 8.0, 23.3 + .6 - q * .3, 5.6 + q * 2.0, 11 + q * 1.8, 1.0, .8, SAND if q == 0 else B, INK if q == 0 else B[1], point=.7)
     steps(p, (0, 0, 31), 8.0, 9.0, 8.0, 12, toward=(0, 0, -1)); m.join(p)
-    for sx in (-1, 1): block(m, (sx * 4.9, 0, 26.6), (1.5, 5.5, 8.6), lambda f, j: SAND[1 if f != 't' else 0], .3, 1); m.blob((sx * 4.9, 7.0, 29.0), (1.1, 1.6, 1.2), SAND, 5, .08, 7, 4)
+    for sx in (-1, 1): block(m, (sx * 4.9, 0, 26.6), (1.5, 5.5, 8.6), lambda f, j: SAND[1 if f != 't' else 0], .3, 1); m.blob((sx * 4.9, 7.0, 29.0), (1.1, 1.6, 1.2), SAND, 5, .02, 9, 6)
     V = np.array(m.V); return norm(finish(m, 7.0, .45, 6, .1), h=112, keep_xz=True)
 # ---------------- hải đăng ----------------
 def lighthouse(lod=0):
@@ -257,10 +257,10 @@ def lighthouse(lod=0):
     lathe_open(m, prof, n, lambda i, j: sh((BRICK if (i // 2) % 2 else WH)[(i * 7 + j * 3) % 3 if (i // 2) % 2 else (i * 5 + j * 3) % 3 // 2], .96 + .08 * rnd(i, j)), phase=.5, caps=False)
     for q in range(1, 6): y = 10 + q * 94 / 6; r = rad(y); m.lathe([(r - .2, y - 1.0), (r + .7, y - .7), (r + .7, y + .3), (r - .2, y + .8)], n, lambda i, j: STONE[i % 2], phase=.5)
     d = M(); arch_door(d, 0, 9.8, 10.3, 5.0, 9.0, 1.1, .9, STONE, INK, leaf=RED); m.join(d)
-    for q in range(9): y = 24 + q * 8.6; k = M(); arch_door(k, 0, y, rad(y) * .985 - .1, 1.8, 4.2, .6, .6, STONE, INK, n=5); m.join(k, rotY(math.pi / 2 * q + .39 * (q % 2) * 0))
+    for q in range(1, 6): y = 14.5 + q * 94 / 6; k = M(); arch_door(k, 0, y, rad(y) * .985 - .1, 1.8, 4.2, .6, .6, STONE, INK, n=5); m.join(k, rotY(math.pi / 2 * q + .39 * (q % 2) * 0))
     T = 2.35; P = []
     for q in range(46):
-        t = q / 45; y = 13 + 76 * t; a = 1.1 + t * T * 6.2832; r = rad(y) + 2.0 + .5 * math.sin(t * 60); P.append(V3(math.sin(a) * r, y + 1.0 * math.sin(t * 47), math.cos(a) * r))
+        t = q / 45; y = 10 + 79 * t; a = 1.1 + t * T * 6.2832; r = rad(y) + 2.0 + .5 * math.sin(t * 60); P.append(V3(math.sin(a) * r, y + 1.0 * math.sin(t * 47), math.cos(a) * r))
     a = 1.1 + T * 6.2832; o = V3(math.sin(a), 0, math.cos(a)); tn = V3(math.cos(a), 0, -math.sin(a)); e = P[-1]
     P += list(curve([e + tn * 2.6 + V3(0, 1.4, 0), e + tn * 7 + o * 2.0 + V3(0, 5.5, 0), e + tn * 8.5 + o * 6 + V3(0, 9.5, 0), e + tn * 7.0 + o * 12 + V3(0, 9.0, 0)], 9))
     R = 2.25; dragon(m, P, R, up=(0, 1, 0), cols=[(206, 214, 206), (170, 182, 178), (118, 134, 140)], crest=JADE[::-1], eye=GILT, n=8, detail=2, pearl=True)

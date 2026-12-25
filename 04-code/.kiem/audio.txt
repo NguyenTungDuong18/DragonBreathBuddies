@@ -1,0 +1,180 @@
+== Chưa có mã âm thanh (tiếng có sẵn) ==
+  OK   có nhạc tự sinh khi chưa tải nhạc
+  OK   tiếng sóng nền đang chạy
+  OK   mọi tiếng cũ đều có bản tạm (tiếng chiến đấu mới không dùng tiếng có sẵn của Roblox)
+  OK   mọi cue mới của Cưỡi và Trứng đều kêu đúng một lần
+  OK   EggHold: tiếng giữ chạy, EggBurst thì tắt
+  OK   EggBurst thả tiếng giữ
+  OK   hơi thở: tiếng mở đầu và vòng lặp
+  OK   thả nút thì vòng lặp tắt
+  OK   giữ phun 8 giây: hơi vẫn kêu và đã lắng xuống
+  OK   ngất lúc đang phun thì hơi tắt dù thiếu BreathEnded
+  OK   cue BreathOn: kêu ngay, Remote tới sau không mở lại
+  OK   cue BreathOff: tắt ngay
+  OK   gọi dồn dập không tạo quá số tiếng cho phép
+== Trứng nở: không kêu đôi ==
+  OK   trứng nở (cách cũ, chưa có cue): nhạc nền Hatch bắt đầu
+  OK   trứng nở cách cũ: ba vết nứt, vỡ vỏ, lộ diện, rồng con kêu
+  OK   hết cảnh thì nhạc Hatch dừng
+  OK   hẹn giờ tiếng chỉ có một bản: không tra nhầm tên bản thứ 1
+  OK   có cue giữa chừng: không kêu đôi (nứt, vỡ, lộ diện)
+  OK   có cue: rồng con không bị gọi thêm bởi cách cũ
+  OK   đã có đội Trứng gọi cue thì Remote Hatched không phát tiếng
+== Tiếng theo ngữ cảnh ==
+  OK   nhạc hạ xuống lúc lên Trưởng thành
+  OK   gầm sau khi thân mới hiện
+  OK   tự đoán giờ khi chưa có ai gọi cue: đáp và gầm
+  OK   có cue thì không đoán nữa
+  OK   bước chân rồng lớn: tiếng bước và tiếng nặng
+  OK   bước chân rồng Thiếu niên nhẹ hơn
+  OK   tắt âm thanh thì không phát nữa
+  OK   bật lại thì kêu tiếp
+  OK   tên lạ không gây lỗi
+  OK   ngoài tầm nghe thì bỏ qua
+== Biến thể, giới hạn số tiếng ==
+  OK   tiếng gầm đổi bản thu, không lặp liền bản vừa kêu
+  OK   cao độ biến thiên nhẹ từng lần
+  OK   đang đông tiếng thì không quá giới hạn cùng lúc
+  OK   khoảnh khắc lớn và giao diện vẫn kêu khi đông tiếng
+== Đã dán mã ==
+  OK   quảng trường: chỉ nhạc quảng trường, nền và giai điệu
+  OK   đứng yên: bộ gõ rút hết
+  OK   đứng yên: giai điệu nhỏ hơn nền
+  OK   các lớp nhạc phát đồng bộ (lệch dưới 30 ms)
+  OK   nhạc lặp, riêng Hatch thì không
+  OK   tiếng trong gói phát đúng khúc, đúng gói
+  OK   tiếng lặp lấy từ gói vòng lặp
+  OK   mã riêng được ưu tiên hơn gói
+  OK   cưỡi nhanh: bộ gõ vào đúng phách
+  OK   cưỡi nhanh: lớp bộ gõ ổn định ở 0,7
+  OK   cưỡi nhanh: ba lớp cùng phát, vẫn đồng bộ
+  OK   phun hơi: bộ gõ bùng lên
+  OK   hết bùng thì trở lại mức cũ
+  OK   đứng yên lâu: bộ gõ rút hết, giai điệu còn một nửa
+  OK   ra vịnh: đổi nhạc
+  OK   bay nhanh: lớp Cưỡi mây vào, cùng đồng hồ với Vịnh
+  OK   bay nhanh: cả ba lớp Cưỡi mây, Vịnh im
+  OK   tiếng gió khi bay: tầng nhẹ và tầng mạnh
+  OK   lớp bị lệch tự chỉnh về dưới 30 ms
+  OK   dừng bay: về nhạc vịnh, hết gió
+  OK   trong động: nhạc động, có giọt nước, hơi hang, sóng tắt
+  OK   trong động: tiếng vang dài
+  OK   ra ngoài: tiếng vang ngắn lại
+  OK   tắt nhạc
+  OK   thiếu file Cưỡi mây: bay nhanh vẫn nghe nhạc Vịnh
+  OK   thiếu file Hatch: nhạc thường không bị tắt lặng
+== Nhạc cảnh trứng nở, nhạc treo máy ==
+  OK   cue EggShake mở nhạc Hatch, phát một lần (không lặp)
+  OK   nhạc Hatch bắt đầu từ đầu
+  OK   nhạc thường nhường chỗ cho Hatch
+  OK   lộ diện: Hatch tàn, nhạc thường trở lại
+  OK   lộ diện: nhạc có hạ xuống rồi hồi lại
+  OK   treo máy hơn một phút: nhạc đêm êm
+  OK   chạm vào thì về nhạc thường
+== Chiến đấu: gói tiếng khớp sách tiếng ==
+  OK   mọi tiếng trong gói chiến đấu đều có mục trong SoundBook
+  OK   mọi mục SoundBook đều có tiếng (gói cũ, gói chiến đấu hoặc tiếng tạm)
+  OK   số biến thể trong SoundBook khớp gói
+  OK   tiếng mới là tiếng tự làm: không có bản tạm của Roblox
+  OK   gói chiến đấu không trùng tên với gói cũ
+  OK   mốc thời gian gói chiến đấu hợp lệ
+== Chiến đấu: chưa có mã thì im lặng, không lỗi, có ghi log ==
+  OK   chưa có mã: chiêu, trúng, bị trúng không kêu và không lỗi
+  OK   tiếng thiếu mã được ghi log (tên và trạng thái)
+  OK   Studio in cảnh báo mỗi tiếng thiếu mã đúng một lần
+  OK   gói nhanh: tiếng nào cũng có bản dự phòng ở gói chiến đấu, file dưới 10 giây
+  OK   có mã gói nhanh thì tiếng trúng lấy từ gói nhanh, tiếng hẹn giờ vẫn ở gói chiến đấu
+== Chiến đấu: đã dán mã gói ==
+  OK   8 chiêu: tung ngay một tiếng, nổ ít nhất một tiếng
+  OK   cầu lửa nổ đúng lúc bay tới (60 stud / 90 mỗi giây = 0,67 giây)
+  OK   xích sét: nổ ở từng mục tiêu có thật
+  OK   dịch chuyển sét: nổ hai đầu
+  OK   có cue CastFire1 thì Remote SkillFired của mình không kêu tiếng tung lần nữa (vẫn nổ)
+  OK   chiêu của người khác nghe nhỏ hơn
+  OK   chiêu ngoài tầm nghe thì im
+  OK   trúng đòn hệ Fire: nhẹ rồi nặng, đúng tên hệ
+  OK   trúng đòn hệ Ice: nhẹ rồi nặng, đúng tên hệ
+  OK   trúng đòn hệ Storm: nhẹ rồi nặng, đúng tên hệ
+  OK   trúng đòn hệ Wind: nhẹ rồi nặng, đúng tên hệ
+  OK   gộp tiếng trúng dày: 12 nhịp cùng lúc chỉ kêu tối đa 2 tiếng nhẹ
+  OK   hai nhịp cháy cùng lúc chỉ kêu một tiếng
+  OK   lửa cháy dồn dập 2 giây: xèo tối đa 5 lần
+  OK   cue HitBreath vừa kêu thì Remote Hits cùng lúc im (không kêu đôi)
+  OK   hết cửa sổ cue thì Remote Hits lại kêu
+  OK   cue CastStorm2 kêu StormStepCast ngay
+  OK   cue CastWind2 kêu WindVortexCast ngay
+  OK   cue MobPurify kêu MobPurify ngay
+  OK   cue PlayerDown kêu PlayerDown ngay
+  OK   cue BreathEmpty kêu BreathEmpty ngay
+  OK   cue CastFusion kêu FusionScene ngay
+  OK   cue Deny kêu NoMana ngay
+  OK   cue PlayerHurt kêu PlayerHurt ngay
+  OK   cue HitSkill kêu HitIceHeavy ngay
+  OK   cue BreathReady kêu BreathReady ngay
+  OK   cue EvolveReveal kêu EvolveReveal ngay
+  OK   cue XpTick kêu XpTick ngay
+  OK   cue PlayerUp kêu PlayerUp ngay
+  OK   cue HitStrong kêu HitIceHeavy ngay
+  OK   cue EvolveStart kêu EvolveStart ngay
+  OK   cue LevelUp kêu LevelUp ngay
+  OK   Remote Hits kêu trước, cue cùng khung hình tới sau: không kêu đôi
+  OK   đã có cue trúng: quái vẫn kêu đau
+  OK   cue lạ không làm tắt tiếng tự đoán lúc lên rồng
+  OK   quái bị hạ lúc đang gồng: không có tiếng ra đòn
+  OK   quái gồng ngay, ra đòn đúng giờ hitAt (0,9 giây sau)
+  OK   Mộc Tinh: Rage là tiếng rống, Dazed và Appear không kêu quật cành
+  OK   Mộc Tinh: vòng gai, rễ, quật cành mỗi đòn một tiếng
+  OK   hạ quái: thanh tẩy; hạ boss: thanh tẩy lớn và nhạc hạ xuống
+  OK   bị trúng: tiếng đau, nhạc hạ khi đòn nặng
+  OK   cồng báo boss: 3 hồi trước 2 phút, rồi cồng và rống khi xuất hiện
+  OK   hết mana: tiếng riêng; bị khóa: tiếng lỗi giao diện
+  OK   Hợp Hơi: cảnh 3,2 giây phát ngay, tiếng chiêu của cặp vào đúng giây 1,6
+  OK   tới trễ 0,5 giây thì bỏ qua 0,5 giây đầu của cảnh (tiếng cùng nhịp hình)
+  OK   tới trễ 0,5 giây: tiếng chiêu vào sớm 0,5 giây (giây 1,1)
+  OK   có cue CastFusion thì FusionStarted không kêu cảnh lần nữa, vẫn có tiếng chiêu
+  OK   Hợp Hơi của người ở xa quá tầm thì im
+  OK   lên cấp: một khúc hiệu (Remote LevelUp thay cách đoán theo attribute)
+  OK   ngất rồi tỉnh theo attribute DownUntil
+  OK   có cue PlayerDown thì attribute không kêu đôi
+  OK   máu thấp: nhịp tim; đủ máu và lúc ngất thì không
+  OK   chiêu hồi xong thì kêu sẵn sàng đúng lúc
+  OK   nhặt vảy liên tiếp: cao độ leo thang
+  OK   nghỉ hơn 1,3 giây thì cao độ về bậc đầu
+== Chiến đấu: trần 24 tiếng có ưu tiên ==
+  OK   bão tiếng: không bao giờ quá 24 tiếng cùng lúc
+  OK   tiếng tối quan trọng (rống) giật chỗ tiếng thường khi đã đầy
+  OK   tiếng nền (ưu tiên 0) bị bỏ khi đã đầy
+== Âm lượng 5 nhóm và tắt tiếng khi rời cửa sổ ==
+  OK   thanh Tổng nhân với từng nhóm
+  OK   thanh Nhạc nhân với Tổng
+  OK   kéo Tiếng động về 0 là nghe ngay (tiếng rồng và giao diện không bị kéo theo)
+  OK   rời cửa sổ: tắt hết khi muteUnfocused bật
+  OK   muteUnfocused tắt thì rời cửa sổ vẫn nghe
+  OK   tiếng rồng thuộc nhóm Dragon, hơi thở cũng vậy, boss thuộc tiếng động
+== Công thức nhiều lớp (tiếng thu thật) ==
+  OK   mọi bản thu trong Library: mã số, không trùng, đúng người đăng được phép, đoạn cắt nằm trong file
+  OK   mọi công thức: có trong SoundBook, có nhóm A/B, lớp đầu kêu ngay, mã thuộc Library
+  OK   không tiếng ngắn nào kéo quá 4,5 giây sau khi hạ cao độ
+  OK   Library không giữ bản thu thừa
+  OK   mỗi nhóm A/B có tiếng nghe thử thuộc nhóm đó
+  OK   lớp đầu kêu ngay lúc gọi, các lớp sau vào trong 0,3 giây
+  OK   đổi Âm A/B: tiếng lấy theo phương án B, nghe thử một tiếng
+  OK   cuối đoạn cắt thì nhỏ dần
+  OK   không còn tiếng và mã của lướt
+  OK   cue LevelUp rồi Remote LevelUp: một khúc hiệu
+  OK   tiến hóa theo cue: dâng một lần, bùng một lần, rồi rồng cất tiếng
+  OK   bay nhanh mà ngoặt gấp: có tiếng vút, bay thẳng thì không
+== Nhạc chiến đấu: Rừng tre, Mộc Tinh ==
+  OK   vào rừng tre: nhạc rừng tre, chưa có trống chiến đấu
+  OK   bắt đầu đánh: bộ gõ chiến đấu vào (êm, đúng phách)
+  OK   các lớp rừng tre vẫn đồng bộ khi bộ gõ vào
+  OK   đánh liên tục: bộ gõ ở lại
+  OK   ngừng đánh: bộ gõ ra êm, về nhạc rừng
+  OK   vào sân Mộc Tinh: nhạc giai đoạn 1
+  OK   boss còn dưới nửa máu: nhạc giai đoạn 2, nhạc cũ tắt
+  OK   boss hồi đầy: về giai đoạn 1
+  OK   nhạc boss lặp
+  OK   ra khỏi vùng chiến đấu: về nhạc quảng trường
+  OK   chưa tải nhạc rừng tre: dùng tạm nhạc Vịnh, không im lặng
+  OK   chưa tải nhạc Mộc Tinh: cũng không im lặng
+166 đạt, 0 lỗi

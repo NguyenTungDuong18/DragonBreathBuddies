@@ -30,6 +30,7 @@ local RANGE: { [string]: { number } } = {
 	WorldStoneLantern = { 260 },
 }
 local VILLAGE_NEAR = 520
+local HIDE = Color3.fromRGB(255, 226, 196) -- da trâu nâu xám, không ngả tím
 CountryDress.TERRACE_NEAR = 560
 
 function CountryDress.add(add: Add, lantern: Lantern)
@@ -67,7 +68,7 @@ function CountryDress.add(add: Add, lantern: Lantern)
 	for i, p in WorldLayout.TerracePieces do
 		if p.kind == "water" and i % 5 == 0 and herd < 4 then
 			herd += 1
-			add("WorldBuffalo", CFrame.new(p.x, p.level - 0.6, p.z) * CFrame.Angles(0, p.yaw + i * 1.3, 0), 240, 1.2)
+			add("WorldBuffalo", CFrame.new(p.x, p.level - 0.6, p.z) * CFrame.Angles(0, p.yaw + i * 1.3, 0), 240, 1.2, { tint = HIDE })
 		end
 	end
 
@@ -87,7 +88,7 @@ function CountryDress.add(add: Add, lantern: Lantern)
 		local bx, bz = f[1] + 40, f[2] + 4
 		local bg = WorldLayout.landHeight(bx, bz)
 		if laid > 0 and bg > SEA + 2 then
-			add("WorldBuffalo", CFrame.new(bx, bg, bz) * CFrame.Angles(0, i * 1.3, 0), 240, 1.2)
+			add("WorldBuffalo", CFrame.new(bx, bg, bz) * CFrame.Angles(0, i * 1.3, 0), 240, 1.2, { tint = HIDE })
 		end
 	end
 

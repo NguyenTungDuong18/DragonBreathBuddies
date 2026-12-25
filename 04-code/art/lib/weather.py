@@ -121,7 +121,7 @@ def bake(m, name, bones=None, smooth=False, rays=20):
     SN /= np.maximum(np.linalg.norm(SN, axis=1, keepdims=True), 1e-9)
     if name.startswith(SKIP) and not far:
         K = np.repeat(C, 3, 0)
-        if name.startswith(('WorldFar', 'WorldTerrace')): K = np.stack([np.bincount(g, K[:, k]) for k in range(3)], 1)[g] / np.bincount(g)[g][:, None]          # núi xa, bờ ruộng: màu loang theo đỉnh, không thành ô tam giác
+        if name.startswith(('WorldFar', 'WorldTerrace', 'WorldPaddy')): K = np.stack([np.bincount(g, K[:, k]) for k in range(3)], 1)[g] / np.bincount(g)[g][:, None]          # núi xa, bờ ruộng: màu loang theo đỉnh, không thành ô tam giác
         return _out(X, SN, K, W, T, bones)
     # AO: tia nửa cầu, tầm theo cỡ vật; đất là mặt phẳng ở chân
     from mathutils.bvhtree import BVHTree
