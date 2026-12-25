@@ -182,7 +182,7 @@ do -- đếm lời gọi đắt mỗi khung: đây là phần script thật sự
 	handle:Stop()
 	fake.onEmit = nil
 	check("dưới 24 lần Emit mỗi khung", calls / frames < 24, string.format("%.1f", calls / frames))
-	check("dưới 1.000 hạt sống cùng lúc ở mức Cao", peak < 1000, peak)
+	check("dưới 600 hạt sống cùng lúc ở mức Cao", peak < 600, peak) -- Dương đổi hướng 25/12: ít hạt mà to
 	settle()
 end
 
