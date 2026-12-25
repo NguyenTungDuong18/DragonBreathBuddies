@@ -5,9 +5,10 @@
 --     Cưỡi: MountRunStep, MountLeap, MountFlip, MountLand, DismountLand (cũ: YouthHop, YouthSit, AdultLeap, AdultLand, AdultRoar, Dismount)
 --     Trứng: EggShake, EggCrack1, EggCrack2, EggCrack3, EggHold, EggBurst, BabyPeek, BabyShake, HatchReveal_Common|Rare|Epic|Legendary|Mythic
 --   Đã nhận cue nhóm nào thì thôi tự đoán giờ nhóm đó (tránh kêu đôi); chưa từng nhận thì vẫn dùng cách cũ.
---   Chiến đấu (Mốc 6+7): nghe Remote SkillFired, Hits, MobAct, MobDown, PlayerHit, BossEvent, FusionStarted, LevelUp, SkillDenied và attribute của Player (DownUntil, Hp, DashReadyAt...).
+--   Chiến đấu (Mốc 6+7): nghe Remote SkillFired, Hits, MobAct, MobDown, PlayerHit, BossEvent, FusionStarted, LevelUp, SkillDenied và attribute của Player (DownUntil, Hp...).
 --     cue của đội Combat (phản hồi tức thì trên máy mình, Remote tới sau bị bỏ nếu cue vừa kêu): HitBreath, HitSkill, HitStrong, MobPurify, PlayerHurt, PlayerDown, PlayerUp,
---     BreathOn, BreathOff, Dash, DashPerfect, Deny, CastFire1/2, CastWind1/2, CastIce1/2, CastStorm1/2, CastFusion.
+--     BreathOn, BreathOff, BreathEmpty, BreathReady, Deny, CastFire1/2, CastWind1/2, CastIce1/2, CastStorm1/2, CastFusion,
+--     XpTick (mỗi hạt kinh nghiệm bay vào thanh), LevelUp, EvolveStart, EvolveReveal.
 --   Âm lượng 5 nhóm (volMaster, volMusic, volSfx, volDragon, volUi) và muteUnfocused đọc từ Settings.get mỗi 0,1 giây.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -16,25 +17,27 @@ local Workspace = game:GetService("Workspace")
 
 local AudioPackFast = require(script.Parent.AudioPackFast)
 local Music = require(script.Parent.Music)
+local Recipes = require(script.Parent.Recipes)
 local SoundBook = require(script.Parent.SoundBook)
 local SoundPool = require(script.Parent.SoundPool)
 
 local AudioController = {}
 
 type Breath = { element: string, voice: SoundPool.Voice?, startedAt: number, userId: number? }
-type Later = { at: number, name: string, position: Vector3?, volume: number, legacyEgg: number?, speed: number?, mob: string? }
+type Later = { at: number, name: string, position: Vector3?, volume: number, legacyEgg: number?, speed: number?, mob: string?, evolve: boolean? }
 
 local player = Players.LocalPlayer
 local random = Random.new()
 local breaths: { [string]: Breath } = {}
 local queue: { Later } = {}
-local dodges: { { at: number, origin: Vector3, reach: number } } = {} -- đòn quái sắp giáng, để nhận ra né sát
 local clock, slowTimer = 0, 0
 local soundOn, focused = true, true
 local dragons: any, ride: any, layout: any = nil, nil, nil
 local settings: any, mobView: any = nil, nil
 local cuedAt: { [string]: number } = {} -- lần gần nhất đội Combat gọi cue từng nhóm: Remote tới sau (cùng việc) bị bỏ để khỏi kêu đôi
 local heardLevelUp = false
+local LADDER = { 0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24 } -- ngũ cung, tính bằng nửa cung
+local xpCombo, xpAt = 0, -100
 local goldCombo, goldAt = 0, -100 -- nhặt vảy liên tiếp: cao độ leo thang ngũ cung
 local beatAt = 0 -- nhịp tim máu thấp
 local bossStepAt = 0
@@ -45,7 +48,6 @@ local bossScanAt = 0
 local burnAt = -100
 local heardHitAt = -100 -- lần gần nhất Remote Hits tự phát tiếng: cue cùng khung hình thì im
 local cuedBreath = false -- đội Combat đã gọi BreathOn/BreathOff thì hơi của mình theo cue (không trễ mạng), bỏ Remote
-local dashFrom: Vector3? = nil -- chỗ đứng lúc bắt đầu lướt, để biết né sát
 local skills: any = nil -- Balance.Skills.skills
 local cuedMount = false -- có người gọi cue của cưỡi rồng thì thôi tự đoán giờ lên rồng
 local everEggCue = false -- đã từng nhận cue Egg* thì bỏ hẳn cách bắt sự kiện cũ của trứng
@@ -56,6 +58,7 @@ local lastActive = 0
 local zone = "Plaza"
 local fastTime, slowTime, isFast = 0, 0, false
 local flying, speed, landedFrom = false, 0, 0
+local turning, swooshAt = 0, 0 -- tốc độ quay (radian mỗi giây), giờ được vút tiếp
 local stride = 0
 local sea: SoundPool.Voice?, windLo: SoundPool.Voice?, windHi: SoundPool.Voice?, cave: SoundPool.Voice? = nil, nil, nil, nil
 local eggHold: SoundPool.Voice? = nil
@@ -92,12 +95,8 @@ local function setting(key: string, default: any): any
 	return default
 end
 
-local function later(seconds: number, name: string, position: Vector3?, volume: number?, legacyEgg: number?, speed: number?, mob: string?)
-	-- Gói dài mất khoảng 0,08 giây mới ra tiếng: tiếng hẹn giờ trước thì gọi sớm chừng đó cho khớp hình
-	local entry = SoundBook.entries[name]
-	local source = if entry then SoundPool.sourceOf(if entry.variants > 1 then name .. "1" else name) else nil
-	local lead = if source and source.slow then 0.08 else 0
-	table.insert(queue, { at = clock + math.max(0, seconds - lead), name = name, position = position, volume = volume or 1, legacyEgg = legacyEgg, speed = speed, mob = mob })
+local function later(seconds: number, name: string, position: Vector3?, volume: number?, legacyEgg: number?, speed: number?, mob: string?, evolve: boolean?)
+	table.insert(queue, { at = clock + math.max(0, seconds - SoundPool.lead(name)), name = name, position = position, volume = volume or 1, legacyEgg = legacyEgg, speed = speed, mob = mob, evolve = evolve })
 end
 
 local function active()
@@ -382,12 +381,6 @@ local function onMobAct(payload: any)
 	local now = serverNow()
 	local startIn = math.max(0, (tonumber(payload.at) or now) - now)
 	local hitIn = math.max(0, (tonumber(payload.hitAt) or now) - now)
-	-- Né sát: đang lướt lúc đòn giáng mà chỗ đứng cũ nằm trong tầm đòn
-	-- shortcut: chỉ xét khoảng cách, không xét góc nón; đội Combat gọi cue DashPerfect thì chính xác hơn và thay chỗ này
-	local reach = math.max(tonumber(payload.range) or 0, tonumber(payload.radius) or 0)
-	if at and payload.shape ~= "Ring" then
-		table.insert(dodges, { at = clock + hitIn, origin = at, reach = reach })
-	end
 	if prefix == "Boss" then
 		-- Tên đòn do BossService đặt. Appear (BossEvent lo) và Dazed (State "Stagger" lo) không có tiếng ở đây
 		local act = payload.act
@@ -507,16 +500,24 @@ local function onSkillFired(payload: any)
 	castSkill(skill, origin, if typeof(payload.aim) == "Vector3" then payload.aim else nil, if type(payload.targets) == "table" then payload.targets else nil, mine, lateness)
 end
 
+-- Remote LevelUp và cue LevelUp cùng báo một việc: cái nào tới trước thì kêu
+local function levelUp()
+	if not fromCue("level", 1.5) then
+		cuedAt.level = clock
+		play("LevelUp")
+		Music.duck(0.35, 2.4)
+	end
+end
+
 local function onLevelUp(payload: any)
 	heardLevelUp = true
 	active()
 	if payload.userId == player.UserId then
-		play("StingLevelUp", nil, 0.9)
-		Music.duck(0.4, 2.2)
+		levelUp()
 	else
 		local at = placeOf(payload.userId)
 		if at then
-			play("StingLevelUp", at, 0.5)
+			play("LevelUp", at, 0.5)
 		end
 	end
 end
@@ -575,7 +576,7 @@ local HANDLERS: { [string]: (any) -> () } = {
 			goldCombo = 0
 		end
 		for i = 1, coins do
-			local step = ({ 0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24 })[math.min(goldCombo + 1, 11)]
+			local step = LADDER[math.min(goldCombo + 1, 11)]
 			goldCombo += 1
 			later((i - 1) * 0.075, "Gold", nil, 1, nil, 2 ^ (step / 12))
 		end
@@ -592,19 +593,17 @@ local HANDLERS: { [string]: (any) -> () } = {
 		local at = if mine then nil else placeOf(payload.userId)
 		if not mine and not at then
 			return
-		elseif payload.stage == "Adult" then
-			-- Khúc hiệu dâng lên và nổ đúng giây 3,1 khi thân mới hiện ra, rồi tiếng gầm
-			play("StingAscend", at)
-			later(ASCEND_REVEAL + 0.5, "AdultRoar", placeOf(payload.userId))
-			if mine then
-				Music.duck(0.12, 6)
-			end
-		else
-			play("StingLevelUp", at)
-			later(2.2, "YouthCall", placeOf(payload.userId))
-			if mine then
-				Music.duck(0.35, 2.6)
-			end
+		end
+		-- Dâng lên từ từ rồi nổ đúng lúc thân mới hiện ra, sau đó rồng cất tiếng. Đã có cue EvolveStart, EvolveReveal thì theo cue
+		local adult = payload.stage == "Adult"
+		local reveal = if adult then ASCEND_REVEAL else 2.2
+		if not (mine and fromCue("evolveStart", 2)) then
+			play("EvolveStart", at)
+		end
+		later(reveal, "EvolveReveal", at, 1, nil, nil, nil, mine)
+		later(reveal + 0.5, if adult then "AdultRoar" else "YouthCall", placeOf(payload.userId))
+		if mine then
+			Music.duck(0.15, reveal + 2)
 		end
 	end,
 	Hatched = function(payload)
@@ -657,12 +656,13 @@ local MOMENTS: { [string]: { { any } } } = {
 }
 
 -- Cue của đội Combat: nhóm chống kêu đôi (với Remote tới sau) -> tiếng. Cue luôn phát NGAY (phản hồi dưới 0,1 giây)
-local COMBAT_CUES: { [string]: { group: string, name: string?, volume: number? } } = {
+local COMBAT_CUES: { [string]: { group: string, name: string? } } = {
 	HitBreath = { group = "hit" }, HitSkill = { group = "hit" }, HitStrong = { group = "hit" },
 	MobPurify = { group = "purify" },
 	PlayerHurt = { group = "hurt" }, PlayerDown = { group = "down" }, PlayerUp = { group = "up" },
-	Dash = { group = "dash" }, DashPerfect = { group = "perfect" }, Deny = { group = "deny", name = "NoMana" },
+	BreathEmpty = { group = "empty" }, BreathReady = { group = "ready" }, Deny = { group = "deny", name = "NoMana" },
 	CastFusion = { group = "fusion", name = "FusionScene" },
+	XpTick = { group = "xp" }, EvolveStart = { group = "evolveStart" }, EvolveReveal = { group = "evolve" },
 	PointsAdd = { group = "ui", name = "UiPoints" }, SealMerge = { group = "ui", name = "UiMerge" },
 }
 
@@ -687,6 +687,10 @@ local function combatCue(kind: string, position: Vector3?): boolean
 		play(skill .. "Cast", position)
 		return true
 	end
+	if kind == "LevelUp" then
+		levelUp()
+		return true
+	end
 	local cue = COMBAT_CUES[kind]
 	if not cue then
 		return false
@@ -706,6 +710,11 @@ local function combatCue(kind: string, position: Vector3?): boolean
 	elseif kind == "PlayerHurt" then
 		combat()
 		play("PlayerHurt", nil, 0.9)
+	elseif kind == "XpTick" then
+		-- Hạt kinh nghiệm bay vào liên tiếp: cao độ leo thang
+		xpCombo = if clock - xpAt > 0.8 then 0 else math.min(xpCombo + 1, 8)
+		xpAt = clock
+		play("XpTick", nil, 1, 2 ^ (LADDER[xpCombo + 1] / 12))
 	elseif kind == "PlayerDown" then
 		play("PlayerDown", nil)
 		Music.duck(0.3, 3)
@@ -715,10 +724,7 @@ local function combatCue(kind: string, position: Vector3?): boolean
 		combat()
 		play("FusionScene", nil)
 	else
-		if kind == "Dash" then
-			dashFrom = position
-		end
-		play(cue.name or kind, if cue.group == "ui" or cue.group == "deny" or cue.group == "dash" or cue.group == "perfect" then nil else position, cue.volume)
+		play(cue.name or kind)
 	end
 	return true
 end
@@ -786,7 +792,7 @@ local function watchPlayer(who: Player)
 		local now = who:GetAttribute("Level")
 		-- Lên bậc mới đã có khúc hiệu riêng (Evolved); đã có Remote LevelUp thì không đoán theo attribute (kêu đôi)
 		if not heardLevelUp and who == player and type(now) == "number" and type(level) == "number" and now > level and now ~= 10 and now ~= 25 then
-			play("StingLevelUp", nil, 0.8)
+			levelUp()
 		end
 		level = now
 	end)
@@ -807,23 +813,6 @@ local function watchPlayer(who: Player)
 			play(if now then "PlayerDown" else "PlayerUp", at, if mine then 1 else 0.6)
 			if mine and now then
 				Music.duck(0.3, 3)
-			end
-		end
-	end)
-	-- Lướt: server đặt DashReadyAt khi nhận lệnh. Người khác lướt thì nghe nhỏ; mình lướt đã có cue thì bỏ
-	who:GetAttributeChangedSignal("DashReadyAt"):Connect(function()
-		local value = who:GetAttribute("DashReadyAt")
-		if type(value) ~= "number" or value < serverNow() + 1 then
-			return
-		end
-		if who == player then
-			if not fromCue("dash", 0.5) then
-				play("Dash", nil)
-			end
-		else
-			local at = placeOf(who.UserId)
-			if at then
-				play("Dash", at, 0.5)
 			end
 		end
 	end)
@@ -879,17 +868,17 @@ local function stepZone(at: Vector3)
 		zone = "Bay"
 	end
 	Music.setZone(zone)
-	SoundPool.setReverb(if zone == "Cave" then 1 elseif zone == "Bamboo" or zone == "Boss" then 0.3 else 0) -- trong hang vang dài, rừng vang nhẹ
+	SoundPool.setSpace(if zone == "Cave" then "Cave" elseif zone == "Bamboo" then "Forest" elseif zone == "Boss" then "Yard" else "Open")
 end
 
 local function readRide(root: BasePart?)
 	local wasFlying = flying
-	flying, speed = false, 0
+	flying, speed, turning = false, 0, 0
 	if ride then
 		local ok, info = pcall(ride.info)
 		if ok and type(info) == "table" then
 			local now: any = info
-			flying, speed = now.flying == true, now.velocity.Magnitude
+			flying, speed, turning = now.flying == true, now.velocity.Magnitude, math.abs(now.yawRate)
 		end
 	elseif root and player:GetAttribute("Mounted") == true then
 		speed = root.AssemblyLinearVelocity.Magnitude
@@ -916,8 +905,8 @@ local function ambience(at: Vector3, root: BasePart?)
 	local isMounted = player:GetAttribute("Mounted") == true
 	-- Sóng biển nhỏ dần theo độ cao, tắt hẳn trong động
 	local wantSea = if zone == "Cave" then 0 else math.clamp(1 - (at.Y + 4) / 170, 0.1, 1) * (if zone == "Plaza" then 0.6 else 1)
-	-- Gió bay hai tầng: nhẹ từ lúc bay chậm, gầm khi nhanh
-	local wantLo = if flying then math.clamp((speed - 8) / 24, 0.12, 1) else 0
+	-- Gió bay hai tầng: nhẹ từ lúc bay chậm, ù dày khi nhanh; lên cao thì gió lộng hơn dù bay chậm
+	local wantLo = if flying then math.clamp((speed - 8) / 24 + math.clamp((at.Y - 40) / 260, 0, 0.35), 0.12, 1) else 0
 	local wantHi = if flying then math.clamp((speed - 26) / 26, 0, 1) else 0
 	seaLevel += (wantSea - seaLevel) * 0.12
 	windLevel += (wantLo - windLevel) * 0.2
@@ -940,7 +929,7 @@ local function ambience(at: Vector3, root: BasePart?)
 	end
 	if windLo then
 		SoundPool.setLevel(windLo, windLevel)
-		windLo.sound.PlaybackSpeed = windLo.speed * (0.9 + 0.3 * windLevel)
+		SoundPool.setPitch(windLo, 0.9 + 0.2 * windLevel)
 		if windLevel < 0.02 and wantLo == 0 then
 			SoundPool.release(windLo, 0.1)
 			windLo = nil
@@ -948,11 +937,16 @@ local function ambience(at: Vector3, root: BasePart?)
 	end
 	if windHi then
 		SoundPool.setLevel(windHi, hiLevel)
-		windHi.sound.PlaybackSpeed = windHi.speed * (0.92 + 0.2 * hiLevel)
+		SoundPool.setPitch(windHi, 0.94 + 0.12 * hiLevel) -- đổi ít thôi: cao độ lên nhiều thì gió thành tiếng rít
 		if hiLevel < 0.02 and wantHi == 0 then
 			SoundPool.release(windHi, 0.1)
 			windHi = nil
 		end
+	end
+	-- Ngoặt gấp khi đang nhanh: một tiếng vút
+	if flying and speed > 18 and turning > 1.3 and clock > swooshAt then
+		swooshAt = clock + random:NextNumber(1.1, 1.8)
+		play("FlightSwoosh", nil, math.clamp(speed / 45, 0.4, 1))
 	end
 	if cave then
 		SoundPool.setLevel(cave, caveLevel)
@@ -1162,6 +1156,9 @@ function AudioController.init()
 	for name in AudioPackFast do
 		table.insert(names, name)
 	end
+	for name in Recipes.book do
+		table.insert(names, name)
+	end
 	task.spawn(SoundPool.preload, names)
 end
 
@@ -1178,7 +1175,7 @@ function AudioController.step(dt: number)
 				if not stale then
 					Music.scene(nil)
 				end
-			elseif not stale and not (item.mob and interrupted(item.mob)) then
+			elseif not stale and not (item.mob and interrupted(item.mob)) and not (item.evolve and fromCue("evolve", 5)) then
 				play(item.name, item.position, item.volume, item.speed)
 			end
 		end
@@ -1187,17 +1184,6 @@ function AudioController.step(dt: number)
 		releaseEggHold()
 	end
 	stepBreaths()
-	for i = #dodges, 1, -1 do
-		local item = dodges[i]
-		if clock >= item.at then
-			table.remove(dodges, i)
-			local from = dashFrom
-			if from and fromCue("dash", 0.4) and not fromCue("perfect", 1) and (from - item.origin).Magnitude <= item.reach + 2 and player:GetAttribute("DownUntil") == nil then
-				cuedAt.perfect = clock
-				play("DashPerfect")
-			end
-		end
-	end
 	slowTimer += dt
 	if slowTimer >= 0.1 then
 		slowTimer = 0
@@ -1228,6 +1214,18 @@ function AudioController.setSound(on: boolean)
 	soundOn = on
 	SoundPool.setMuted(not on)
 	setGroups()
+end
+
+-- Bảng admin "Âm A/B": đổi phương án của một nhóm rồi nghe thử ngay một tiếng của nhóm đó
+AudioController.abGroups = Recipes.GROUPS
+AudioController.abGet = Recipes.choice
+
+function AudioController.abSet(group: string, pick: "A" | "B")
+	Recipes.choose(group, pick)
+	task.spawn(function()
+		SoundPool.preload({ Recipes.SAMPLE[group] })
+		play(Recipes.SAMPLE[group])
+	end)
 end
 
 -- Cho bài kiểm tra

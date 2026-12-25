@@ -73,11 +73,14 @@ add("LanternBell", 0.3, 14, 100, { vary = 0.09, variants = 2 })
 add("CaveDrip", 0.4, 10, 90, { variants = 4, voices = 3, vary = 0.14 })
 add("CaveAir", 0.35, 10, 60, { voices = 1, loop = true, vary = 0 })
 add("BirdCall", 0.35, 14, 110, { variants = 4, voices = 2, vary = 0.1, gap = 1.2 })
+add("FlightSwoosh", 0.4, 10, 60, { gap = 0.5 })
 add("SeaLoop", 0.3, 10, 60, { voices = 1, loop = true, vary = 0 })
 
 -- Khúc hiệu: nhạc ngắn nhưng thuộc nhóm tiếng động, để tắt nhạc vẫn nghe
-add("StingAscend", 0.85, 40, 300, { voices = 1, vary = 0, priority = 2 })
-add("StingLevelUp", 0.6, 20, 120, { vary = 0, priority = 2 })
+add("EvolveStart", 0.8, 40, 300, { voices = 1, vary = 0, priority = 3 })
+add("EvolveReveal", 0.95, 40, 300, { voices = 1, vary = 0, priority = 3 })
+add("LevelUp", 0.75, 20, 120, { vary = 0, priority = 3, gap = 0.3 })
+add("XpTick", 0.3, 10, 50, { group = "Ui", gap = 0.05, voices = 3 })
 
 -- Giao diện
 local uiVolumes: { [string]: { number } } = { UiClick = { 0.35, 3 }, UiOpen = { 0.4, 2 }, UiClose = { 0.35, 1 }, UiError = { 0.4, 1 }, UiBuy = { 0.5, 1 } }
@@ -104,9 +107,9 @@ for _, skill in SoundBook.SKILLS do
 	fight(skill .. "Cast", 0.7, 26, 210, 3, 2, { gap = 0.05 })
 	fight(skill .. "Blast", 0.85, 32, 260, 3, 2, { gap = 0, voices = 4 })
 end
-fight("Dash", 0.55, 14, 90, 3, 2, { gap = 0.1 })
-fight("DashPerfect", 0.7, 14, 90, 3, 3, { gap = 0.2 })
 fight("NoMana", 0.5, 10, 50, 3, 2, { group = "Ui", gap = 0.12 })
+add("BreathEmpty", 0.45, 10, 50, { group = "Dragon", gap = 0.5, priority = 2 }) -- cạn hơi, phải chờ hồi
+add("BreathReady", 0.35, 10, 50, { group = "Ui", gap = 0.3, priority = 2 }) -- hồi xong, phun được
 fight("SkillReady", 0.5, 10, 50, 3, 2, { group = "Ui", gap = 0.1 })
 fight("UiPoints", 0.45, 10, 50, 3, 2, { group = "Ui", gap = 0.05 })
 fight("UiMerge", 0.5, 10, 50, 1, 3, { group = "Ui" })

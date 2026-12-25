@@ -97,9 +97,9 @@ return {
 	MountRunStep2 = { 165.8294, 166.5294, "Sfx" },
 	MountRunStep3 = { 166.8294, 167.5294, "Sfx" },
 	MountRunStep4 = { 167.8294, 168.5294, "Sfx" },
-	StingAscend = { 168.8294, 177.0294, "Sfx" },
+	EvolveStart = { 168.8294, 177.0294, "Sfx" },
 	StingFusion = { 177.3294, 180.5294, "Sfx" },
-	StingLevelUp = { 180.8294, 182.8294, "Sfx" },
+	LevelUp = { 180.8294, 182.8294, "Sfx" },
 	TornadoBurst = { 183.1294, 185.9294, "Sfx" },
 	UiBuy = { 186.2294, 187.5294, "Sfx" },
 	UiClick1 = { 187.8294, 187.9694, "Sfx" },
@@ -122,4 +122,9 @@ return {
 	FlightWindLo = { 33.2000, 39.2000, "Loop" },
 	SeaLoop = { 39.7400, 55.7400, "Loop" },
 	TornadoLoop = { 56.2800, 60.2800, "Loop" },
+	BreathEmpty = { 65.1800, 65.8799, "Sfx" }, -- mượn tạm BreathEndWind1 tới khi có công thức
+	BreathReady = { 154.4098, 155.2098, "Fight" }, -- mượn tạm SkillReady1 tới khi có công thức
+	XpTick = { 187.8294, 187.9694, "Sfx" }, -- mượn tạm UiClick1 tới khi có công thức
+	FlightSwoosh = { 73.4799, 74.0799, "Sfx" }, -- mượn tạm BreathStartWind1 tới khi có công thức
+	EvolveReveal = { 183.1294, 185.9294, "Sfx" }, -- mượn tạm TornadoBurst tới khi có công thức
 } :: { [string]: { any } }
