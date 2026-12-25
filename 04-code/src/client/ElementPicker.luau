@@ -27,12 +27,14 @@ end
 function ElementPicker.close()
 	if overlay.Visible then
 		overlay.Visible = false
+		GuiService.TouchControlsEnabled = true
 		GuiService.SelectedObject = nil
 	end
 end
 
 local function open()
 	overlay.Visible = true
+	GuiService.TouchControlsEnabled = false
 	if UserInputService.PreferredInput == Enum.PreferredInput.Gamepad then
 		GuiService.SelectedObject = firstCard
 	end

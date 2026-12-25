@@ -66,7 +66,7 @@ function Layout.compute(o: Options): { [string]: Item }
 	out.questNav = rect(L + 236 - 50, T + 101, 48, 48, true)
 
 	-- Trên phải: sáu nút menu một hàng, dưới là ví tiền
-	local mb = math.max(Layout.MIN_BUTTON, math.round(48 * base))
+	local mb = math.clamp(math.round(48 * base), Layout.MIN_BUTTON, 52)
 	local menuW = 6 * mb + 5 * 6
 	-- Sáu nút nằm ngang hàng với thanh Roblox để trả chỗ cho cảnh chơi; dải hẹp quá thì xuống dưới
 	local band = o.band or 0
