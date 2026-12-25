@@ -1,7 +1,7 @@
 --!strict
 --!native
 -- MobSkin: ảnh nướng sẵn (màu, phát sáng) -> SurfaceAppearance, dùng chung cho quái và boss.
--- Có đủ mã <tên>, <tên>E trong ImageIds thì dùng ảnh đã tải; thiếu thì dựng từ bản nhúng `skin` trong MeshData.
+-- Mẫu World/Skins/<tên>.model.json có đủ mã thì dùng ảnh đã tải; thiếu thì dựng từ bản nhúng `skin` trong MeshData.
 -- skin = { size = S, data = base64(zstd(R, G, B, sáng)) }: mỗi lớp S×S byte, từng hàng là hiệu với điểm bên trái. Dữ liệu do art/mobs/build_mobs.py (skin_bytes) xuất.
 export type Skin = { size: number, data: string }
 
@@ -55,39 +55,28 @@ local function build(skin: Skin): SurfaceAppearance
 	return assets:CreateSurfaceAppearanceAsync(maps)
 end
 
--- Ảnh đã tải lên; nil khi chưa khai đủ hai mã
-local MAPS: { [string]: string } = { ColorMap = "", EmissiveMaskContent = "E" }
-function MobSkin.uploaded(name: string, ids: { [string]: string }): SurfaceAppearance?
-	for _, suffix in MAPS do
-		if (ids[name .. suffix] or "") == "" then
+-- Mẫu mang ảnh đã tải lên, đặt sẵn trong World/Skins/<tên>.model.json: script của game không được ghi ColorMap lúc chạy.
+-- Chờ ảnh về máy rồi mới trả mẫu; nil khi mẫu chưa có mã hoặc ảnh không tải được.
+function MobSkin.uploaded(template: Instance?): SurfaceAppearance?
+	local look = template :: any
+	local list: { any } = {}
+	for i, uri in if look then { look.ColorMap, look.EmissiveMaskContent.Uri or "" } else { "" } do
+		if uri == "" then
 			return nil
 		end
-	end
-	local look = Instance.new("SurfaceAppearance") :: any
-	for map, suffix in MAPS do
-		local id = ids[name .. suffix]
-		local uri = if string.match(id, "^%d+$") then "rbxassetid://" .. id else id
-		look[map] = if map == "EmissiveMaskContent" then Content.fromUri(uri) else uri
-	end
-	return look
-end
-
--- Chờ đủ ảnh về máy. Sai: có ảnh không tải được (chưa duyệt, mất mạng).
-local function arrived(name: string, ids: { [string]: string }): boolean
-	local list: { any } = {}
-	for _, suffix in MAPS do
-		table.insert(list, ids[name .. suffix])
+		list[i] = Instance.new("ImageLabel") -- PreloadAsync với chuỗi luôn báo hỏng, phải qua ImageLabel
+		list[i].Image = uri
 	end
 	local ok = true
 	service("ContentProvider"):PreloadAsync(list, function(_, status)
 		ok = ok and status == Enum.AssetFetchStatus.Success
 	end)
-	return ok
+	return if ok then look else nil
 end
 
 -- Bản mới của SurfaceAppearance cho một MeshPart (mỗi bộ ảnh chỉ dựng một lần). nil: máy không dựng được, dùng màu đỉnh.
 -- Hàm này chờ tới khi ảnh sẵn sàng, nên gọi trong task.spawn và để thân mang màu đỉnh trong lúc chờ.
--- skin: bảng Skin, hoặc ModuleScript trả về nó (chỉ nạp khi thiếu ảnh đã tải). name: tên bộ ảnh trong ImageIds.
+-- skin: bảng Skin, hoặc ModuleScript trả về nó (chỉ nạp khi thiếu ảnh đã tải). name: tên mẫu trong World/Skins.
 -- Đổi được lúc chạy: Color (nhuộm), EmissiveStrength, EmissiveTint.
 function MobSkin.get(skin: (Skin | ModuleScript)?, name: string?): SurfaceAppearance?
 	local key: any = name or skin
@@ -97,11 +86,8 @@ function MobSkin.get(skin: (Skin | ModuleScript)?, name: string?): SurfaceAppear
 	if made[key] == nil then
 		busy = true
 		local ok, result = pcall(function(): any
-			local ids = (require :: any)(script.Parent.Parent.ImageIds)
-			local look = if name then MobSkin.uploaded(name, ids) else nil
-			if look and not arrived(name :: string, ids) then
-				look = nil
-			end
+			local skins = script.Parent.Parent.World:FindFirstChild("Skins")
+			local look = if name and skins then MobSkin.uploaded(skins:FindFirstChild(name)) else nil
 			return look or build(if typeof(skin) == "Instance" then (require :: any)(skin) else assert(skin, "thiếu cả mã ảnh lẫn bản nhúng") :: any)
 		end)
 		busy = false

@@ -879,7 +879,9 @@ local function present(self: Mob, dt: number)
 	local fading = pu >= 0
 	local camera = (workspace :: any).CurrentCamera
 	local clear, parked = 0, nil :: CFrame?
-	if self.veilStep and not fading then
+	-- che mặt người chơi chỉ xảy ra khi camera ở gần: xa thì khỏi tính
+	local close = camera ~= nil and (camera.CFrame.Position - self.cf.Position).Magnitude < 45
+	if self.veilStep and not fading and (close or ((self :: any).veil or 0) > 0) then
 		clear, parked = self.veilStep(self, camera, dt, function(eye: Vector3, head: Vector3): boolean
 			return self:Covers(eye, head)
 		end)
@@ -946,7 +948,9 @@ local function present(self: Mob, dt: number)
 	end
 	local dark = if self.gone or fading or clear > 0 then 1 else 0 -- xa hơn 62 stud, đang tan hoặc đang mờ: không bóng
 	for _, s in self.shades do
-		s.part.Transparency = dark
+		if s.part.Transparency ~= dark then
+			s.part.Transparency = dark
+		end
 		if dark == 0 then
 			s.part.CFrame = pivot * world(self, s.bone) * s.at
 		end

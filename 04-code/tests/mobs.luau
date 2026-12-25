@@ -101,21 +101,28 @@ end
 
 print("== Ảnh da đã tải ==")
 do
-	-- đủ hai mã mới dùng ảnh đã tải; thiếu một mã thì trả nil để dựng từ bản nhúng
-	local look = {}
+	-- mẫu phải đủ hai mã và ảnh tải được mới dùng; không thì trả nil để dựng từ bản nhúng. Không bao giờ ghi vào mẫu (game không có quyền)
+	local fetched, asked = "Success", {}
 	local kit = luau.load(luau.compile(fs.readFile(R .. "client/Mobs/MobSkin.luau")), {
-		environment = { Instance = { new = function() return look end }, Content = { fromUri = function(uri: string) return { Uri = uri } end } }, injectGlobals = true, debugName = "skin2",
+		environment = {
+			Enum = { AssetFetchStatus = { Success = "Success" } },
+			Instance = { new = function(class: string) return { ClassName = class } end },
+			game = { GetService = function() return { PreloadAsync = function(_, list: any, done: any)
+				for _, item in list do table.insert(asked, item.ClassName .. item.Image) done(item.Image, fetched) end
+			end } end },
+		}, injectGlobals = true, debugName = "skin2",
 	})()
-	local ids = { MobX = "rbxassetid://11", MobXE = "" }
-	check("thiếu một mã ảnh: chưa dùng ảnh đã tải", kit.uploaded("MobX", ids) == nil)
-	ids.MobXE = "14"
-	check("đủ hai mã: gán đúng ảnh vào đúng lớp", kit.uploaded("MobX", ids) == look and look.ColorMap == "rbxassetid://11" and look.EmissiveMaskContent.Uri == "rbxassetid://14")
-	local listed = luau.load(luau.compile(fs.readFile(R .. "client/ImageIds.luau")), { debugName = "ids" })()
+	local function template(color: string, glow: string?) return table.freeze({ ColorMap = color, EmissiveMaskContent = { Uri = glow } }) end
+	check("thiếu mẫu, thiếu một mã: chưa dùng ảnh đã tải", kit.uploaded(nil) == nil and kit.uploaded(template("", nil)) == nil and kit.uploaded(template("rbxassetid://1", "")) == nil)
+	local full = template("rbxassetid://1", "rbxassetid://2")
+	check("đủ hai mã: nạp trước qua ImageLabel rồi trả mẫu", kit.uploaded(full) == full and table.concat(asked, " ") == "ImageLabelrbxassetid://1 ImageLabelrbxassetid://2", table.concat(asked, " "))
+	fetched = "Failure"
+	check("ảnh không tải được: không dùng", kit.uploaded(full) == nil)
 	local missing = ""
 	for _, k in KINDS do
-		for _, s in { "", "E" } do if listed[data[k].meta.skin .. s] == nil then missing ..= " " .. data[k].meta.skin .. s end end
+		if not fs.isFile(R .. "client/World/Skins/" .. data[k].meta.skin .. ".model.json") then missing ..= " " .. data[k].meta.skin end
 	end
-	check("ImageIds có đủ khóa ảnh của bốn loài", missing == "", missing)
+	check("có mẫu ảnh cho bốn loài", missing == "", missing)
 end
 
 print("== Mô hình ==")

@@ -1,7 +1,7 @@
 """Dựng 4 quái Rừng tre: blender -b --python build_mobs.py -- [MangTinh CuMoc TreGay TreTramDot] [--fast]
 Mỗi con ra src/shared/MeshData/Mob<Tên>.luau gồm: mesh (bản đầy đủ, có UV), lite (bản gọn tô màu đỉnh), xương, meta;
 Ba con thường dùng chung tờ ảnh MobNho, tinh anh có tờ riêng MobTreTramDot (SHEETS). Mỗi tờ ra Tex<Tờ>.luau: bản nhúng dự phòng 512, có mã ảnh trong
-ImageIds thì xóa được bằng một lệnh: rm src/shared/MeshData/TexMob*.luau; và art/tai-len/<Tờ>.png 1024 và <Tờ>E.png 512 để tải lên. Dựng một con là dựng cả tờ.
+src/client/World/Skins/<Tờ>.model.json và đã thấy ảnh hiện trong Studio thì xóa được bằng một lệnh: rm src/shared/MeshData/TexMob*.luau; và art/tai-len/<Tờ>.png 1024 và <Tờ>E.png 512 để tải lên. Dựng một con là dựng cả tờ.
 --fast: chỉ đếm tam giác. Hạn: 7.000 tam giác (tinh anh 12.000), bản gọn dưới một phần ba."""
 import os, sys, time
 from types import SimpleNamespace

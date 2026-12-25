@@ -24,10 +24,4 @@ return {
 	BambooBarkN = "", -- pháp tuyến của vỏ tre
 	LightShaft = "", -- vệt nắng, cho Beam (dự phòng: ảnh khói có sẵn)
 	LeafFall = "", -- 2x2 khung lá rơi, cho ParticleEmitter (thiếu thì không có lá rơi)
-	-- Quái: art/tai-len/<tên>.png, xuất bằng art/mobs/build_mobs.py. MobNho: Măng Tinh, Cú Mộc, Tre Gãy chung một tờ.
-	-- Điền đủ cả bốn mã thì xóa bản nhúng: rm src/shared/MeshData/TexMob*.luau
-	MobNho = "",
-	MobNhoE = "", -- phát sáng
-	MobTreTramDot = "",
-	MobTreTramDotE = "", -- phát sáng
 } :: { [string]: string }
