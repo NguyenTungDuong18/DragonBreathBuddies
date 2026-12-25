@@ -118,6 +118,68 @@ local function watch(seconds, each)
 end
 local function empty() return fake.folder() == nil or #fake.folder():GetChildren() == 0 end
 
+-- hình của hai chiêu: Cầu Lửa bật cao rồi nhường chỗ cho quái, Vườn Băng nở thành sóng và khóa chân
+print("== Hình Cầu Lửa, Vườn Băng ==")
+do
+	local META = fake.load("Common").META
+	-- các xương (vị trí thế giới) của mọi mảnh đang hiện có tên mesh
+	local function bonesOf(mesh)
+		local list, parts = {}, 0
+		for _, part in fake.visible() do
+			if part.Name == mesh then
+				parts += 1
+				local rest = META[mesh].rest
+				for _, bone in part:FindFirstChild("root")._children do
+					local i = tonumber(bone.Name:sub(2)) * 3
+					table.insert(list, part.CFrame.Position + Vector3.new(rest[i - 2], rest[i - 1], rest[i]) + bone.Transform.Position)
+				end
+			end
+		end
+		return list, parts
+	end
+	local function count(mesh)
+		local n = 0
+		for _, part in fake.visible() do if part.Name == mesh then n += 1 end end
+		return n
+	end
+	local function cast(id, aim)
+		local Skills, P = fake.load("Skills"), Balance.skills[id]
+		Skills.preload(P.element, "High")
+		settle()
+		Skills.play(id, { origin = ORIGIN, aim = aim, getMouth = function() return CFrame.new(ORIGIN) end, getTargets = function() return { Vector3.new(0, 3, -14), Vector3.new(4, 3, -22) } end,
+			element = P.element, quality = "High", reduced = false, mine = true, seed = 3 })
+		return P
+	end
+	local blast = blastAt("FireBall", Balance.skills.FireBall)
+	cast("FireBall", AIM)
+	local high, wide, low, burst, late = 0, 0, 0, 0, 0
+	local function out(p) return Vector3.new(p.X - AIM.X, 0, p.Z - AIM.Z).Magnitude end
+	watch(5, function(t)
+		local s = t - blast
+		if s > 0.02 and s < 0.12 then burst = math.max(burst, count("VfxFireBurst")) end
+		if s > 0.16 then late = math.max(late, count("VfxFireBurst")) end
+		for _, p in bonesOf("VfxFlameHorn") do
+			if s < 0.4 then high = math.max(high, p.Y) wide = math.max(wide, out(p)) else low = math.max(low, p.Y) end
+		end
+	end)
+	check("Cầu Lửa lõi sáng bung rồi tắt", burst == 1 and late == 0, `{burst} {late}`)
+	check("Cầu Lửa lưỡi lửa cao 5-7,5, trong bán kính nổ", high > 5 and high < 7.5 and wide > 5.5 and wide <= 8.1, `cao {high}, rộng {wide}`)
+	check("Cầu Lửa vùng cháy thấp, không che quái", low > 1 and low < 3, low)
+
+	local P = cast("IceGarden", AIM)
+	local first, all, feet, after = nil, 0, 0, 0
+	watch(5, function(t)
+		local _, n = bonesOf("VfxIceBloom")
+		if n > 0 and not first then first = n end
+		if t > P.delay and t < P.delay + 0.1 then all = math.max(all, n) end
+		if t > P.delay + 0.2 and t < P.delay + P.freezeTime then feet = math.max(feet, count("VfxIceFoot")) end
+		if t > P.delay + P.freezeTime + 0.45 then after = math.max(after, n + count("VfxIceFoot")) end
+	end)
+	check("Vườn Băng 8-10 cụm, nở dần từ trong ra", all >= 8 and all <= 10 and first < all, `{first} rồi {all}`)
+	check("Vườn Băng khóa chân đúng số quái trong vùng", feet == 1, feet)
+	check("Vườn Băng hết giờ thì vỡ gọn", after == 0, after)
+end
+
 print("== Phun hơi không giới hạn ==")
 local BREATH_CAP = { High = 60, Medium = 35, Light = 15, Potato = 8 }
 for _, element in { "Fire", "Wind", "Ice", "Storm" } do
