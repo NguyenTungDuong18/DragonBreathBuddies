@@ -37,3 +37,16 @@ Khối theo nhóm: DBBWorld 1713 (ToRong 910 trong đó 501 vô hình, CongTrinh
 5. Sửa lỗi thì có bài canh hỏng với mã cũ. Đổi điều kiện bài kiểm thì ghi lý do. Mã gọn, gỡ mã chết, dọn file tạm của mình.
 6. Đi qua các cửa 1-6 của file 10. BẠN KHÔNG ĐƯỢC TỰ GHI ĐẠT. Báo cáo gồm bảng: từng món, từng cửa, bằng chứng (đường dẫn ảnh Studio, số đo), điểm tự chấm, 3 chỗ còn kém. Cửa chưa kiểm ghi CHỜ. Ảnh Studio ở `05-hinh-duyet/moc7b/<đội>-*.jpg`, rộng tối đa 1600, không chụp né chỗ xấu.
 7. Hạn mức có thể hết bất cứ lúc nào: ghi `W7/CAN-XEM/<đội>.md` việc còn lại sau mỗi chặng.
+
+## CẬP NHẬT 21:30: cửa sổ Studio bị thu nhỏ
+Mọi cửa sổ đang thu nhỏ nên khung 3D trắng. KHÔNG tự bung, KHÔNG dùng chupnen.py, KHÔNG đóng mở lại liên tục. Điều phối đang nhờ Dương bung. Trong lúc chờ: làm mã, Blender, test, và những phép đo không cần khung 3D (đếm khối, Output, IsLoaded). Thử `screen_capture` lại khoảng 10 phút một lần giữa các việc, không chạy vòng lặp canh.
+- RAM chỉ còn khoảng 3,5 GB. Đội nào sắp làm Blender hoặc mã lâu thì `dong` cửa sổ của mình ngay để nhường; quay lại mở khi tới lượt xem hình. Trần chung nay là 6 cửa sổ, RAM trống từ 6 GB mới được mở.
+
+## BÀI HỌC STUDIO (canh1 tìm, 21:20)
+- SurfaceAppearance CÓ ColorMap thì MÀU ĐỈNH MẤT HẲN (mọi AlphaMode): mesh tô màu đỉnh sẽ trắng toát. Muốn giữ màu đỉnh: skin chỉ có NormalMap/RoughnessMap, KHÔNG ColorMap; hoặc không skin mà dùng `Material` (Slate, Wood...) rất đẹp.
+- Mesh cần ColorMap (lá, vỏ tre, da quái, boss) thì mọi sắc độ, bóng khe phải nằm trong ẢNH; chỉ nhuộm được bằng `SurfaceAppearance.Color`.
+- UnionAsync gộp khối va chạm trên server chạy được, va chạm khớp.
+- Mã ảnh đã tải: W7/MA-ANH.md. ImageIds.luau chỉ vfx2 điền khóa Vfx*, rung3 điền khóa rừng; đội khác chỉ thêm khóa của mình.
+
+## Dương cho tải tối đa 80 ảnh (đã dùng 20, còn 60)
+Hạn mỗi đội: rung3 8, canh1 10, canh2 8, quai3 12, boss3 8, vfx2 6, để dành 8 (icon giao diện, sửa lại). Mỗi lần vẽ lại cũng tính một ảnh, nên chỉ nộp bản đã chốt, gộp atlas. Đặt PNG (tối đa 1024) vào W7/cho-tai/<Khoa>.png rồi báo `main`; điều phối tải và trả mã ở MA-ANH.md. Ảnh tự vẽ, không lấy của ai.
