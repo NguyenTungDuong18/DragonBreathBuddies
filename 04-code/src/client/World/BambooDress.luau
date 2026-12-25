@@ -39,7 +39,7 @@ local SPECS: { [string]: Spec } = {
 	Shoot = { mesh = "BamShoot", range = 85, decor = true },
 	Thorn = { mesh = "BamThorn", material = ROCK, range = 170, decor = true },
 	Lamp = { mesh = "BamLamp", range = 160 },
-	Fence = { mesh = "BamFence", range = 120, decor = true },
+	Fence = { mesh = "BamFence", atlas = true, range = 120, decor = true },
 	Banyan = { mesh = "WorldBanyan", range = 520 },
 	TotemWarm = { mesh = "BamTotem", range = 900 },
 	TotemPurple = { mesh = "BamTotem", range = 900 },
@@ -94,7 +94,13 @@ local function original(name: string): MeshPart?
 		local module = ReplicatedStorage.DBB.MeshData:FindFirstChild(name)
 		if module then
 			local ok, made = pcall(function()
-				return MeshLoader.create((require :: any)(module))
+				local data = (require :: any)(module)
+				local mesh = MeshLoader.create(data)
+				-- mesh cảnh chung (World*) khai skin thì phải khoác ảnh như Scenery; thẻ lá không có ảnh chỉ là tấm bìa trắng: bỏ cây
+				if data.skin and not (LeafSkin.load(data.skin) and LeafSkin.put(mesh, data.skin)) and data.skin == "TreeLeaf" then
+					error("thiếu ảnh " .. data.skin)
+				end
+				return mesh
 			end)
 			if ok then
 				templates[name] = made

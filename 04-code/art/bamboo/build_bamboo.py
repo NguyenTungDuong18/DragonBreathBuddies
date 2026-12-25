@@ -16,16 +16,6 @@ BARK = [(150, 108, 78), (112, 76, 58), (76, 52, 44)]
 PURPLE = [(226, 190, 255), (166, 112, 232), (98, 62, 168)]
 INK = (36, 28, 44); CREAM = (255, 238, 204); GILT = (255, 200, 88); RED = (214, 72, 60)
 
-def bam_fence():
-    """Đoạn rào tre dài 8 dọc trục X"""
-    m = M()
-    for i in range(5):
-        x = -4 + i * 2; h = 3.1 + .35 * (i % 2)
-        m.tube([(x, -.3, 0), (x, h, 0), (x, h + .9, 0)], [.34, .32, .02], lambda k, j: YOUNG[1] if (k + j) % 2 else YOUNG[2], 6)
-        m.lathe([(.46, -.1), (.46, .12)], 6, YOUNG[2], c=(x, 1.0, 0)); m.lathe([(.46, -.1), (.46, .12)], 6, YOUNG[2], c=(x, 2.3, 0))
-    for y in (1.0, 2.3): m.tube([(-4.3, y, .32), (4.3, y, .32)], .2, lambda k, j: DEAD[(k + j) % 2], 5)
-    return m
-
 def bam_sign():
     m = M()
     m.tube([(0, -.3, 0), (0, 5.8, 0)], .36, lambda k, j: WOOD[1] if (k + j) % 2 else WOOD[2], 6)
@@ -59,7 +49,7 @@ def bam_flower():
     m.blob((0, 2.5, 0), .35, [GILT] * 3, 1, 0, 5, 2)
     return m
 
-JOBS = {'BamFence': bam_fence, 'BamSign': bam_sign, 'BamLamp': bam_lamp, 'BamTotem': bam_totem, 'BamFlower': bam_flower}
+JOBS = {'BamSign': bam_sign, 'BamLamp': bam_lamp, 'BamTotem': bam_totem, 'BamFlower': bam_flower}
 if __name__ == '__main__':
     import bpy; bpy.ops.wm.read_factory_settings(use_empty=True); want = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
     for name, fn in JOBS.items():

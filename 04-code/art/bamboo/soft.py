@@ -255,6 +255,12 @@ def lash(g, c, d, r, n=4):
     """dây mây quấn chỗ buộc"""
     d = unit(d)
     for i in range(n): g.tube([c + d * (.32 * (i - n / 2)), c + d * (.32 * (i - n / 2) + .26)], [r, r], 12, WHITE, (4, [.62, .66], HUSK), True)
+def fence():
+    """đoạn rào tre dài 8 dọc trục X: cọc cắt phẳng, hai thanh ngang"""
+    g = G()
+    for i in range(5): x = -4 + 2 * i; pole(g, (x, -.5, 0), (x, 3.4 + .4 * (i % 2), 0), .3, i, 8, 1.6)
+    for y in (1.0, 2.5): pole(g, (-4.3, y, .36), (4.3, y, .36), .17, 9, 6, 2.2)
+    return g
 def portal():
     """cổng dịch chuyển rộng 12, cao 11: hai trụ bó ba thân tre, xà cong; ô giữa để trống cho mặt cổng sáng"""
     g = G()
@@ -323,7 +329,7 @@ def guardian():
     for k in range(6): x = (k - 2.5) * .45; g.tube([(x, 11, -5.9), (x, 10.6, -5.95)], [.14, .02], 5, lambda i, j, p: C3((176, 176, 160)))
     L([(0, 5, 5), (0, 8, 6), (0, 11, 5)], [.9, .9, .15], 17); root(g, [(-5, -1, 5), (-3.4, 5, 3.4), (.4, 8.6, 3), (3.2, 5.4, -.6), (4.6, 1.4, -3), (6.4, -1, -4)], [.9, .7, .6, .5, .45, .2], 18, 18, 8, .3); return g
 
-SOFT = {'BamLog': log, 'BamShoot': shoot, 'BamBoulder': boulder, 'BamRootRing': root_ring, 'BamStump': stump, 'BamRing': ring_steps, 'BamThorn': thorn, 'BamThornGlow': thorn_glow, 'BamGate': portal, 'BamGreatGate': great_gate, 'BamArenaGate': arena_gate, 'BamShrine': shrine, 'BamGuardian': guardian, 'BamPillar': pillar,
+SOFT = {'BamFence': fence, 'BamLog': log, 'BamShoot': shoot, 'BamBoulder': boulder, 'BamRootRing': root_ring, 'BamStump': stump, 'BamRing': ring_steps, 'BamThorn': thorn, 'BamThornGlow': thorn_glow, 'BamGate': portal, 'BamGreatGate': great_gate, 'BamArenaGate': arena_gate, 'BamShrine': shrine, 'BamGuardian': guardian, 'BamPillar': pillar,
         'BamLone': lone, 'BamLoneFar': lambda: lone(1), 'BamBand': band}
 for _i in range(3): SOFT[f'BamSkirt{_i + 1}'] = lambda v=_i: skirt(v)
 for _k in CLUMPS: SOFT['BamClump' + _k] = lambda k=_k: clump(k); SOFT[f'BamClump{_k}Far'] = lambda k=_k: clump(k, 1)
