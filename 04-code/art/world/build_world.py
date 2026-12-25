@@ -120,7 +120,7 @@ def lantern(kind):
     """Đèn lồng Hội An, vải trắng để tô bằng Part.Color. Gốc ở móc treo"""
     m = M(); W, W2, W3 = (255, 255, 255), (232, 226, 218), (206, 196, 190)
     prof = {'A': [(.35, -.5), (1.05, -.95), (1.3, -1.6), (1.05, -2.25), (.35, -2.7)], 'B': [(.35, -.5), (.95, -.9), (.8, -1.9), (.55, -2.8), (.3, -3.2)], 'C': [(.4, -.5), (1.4, -.95), (1.4, -1.35), (.4, -1.85)]}[kind][::-1]
-    m.lathe(prof, 8, lambda i, j: W if j % 2 else W2); e = -prof[0][1]
+    m.lathe(prof, 12, lambda i, j: W if j % 2 else W2); e = -prof[0][1]
     m.lathe([(.42, -.52), (.42, -.3), (.1, -.22)], 6, GILT); m.lathe([(.4, -e - .15), (.42, -e + .05)], 6, GILT); m.tube([(0, 0, 0), (0, -.3, 0)], .06, BRZ, 3); m.blade((0, -e - .1, 0), (0, -e - 1.6, 0), .16, .16, [GILT, W3], n=2); return m
 def flame():
     m = M(); F = [(255, 122, 47), (255, 194, 61), (255, 241, 184)]
@@ -294,7 +294,7 @@ JOBS = {
     'WorldMother': (mother, {'outline': .34, 'ink': (.09, .22, .27), 'bones': [('Goc', None, (0, 0, 0)), ('ThoA', 'Goc', (0, 0, 0)), ('ThoB', 'Goc', (0, 0, 0)), ('Dau', 'Goc', (0, 16 * MOTHER_K, 12 * MOTHER_K))]}),
     'WorldCaveMouth': (cave_mouth, {'outline': .4, 'ink': (.13, .18, .27)}), 'WorldCaveEyes': (cave_eyes, {}),
 }
-for _k in 'ABC': JOBS['WorldLantern' + _k] = (lambda k=_k: lantern(k), {})
+for _k in 'ABC': JOBS['WorldLantern' + _k] = (lambda k=_k: lantern(k), {'smooth': True})
 for _k in ('Fire', 'Ice', 'Storm', 'Wind'): JOBS['WorldEmblem' + _k] = (lambda k=_k: emblem(k), {})
 if __name__ == '__main__':
     import bpy; bpy.ops.wm.read_factory_settings(use_empty=True); want = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else sys.argv[1:]

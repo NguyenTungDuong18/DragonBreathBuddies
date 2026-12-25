@@ -141,6 +141,13 @@ local function build(prop: Prop): boolean
 	local part = stamp(original, item.scale)
 	part.Name = item.mesh
 	part.CastShadow = item.shadow == true
+	if item.material then
+		part.Material = item.material
+		local skin = part:FindFirstChildOfClass("SurfaceAppearance")
+		if skin then
+			skin:Destroy()
+		end
+	end
 	if item.glow then
 		part.Material = Enum.Material.Neon
 		part.Transparency = item.glow
