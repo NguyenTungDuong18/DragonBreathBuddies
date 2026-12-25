@@ -167,7 +167,7 @@ local function stepBound(now: number)
 		RideController.setOverride(Vector3.zero) -- đang cưỡi cũng đứng yên
 		if os.clock() - noticeBound > 4 then
 			noticeBound = os.clock()
-			Net.hint("BoundHint")
+			Net.hint("BoundHint", "Bị trói! Nhờ bạn phun vào rễ")
 		end
 	elseif not bound and boundSaved then
 		humanoid.WalkSpeed = boundSaved.speed

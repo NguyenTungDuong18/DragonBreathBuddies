@@ -1043,8 +1043,13 @@ if soak then
 			advance(1)
 		end
 		key("E", false)
-		debugAction("Plaza")
-		advance(1)
+		for _ = 1, 15 do -- vừa đánh thì server chưa cho đi
+			debugAction("Plaza")
+			advance(0.6)
+			if me:GetAttribute("Area") == nil then
+				break
+			end
+		end
 		mostMobs = math.max(mostMobs, #game:GetService("ReplicatedStorage").DBBMobs:GetChildren())
 		press(if i % 2 == 0 then "J" else "K")
 		advance(9)
