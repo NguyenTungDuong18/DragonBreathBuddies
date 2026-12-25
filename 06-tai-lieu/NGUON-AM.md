@@ -1,3 +1,17 @@
+# Nguồn âm và công thức (Mốc 7B)
+
+Mọi tiếng động dùng bản **thu thật** trên Creator Store, chỉ của người đăng `ProSoundEffects` hoặc `Roblox`, phát bằng mã, không tải file về. Nhạc giữ nguyên, xem `AUDIO-HUONG-DAN.md`.
+
+**Trạng thái tải (Studio, 25/12/2026):** mọi mã ở bảng "Bản thu" đã được hỏi lại bằng `GetProductInfo` (đúng người đăng, đúng loại Audio) và nạp thật (`IsLoaded`, `TimeLength` khớp cột Giây). Không mã nào lỗi.
+
+**Chưa kiểm:** nghe bằng tai. Máy chỉ đo được độ to, đỉnh và phổ; hay hay dở chờ Dương ở bảng Thử nghiệm > Âm A/B (A mới, B cũ).
+
+## Thêm hoặc đổi một tiếng
+1. Tìm trên Creator Store, chỉ lấy hai người đăng trên. Ghi `Khóa mã` vào `art/audio/tieng_that.txt`.
+2. Trong Studio (Edit) chạy `art/audio/do_tieng.luau`, dán kết quả vào `do_tieng.tsv`.
+3. Viết công thức ở `src/client/Audio/Recipes.luau`, rồi chạy `python art/audio/ghi_library.py` để sinh lại `Library.luau` và bảng dưới.
+4. Đo cả tiếng đã chồng lớp bằng `art/audio/do_tron.luau`, dán vào `do_tron.tsv`, chạy lại bước 3. Chạy `tests/audio`.
+
 <!-- BẢNG TỰ SINH: art/audio/ghi_library.py -->
 
 ## Công thức từng tiếng

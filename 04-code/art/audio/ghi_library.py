@@ -49,6 +49,15 @@ md = [head + mark, "", "## Công thức từng tiếng", "", "Mỗi lớp: bản
 for g, name, layers in rows:
     for i, (keys, opts) in enumerate(layers, 1):
         md.append(f"| {g if i == 1 else ''} | {name if i == 1 else ''} | {i} | {keys.replace(' ', ', ')} | {opts} |")
+mix = ROOT / "art/audio/do_tron.tsv"
+if mix.exists():
+    md += ["", "## Mức to đo trong Studio", "", "Đo cả tiếng đã chồng lớp, trước nén nhóm (`do_tron.luau`). RMS là khoảnh khắc to nhất; phổ như bảng dưới; Kêu sau là giây từ lúc phát tới lúc nghe thấy.", "",
+           "| Nhóm | Tiếng | RMS mới | Đỉnh mới | Kêu sau | Phổ mới | RMS cũ | Đỉnh cũ | Phổ cũ |", "|---|---|---|---|---|---|---|---|---|"]
+    for line in mix.read_text(encoding="utf8").splitlines():
+        f = line.split("|")
+        if f[1] in names:
+            old = [f[8], f[9], f[11]] if len(f) > 11 else ["không có", "", ""]
+            md.append(f"| {f[0]} | {f[1]} | {f[2]} | {f[4]} | {f[5]} | {f[6]} | {' | '.join(old)} |")
 md += ["", "## Bản thu", "", "Đo trong Studio 25/12/2026: mọi mã dưới đây `IsReady`, độ dài lớn hơn 0. Phổ là phần trăm năng lượng dưới 200 Hz / 200-2000 / 2000-6000 / trên 6000.", "",
        "| Khóa | Mã | Tên trên Creator Store | Người đăng | Giây | RMS | Đỉnh | Phổ | Dùng ở |", "|---|---|---|---|---|---|---|---|---|"]
 for key in sorted(used):
