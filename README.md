@@ -4,8 +4,8 @@ Game Roblox nhập vai hành động nuôi rồng Việt, nhiều người, th�
 
 **Cửa sổ Claude mới: đọc `06-tai-lieu/00-BAT-DAU-TAI-DAY.md` trước.** Cơ chế game: `06-tai-lieu/06-CO-CHE-GAME-V2.md`.
 
-## Chơi thử (Mốc 7)
-Mở `01-game/Moc7-DragonBreathBuddies.rbxlx` bằng Roblox Studio, bấm F5. Bấm vào cửa sổ game để có tiếng.
+## Chơi thử (Mốc 7B)
+Mở `01-game/Moc7B-DragonBreathBuddies.rbxlx` bằng Roblox Studio, bấm F5. Bấm vào cửa sổ game để có tiếng.
 
 | Phím | Việc |
 | --- | --- |
@@ -13,12 +13,11 @@ Mở `01-game/Moc7-DragonBreathBuddies.rbxlx` bằng Roblox Studio, bấm F5. B�
 | R hoặc 1 | Chiêu 1 |
 | V hoặc 2 | Chiêu 2 (rồng Thiếu niên trở lên) |
 | X hoặc 4 | Hợp Hơi với rồng phụ |
-| Q hoặc Shift trái | Lướt né |
 | F | Lên, xuống rồng (rồng Thiếu niên trở lên) |
 | WASD, Space, C | Bay theo hướng nhìn, bay lên, hạ xuống |
 | M / N / B | Bản đồ, về tổ, Sổ Tay Rồng |
 
-Tay cầm: R2 phun, X và Y là hai chiêu, R1 Hợp Hơi, B hoặc L1 lướt, L3 lên xuống rồng. Đổi phím trong Cài đặt.
+Tay cầm: R2 phun, X và Y là hai chiêu, R1 Hợp Hơi, L3 lên xuống rồng. Đổi phím trong Cài đặt.
 
 Phím thử, chỉ chạy trong Studio:
 
@@ -37,7 +36,7 @@ Gọi boss, thêm nguyên liệu, tới từng khu: nút bình thí nghiệm ở
 ## Thư mục
 - `01-game`: file mở bằng Roblox Studio, mỗi mốc một file
 - `04-code`: mã Luau (`src`), script dựng hình và âm thanh (`art`), bài kiểm tra (`tests`), công cụ Python (`tools-py`)
-- `05-hinh-duyet`: ảnh, video để duyệt, chia theo mốc. Mới nhất ở `moc7`
+- `05-hinh-duyet`: ảnh, video để duyệt, chia theo mốc. Mới nhất ở `moc7b`
 - `06-tai-lieu`: tài liệu
 - `07-am-thanh/nang-cap`: nhạc, tiếng động đang dùng
 

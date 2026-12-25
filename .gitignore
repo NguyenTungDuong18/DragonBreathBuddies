@@ -12,3 +12,7 @@ _to_delete/
 # file am thanh lon chi de nghe thu
 07-am-thanh/nghe-thu-*.mp3
 07-am-thanh/nang-cap/nghe-thu-*.mp3
+# nhat ky bai kiem, dau STUDIO-OK
+04-code/.kiem/
+04-code/tools-py/STUDIO-OK
+04-code/tools-py/khoa-mo/

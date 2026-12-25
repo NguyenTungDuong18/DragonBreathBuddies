@@ -1,3 +1,6 @@
+# ĐÃ XONG 26/12/2026
+Mọi nhánh `b7-*` đã ghép vào `main`, bản chơi `01-game/Moc7B-DragonBreathBuddies.rbxlx`. Việc còn lại của từng món ở `../KIEM-THU.md`. Phần dưới chỉ để tra.
+
 # Tiếp tục Mốc 7B: trạng thái tối 25/12/2026 (đọc phần này trước)
 
 - Luật mới của Dương: `../10-CUA-KIEM-THU-VA-MY-THUAT.md`. Luật chung cho đội: `CHUNG.md` (có số đo Studio thật).
