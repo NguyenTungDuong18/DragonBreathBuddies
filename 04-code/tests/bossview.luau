@@ -29,8 +29,8 @@ local function boss(kind)
 	return m
 end
 
--- 1. Hạn tam giác từng mức (đặc tả boss2: Cao dưới 60.000 tính cả hoa, mức Nhẹ dưới 15.000), gốc tre ma thêm tam giác cho bằng độ mịn của boss, mỗi lưới dưới 20.000, dữ liệu dưới 2,5 MB; xương của từng lớp là con của bộ xương chung, đúng chỗ
-for name, lim in { BossMocTinhHigh = 60000, BossMocTinhLow = 21500, BossMocTinhPotato = 9500, BossRoot = 1600, BossRootLight = 450, BossStump = 5200, BossStumpLight = 1500, BossThorn = 420 } do
+-- 1. Hạn tam giác từng mức (đặc tả boss2: Cao dưới 60.000 tính cả hoa, mức Nhẹ dưới 15.000), mỗi lưới dưới 20.000, dữ liệu dưới 2,5 MB; xương của từng lớp là con của bộ xương chung, đúng chỗ
+for name, lim in { BossMocTinhHigh = 48000, BossMocTinhLow = 21500, BossMocTinhPotato = 9500, BossRoot = 1600, BossRootLight = 450, BossStump = 3900, BossStumpLight = 1500, BossThorn = 420 } do
 	local d = E.data[name]
 	local sum, most, place = 0, 0, {}
 	for _, b in d.bones do place[b.name] = b end

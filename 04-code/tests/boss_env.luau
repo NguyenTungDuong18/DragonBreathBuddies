@@ -69,7 +69,7 @@ local mobs = fake.new("Folder")
 mobs.Parent = fake.new("Folder")
 local env = {
 	game = { GetService = function(_, name) return if name == "Workspace" then workspace elseif name == "Players" then E.players elseif name == "EncodingService" then encoding else replicated end },
-	workspace = workspace, Instance = { new = fake.new }, warn = warn, print = print, task = { spawn = function(f) f() end },
+	workspace = workspace, Instance = { new = fake.new }, warn = warn, print = print, task = { spawn = function(f, ...) f(...) end },
 	require = function(item) return rawget(item, "value") end,
 }
 for name, value in roblox do
