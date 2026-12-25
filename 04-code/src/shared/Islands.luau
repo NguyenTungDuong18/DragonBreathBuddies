@@ -228,7 +228,7 @@ function Islands.apply(source: any): any
 		RuongBacThang = { -420, 850, -500, 880 },
 		ThapCham = { 950, 658, 950, 574 },
 		HaiDang = { -1058, 456, -1100, 418 },
-		DenThien = { 760, -656, 760, -700 },
+		DenThien = { 760, -664, 760, -700 },
 		VinhRongHa = { -560, 330, -480, 240 }, -- giữa bè chợ nổi
 	} do
 		local i = byId[id]

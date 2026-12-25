@@ -495,6 +495,39 @@ test("cấp 1 dịch chuyển tới từng cổng rồi đứng yên 60 giây: k
 		finish(s)
 	end
 end)
+test("bản đồ đảo: dịch chuyển tới đủ 7 đảo; rơi xuống biển xa bờ thì lên đảo gần nhất, gần bờ thì về chỗ khô cũ", function()
+	local L = require("../src/shared/WorldLayout")
+	local s = lib.start()
+	local player = s.join(1, "Fire", Vector3.new(0, 4, 20), 1)
+	local function where()
+		local at = player.Character:GetPivot().Position
+		local isle = L.islandAt(at.X, at.Z)
+		return isle and isle.id, at
+	end
+	for _, i in L.Islands do
+		if L.Arrivals[i.id] then
+			s.fire(player, "Travel", i.id)
+			s.run(1)
+			eq((where()), i.id)
+		end
+	end
+	for id, sea in { HoaLu = Vector3.new(0, -5, 1250), RungTre = Vector3.new(1300, -5, 1000), ThapCham = Vector3.new(2450, -5, 100) } do
+		s.fire(player, "Travel", "HaiDang") -- chỗ khô gần nhất ở tận Mũi Rồng
+		s.run(1)
+		s.at(player, sea)
+		s.run(2)
+		eq((where()), id)
+	end
+	s.fire(player, "Travel", "Plaza")
+	s.run(1)
+	local _, dry = where()
+	s.at(player, Vector3.new(130, -5, 20))
+	s.run(2)
+	local isle, back = where()
+	eq(isle, "Sanh")
+	assert((back - dry).Magnitude < 60, "gần bờ mà bị đưa đi xa")
+	finish(s)
+end)
 test("bị hạ rồi: quái về chỗ và hồi đầy; tỉnh lại đứng yên thì không bị vây tiếp", function()
 	local s = lib.start()
 	local c = s.layout.Clearings[1]
