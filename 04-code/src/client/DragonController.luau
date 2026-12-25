@@ -96,6 +96,9 @@ type Slot = {
 	castAt: number?,
 	recoil: number?, -- giật lùi khi bắn (stud)
 	frozenUntil: number?, -- khựng đòn nặng
+	quickUntil: number?, -- lên rồng trước giờ này thì dùng màn nhảy nhanh
+	stage: CFrame?, -- màn Hợp Hơi đang chở rồng bay: phần dời thuần hình
+	stageAt: number,
 }
 
 local slots: { [string]: Slot } = {}
@@ -385,6 +388,7 @@ local function ensure(key: string, player: Player, element: string)
 			happyUntil = 0,
 			airborne = false,
 			mounted = false,
+			stageAt = 0,
 			blend = 0,
 			pose = CFrame.identity,
 			seatHold = 0,
@@ -448,6 +452,21 @@ local function turnFacing(slot: Slot, want: Vector3, dt: number)
 	slot.facing = Vector3.new(-math.sin(yaw), 0, -math.cos(yaw))
 end
 
+-- Tung chiêu: chồm tới một nhịp ngắn (gồng) rồi giật lùi và về chỗ cũ (stud, âm = lùi)
+local function lungeOf(slot: Slot): number
+	local castAt, recoil = slot.castAt, slot.recoil
+	if not castAt or not recoil or recoil <= 0 or clock - castAt >= 0.3 then
+		return 0
+	end
+	local age = clock - castAt
+	local u = (age - 0.06) / 0.24
+	return (if age < 0.06 then 0.35 * age / 0.06 elseif u < 0.25 then 0.35 - 1.35 * u / 0.25 else -1 + (u - 0.25) / 0.75) * recoil
+end
+
+local function casting(slot: Slot): Vector3?
+	return if slot.castUntil and clock < slot.castUntil then slot.castPoint else nil
+end
+
 local function place(slot: Slot, root: BasePart, dt: number)
 	local rootCf = root.CFrame
 	local adult = slot.look == "Adult"
@@ -457,7 +476,7 @@ local function place(slot: Slot, root: BasePart, dt: number)
 	local side = follow.side
 	local anchor = rootCf.Position + right * side - forward * follow.back
 	local breathTarget = slot.breathTarget
-	local castPoint = if slot.castUntil and clock < slot.castUntil then slot.castPoint else nil
+	local castPoint = casting(slot)
 	local foe = if breathTarget then breathTarget() else castPoint or slot.foe
 	local guard = (slot.guard or 0) + ((if foe then 1 else 0) - (slot.guard or 0)) * (1 - math.exp(-7 * dt))
 	slot.guard = guard
@@ -514,23 +533,14 @@ local function place(slot: Slot, root: BasePart, dt: number)
 	end
 	turnFacing(slot, facing, dt)
 	if ground then
-		local lunge = 0
-		local castAt, recoil = slot.castAt, slot.recoil
-		if castAt and recoil and recoil > 0 and clock - castAt < 0.3 then
-			-- chồm tới một nhịp ngắn (gồng) rồi giật lùi và về chỗ cũ
-			local age = clock - castAt
-			local u = (age - 0.06) / 0.24
-			lunge = if age < 0.06 then 0.35 * age / 0.06 elseif u < 0.25 then 0.35 - 1.35 * u / 0.25 else -1 + (u - 0.25) / 0.75
-			lunge *= recoil
-		end
-		slot.pose = CFrame.lookAt(ground, ground + slot.facing) + slot.facing * lunge
+		slot.pose = CFrame.lookAt(ground, ground + slot.facing) + slot.facing * lungeOf(slot)
 	end
 end
 
 local function followState(slot: Slot): string
 	if isStunnedDown(slot.player) then
 		return "Sleep"
-	elseif slot.breathTarget or (slot.castUntil and clock < slot.castUntil) then
+	elseif slot.breathTarget or casting(slot) then
 		return "Breath"
 	elseif slot.airborne and slot.look ~= "Baby" then
 		return "Hover"
@@ -587,6 +597,7 @@ local function stepEvolution(slot: Slot, evolution: Evolution)
 		slot.evolution = nil
 		slot.pose = CFrame.lookAt(ground, ground + slot.facing)
 		swapDragon(slot, evolution.dragon)
+		AudioBridge.cue("EvolveReveal", slot.pose)
 		if evolution.ascend then
 			-- hình dáng mới hiện ra cùng tiếng gầm; phần bùng sáng do Vfx/Ascend lo
 			slot.extraState, slot.extraUntil = "Roar", clock + 2.4
@@ -623,6 +634,7 @@ function DragonController.evolve(key: string, stage: string, quick: boolean?): b
 		end
 	end
 	slot.evolution = { startedAt = clock, dragon = nil, seconds = seconds, ascend = ascend }
+	AudioBridge.cue("EvolveStart", slot.pose)
 	return true
 end
 
@@ -684,18 +696,32 @@ local function poseRidden(slot: Slot, root: BasePart, dt: number)
 		slot.lean += slot.leanRate * h
 	end
 
+	-- màn Hợp Hơi: rồng thật chở người bay theo quỹ đạo của VFX; nơi gọi quên trả thì tự về
+	if slot.stage and clock - slot.stageAt > 0.5 then
+		slot.stage = nil
+	end
+	local stage = slot.stage
+	slot.flying = slot.flying or stage ~= nil
 	if slot.flying ~= wasFlying then
 		slot.seatHold = 0.7
 	end
 	slot.seatHold -= dt
 	local seat = seatOf(slot)
 	local goal = CFrame.new(root.Position) * rotation * CFrame.new(-seat)
+	local lunge = lungeOf(slot) * (if slot.look == "Adult" then 2 else 1.4) -- thân có người cưỡi: giật nặng hơn lúc đi bộ
+	if lunge ~= 0 then -- cả thân lẫn người cưỡi (bám theo thân) cùng chồm, giật
+		goal *= CFrame.new(0, 0, -lunge) * CFrame.Angles(-lunge * 0.05, 0, 0)
+	end
+	if stage then
+		goal = CFrame.new(stage.Position) * goal * stage.Rotation
+		slot.seatHold = math.max(slot.seatHold, 0.1) -- thân đang bị dời, chưa đo chỗ ngồi
+	end
 	slot.blend = math.min(1, slot.blend + dt / (if slot.look == "Adult" then 0.5 else 0.35))
 	slot.pose = if slot.blend < 1 then slot.pose:Lerp(goal, ease(slot.blend)) else goal
 	slot.facing = flat(look, slot.facing)
 	slot.ground = slot.pose.Position
 	DragonFactory.try(slot.dragon, "SetFlight", slot.velocity, math.clamp(-slot.lean, -1, 1)) -- animator: 1 = rẽ phải
-	DragonFactory.try(slot.dragon, "SetBreathing", slot.breathTarget ~= nil)
+	DragonFactory.try(slot.dragon, "SetBreathing", slot.breathTarget ~= nil or casting(slot) ~= nil)
 end
 
 local function riddenState(slot: Slot): string
@@ -768,7 +794,7 @@ local function poseRider(slot: Slot, root: BasePart, dt: number)
 	local choreo = slot.choreo
 	if choreo then
 		-- Máy mình: nhân vật vật lý được đặt đúng chỗ từng khung nên không cần đoán trước; máy khác thì đoán theo vận tốc
-		local predict = choreo.root ~= nil and choreo.variant ~= "Catch" and slot.player ~= Players.LocalPlayer
+		local predict = choreo.root ~= nil and not choreo.free and slot.player ~= Players.LocalPlayer
 		RiderBody.step(rider, MountChoreo.act(choreo, dragon, root.CFrame), dt, predict)
 		for _, event in choreo.events do
 			playFx(slot, event.kind, event.at)
@@ -780,7 +806,10 @@ local function poseRider(slot: Slot, root: BasePart, dt: number)
 		RiderBody.setReins(rider, 0, nil, Color3.new())
 		return
 	end
-	local target = slot.breathTarget
+	local cast = casting(slot)
+	local target = slot.breathTarget or (if cast then function(): Vector3
+		return cast
+	end else nil)
 	RiderBody.step(rider, RideStyle.step(style, {
 		kind = slot.look,
 		dragon = dragon,
@@ -867,6 +896,7 @@ local function setMounted(slot: Slot, mounted: boolean, root: BasePart?)
 				return Ground.below(p + Vector3.new(0, 4, 0), 9)
 			end,
 			reduced = Settings.reduced(),
+			quick = (slot.quickUntil or 0) > clock,
 			late = not slot.ground or clock - (slot.mountSeen or clock) > 0.5,
 		})
 	else
@@ -893,7 +923,7 @@ end
 local function finishChoreo(slot: Slot, choreo: MountChoreo.Choreo)
 	slot.choreo, slot.goal, slot.camera = nil, nil, nil
 	setRidden(slot, true)
-	if choreo.variant ~= "Catch" then
+	if not choreo.free then
 		slot.blend = 0 -- rồng lướt từ chỗ đang đứng vào dưới người, không nhảy một đoạn đầu
 	end
 	if choreo.time < choreo.length and slot.style then
@@ -914,8 +944,10 @@ local function stepRiding(slot: Slot, root: BasePart, dt: number): string
 		if plan.pulse and slot.aura then
 			safely("Hào quang", slot.aura.Pulse, slot.aura)
 		end
-		-- máy khác thấy chủ rồng đã đi chỗ khác (bấm bỏ qua): cũng bỏ qua
-		if not mine and plan.root and (root.Position - plan.root.Position).Magnitude > 11 then
+		-- máy khác thấy chủ rồng đã đi chỗ khác (bấm bỏ qua) hoặc đã đánh: cũng bỏ qua
+		if not mine and (slot.breathTarget or casting(slot)) then
+			MountChoreo.skip(choreo)
+		elseif not mine and plan.root and (root.Position - plan.root.Position).Magnitude > 11 then
 			MountChoreo.skip(choreo)
 		end
 		if choreo.done then
@@ -949,9 +981,9 @@ local function aimHead(slot: Slot, root: BasePart?)
 	local target = slot.breathTarget
 	if target then
 		DragonFactory.try(slot.dragon, "SetAim", target())
-	elseif slot.castUntil and clock < slot.castUntil and slot.castPoint then
-		DragonFactory.try(slot.dragon, "SetAim", slot.castPoint)
-	elseif slot.foe and not slot.mounted then
+	elseif casting(slot) then
+		DragonFactory.try(slot.dragon, "SetAim", casting(slot))
+	elseif slot.foe then
 		DragonFactory.try(slot.dragon, "SetAim", slot.foe)
 	elseif root and not slot.mounted and slot.look ~= "Baby" and not slot.evolution and clock - slot.movedAt > 1 and (root.Position - slot.pose.Position).Magnitude < 30 then
 		DragonFactory.try(slot.dragon, "SetAim", root.Position + Vector3.new(0, 1.5, 0))
@@ -1021,11 +1053,32 @@ function DragonController.bodyPoint(key: string, u: number): (Vector3?, number)
 	return nil, 0
 end
 
--- Điểm rồng đang phun tới, nil nếu không phun
-function DragonController.breathPoint(key: string): Vector3?
+-- Điểm rồng đang phun hoặc tung chiêu tới, nil nếu không đánh. Đang cưỡi thì thân xoay theo.
+function DragonController.aimPoint(key: string): Vector3?
 	local slot = slots[key]
 	local target = slot and slot.breathTarget
-	return if target then target() else nil
+	return if target then target() elseif slot then casting(slot) else nil
+end
+
+-- Lần lên rồng sắp tới dùng màn nhảy nhanh (đang đánh mà bấm)
+function DragonController.quickMount(key: string)
+	local slot = slots[key]
+	if slot then
+		slot.quickUntil = clock + 1.5
+	end
+end
+
+-- Hợp Hơi lúc cưỡi: dời rồng (kèm người cưỡi) thuần hình so với chỗ thật. nil = về chỗ cũ.
+function DragonController.setStage(key: string, offset: CFrame?)
+	local slot = slots[key]
+	if slot then
+		slot.stage, slot.stageAt = offset, clock
+	end
+end
+
+function DragonController.stageOffset(key: string): Vector3
+	local slot = slots[key]
+	return if slot and slot.stage and slot.mounted then slot.stage.Position else Vector3.zero
 end
 
 -- Giữ mục tiêu trong tầm xoay của miệng: đầu đã ngoảnh hết cỡ mà vẫn chưa tới thì hơi thở chếch theo miệng,
@@ -1065,6 +1118,7 @@ local function stepSlot(slot: Slot, dt: number)
 	if mounted and early and not slot.choreo and early.dragon and clock - early.startedAt >= (if early.ascend then early.seconds else 0) then
 		slot.evolution = nil -- lớn lên ngay dưới chân người cưỡi
 		swapDragon(slot, early.dragon)
+		AudioBridge.cue("EvolveReveal", slot.pose)
 		slot.extraState, slot.extraUntil = "Roar", clock + 1.6
 	end
 	local state: string
@@ -1262,7 +1316,7 @@ function DragonController.cheer(key: string, seconds: number)
 	end
 end
 
--- Tung chiêu: đầu ngó `point`, dáng phun trong `seconds`, giật lùi `recoil` stud (chỉ khi đi bộ)
+-- Tung chiêu: đầu ngó `point`, dáng phun trong `seconds`, giật lùi `recoil` stud
 function DragonController.cast(key: string, point: Vector3, seconds: number, recoil: number)
 	local slot = slots[key]
 	if slot then
@@ -1270,13 +1324,16 @@ function DragonController.cast(key: string, point: Vector3, seconds: number, rec
 	end
 end
 
--- Tư thế bàn chân khi rồng đang đứng hoặc chạy trên đất; nil khi cưỡi, bay, tiến hóa hoặc chưa dựng xong
+-- Tư thế bàn chân: chỗ rồng đứng, hoặc dưới người cưỡi (chưa cộng phần dời của Hợp Hơi). nil khi bay kèm, leo lên, tiến hóa, chưa dựng xong
 function DragonController.standPose(key: string): CFrame?
 	local slot = slots[key]
-	if not slot or not slot.dragon or not slot.ground or slot.mounted or slot.choreo or slot.evolution or slot.airborne then
+	if not slot or not slot.dragon or not slot.ground or slot.choreo or slot.evolution then
 		return nil
+	elseif slot.mounted then
+		local root = rootOf(slot.player)
+		return if root then root.CFrame * CFrame.new(-(slot.groundSeat or SEAT_GUESS[slot.look])) else nil
 	end
-	return slot.pose
+	return if slot.airborne then nil else slot.pose
 end
 
 -- Ẩn cả thân, phụ kiện, hào quang, vệt bay (màn Hợp Hơi dùng bản diễn riêng). Chủ lên lưng thì tự hiện lại.

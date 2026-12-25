@@ -7,6 +7,7 @@ local ServerScriptService = game:GetService("ServerScriptService")
 
 local CombatRules = require(ReplicatedStorage.DBB.CombatRules)
 local Config = require(ReplicatedStorage.DBB.Config)
+local GrowthRules = require(ReplicatedStorage.DBB.GrowthRules)
 local Remotes = require(ReplicatedStorage.DBB.Remotes)
 local Types = require(ReplicatedStorage.DBB.Types)
 local CombatService = require(ServerScriptService.DBB.Services.CombatService)
@@ -46,28 +47,29 @@ function BreathService.IsActive(self: BreathService, userId: number): boolean
 	return self.streams[userId] ~= nil
 end
 
--- Bắt đầu phun. Trả về false nếu bị từ chối (ngất, chưa có rồng, ngắm hỏng, chưa hồi hơi).
-function BreathService.Start(self: BreathService, userId: number, aim: any, now: number): boolean
+-- Bắt đầu phun. Trả về lý do nếu bị từ chối, nil nếu được.
+function BreathService.Start(self: BreathService, userId: number, aim: any, now: number): string?
 	local session = self.players:Get(userId)
 	if not session or not session.element or not usable(aim) or self.combat:IsDown(userId, now) then
-		return false
+		return "Invalid"
 	end
 	local stream = self.streams[userId]
 	if stream then
 		stream.aim = aim
-		return true
+		return nil
 	end
 	local readyAt = self.readyAt[userId] or 0
-	if now < readyAt - EARLY then
+	local reason = if GrowthRules.needMount(session.stage, session.mounted) then "Mount" elseif now < readyAt - EARLY then "Cooldown" else nil
+	if reason then
 		Remotes.get("BreathEnded"):FireClient(session.player, { key = "p" .. userId } :: Types.BreathEnded) -- máy họ đang diễn: tắt đi
-		return false
+		return reason
 	end
 	local startedAt = math.max(now, readyAt)
 	self.streams[userId] = { aim = aim, startedAt = startedAt, ticks = 0 }
 	session.player:SetAttribute("BreathEndsAt", startedAt + B.Burst)
 	local payload: Types.BreathBegan = { key = "p" .. userId, element = session.element, aim = aim, at = now }
 	Remotes.get("BreathBegan"):FireAllClients(payload)
-	return true
+	return nil
 end
 
 function BreathService.Aim(self: BreathService, userId: number, aim: any)
@@ -115,6 +117,9 @@ local function tick(self: BreathService, userId: number, stream: Stream, now: nu
 	local scale = session.breathScale
 	local grow = if scale and now < scale.untilAt then scale.mult else 1
 	local range = (B.ConeRange * (info.range or 1) + B.ConeTolerance) * (if grow > 1 then 1.2 else 1)
+	if session.mounted then
+		range += Config.Ride.MouthReach[session.stage] or 0
+	end
 	local half = math.min(B.HalfAngle * grow, MAX_SCALE_ANGLE)
 	local lag = math.min(session.player:GetNetworkPing(), C.LagCompensation)
 	local level = math.min(session.main and session.main.level or 1, session.levelCap or 1e9)
@@ -164,7 +169,8 @@ end
 
 function BreathService.Step(self: BreathService, now: number)
 	for userId, stream in self.streams do
-		if self.combat:IsDown(userId, now) or not self.players:Get(userId) then
+		local session = self.players:Get(userId)
+		if not session or self.combat:IsDown(userId, now) or GrowthRules.needMount(session.stage, session.mounted) then
 			self:Stop(userId)
 		elseif now >= stream.startedAt + B.Burst then
 			self:Stop(userId)

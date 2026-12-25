@@ -4,6 +4,8 @@
 -- Trạng thái khớp thuộc tính State trên mạng: Spawn, Idle, Walk, Windup, Attack, Stagger, Purify.
 local MobBrain = {}
 
+MobBrain.SPAWN = 1.2 -- giây trồi lên, chưa ai đánh được; dài hơn cảnh trồi 0,9 giây ở client để hình hiện xong trước
+
 export type Attack = {
 	range: number,
 	windup: number,
@@ -322,7 +324,7 @@ function MobBrain.new(id: string, kind: string, level: number, def: Def, hpMax: 
 		homeX = x,
 		homeZ = z,
 		state = "Spawn",
-		stateUntil = now + 0.5,
+		stateUntil = now + (if def.speed > 0 then MobBrain.SPAWN else 0.5),
 		nextAttackAt = now + 1,
 		slowPct = 0,
 		slowUntil = 0,

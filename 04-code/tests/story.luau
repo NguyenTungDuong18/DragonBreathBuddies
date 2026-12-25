@@ -445,7 +445,7 @@ test("mỗi bước có chữ hai thứ tiếng, người dẫn chuyện, đích
 end)
 
 print("Còi và vùng sáng")
-test("còi: từ cấp 10, bay 60 giây, chờ 5 phút, tự xuống thì hết chuyến, không dùng trong sân boss", function()
+test("còi: từ cấp 10, bay 60 giây, chờ 5 phút, tự xuống thì hết chuyến, dùng được cả trong sân boss", function()
 	local w = world()
 	local p = w.add(1, { fake.dragon("d1", "FireCommon", 9) })
 	run(w, 1.1) -- hồ sơ cấp 9 đã qua hướng dẫn
@@ -465,9 +465,6 @@ test("còi: từ cấp 10, bay 60 giây, chờ 5 phút, tự xuống thì hết 
 	eq(p.attrs.Mounted, false, "chưa đủ 5 phút")
 	run(w, 240)
 	w.ctx.travel(1, "SanMocTinh")
-	w.game.whistle:Use(1, w.t)
-	eq(p.attrs.Mounted, false)
-	p.x = 0
 	w.game.whistle:Use(1, w.t)
 	eq(p.attrs.Mounted, true)
 	p.attrs.Mounted = false
@@ -628,6 +625,11 @@ test("Hợp Hơi, Ấn, còi qua remote thật: hồi chiêu lên thuộc tính,
 	for _, entry in s.services.mobs:List() do
 		s.services.mobs:Remove(entry.id)
 	end
+	lib.skipRise(s.services.mobs)
+	s.fire(player, "FusionCast", spot + Vector3.new(0, 0, -20))
+	local _, onFoot = s.count("SkillDenied", 1)
+	eq(onFoot.reason, "Mount")
+	s.fire(player, "Mount", true)
 	local id = s.services.mobs:Spawn("GocTreMa", spot + Vector3.new(0, -3, -20), 20, { hp = 1e6 })
 	s.fire(player, "FusionCast", spot + Vector3.new(0, 0, -20), id)
 	local n, started = s.count("FusionStarted")

@@ -17,8 +17,7 @@ end
 function WhistleService.Use(self: WhistleService, userId: number, now: number)
 	local ctx, rule = self.ctx, Quests.whistle
 	local session = ctx.session(userId)
-	local p = ctx.position(userId)
-	if not session or not session.main or not p or self.rides[userId] or ctx.combat.isDown(userId) then
+	if not session or not session.main or not ctx.position(userId) or self.rides[userId] or ctx.combat.isDown(userId) then
 		return
 	end
 	local try = self.canTry(userId)
@@ -26,8 +25,6 @@ function WhistleService.Use(self: WhistleService, userId: number, now: number)
 		return ctx.notice(userId, "WhistleLevel")
 	elseif now < session.profile.whistleAt + rule.wait then
 		return ctx.notice(userId, "WhistleWait")
-	elseif ctx.areaAt(p.x, p.z) == "SanMocTinh" then
-		return ctx.notice(userId, "BossNoRide")
 	end
 	local untilAt = now + rule.ride
 	session.profile.whistleAt = now

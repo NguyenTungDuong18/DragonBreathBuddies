@@ -6,6 +6,7 @@ local ServerScriptService = game:GetService("ServerScriptService")
 
 local CombatRules = require(ReplicatedStorage.DBB.CombatRules)
 local Config = require(ReplicatedStorage.DBB.Config)
+local GrowthRules = require(ReplicatedStorage.DBB.GrowthRules)
 local Remotes = require(ReplicatedStorage.DBB.Remotes)
 local Types = require(ReplicatedStorage.DBB.Types)
 local Fighter = require(ServerScriptService.DBB.Rules.Fighter)
@@ -28,6 +29,7 @@ type Cast = {
 	dx: number,
 	dz: number,
 	reach: number,
+	far: number, -- tầm của chiêu, cưỡi thì cộng thêm khoảng từ người tới miệng rồng
 	lag: number,
 	now: number,
 	start: number, -- lúc đạn rời miệng
@@ -167,7 +169,7 @@ end
 -- Beam: xuyên mọi quái trên vạch, trúng lần lượt theo khoảng cách; Lưỡi Gió có 3 nhát
 function CASTERS.Beam(self: SkillService, c: Cast): ({ string }, Vector3?)
 	local skill, ids = c.skill, {}
-	for _, hit in inLine(self, c, skill.range, skill.width or 4, skill.maxTargets) do
+	for _, hit in inLine(self, c, c.far, skill.width or 4, skill.maxTargets) do
 		table.insert(ids, hit.entry.id)
 		for pass = 0, (skill.count or 1) - 1 do
 			later(self, c.start + hit.along / (skill.speed or 100) + pass * (skill.gap or 0), function(now)
@@ -202,7 +204,7 @@ end
 function CASTERS.Chain(self: SkillService, c: Cast): ({ string }, Vector3?)
 	local skill = c.skill
 	local ids: { string } = {}
-	local first = inLine(self, c, skill.range, 6, 1)[1]
+	local first = inLine(self, c, c.far, 6, 1)[1]
 	local current: MobService.Entry? = if first then first.entry else nil
 	while current and #ids < (skill.hops or 4) do
 		local target = current
@@ -245,6 +247,8 @@ function SkillService.Cast(self: SkillService, userId: number, slot: any, aim: a
 	local skill = Config.Skills[id]
 	if slot == 2 and session.main.stage < 2 then
 		return "Locked"
+	elseif GrowthRules.needMount(session.stage, session.mounted) then
+		return "Mount"
 	end
 	local reason = Fighter.denied(f, SLOT[slot] :: Fighter.Slot, skill.mana, now)
 	if reason then
@@ -264,6 +268,7 @@ function SkillService.Cast(self: SkillService, userId: number, slot: any, aim: a
 		flat = math.max(0.05, math.sqrt(dx * dx + dz * dz))
 	end
 	local distance = (aim - origin).Magnitude
+	local far = skill.range + (if session.mounted and skill.range > 0 then Config.Ride.MouthReach[session.stage] or 0 else 0)
 	Fighter.spend(f, SLOT[slot] :: Fighter.Slot, skill.mana, skill.cooldown, now)
 	local targets, impact = CASTERS[skill.kind](self, {
 		userId = userId,
@@ -273,7 +278,8 @@ function SkillService.Cast(self: SkillService, userId: number, slot: any, aim: a
 		z = position.Z,
 		dx = dx / flat,
 		dz = dz / flat,
-		reach = math.min(distance * math.min(flat, 1), skill.range),
+		reach = math.min(distance * math.min(flat, 1), far),
+		far = far,
 		lag = math.min(session.player:GetNetworkPing(), C.LagCompensation),
 		now = now,
 		start = now + (skill.windup or 0),
@@ -286,7 +292,7 @@ function SkillService.Cast(self: SkillService, userId: number, slot: any, aim: a
 		key = "p" .. userId,
 		skill = id,
 		origin = origin,
-		aim = impact or origin + Vector3.new(ux, uy, uz) * math.max(1, math.min(distance, skill.range)),
+		aim = impact or origin + Vector3.new(ux, uy, uz) * math.max(1, math.min(distance, far)),
 		targets = targets,
 		at = now,
 		seed = self.rng:NextInteger(1, 1e6),

@@ -382,7 +382,7 @@ end
 -- Trừ máu quái. userId nil là môi trường (không tính đóng góp). Trả về máu thật bị trừ.
 function MobService.Damage(self: MobService, id: string, amount: number, userId: number?, kind: string): number
 	local entry = self.mobs[id]
-	if not entry or entry.dead or entry.immune or amount ~= amount or amount <= 0 then
+	if not entry or entry.dead or entry.immune or entry.brain.state == "Spawn" or amount ~= amount or amount <= 0 then
 		return 0
 	end
 	local b = entry.brain
@@ -502,12 +502,12 @@ function MobService.Pull(self: MobService, id: string, cx: number, cz: number, d
 	end
 end
 
--- Quái còn sống trong bán kính (tính cả bán kính quái). Mỗi phần tử { entry, distance }.
+-- Quái còn sống, đã trồi lên xong, trong bán kính (tính cả bán kính quái). Mỗi phần tử { entry, distance }.
 -- Có y thì bỏ con lệch cao quá C.MaxHeight, để người bay thật cao không đánh xuống an toàn được.
 function MobService.Nearby(self: MobService, x: number, z: number, radius: number, y: number?): { { entry: Entry, distance: number } }
 	local list = {}
 	for _, entry in self.mobs do
-		if not entry.dead then
+		if not entry.dead and entry.brain.state ~= "Spawn" then
 			local b = entry.brain
 			local d = math.sqrt((b.x - x) ^ 2 + (b.z - z) ^ 2)
 			if d <= radius + b.def.radius and (not y or math.abs(b.y - y) <= C.MaxHeight) then
