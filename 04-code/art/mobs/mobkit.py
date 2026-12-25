@@ -214,8 +214,8 @@ def bake(M, S, reach=1.2, lay=None):
         C, h, e, r = p['paint'](c); col[m] = C; H[m] = h; emi[m] = e; rgh[m] = r
     # gộp AO: hốc ngả tím lạnh, chỗ hở ngả sáng; ánh trời nhẹ từ trên
     k = np.clip(ao, 0, 1) ** 1.25; sky = .84 + .2 * (N[..., 2] * .5 + .5); shade = 1.28 * (.24 + .76 * k)[..., None] * sky[..., None]; cold = np.array([.80, .84, 1.0]); col = col * shade * (cold + (1 - cold) * k[..., None]) * (1 - emi[..., None]) + col * emi[..., None]
-    # đọc được từ xa: chỗ sáng sáng hơn, chỗ tối tối hơn, chân chìm vào đất
-    lum = col @ (.3, .59, .11); z = att['P'][..., 2]; low, top = z[mask].min(), z[mask].max(); lift = (.76 + .42 * step(.12, .62, lum)) * (.74 + .32 * step(0, .55, (z - low) / (top - low))); col = np.clip(col * (lift * (1 - emi) + emi)[..., None], 0, 1)
+    # Studio tương phản gắt hơn Blender: nâng vùng tối (giữ sắc độ), chân hơi chìm vào đất
+    lum = np.maximum(col.max(-1), .004); z = att['P'][..., 2]; low, top = z[mask].min(), z[mask].max(); lift = 1.04 * lum ** -.2 * (.86 + .14 * step(0, .4, (z - low) / (top - low))); col = np.clip(col * (lift * (1 - emi) + emi)[..., None], 0, 1)
     spread(mask, [H], 3); d = lay[0]; gy, gx = np.gradient(H); nx, ny = -gx * d, gy * d; ln = np.sqrt(nx ** 2 + ny ** 2 + 1); nx, ny = nx / ln, ny / ln
     nx[~mask] = ny[~mask] = 0; full = spread(mask, [col, nx, ny, emi, rgh], 5); avg = col[mask].mean(0); col[~full] = avg
     return dict(S=S, lay=lay, col=col, nx=nx, ny=ny, emi=emi, rgh=rgh, density=d, used=mask.mean(), parts=parts, mask=mask, full=full)

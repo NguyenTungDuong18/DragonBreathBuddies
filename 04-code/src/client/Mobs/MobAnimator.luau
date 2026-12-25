@@ -1,6 +1,7 @@
 --!strict
 -- Quái Rừng tre: thân mang ảnh nướng (MobSkin), bản gọn tô màu đỉnh cho xa trên 60 stud và máy nhẹ, điều khiển xương bằng code.
--- Mắt là hai khối Neon dẹt nằm sâu trong hốc; vết nứt ác mộng phát sáng bằng EmissiveStrength, nhấp theo nhịp thở, bừng khi gồng.
+-- Mắt là hai khối Neon dẹt nằm sâu trong hốc; vết nứt ác mộng phát sáng đều. Nhịp thở và lúc gồng chỉ đổi MẮT:
+-- mỗi lần đổi EmissiveStrength là Roblox dựng lại cụm mesh (đo bằng MicroProfiler), nên chỉ đổi lúc bắt đầu tan.
 -- Ý chính để chuyển động không giật và đọc được ngay:
 --  * Mọi thứ là hàm liên tục theo thời gian hoặc lò xo tắt dần: không có chỗ nào đổi dáng đột ngột.
 --  * Đòn đánh có 3 nhịp, tính từ `seconds` của Act: GỒNG (nén, ngả ra sau, mắt sáng dần) -> BUNG (nhanh, chạm đúng lúc hết
@@ -71,7 +72,6 @@ type Fields = {
 	parts: { { part: MeshPart, bones: { Bone | false }, lite: boolean, skin: SurfaceAppearance? } }, -- thân đầy đủ, rồi bản gọn
 	eyes: { { part: Part, bone: number, at: CFrame } },
 	gone: boolean, -- đang dùng bản gọn vì ở xa
-	shine: number, -- độ sáng vết nứt đã ghi lần cuối
 	motes: ParticleEmitter?, -- đom đóm lúc thanh tẩy
 	skinned: boolean,
 	quality: string,
@@ -91,6 +91,8 @@ export type Mob = typeof(setmetatable({} :: Fields, Mob))
 
 local SPAWN_TIME, PURIFY_TIME, FLASH_TIME = 0.9, 1.2, 0.08
 local LOD_FAR = 150
+local SHINE, SHINE_PURE = 1.5, 5 -- EmissiveStrength của vết nứt: thường, lúc vỏ vỡ
+local WHITE = Color3.new(1, 1, 1)
 local LITE_IN, LITE_OUT = 56, 62 -- xa hơn 62 stud dùng bản gọn, về dưới 56 mới trở lại bản đầy đủ
 local PARK = 80 -- mảnh không dùng nằm sau camera: ẩn bằng Transparency thì Roblox dựng lại cả cụm mesh có xương
 local ACT_TAIL = 0.95 -- sau lúc trúng chừng này thì mọi dáng đánh đã về không
@@ -181,7 +183,7 @@ local function poseMangTinh(self: Mob)
 	local lx, lz, sq = self.lx, self.lz, self.sq
 	local wob = stg * sin(t * 9 + self.p0)
 	local leap = sin(smooth(-0.14, 0.12, sinceHit(self)) * pi) -- nhảy bổ tới, đầu cắm xuống
-	T[I.Root] = AT(lx * 0.35, hop * 0.34 + bob * 0.03 - crouch * 0.12 - 0.3 * ch + 0.1 * st + leap * 0.9 + sq * 0.18, lz * 0.35 + 0.35 * ch - 1.7 * st)
+	T[I.Root] = AT(lx * 0.35, hop * 0.34 + bob * 0.03 - crouch * 0.12 - 0.4 * ch + 0.1 * st + leap * 1.1 + sq * 0.18, lz * 0.35 + 0.35 * ch - 1.7 * st)
 		* euler(0.12 * crouch - 0.12 * hop + shiver, s * 0.1 * w, wob * 0.25 + c * 0.06 * w)
 	T[I.Belly] = lean(self, 0.3) * euler(0.2 * back + 0.07 * bob, 0.05 * bob, 0)
 	T[I.Chest] = AT(0, sq * 0.16, 0) * lean(self, 0.35) * euler(0.22 * back + 0.05 * hop, 0, wob * 0.15)
@@ -199,7 +201,7 @@ local function poseMangTinh(self: Mob)
 	for _, name in { "ArmL", "ArmR" } do
 		local i = I[name]
 		local g = self.sgn[i]
-		T[i] = euler(-s * 0.5 * w * g + 1.1 * st + 0.3 * af, 0, g * (0.25 + 1.0 * ch - 0.5 * st) + g * 0.1 * sin(t * 3 + self.p0) * (1 - w))
+		T[i] = euler(-s * 0.5 * w * g - 0.5 * ch + 1.5 * st + 0.3 * af, 0, g * (0.25 + 1.2 * ch - 0.5 * st) + g * 0.1 * sin(t * 3 + self.p0) * (1 - w))
 	end
 end
 
@@ -406,7 +408,6 @@ local function newState(kind: string, bones: { any }, meta: any): Mob
 		quality = "High",
 		highlight = nil,
 		gone = false,
-		shine = -1,
 		motes = nil,
 		frozenTint = false,
 		tint = Color3.new(1, 1, 1),
@@ -565,7 +566,6 @@ end
 
 -- Biến thể màu: MeshPart.Color nhân với màu đỉnh, nên đổi màu mà không phải dựng thêm mesh nào.
 -- 0 = gốc, 1 = rêu lạnh, 2 = tre khô
-local WHITE = Color3.new(1, 1, 1)
 local TINTS: { Color3 } = { Color3.fromRGB(196, 236, 224), Color3.fromRGB(255, 218, 172) }
 local FROZEN, GHOST = Color3.fromRGB(140, 205, 255), Color3.fromRGB(150, 96, 255)
 
@@ -631,6 +631,7 @@ function MobAnimator.new(kind: string, parent: Instance, quality: string, varian
 		mp.Name = if name == "mesh" then "body" else "lite"
 		mp.CastShadow = true
 		if skin then
+			skin.EmissiveStrength = SHINE
 			skin.Parent = mp
 		end
 		local bones: { Bone | false } = table.create(self.N, false)
@@ -738,10 +739,10 @@ function Mob.Hurt(self: Mob, direction: Vector3, strength: number)
 		h = V3(0, 0, -1) -- đòn từ trên xuống: nghiêng về trước
 	end
 	h = h.Unit
-	self.lx += h.X * strength * 0.22
-	self.lz += h.Z * strength * 0.22
-	self.lxv += h.X * strength * 9
-	self.lzv += h.Z * strength * 9
+	self.lx += h.X * strength * 0.27
+	self.lz += h.Z * strength * 0.27
+	self.lxv += h.X * strength * 11
+	self.lzv += h.Z * strength * 11
 	self.sq -= strength * 0.25
 	self.sqv -= strength * 5
 end
@@ -869,6 +870,11 @@ local function present(self: Mob, dt: number)
 	end
 	if fading ~= self.fadeOn then
 		self.fadeOn = fading
+		local skin = self.parts[1].skin
+		if skin then
+			skin.EmissiveStrength = if fading then SHINE_PURE else SHINE
+			skin.EmissiveTint = if fading then EYE_PURE else WHITE
+		end
 		local lite = self.parts[#self.parts]
 		if not self.gone then
 			lite.part.Color = if fading then GHOST else self.tint
@@ -900,16 +906,6 @@ local function present(self: Mob, dt: number)
 		end
 	end
 	local color, transparency = eyeLook(self)
-	-- vết nứt: nhấp theo hơi thở, bừng khi gồng, trào ánh vàng khi vỏ vỡ. Chỉ ghi khi lệch đủ thấy
-	local skin = body and body.skin
-	if skin and not self.gone then
-		local shine = 0.7 + 2.6 * self.glow * self.glow + (if fading then 7 * smooth(0.1, 0.7, pu) else 0)
-		if abs(shine - self.shine) > 0.12 then
-			self.shine = shine
-			skin.EmissiveStrength = shine
-			skin.EmissiveTint = if fading then EYE_PURE else Color3.new(1, 1, 1)
-		end
-	end
 	for _, e in self.eyes do
 		local part = e.part
 		part.CFrame = parked or pivot * world(self, e.bone) * e.at

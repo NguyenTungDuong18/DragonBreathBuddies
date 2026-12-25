@@ -477,6 +477,31 @@ do
 	mob:Destroy()
 end
 
+print("== Vết sáng: không ghi EmissiveStrength khi thở, gồng, trúng đòn ==")
+do
+	-- mỗi lần ghi là Roblox dựng lại cụm mesh có xương (FastCluster::updateGeometry, đo trong Studio 25/12)
+	local writes = 0
+	local fake = {
+		white = function(d: any) return d end,
+		get = function() return setmetatable({}, { __newindex = function(_, key: string) if string.find(key, "Emissive") then writes += 1 end end }) end,
+	}
+	T.setDeps({ veil = veil, loader = loader, skin = fake, data = { WaitForChild = function(_, n: string) return data[string.sub(n, 4)] end, FindFirstChild = function() return nil end } })
+	local root = holder()
+	local m = newMob("MangTinh", root)
+	writes = 0
+	for i = 1, 300 do
+		if i == 60 or i == 180 then m:Act("Attack", 0.6) end
+		if i % 50 == 0 then m:Hurt(V3.new(0, 0, 1), 1) end
+		m:Update(H)
+	end
+	check("5 giây thở, hai đòn, sáu lần trúng: 0 lần ghi", writes == 0, writes)
+	m:SetState("Purify")
+	for _ = 1, 80 do m:Update(H) end
+	check("tan: chỉ ghi một lượt (độ sáng và màu)", writes == 2, writes)
+	m:Destroy()
+	T.setDeps({ veil = veil, loader = loader, data = { WaitForChild = function(_, n: string) return data[string.sub(n, 4)] end } })
+end
+
 print("== Hiệu năng: 16 con mỗi khung ==")
 do
 	local root = holder()

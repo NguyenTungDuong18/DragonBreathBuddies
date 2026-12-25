@@ -66,7 +66,7 @@ local function build(skin: Skin): SurfaceAppearance
 end
 
 -- Ảnh đã tải lên; nil khi chưa khai đủ bốn mã
-local MAPS = { ColorMap = "", NormalMap = "N", RoughnessMap = "R", EmissiveMaskContent = "E" }
+local MAPS: { [string]: string } = { ColorMap = "", NormalMap = "N", RoughnessMap = "R", EmissiveMaskContent = "E" }
 function MobSkin.uploaded(name: string, ids: { [string]: string }): SurfaceAppearance?
 	for _, suffix in MAPS do
 		if (ids[name .. suffix] or "") == "" then

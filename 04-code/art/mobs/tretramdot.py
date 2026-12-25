@@ -103,5 +103,5 @@ def build(M):
     for x, ln in ((-.28, .9), (0, 1.35), (.25, 1.0)): M.blade([(x, -2.0, 10.95), (x * 1.3, -2.15, 10.9 - ln * .5), (x * 1.2, -1.85, 10.9 - ln)], [.12, .15, 0], 'Head', LF2, (0, -1, 0), thick=.05, n=5, m=1, jag=.35, chart='rau2')
     for y, z, ln in ((.75, 12.55, .8), (.2, 12.95, .95), (-.45, 12.95, .7)): M.horn([(0, y, z - .1), (0, y + ln * .35, z + ln * .5), (0, y + ln * .9, z + ln * .8)], .16, 'Head', HN, u=5, n=5, chart='gai')
 
-META = dict(kind='TreTramDot', scale=1.3, height=14.2, radius=4.3, eyes=[('Head', (-.78, -1.55, 12.10), (.22, .56, .20), 0), ('Head', (.78, -1.55, 12.10), (.22, .56, .20), 0)],
+META = dict(kind='TreTramDot', scale=1.3, height=14.2, radius=4.3, eyes=[('Head', (-.82, -1.58, 12.10), (.26, .74, .26), 0), ('Head', (.82, -1.58, 12.10), (.26, .74, .26), 0)],
             anchors=dict(Head=('Head', (0, -1.6, 11.9)), Center=('Spine3', (0, 0, 5.8)), Mouth=('Head', (0, -2.4, 11.2)), Foot=('Root', (0, 0, 0))))
