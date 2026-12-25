@@ -397,6 +397,7 @@ local collectionService = {
 method("ParticleEmitter", "Emit", function() end)
 for _, name in { "Play", "Stop", "Pause" } do method("Sound", name, function() end) end
 method("ParticleEmitter", "Clear", function() end)
+method("Trail", "Clear", function() end)
 method("TweenService", "Create", function(_, instance, _info, goal)
 	for name in goal do
 		local _ = instance[name] -- báo lỗi nếu thuộc tính không tồn tại
@@ -941,7 +942,9 @@ if soak then
 				if item.ClassName == "Beam" or item.ClassName == "Attachment" or item.ClassName == "Frame" then
 					name ..= " trong " .. (if item.Parent then item.Parent.Name else "?")
 				end
-				count[name] = (count[name] or 0) + 1
+				if not item:IsDescendantOf(gui.BangRong) then -- mỗi vòng ấp thêm một con nên bảng Rồng thêm một thẻ là đúng
+					count[name] = (count[name] or 0) + 1
+				end
 			end
 		end
 		return count

@@ -101,8 +101,8 @@ local function popText(world: Vector3, text: string, size: number, color: Color3
 end
 
 local function showNumber(id: string, world: Vector3, amount: number, strong: boolean, kind: string, element: string?)
-	if Net.setting("damageNumbers", true) == false then
-		return
+	if Net.setting("damageNumbers", true) == false or (kind == "Burn" and amount < 1.5) then
+		return -- vết cháy 1 máu ở cấp thấp chỉ thêm rối
 	end
 	local now = os.clock()
 	local slot = id .. kind
@@ -329,6 +329,16 @@ local function cue(name: string, at: Vector3, gap: number)
 	end
 end
 
+-- Gọi một hiệu ứng của HitFx; hỏng thì báo một lần rồi trận đánh vẫn chạy
+local fxFailed: { [string]: boolean } = {}
+local function fx(name: string, ...: any)
+	local ok, err = pcall(hitFx[name], ...)
+	if not ok and not fxFailed[name] then
+		fxFailed[name] = true
+		warn(`[DBB] HitFx.{name} lỗi: {err}`)
+	end
+end
+
 local function myElement(): string
 	return (player:GetAttribute("Element") :: string?) or "Fire"
 end
@@ -340,7 +350,7 @@ local function impact(info: MobView.Info, origin: Vector3, kind: string, strong:
 	local heavy = strong or kind ~= "Breath"
 	MobView.hurt(info.id, dir, if heavy then 0.9 else 0.3, heavy)
 	if hitFx then
-		pcall(hitFx.hit, myElement(), info.position, -dir, kind, { quality = Net.quality(), reduced = Net.reduced(), strong = strong })
+		fx("hit", myElement(), info.position, -dir, kind, { quality = Net.quality(), reduced = Net.reduced(), strong = strong })
 	end
 	if heavy then
 		cue(if strong then "HitStrong" else "HitSkill", info.position, 0.08)
@@ -382,7 +392,7 @@ end
 -- Quái bị hạ (MobDown): tan thành đom đóm bay về người hạ
 function Feedback.onKill(position: Vector3, height: number, byMe: boolean, toward: (() -> Vector3)?)
 	if hitFx then
-		pcall(hitFx.purify, position, height, { quality = Net.quality(), reduced = Net.reduced(), toward = toward })
+		fx("purify", position, height, { quality = Net.quality(), reduced = Net.reduced(), toward = toward })
 	end
 	AudioBridge.cue("MobPurify", CFrame.new(position))
 	if byMe then
@@ -418,14 +428,14 @@ end
 -- Lướt: vệt mờ từ chỗ cũ tới chỗ mới
 function Feedback.dash(from: CFrame, to: CFrame)
 	if hitFx and type(hitFx.dash) == "function" then
-		pcall(hitFx.dash, from, to, myElement(), { quality = Net.quality(), reduced = Net.reduced() })
+		fx("dash", from, to, myElement(), { quality = Net.quality(), reduced = Net.reduced() })
 	end
 	Feedback.shake(to.Position - from.Position, 0.1)
 end
 
 function Feedback.levelUp(key: string, element: string)
 	if hitFx and type(hitFx.levelUp) == "function" then
-		pcall(hitFx.levelUp, function(): CFrame
+		fx("levelUp", function(): CFrame
 			return DragonController.getMouth(key) or CFrame.identity
 		end, element, { quality = Net.quality(), reduced = Net.reduced() })
 	end

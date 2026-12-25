@@ -71,7 +71,7 @@ local DEFAULT_SIZE: { [string]: { number } } = {
 }
 local FAR_NONE = 180 -- xa hơn: không dựng
 local FAR_BOSS = 600 -- Mộc Tinh to như ngọn đồi: thấy từ xa, luôn cập nhật mượt và không tính vào số mô hình tối đa
-local FAR_SLOW = 90 -- xa hơn: cập nhật thưa
+local FAR_SLOW = 60 -- xa hơn: cập nhật thưa (mỗi 3 khung)
 local CAP = { High = 28, Medium = 20, Light = 12 } :: { [string]: number }
 local POOL_MAX = 2 -- mỗi loại, mỗi biến thể giữ lại tối đa chừng này mô hình rảnh
 local THRESHOLD = 0.03 -- đủ ngưỡng nhận thưởng khi gây từ 3% máu tối đa
@@ -561,7 +561,7 @@ function MobView.step(dt: number, camPos: Vector3, bodies: { Rules.Blob })
 				startBuild(entry)
 			end
 		end
-		-- 90-180 stud: cập nhật thưa, mỗi 3 khung
+		-- 60-180 stud: cập nhật thưa, mỗi 3 khung
 		local step = dt
 		if distance > FAR_SLOW and not info.boss then
 			entry.sleep += dt
