@@ -1232,15 +1232,18 @@ AudioController.abGet = Recipes.choice
 function AudioController.abSet(group: string, pick: "A" | "B")
 	Recipes.choose(group, pick)
 	-- Tiếng nền đang chạy thì tắt, nhịp sau tự mở lại theo bản vừa chọn
+	local old: { any } = {}
 	if group == "Wind" then
-		SoundPool.release(windLo, 0.3)
-		SoundPool.release(windHi, 0.3)
+		old = { windLo or false, windHi or false }
 		windLo, windHi = nil, nil
 	elseif group == "Rừng, nền" then
-		SoundPool.release(sea, 0.3)
-		SoundPool.release(cave, 0.3)
-		SoundPool.release(areaLoop, 0.3)
+		old = { sea or false, cave or false, areaLoop or false }
 		sea, cave, areaLoop = nil, nil, nil
+	end
+	for _, voice in old do
+		if voice then
+			SoundPool.release(voice, 0.3)
+		end
 	end
 	local sample = Recipes.SAMPLE[group]
 	local names = {}
