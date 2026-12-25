@@ -86,8 +86,6 @@ return {
 	DownBy = "%s đã hạ bạn",
 	DownByUnknown = "Bạn bị hạ rồi",
 	WakeAtNest = "Tỉnh lại ở chuồng",
-	LevelUpTitle = "Lên cấp! Cấp %d",
-	LevelUpPoints = "Có %d điểm để cộng",
 	AddPoints = "Cộng điểm",
 	Meters = "%d m",
 	StatTitle = "Rồng",
@@ -150,7 +148,6 @@ return {
 	Area_RungSau = "Rừng Sâu",
 	Area_SanMocTinh = "Sân Mộc Tinh",
 	TabSpecies = "Loài",
-	MobLevels = "Cấp %d-%d",
 	Drops = "Rớt: %s",
 	BossKills = "Đã hạ: %d",
 	TierElite = "Tinh anh",
@@ -203,4 +200,6 @@ return {
 	MainNow = "Rồng chính",
 	SealWornBy = "%s đang đeo",
 	TabMobs = "Quái và boss",
+	LevelUpTitle = "Cấp %d!",
+	LevelUpPoints = "+%d điểm",
 }

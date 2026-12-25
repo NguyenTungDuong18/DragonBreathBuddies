@@ -76,9 +76,11 @@ function Notices.show(message: Message)
 		action.Text = Strings.get(message.button.key)
 	end
 	-- Chữ và nút dùng chung một hàng: có nút thì chữ hẹp lại
-	local width = if message.button then -132 else -20
+	local width = if message.button then -110 else -20
 	titleLabel.Size = UDim2.new(1, width, 0, if message.sub then 22 else 48)
 	titleLabel.TextWrapped = message.sub == nil
+	local align = if message.button or message.sub then Enum.TextXAlignment.Left else Enum.TextXAlignment.Center
+	titleLabel.TextXAlignment = align
 	titleLabel.TextSize = if utf8.len(message.title) :: number > 60 then 16 else 18
 	titleLabel.TextTruncate = if message.sub then Enum.TextTruncate.AtEnd else Enum.TextTruncate.None
 	subLabel.Size = UDim2.new(1, width, 0, 22)
@@ -186,7 +188,7 @@ function Notices.init(gui: ScreenGui)
 	subLabel.TextXAlignment = Enum.TextXAlignment.Left
 	subLabel.TextTruncate = Enum.TextTruncate.AtEnd
 	subLabel.TextWrapped = false
-	action = UiKit.button(box, "", 17, UDim2.fromOffset(112, 48), UDim2.new(1, -118, 0, 4), Palette.Gold, Palette.Brown)
+	action = UiKit.button(box, "", 16, UDim2.fromOffset(92, 48), UDim2.new(1, -96, 0, 4), Palette.Gold, Palette.Brown)
 	action.Visible = false
 	action.Activated:Connect(function()
 		AudioBridge.ui("Click")

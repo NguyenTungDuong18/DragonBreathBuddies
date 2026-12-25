@@ -72,7 +72,7 @@ local function build()
 	end)
 	for _, area in Data.areas() do
 		add(area.id, function()
-			return Strings.format("LevelRange", area.levelMin, area.levelMax)
+			return Data.levels(area.levelMin, area.levelMax)
 		end)
 	end
 end

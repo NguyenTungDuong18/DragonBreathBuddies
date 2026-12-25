@@ -86,8 +86,6 @@ return {
 	DownBy = "%s knocked you out",
 	DownByUnknown = "You were knocked out",
 	WakeAtNest = "Wake up at nest",
-	LevelUpTitle = "Level up! Level %d",
-	LevelUpPoints = "You have %d points to spend",
 	AddPoints = "Spend",
 	Meters = "%d m",
 	StatTitle = "Dragon",
@@ -150,7 +148,6 @@ return {
 	Area_RungSau = "Deep Forest",
 	Area_SanMocTinh = "Wood Spirit Arena",
 	TabSpecies = "Dragons",
-	MobLevels = "Level %d-%d",
 	Drops = "Drops: %s",
 	BossKills = "Defeated: %d",
 	TierElite = "Elite",
@@ -203,4 +200,6 @@ return {
 	MainNow = "Main",
 	SealWornBy = "worn by %s",
 	TabMobs = "Monsters",
+	LevelUpTitle = "Level %d!",
+	LevelUpPoints = "+%d points",
 }

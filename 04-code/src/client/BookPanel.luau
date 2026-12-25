@@ -114,10 +114,11 @@ local function showMobs(view: Types.ProfileView)
 		end
 		if boss then
 			table.insert(names, Strings.get("Seal_RenThieng"))
+			table.insert(names, Strings.get("Item_NhuaThieng"))
 		end
 		local name = UiKit.label(row, Data.mobName(kind), 19, Palette.Brown, UDim2.new(1, -220, 0, 26), UDim2.fromOffset(66, 2))
 		name.TextXAlignment = Enum.TextXAlignment.Left
-		local note = `{Strings.format("MobLevels", mob.level.min, mob.level.max)} · {Strings.format("Drops", table.concat(names, ", "))}`
+		local note = `{Data.levels(mob.level.min, mob.level.max)} · {Strings.format("Drops", table.concat(names, ", "))}`
 		local sub = UiKit.label(row, note, 16, Palette.Brown, UDim2.new(1, -190, 0, 22), UDim2.fromOffset(66, 27))
 		sub.TextXAlignment = Enum.TextXAlignment.Left
 		sub.TextWrapped = false

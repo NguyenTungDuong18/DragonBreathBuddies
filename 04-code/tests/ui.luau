@@ -663,6 +663,17 @@ do
 				PanelKit.close(true)
 			end
 		end
+		local doubled = {}
+		for _, item in gui:GetDescendants() do
+			local n = 0
+			for _, child in item:GetChildren() do
+				n += if child.ClassName == "UIScale" then 1 else 0
+			end
+			if n > 1 then
+				table.insert(doubled, item.Name)
+			end
+		end
+		check("không khung nào có hai UIScale (Roblox chỉ dùng một)", #doubled == 0, table.concat(doubled, ","))
 		-- Tiến hóa: đủ dòng, rồng còn thiếu thì nút mờ
 		ui.EvolvePanel.toggle("d1")
 		local body = gui.BangTienHoa.Khung.Than

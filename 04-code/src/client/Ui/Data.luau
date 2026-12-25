@@ -32,6 +32,10 @@ end
 
 -- Khu vực của Rừng tre
 export type Area = { id: string, levelMin: number, levelMax: number, x: number, z: number }
+function Data.levels(low: number, high: number): string
+	return if low == high then Strings.format("Level", low) else Strings.format("LevelRange", low, high)
+end
+
 function Data.areas(): { Area }
 	return BambooLayout.Areas :: any
 end
