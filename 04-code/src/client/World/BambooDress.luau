@@ -29,13 +29,13 @@ type Spec = {
 	fades: boolean?, -- chen giữa camera và người thì mờ đi
 	big: boolean?, -- cây lớn: bản gọn vẫn đổ bóng
 }
-local NEAR = 58 -- co theo tầm nhìn của mức đồ họa
+local NEAR = 54 -- co theo tầm nhìn của mức đồ họa
 local WHITE = Color3.new(1, 1, 1)
 local TINT: { [string]: Color3 } = { BiaRung = Color3.fromRGB(255, 250, 225), SuoiDomDom = Color3.fromRGB(214, 240, 226), RungSau = Color3.fromRGB(186, 212, 200) }
 local ROCK = Enum.Material.Slate
 local SPECS: { [string]: Spec } = {
 	Lone = { mesh = "BamLone", far = "BamLoneFar", atlas = true, range = 400, fades = true, big = true },
-	Band = { mesh = "BamBand", atlas = true, range = 540 },
+	Band = { mesh = "BamBand", atlas = true, range = 500 },
 	Shoot = { mesh = "BamShoot", range = 120, decor = true },
 	Thorn = { mesh = "BamThorn", material = ROCK, range = 170, decor = true },
 	Lamp = { mesh = "BamLamp", range = 160 },

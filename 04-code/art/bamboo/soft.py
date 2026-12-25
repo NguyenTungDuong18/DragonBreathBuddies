@@ -33,7 +33,7 @@ def crown(g, at, rad, seed, lo, n, L0, card=9.0, drop=.35, lod=0):
     """cành mảnh và thẻ lá; lá trong lấy ô khuất nắng, lá ngoài lấy ô sáng. Bản xa: mỗi cành một thẻ to"""
     for i in range(n):
         a, o, L, q = limb(at, rad, seed, lo, n, L0, i)
-        if g.keep and not g.keep([q(.6)]): continue
+        if g.keep and not g.keep([q(.6) - UP * 10]): continue  # cành mà lá sẽ bị bỏ thì bỏ luôn, khỏi trơ que
         if lod: p = q(.12); d = unit(q(.75) - p); g.side(p, d, UP * .9 + unit(np.cross(d, UP)) * (rnd(seed, i, 4) - .5), max(L * 1.15, card * 1.5), card * 1.35, SHADY if i % 5 < 2 else SPRAY, unit(UP * .8 + o * .6), True); continue
         k = max(2, int(round(L / (card * .42)))); g.tube([q(0), q(.45), q(.85)], [.2, .12, .04], 3, WHITE, (2, [.1, .3, .45], DIM))
         for j in range(k):
