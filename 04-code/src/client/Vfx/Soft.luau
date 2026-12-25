@@ -19,10 +19,10 @@ local floor, max = math.floor, math.max
 local BUILTIN = "rbxasset://textures/particles/"
 local TEX: { [string]: { spare: string, grid: number? } } = {
 	Smoke = { spare = "smoke_main.dds", grid = 4 }, Fire = { spare = "explosion01_core_main.dds", grid = 4 }, Flame = { spare = "fire_main.dds", grid = 4 },
-	Mist = { spare = "smoke_main.dds", grid = 2 }, Gust = { spare = "smoke_main.dds", grid = 2 }, Arc = { spare = "sparkles_main.dds", grid = 4 },
+	Mist = { spare = "smoke_main.dds", grid = 2 }, Gust = { spare = "forcefield_vortex_main.dds", grid = 2 }, Arc = { spare = "sparkles_main.dds", grid = 4 },
 	Shard = { spare = "sparkles_main.dds", grid = 4 }, Leaf = { spare = "smoke_main.dds", grid = 4 }, Flash = { spare = "explosion01_implosion_main.dds", grid = 2 },
 	Bolt = { spare = "explosion01_implosion_main.dds" }, Stream = { spare = "explosion01_implosion_main.dds" }, Ring = { spare = "explosion01_shockwave_main.dds" },
-	Swirl = { spare = "explosion01_shockwave_main.dds" }, Drum = { spare = "explosion01_shockwave_main.dds" }, Scorch = { spare = "explosion01_smoke_main.dds" },
+	Swirl = { spare = "forcefield_vortex_main.dds" }, Drum = { spare = "explosion01_shockwave_main.dds" }, Scorch = { spare = "explosion01_smoke_main.dds" },
 	Frost = { spare = "smoke_main.dds" }, Glow = { spare = "explosion01_implosion_main.dds" }, Star = { spare = "sparkles_main.dds" },
 }
 local ids: { [string]: string } = {}
@@ -62,7 +62,7 @@ local WHITE = Color3.new(1, 1, 1)
 local RECIPES: { [string]: Recipe } = {
 	-- LỬA: lõi trắng vàng, cụm lửa cuộn, lưỡi lửa, tàn, khói
 	FireCore = { tex = "Glow", size = { { 0, 1.1 }, { 0.4, 2.6, 0.4 }, { 1, 1.2 } }, clear = { { 0, 0.25 }, { 0.4, 0.45 }, { 1, 1 } }, color = { hex("FFF6D8"), hex("FFD873"), hex("FF8A2A") }, life = { 0.2, 0.3 }, glow = 1, drag = 1 },
-	FireBody = { tex = "Fire", size = { { 0, 1.2, 0.2 }, { 0.35, 4.2, 0.8 }, { 1, 7.2, 1.2 } }, clear = { { 0, 0.5 }, { 0.12, 0.05 }, { 0.6, 0.2 }, { 1, 1 } }, color = { WHITE, WHITE, hex("FFB58A") }, life = { 0.42, 0.6 }, glow = 0.55, bright = 1.6, drag = 1.2, rise = 9, spin = 180, turn = 90, play = "OneShot" },
+	FireBody = { tex = "Fire", size = { { 0, 1.2, 0.2 }, { 0.35, 4.2, 0.8 }, { 1, 6.4, 1.1 } }, clear = { { 0, 0.5 }, { 0.12, 0.05 }, { 0.5, 0.22 }, { 0.75, 0.6 }, { 1, 1 } }, color = { WHITE, WHITE, hex("FFB58A") }, life = { 0.42, 0.6 }, glow = 0.55, bright = 1.6, drag = 1.2, rise = 9, spin = 180, turn = 90, play = "OneShot" },
 	FireTrail = { tex = "Fire", size = { { 0, 3.2, 0.5 }, { 0.5, 3, 0.6 }, { 1, 1 } }, clear = { { 0, 0.15 }, { 0.6, 0.35 }, { 1, 1 } }, color = { WHITE, hex("FFC08A"), hex("FF7A3A") }, life = { 0.14, 0.24 }, glow = 0.6, bright = 1.6, drag = 1, rise = 4, spin = 180, turn = 120, play = "OneShot" },
 	FireLick = { tex = "Flame", size = { { 0, 1.6, 0.3 }, { 0.4, 3.4, 0.6 }, { 1, 2.4, 0.4 } }, clear = { { 0, 1 }, { 0.15, 0.08 }, { 0.6, 0.25 }, { 1, 1 } }, color = { WHITE, hex("FFC79A") }, life = { 0.4, 0.7 }, glow = 0.6, bright = 1.5, drag = 2, rise = 7, spin = 12, turn = 20, play = "Loop", rate = 24 },
 	FireSmoke = { tex = "Smoke", size = { { 0, 1.8 }, { 0.5, 4.6, 1 }, { 1, 7, 1 } }, clear = { { 0, 1 }, { 0.2, 0.62 }, { 0.6, 0.78 }, { 1, 1 } }, color = { hex("5A3A2C"), hex("3A3230"), hex("2B2A2B") }, life = { 0.8, 1.3 }, lit = 0.6, drag = 1.6, rise = 7, spin = 180, turn = 35, play = "OneShot", z = -1 },

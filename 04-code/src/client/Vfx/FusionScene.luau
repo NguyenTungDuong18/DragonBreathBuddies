@@ -140,7 +140,7 @@ local function trace(scene: Kit.Scene, element: string, alpha: number, size: num
 		local u = scene.rng:NextNumber()
 		local at = point(u)
 		local along = point(math.max(0, u - 0.04)) - at -- đầu dải (u = 0) dẫn đường
-		scene.emit(element .. "Body", at, along, 62 * rate, 9, 18, size * 0.72)
+		scene.emit(element .. "Body", at, along, 110 * rate, 9, 18, size * 0.68)
 		scene.emit(element .. "Mote", at, along, 30 * rate, 8, 40, 1.4)
 	end
 	scene.emit(element .. "Halo", point(0), Vector3.yAxis, 40 * rate, 1, 90, size * 0.9)

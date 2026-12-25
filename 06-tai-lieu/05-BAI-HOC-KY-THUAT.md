@@ -44,6 +44,10 @@
 | Chạy lại `art/world/tools/bake.luau` ra chỗ rải khác | Bản đồ đã đổi sau lần nướng cuối | `WorldScatter` là bản chốt, chỉ còn đồ trong Động Ngọc. Chạy lại thì phải xem lại hang trong Studio |
 | Mục Cài đặt bấm được mà không có tác dụng (7 mục, kể cả đổi phím Cưỡi, Về tổ, Sổ Tay) | Có trong bảng và Spec nhưng không ai đọc, hoặc đọc rồi so sai kiểu | Thêm khóa thì phải có nơi đọc. Canh: `quality.luau` "mỗi khóa trong Spec", "mỗi dòng đổi phím"; hai đầu remote: `ui.luau` |
 | Đảo trục dọc rồi camera kẹt ở góc ngẩng hết cỡ | Roblox kẹp góc 80 độ trước khi ta đảo, nên chạm kẹp là không còn độ lệch để quay về | Tự kẹp ở 74 độ khi đảo. Canh: `ride.luau` "chạm hết cỡ vẫn quay về được" |
+| Chiêu "như hình biết bay" | Mesh phẳng viền mực trượt trong không gian | Mọi hiệu ứng dựng bằng hạt và dải sáng qua `Vfx/Soft`; mesh chỉ cho vật rắn (băng, vỏ trứng). Canh: `vfx3.luau` "mesh VFX chỉ còn băng và vỏ trứng" |
+| Bắn hạt ở nhiều chỗ trong cùng một khung bằng một ParticleEmitter | Engine có thể chỉ đọc chỗ đứng của vòi một lần mỗi khung, cả chùm dồn về chỗ cuối | `Soft.emit` tự lấy vòi khác cho mỗi chỗ. Canh: `fakeblox` báo lỗi ngay khi một vòi bắn hai chỗ |
+| Dải Beam cụt đầu dù đã đặt độ trong giảm dần | Độ trong chỉ đổi ở mép từng đốt, `Segments = 1` thì mất mốc giữa | Dải có đầu tan thì `Segments` từ 10 trở lên (`Soft.beam` tự lo) |
+| Không mở được Studio để xem hiệu ứng | Studio đăng xuất | `art/vfx/hat_sim.luau` và `hat_ve.py` chạy module thật rồi vẽ ra ảnh. Không thay được Studio ở độ sáng, chiều ảnh Beam, tốc độ |
 
 ## Chạy thử trong Studio
 - Mở, chụp, đóng ngầm: `00-BAT-DAU-TAI-DAY.md` mục Môi trường. Cấm chuột và phím thật của Windows, cấm đưa Studio lên trước.

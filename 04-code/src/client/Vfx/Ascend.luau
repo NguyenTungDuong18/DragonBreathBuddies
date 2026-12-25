@@ -45,7 +45,7 @@ function Ascend.play(getCFrame: () -> CFrame, element: string, opts: Options): R
 					height = math.clamp(cf.Position.Y - ground.Y, 0, 14)
 					ground = Vector3.new(cf.Position.X, ground.Y, cf.Position.Z)
 				end
-				local mid = ground + UP * (height + 4) -- tâm thân rồng
+				local mid = ground + UP * (height + 4.5) -- tâm thân rồng
 				if t < REVEAL then
 					local k = t / REVEAL
 					local tight = smooth(t, 2.5, REVEAL)
@@ -59,7 +59,7 @@ function Ascend.play(getCFrame: () -> CFrame, element: string, opts: Options): R
 						scene.emit(el .. "Mote", from, mid - from, (24 + 60 * k) * dt, 20 + 14 * k, 5, 1.6)
 					end
 					-- b. bão nguyên tố: ba luồng cuộn quanh thân, siết lại dần
-					local storm = smooth(t, 0.35, 1.1)
+					local storm = smooth(t, 0.45, 0.8)
 					for i = 1, 3 do
 						local h = rand()
 						local a = (2.4 * t + 0.8 * t * t) + i * tau / 3 + h * 5
@@ -79,7 +79,7 @@ function Ascend.play(getCFrame: () -> CFrame, element: string, opts: Options): R
 					end
 					-- kén sáng phồng theo nhịp tim rồi nuốt trọn thân để đổi model
 					local cocoon = smooth(t, 0.9, 2.8)
-					scene.emit(el .. "Cocoon", mid, UP, (10 + 34 * tight) * dt * cocoon, 1, 180, (1.1 + 2.6 * cocoon + 0.3 * sin(5.5 * t)) * (1 + 0.8 * tight))
+					scene.emit(el .. "Cocoon", mid, UP, (10 + 60 * tight) * dt * cocoon, 1, 180, (1.1 + 2.6 * cocoon + 0.3 * sin(5.5 * t)) * (1 + 1.1 * tight))
 					scene.emit(el .. "Haze", mid, UP, 20 * dt * cocoon, 5, 180, 1.1 + tight)
 					-- c. bóng rồng lớn bằng ánh sáng bơi quanh kén, cuối cùng lao vào
 					if t > 1.15 then
@@ -114,7 +114,7 @@ function Ascend.play(getCFrame: () -> CFrame, element: string, opts: Options): R
 						scene.body(ground + out * 4 + UP * 1.2, out, 3, 52, 12, 1.5)
 						scene.emit("Dust", ground + out * 6 + UP * 0.6, out, 1.5, 38, 14, 1.6)
 					end
-					scene.emit(el .. "Cocoon", mid, UP, 5, 1, 180, 6)
+					scene.emit(el .. "Cocoon", mid, UP, 9, 1, 180, 7.5)
 					scene.core(mid, UP, 8, 8, 180, 4.5)
 					scene.emit(el .. "Haze", mid, UP, 16, 26, 180, 1.8)
 					scene.spark(mid, UP, 80, 60, 180, 2)

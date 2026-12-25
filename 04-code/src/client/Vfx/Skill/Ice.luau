@@ -22,7 +22,7 @@ Ice.IceLance = {
 		local dir = Kit.aimFrom(origin, ctx.aim, P.range)
 		local right, up = Kit.basis(dir)
 		local gather, fly = P.windup or 0.18, P.range / P.speed
-		local w = P.width * 0.46
+		local w = P.width * 0.6
 		local hits = scene.hits(origin, dir, P.range + 4)
 		local ended = false
 		local tEnd = gather + fly + 0.45
@@ -57,25 +57,28 @@ Ice.IceLance = {
 				end
 				local back = pos - dir * (P.speed * dt * 0.5 + 1.4)
 				for _ = 1, 3 do
-					scene.body(back - dir * P.speed * dt * scene.rng:NextNumber(), -dir, 55 * dt, 6, 50, 0.62)
+					scene.body(back - dir * P.speed * dt * scene.rng:NextNumber(), -dir, 60 * dt, 6, 50, 0.8)
 				end
 				scene.puff(back, UP, 40 * dt, 3, 90, 0.7)
 				scene.spark(back, -dir, 60 * dt, 10, 50, 0.8)
 				scene.emit("IceGlint", back, -dir, 60 * dt, 6, 90)
-				scene.core(pos, dir, 60 * dt, P.speed * 0.8, 3, 1)
+				for _ = 1, 2 do -- băng tự sáng từ trong lòng: trong rừng tối vẫn đọc ra ngọn giáo
+					scene.emit("IceHalo", pos + dir * (3.6 * scene.rng:NextNumber() - 2), dir, 60 * dt, P.speed * 0.9, 2, 0.6)
+				end
+				scene.core(pos, dir, 80 * dt, P.speed * 0.85, 3, 1.6)
 			end
 			-- vệt lạnh nằm lại dọc đường bay
 			local fade = 1 - smooth(lt, fly * 0.7, fly + 0.4)
-			scene.flow("wake", pos - dir * 1.2, origin + dir * (d * 0.8 * smooth(lt, 0.08, fly + 0.3)), 2.4, 1.2, 0.5 * fade, COLD, t * 3)
+			scene.flow("wake", pos - dir * 1.2, origin + dir * (d * 0.8 * smooth(lt, 0.08, fly + 0.3)), 3.4, 1.6, 0.65 * fade, COLD, t * 3)
 			scene.strike(hits, d, function(p)
-				scene.body(p, dir, 4, 12, 70, 0.6)
+				scene.body(p, dir, 6, 14, 70, 0.75)
 				scene.spark(p, dir + UP * 0.6, 14, 24, 55)
 				scene.emit("IceGlint", p, UP, 8, 9, 180)
 			end)
 			if not flying and not ended then -- giáo vỡ
 				ended = true
-				scene.spark(pos, dir + UP * 0.3, 40, 28, 75, 1.3)
-				scene.body(pos, dir, 9, 14, 90, 0.8)
+				scene.spark(pos, dir + UP * 0.3, 44, 30, 75, 1.6)
+				scene.body(pos, dir, 12, 17, 90, 1.1)
 				scene.puff(pos, UP, 6, 6, 90, 0.9)
 				if scene.flash() then
 					scene.soft.emit("IceFlash", pos, dir, 1, 0.1, 0, 0.9, true)

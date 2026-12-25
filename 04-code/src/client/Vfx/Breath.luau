@@ -25,9 +25,9 @@ type Look = { reach: number, wide: number, core: number, body: number, bit: numb
 local hex = Color3.fromHex
 local LOOK: { [string]: Look } = {
 	Fire = { reach = 0.42, wide = 8, core = 60, body = 80, bit = 40, smoke = 16, heart = 0.4, light = hex("FF9A3C"), hot = hex("FFE7A6"), veil = hex("FF7A24") },
-	Ice = { reach = 0.46, wide = 9, core = 24, body = 84, bit = 46, smoke = 24, heart = 0.72, light = hex("9FDDFF"), hot = hex("EAFBFF"), veil = hex("7CC8F4") },
+	Ice = { reach = 0.46, wide = 10, core = 24, body = 84, bit = 46, smoke = 24, heart = 0.72, light = hex("9FDDFF"), hot = hex("EAFBFF"), veil = hex("7CC8F4") },
 	Storm = { reach = 0.36, wide = 6, core = 20, body = 60, bit = 40, smoke = 8, heart = 0.86, light = hex("C9B0FF"), hot = hex("FFFBE0"), veil = hex("8E6BE8") },
-	Wind = { reach = 0.44, wide = 8, core = 8, body = 64, bit = 14, smoke = 18, heart = 0.86, light = hex("BFF5E2"), hot = hex("F0FFF9"), veil = hex("8FDCC4") },
+	Wind = { reach = 0.44, wide = 10, core = 8, body = 64, bit = 14, smoke = 18, heart = 0.86, light = hex("BFF5E2"), hot = hex("F0FFF9"), veil = hex("8FDCC4") },
 }
 
 local random = Random.new()
@@ -137,7 +137,7 @@ function Breath.start(element: string, getMouth: () -> CFrame, getTarget: () -> 
 		local fast = throw.Magnitude
 		local vent = mouth + dir * 0.5
 		-- thân: cụm to dần, chồng nhiều lớp
-		soft.emit(kind .. "Body", vent + around(random:NextNumber(0, tau), 0.25 * scale), throw, look.body * dt * press, fast, look.wide, (0.72 + 0.12 * press) * scale)
+		soft.emit(kind .. "Body", vent + around(random:NextNumber(0, tau), 0.25 * scale), throw, look.body * dt * press, fast, look.wide, (0.72 + 0.12 * press) * scale * (if kind == "Wind" then 1.2 else 1))
 		if detail >= 2 then
 			soft.emit(kind .. "Body", vent + dir * far * 0.3, throw, look.body * 0.35 * dt, fast * 0.62, look.wide * 1.5, 0.95 * scale)
 			soft.emit(kind .. "Smoke", vent + dir * far * 0.45 + over * 0.6, throw * 0.3 + up * 4, look.smoke * dt, fast * 0.32, 26, 0.75 * scale)
@@ -169,7 +169,7 @@ function Breath.start(element: string, getMouth: () -> CFrame, getTarget: () -> 
 			end
 		elseif kind == "Wind" then
 			-- ống xoáy: vệt gió nằm ngang luồng, vừa bay vừa quay
-			soft.emit("WindGust", vent, throw, 50 * dt, fast, 3, 0.95 * scale)
+			soft.emit("WindGust", vent, throw, 60 * dt, fast, 3, 1.15 * scale)
 			if detail >= 2 then
 				local a = 15 * t + seed
 				soft.emit("WindBit", vent + dir * 2 + around(a, 1.6), throw + around(a + 1.6, fast * 0.3), 16 * dt, fast * 0.9, 6, scale)
