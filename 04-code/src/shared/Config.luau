@@ -226,6 +226,7 @@ local Config = {
 		ClimbSpeed = 24, -- giữ nút nhảy
 		DescendSpeed = 24,
 		TakeOffSpeed = 26,
+		MouthReach = { Baby = 0, Youth = 4, Adult = 12 } :: { [string]: number }, -- cưỡi: miệng rồng ở trước người chừng này, tầm phun và chiêu tính từ miệng
 		SeatHeight = 4.4, -- chỉ dùng tới khi đo được chỗ ngồi thật của rồng
 		LandHeight = 2.2, -- còn cách mặt đất chừng này và bay chậm thì đáp
 		LandSpeed = 20,

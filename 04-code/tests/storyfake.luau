@@ -61,7 +61,8 @@ function fake.new(seed: number?): any
 		profile.nextId = #profile.dragons + 1
 		profile.mainId = if profile.dragons[1] then profile.dragons[1].id else nil
 		local p: any = {
-			x = x or 0, z = z or 0, y = 3, attrs = {},
+			x = x or 0, z = z or 0, y = 3,
+			attrs = { Mounted = if dragons and dragons[1] and dragons[1].stage >= 2 then true else nil }, -- rồng lớn thì cưỡi mới đánh được
 			f = Fighter.new(100, 100, w.t),
 			session = { profile = profile, main = profile.dragons[1], gold = { Value = 0 }, bonus = StatRules.empty(), stage = "Baby" },
 			syncs = 0,

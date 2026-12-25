@@ -279,6 +279,9 @@ function EffectsController.playFusion(ctx: FusionCtx): { Stop: (any) -> () }?
 		hideMain = function(hidden: boolean)
 			DragonController.setHidden(key, hidden)
 		end,
+		moveMain = function(offset: CFrame?)
+			DragonController.setStage(key, offset)
+		end,
 		getPartner = if ctx.partner then function(): Vector3? -- rồng của bạn cùng Hợp Hơi, để nối dải sáng
 			local mouth = DragonController.getMouth(ctx.partner :: string)
 			return if mouth then mouth.Position else nil

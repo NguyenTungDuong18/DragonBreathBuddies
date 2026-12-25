@@ -380,7 +380,7 @@ end
 -- Đoán trước: trúng đích thì phản hồi ngay, không đợi server. Số sát thương vẫn lấy từ server.
 function Feedback.predictHit(id: string, origin: Vector3, kind: string)
 	local info = MobView.get(id)
-	if info and info.alive then
+	if info and info.shown then
 		impact(info, origin, kind, false)
 	end
 end
@@ -392,6 +392,9 @@ function Feedback.onHit(hit: Net.Hit, origin: Vector3)
 		return
 	end
 	MobView.noteDamage(hit.id, hit.amount)
+	if info.alive and not info.shown then
+		return -- chưa có hình (vết đốt, chiêu quét rộng): số bay ra từ chỗ trống trông như lỗi
+	end
 	showNumber(hit.id, hitPoint(info, origin) + Vector3.new(0, if info.boss then 1 else info.height * 0.35, 0), hit.amount, hit.strong, hit.kind, myElement())
 	if hit.kind ~= "Burn" and (foreseen[hit.id .. hit.kind] or 0) < os.clock() then
 		impact(info, origin, hit.kind, hit.strong) -- cháy âm ỉ thì chỉ hiện số

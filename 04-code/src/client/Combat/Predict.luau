@@ -189,7 +189,7 @@ function Predict.targetsNear(point: Vector3, radius: number): () -> { Vector3 }
 	return function()
 		local list: { Vector3 } = {}
 		for _, info in MobView.list() do
-			if info.alive and (info.position - point).Magnitude <= radius and #list < 8 then
+			if info.shown and (info.position - point).Magnitude <= radius and #list < 8 then
 				table.insert(list, info.position)
 			end
 		end

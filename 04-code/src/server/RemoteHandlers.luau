@@ -157,7 +157,9 @@ function RemoteHandlers.bind(services: Services)
 	end
 	onLimited(Remotes.get("BreathStart"), breathLimiter, function(player, now, aim)
 		services.players:MarkActive(player.UserId, now) -- có nhấn thả nút thật
-		services.breath:Start(player.UserId, aim, now)
+		if services.breath:Start(player.UserId, aim, now) == "Mount" then
+			Remotes.get("SkillDenied"):FireClient(player, { slot = 0, reason = "Mount" })
+		end
 	end)
 	onLimited(Remotes.unreliable("BreathAim"), aimLimiter, function(player, _, aim)
 		services.breath:Aim(player.UserId, aim)
