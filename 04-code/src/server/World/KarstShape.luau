@@ -54,11 +54,11 @@ local function columnDepth(c: Column, cx: number, cz: number, baseSeed: number, 
 	local seed = baseSeed + c.x * 0.37
 	-- Vách gần thẳng đứng, đỉnh tròn, hơi phình ở lưng chừng, chân thắt lại vì sóng ăn mòn
 	local profile = math.sqrt(math.max(0, 1 - math.min(1, h) ^ 3.4)) * (0.9 + 0.18 * math.sin(math.min(1, h) * math.pi))
-	local notch = 1 - 0.26 * math.exp(-(((up - 2) / 5) ^ 2))
+	local notch = 1 - 0.34 * math.exp(-(((up - 2) / 5) ^ 2))
 	-- Múi lớn, rãnh dọc do mưa, và gờ ngang của các lớp đá
 	local lobes = noise(ux * 1.3 + seed, uz * 1.3, y * 0.014) * 0.5
-	local flutes = noise(ux * 4.2 + seed, uz * 4.2, y * 0.02 + 7) * 0.24
-	local ledges = noise(seed, y * 0.11, ux * 0.8 + uz * 0.6) * 0.2
+	local flutes = noise(ux * 4.2 + seed, uz * 4.2, y * 0.02 + 7) * 0.36
+	local ledges = noise(seed, y * 0.11, ux * 0.8 + uz * 0.6) * 0.3
 	local radius = c.radius * profile * notch * (1 + lobes + flutes + ledges)
 	local depth = radius - d
 	if h > 0.75 then
@@ -199,7 +199,12 @@ function KarstShape.depth(islet: Islet, x: number, y: number, z: number): number
 		return landDepth(islet, x, y, z)
 	elseif islet.kind == "Massif" then
 		return massifDepth(x, y, z, islet.seed)
-	elseif islet.kind == "Dome" then
+	end
+	local src = (islet :: any).src -- hình đá tính theo chỗ gốc: dời đảo không làm đổi dáng, cây bám vẫn khớp
+	if src then
+		x, z, islet = x - islet.x + src.x, z - islet.z + src.z, src
+	end
+	if islet.kind == "Dome" then
 		return domeDepth(islet.columns[1], islet, x, y, z)
 	end
 	local best = -60
@@ -274,6 +279,21 @@ function KarstShape.landColumn(x: number, z: number): (number, Comp?, number)
 end
 
 -- Chất liệu một ô đất liền. d: sâu dưới mặt (stud), slope: độ dốc (cao/ngang), trail: khoảng cách tới đường mòn.
+-- Trong rừng tre: quanh các trảng và sân Mộc Tinh, mép rừng lượn theo nhiễu
+function KarstShape.inForest(x: number, z: number): boolean
+	local a = WorldLayout.Bamboo.arena -- hộp quanh rừng, tính từ tâm sân
+	if x < a.x - 150 or x > a.x + 680 or z < a.z - 530 or z > a.z + 170 then
+		return false
+	end
+	local edge = 74 + 26 * noise(x * 0.03, z * 0.03, 1.3)
+	for _, c in WorldLayout.Bamboo.clearings do
+		if (x - c.x) ^ 2 + (z - c.z) ^ 2 < (c.r + edge) ^ 2 then
+			return true
+		end
+	end
+	return (x - a.x) ^ 2 + (z - a.z) ^ 2 < (a.radius + edge) ^ 2
+end
+
 function KarstShape.landMaterial(x: number, y: number, z: number, g: number, owner: Comp?, slope: number, trail: number): string
 	local d = g - y
 	local kind = if owner then owner.kind else "Plain"
@@ -293,12 +313,18 @@ function KarstShape.landMaterial(x: number, y: number, z: number, g: number, own
 		local ax, az = (ox * ex + oz * ez) / el, (ox * ez - oz * ex) / el -- xoay cho một lối đá chạy ra đúng cổng
 		local ar = math.sqrt(ax * ax + az * az)
 		if ar < arena.radius and (ar < 17 or math.abs(ar - 38) < 5 or math.min(math.abs(ax), math.abs(az)) < 4) then
-			return "Cobblestone"
+			return "ForestStone"
 		end
+		local forest = KarstShape.inForest(x, z)
 		if trail < 0 and slope < 0.7 then
-			return if kind == "Dune" then "Sandstone" else "Cobblestone"
+			return if kind == "Dune" then "Sandstone" elseif forest then "ForestPath" else "Cobblestone"
 		elseif trail < 3 and slope < 0.7 and n > 0 then
-			return "Earth"
+			return if forest then "ForestMud" else "Earth"
+		end
+		if forest then
+			-- nền rừng: lá mục là chính, mảng rêu nhung và vũng đất ẩm xen vào
+			local m = noise(x * 0.034 + 9.4, z * 0.034, 4.1) + 0.4 * noise(x * 0.11, z * 0.11 + 3.7, 6.6)
+			return if slope > 1.1 then "Rock" elseif m > 0.12 then "ForestMoss" elseif m < -0.34 then "ForestMud" else "ForestLitter"
 		end
 		if kind == "Dune" then
 			return if slope > 0.9 then "Sandstone" else "Sand"
@@ -336,7 +362,11 @@ function KarstShape.material(islet: Islet, x: number, y: number, z: number, dept
 	elseif islet.kind == "Massif" and KarstShape.hollow(x, y, z) > -7 and WorldLayout.insideCave(x, y, z) > 0 then
 		return if open and y < 24 then "Ground" else "Slate" -- nền rêu ngọc và vách động
 	end
-	return if open and y > SEA + 6 then "LeafyGrass" else "Limestone"
+	if open and y > SEA + 6 and (y > islet.top * 0.8 or noise(x * 0.05, y * 0.05, z * 0.05 + 4) > -0.12) then
+		return "LeafyGrass" -- cỏ bám gờ đá thành mảng, chừa lại vách trần
+	end
+	-- vệt đá sẫm: ngấn nước triều dưới chân và dải nước mưa chảy dọc vách
+	return if y < SEA + 5 or noise(x * 0.09 + 2.2, z * 0.09, y * 0.012) > 0.22 then "Rock" else "Limestone"
 end
 
 return KarstShape

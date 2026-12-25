@@ -128,7 +128,7 @@ local function showNumber(id: string, world: Vector3, amount: number, strong: bo
 	local f = popText(world, numberText(merged.amount), Rules.numberSize(strong, kind, amount), color, stroke)
 	local used: { [number]: boolean } = {}
 	for _, other in active do
-		if other ~= f and (other.id == id or (other.world - world).Magnitude < 5) then -- cả quái đứng sát bên
+		if other ~= f and (other.id == id or (other.world - world).Magnitude < 12) then -- cả quái gần đó: nhìn từ lưng rồng to, 12 stud vẫn đè số
 			used[other.lane] = true
 		end
 	end
@@ -151,7 +151,7 @@ local function stepNumbers(dt: number)
 		local rise = 1 - (1 - u) * (1 - u) -- bay lên chậm dần
 		local screen, onScreen = camera:WorldToViewportPoint(f.world)
 		f.label.Visible = onScreen
-		f.label.Position = UDim2.fromOffset(screen.X + f.lane * 58 * size, screen.Y - (26 + rise * 52 + math.abs(f.lane) * 10) * size)
+		f.label.Position = UDim2.fromOffset(screen.X + f.lane * math.max(58, #f.label.Text * f.label.TextSize * 0.62 + 12) * size, screen.Y - (26 + rise * 52 + math.abs(f.lane) * 10) * size)
 		-- nảy: 0,7 -> 1,2 -> 1 trong 0,15 giây đầu
 		local pop = if f.age < 0.06 then 0.7 + f.age / 0.06 * 0.5 elseif f.age < 0.15 then 1.2 - (f.age - 0.06) / 0.09 * 0.2 else 1
 		f.scale.Scale = pop * size
@@ -380,7 +380,7 @@ end
 -- Đoán trước: trúng đích thì phản hồi ngay, không đợi server. Số sát thương vẫn lấy từ server.
 function Feedback.predictHit(id: string, origin: Vector3, kind: string)
 	local info = MobView.get(id)
-	if info and info.alive then
+	if info and info.shown then
 		impact(info, origin, kind, false)
 	end
 end
@@ -392,6 +392,9 @@ function Feedback.onHit(hit: Net.Hit, origin: Vector3)
 		return
 	end
 	MobView.noteDamage(hit.id, hit.amount)
+	if info.alive and not info.shown then
+		return -- chưa có hình (vết đốt, chiêu quét rộng): số bay ra từ chỗ trống trông như lỗi
+	end
 	showNumber(hit.id, hitPoint(info, origin) + Vector3.new(0, if info.boss then 1 else info.height * 0.35, 0), hit.amount, hit.strong, hit.kind, myElement())
 	if hit.kind ~= "Burn" and (foreseen[hit.id .. hit.kind] or 0) < os.clock() then
 		impact(info, origin, hit.kind, hit.strong) -- cháy âm ỉ thì chỉ hiện số
@@ -421,25 +424,6 @@ function Feedback.onPlayerHit(payload: Net.PlayerHit)
 	Feedback.hurtEdge(payload.from)
 	Feedback.rumble(0.8, 0.15)
 	cue("PlayerHurt", root.Position, 0.15)
-end
-
--- Né sát thành công: một tiếng riêng, rung nhẹ, rồng khoái chí. Không khựng để người chơi phản công ngay.
-function Feedback.perfectDodge()
-	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
-	if root and root:IsA("BasePart") then
-		cue("DashPerfect", root.Position, 0.5)
-		Feedback.rumble(0.3, 0.1)
-		DragonController.cheer(myKey, 0.8)
-		popText(root.Position + Vector3.new(0, 3, 0), Net.text("PerfectDodge", "Né đẹp!"), 26, Palette.of(myElement()).light, Palette.of(myElement()).ink)
-	end
-end
-
--- Lướt: vệt mờ từ chỗ cũ tới chỗ mới
-function Feedback.dash(from: CFrame, to: CFrame)
-	if hitFx and type(hitFx.dash) == "function" then
-		fx("dash", from, to, myElement(), { quality = Net.quality(), reduced = Net.reduced() })
-	end
-	Feedback.shake(to.Position - from.Position, 0.1)
 end
 
 function Feedback.levelUp(key: string, element: string)

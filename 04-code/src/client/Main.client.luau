@@ -143,11 +143,8 @@ Remotes.get("Evolved").OnClientEvent:Connect(function(payload: Types.Evolved)
 			return DragonController.getGround(myKey) or (if root and root:IsA("BasePart") then root.Position else Vector3.zero)
 		end, if payload.stage == "Adult" then 8 else 4.4) -- cảnh hóa Trưởng thành dài hơn
 	end
-	if payload.stage == "Youth" then
-		local touch = UserInputService.PreferredInput == Enum.PreferredInput.Touch
-		Hud.toast(if touch then Strings.get("EvolvedTouch") else Strings.format("Evolved", Settings.key("Ride").Name), 7)
-	else
-		Hud.toast(Strings.get("EvolvedAdult"), 5)
+	if combatHud and type(combatHud.evolved) == "function" then
+		pcall(combatHud.evolved, payload.stage)
 	end
 end)
 Remotes.get("Notice").OnClientEvent:Connect(function(key: string, args: any?)

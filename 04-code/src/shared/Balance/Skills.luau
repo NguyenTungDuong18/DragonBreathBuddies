@@ -43,8 +43,12 @@ return {
 	skills = skills,
 	-- Phun hơi: nón trước miệng, mỗi nhịp gây coef x sức x tick lên tối đa maxTargets con.
 	-- mult: khác biệt nhỏ giữa 4 hệ. Lửa đốt thêm, Băng làm chậm, Sét lan, Gió xa hơn.
+	-- Phun một lượt tối đa burst giây rồi nghỉ rest giây; nhả sớm thì nghỉ theo tỉ lệ, ít nhất minRest.
 	breath = {
 		tick = 0.2,
+		burst = 2.5,
+		rest = 1.6,
+		minRest = 0.5,
 		range = 26, -- stud, tính từ miệng
 		halfAngle = 18, -- độ
 		maxTargets = 3,
@@ -52,7 +56,7 @@ return {
 		element = {
 			Fire = { mult = 1.00, burnCoef = 0.10, burnTime = 2 },
 			Wind = { mult = 1.00, range = 1.15 },
-			Ice = { mult = 0.97, slowPct = 15, slowTime = 1 },
+			Ice = { mult = 0.97, slowPct = 15, slowTime = 1.8 },
 			Storm = { mult = 0.95, arc = 0.25 }, -- arc: nhịp có 25% lan thêm một con ngoài nón
 		},
 	},

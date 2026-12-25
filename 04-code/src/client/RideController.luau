@@ -50,7 +50,8 @@ local wasMoving = false
 local jumpAsked = -1 -- lần cuối có yêu cầu nhảy (nút cảm ứng)
 local touchDown = false
 local lastAsk = -1
-local override: Vector3? = nil -- lướt: ghi đè vận tốc bay vài phần giây
+local ceiling: number? = nil
+local override: Vector3? = nil -- bị trói: ghi đè vận tốc bay
 
 function RideController.isRiding(): boolean
 	return ride ~= nil
@@ -79,7 +80,22 @@ function RideController.toggle()
 	Remotes.get("Mount"):FireServer(ride == nil)
 end
 
--- Predict.step đặt khi đang lướt lúc cưỡi, nil để trả quyền lái
+-- Đang đánh mà còn dưới đất: lên rồng bằng màn nhảy nhanh. Gọi lại mỗi khung cũng được, chỉ hỏi server thưa.
+function RideController.quickMount()
+	local now = os.clock()
+	if now - lastAsk >= 0.35 then
+		lastAsk = now
+		DragonController.quickMount(myKey)
+		Remotes.get("Mount"):FireServer(true)
+	end
+end
+
+-- Trần bay trong sân boss (độ cao thế giới), nil để bỏ
+function RideController.setCeiling(y: number?)
+	ceiling = y
+end
+
+-- Combat đặt khi bị trói, nil để trả quyền lái
 function RideController.setOverride(velocity: Vector3?)
 	override = velocity
 end
@@ -186,6 +202,11 @@ local function start(character: Model, humanoid: Humanoid, root: BasePart)
 	ride = new
 end
 
+local function isDowned(): boolean
+	local untilAt = player:GetAttribute("DownUntil")
+	return type(untilAt) == "number" and untilAt > Workspace:GetServerTimeNow()
+end
+
 local function stop()
 	local current = ride
 	if not current then
@@ -195,7 +216,9 @@ local function stop()
 	player.CameraMinZoomDistance = current.minZoom
 	ghost(nil, false)
 	local alive = current.character.Parent ~= nil and current.humanoid.Health > 0
-	if alive then
+	if alive and isDowned() then
+		gliding, hopping = GLIDE_TIME, 0 -- bị hạ: tuột khỏi lưng, rơi xuống nằm (Combat đã khóa điều khiển), không nhảy lộn
+	elseif alive then
 		-- Đứng thẳng lại rồi bật ra. Bị ngắt giữa màn leo lên thì bắt đầu từ đúng chỗ người đang được vẽ
 		local seen = DragonController.riderSpot(myKey)
 		local at = if seen then seen.Position else current.root.Position
@@ -307,13 +330,13 @@ local function readInput(current: Ride, now: number): FlightModel.Input
 	local climb = key(Enum.KeyCode.Space) or pad(Enum.KeyCode.ButtonA) or current.humanoid.Jump or now - jumpAsked < 0.12
 	local jump = climb and not wasClimbing
 	wasClimbing = climb
-	local breath = DragonController.breathPoint(myKey)
+	local aim = DragonController.aimPoint(myKey)
 	return {
-		face = if breath then breath - current.root.Position else nil,
+		face = if aim then aim - current.root.Position else nil,
 		move = current.humanoid.MoveDirection,
 		look = if camera then camera.CFrame.LookVector else current.root.CFrame.LookVector,
 		climb = climb,
-		descend = touchDown or key(Enum.KeyCode.C) or pad(Enum.KeyCode.ButtonL2), -- ButtonB giờ là lướt
+		descend = touchDown or key(Enum.KeyCode.C) or pad(Enum.KeyCode.ButtonL2),
 		jump = jump,
 	}
 end
@@ -341,6 +364,7 @@ local function readEnv(current: Ride): FlightModel.Env
 		actual = current.root.AssemblyLinearVelocity,
 		groundY = groundY,
 		seatHeight = DragonController.seatHeight(myKey),
+		ceiling = ceiling,
 		wall = wall,
 		steer = function(x: number, z: number, vx: number, vz: number): (number, number)
 			return ZoneRules.steer(x, z, vx, vz, Config.World.Radius)
@@ -417,9 +441,7 @@ function RideController.step(dt: number)
 	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
 	local root = character and character:FindFirstChild("HumanoidRootPart")
 	local alive = humanoid ~= nil and humanoid.Health > 0 and root ~= nil
-	local downUntil = player:GetAttribute("DownUntil")
-	local downed = type(downUntil) == "number" and downUntil > Workspace:GetServerTimeNow()
-	local wanted = player:GetAttribute("Mounted") == true and alive and not downed
+	local wanted = player:GetAttribute("Mounted") == true and alive and not isDowned()
 	local current = ride
 	if current and (not wanted or current.character ~= character) then
 		stop()

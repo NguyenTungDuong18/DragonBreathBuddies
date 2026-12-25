@@ -12,38 +12,55 @@ local Workspace = game:GetService("Workspace")
 local BambooLayout = require(ReplicatedStorage.DBB.BambooLayout)
 local MeshLoader = require(ReplicatedStorage.DBB.MeshLoader)
 local Remotes = require(ReplicatedStorage.DBB.Remotes)
+local ImageIds: { [string]: string } = require(script.Parent.Parent.ImageIds)
 local BamGate = require(script.Parent.BamGate)
+local LeafSkin = require(script.Parent.LeafSkin)
+local LightRig = require(script.Parent.LightRig)
 
 local BambooDress = {}
 
 type Spec = {
 	mesh: string,
+	far: string?, -- bản gọn, dùng khi xa hơn NEAR stud
+	atlas: boolean?, -- khoác BambooAtlas, nhuốm theo khu
+	material: Enum.Material?,
 	range: number, -- xa hơn thì ẩn
 	decor: boolean?, -- chi tiết nhỏ: chế độ Máy yếu bỏ
-	solid: boolean?, -- có cột chặn đường (đá, cây đa)
-	tints: { [string]: Color3 }?, -- màu theo khu
-	lantern: boolean?,
+	fades: boolean?, -- chen giữa camera và người thì mờ đi
+	big: boolean?, -- cây lớn: bản gọn vẫn đổ bóng
 }
+local NEAR = 48 -- co theo tầm nhìn của mức đồ họa
 local WHITE = Color3.new(1, 1, 1)
+local TINT: { [string]: Color3 } = { BiaRung = Color3.fromRGB(255, 250, 225), SuoiDomDom = Color3.fromRGB(214, 240, 226), RungSau = Color3.fromRGB(186, 212, 200) }
+local ROCK = Enum.Material.Slate
 local SPECS: { [string]: Spec } = {
-	Wall = { mesh = "BamWall", range = 250, tints = { BiaRung = Color3.fromRGB(255, 236, 158), SuoiDomDom = Color3.fromRGB(204, 246, 232), RungSau = Color3.fromRGB(150, 190, 176) } },
-	Old = { mesh = "BamOld", range = 320 },
-	Shoot = { mesh = "BamShoot", range = 120, decor = true },
-	Broken = { mesh = "BamBroken", range = 170, decor = true },
-	Rock = { mesh = "BamRock", range = 230, solid = true, tints = { BiaRung = WHITE, SuoiDomDom = Color3.fromRGB(214, 232, 255), RungSau = Color3.fromRGB(176, 196, 190) } },
-	Thorn = { mesh = "BamThorn", range = 190, decor = true },
-	Lamp = { mesh = "BamLamp", range = 190, lantern = true },
-	Fence = { mesh = "BamFence", range = 200 },
-	Banyan = { mesh = "WorldBanyan", range = 520, solid = true },
+	Lone = { mesh = "BamLone", far = "BamLoneFar", atlas = true, range = 320, fades = true, big = true },
+	Band = { mesh = "BamBand", atlas = true, range = 460 },
+	Shoot = { mesh = "BamShoot", range = 85, decor = true },
+	Thorn = { mesh = "BamThorn", material = ROCK, range = 170, decor = true },
+	Lamp = { mesh = "BamLamp", range = 160 },
+	Fence = { mesh = "BamFence", atlas = true, range = 120, decor = true },
+	Banyan = { mesh = "WorldBanyan", range = 520 },
 	TotemWarm = { mesh = "BamTotem", range = 900 },
 	TotemPurple = { mesh = "BamTotem", range = 900 },
 	Flower = { mesh = "BamFlower", range = 110, decor = true },
 }
+-- cảnh nhớ đời của từng khu (BambooLayout.Landmarks): cổng tre khổng lồ, nghê đá, miếu cổ, vách thác, thân cổ thụ quanh sân, thân tre bắc suối
+for _, mesh in { "BamGreatGate", "BamLog", "BamGuardian", "BamShrine", "BamBoulder", "BamPillar" } do
+	local bamboo = mesh == "BamGreatGate" or mesh == "BamLog"
+	SPECS[mesh] = { mesh = mesh, atlas = bamboo, material = if bamboo then nil else ROCK, range = if mesh == "BamPillar" or mesh == "BamBoulder" then 260 else 150, big = true } -- không có bản gọn, xa thì đã khuất sau tường tre
+end
+for i = 1, 3 do
+	SPECS["Skirt" .. i] = { mesh = "BamSkirt" .. i, atlas = true, range = 95, decor = true }
+end
+for kind in BambooLayout.Clumps do
+	SPECS[kind] = { mesh = "BamClump" .. kind, far = `BamClump{kind}Far`, atlas = true, range = if kind == "Hep" then 170 else 290, fades = true, decor = kind == "Hep" }
+end
 local PETALS = { Color3.fromRGB(255, 150, 190), Color3.fromRGB(255, 232, 120), Color3.fromRGB(255, 255, 255), Color3.fromRGB(196, 150, 255), Color3.fromRGB(255, 160, 90) }
 local PURPLE = Color3.fromRGB(176, 110, 255)
 local LANTERNS = { Color3.fromRGB(255, 190, 70), Color3.fromRGB(255, 132, 100), Color3.fromRGB(255, 226, 150) }
 
-type Prop = { spec: Spec, kind: string, area: string, x: number, y: number, z: number, yaw: number, s: number, solidR: number, tint: Color3?, inst: Instance?, collider: Part?, bloom: number? }
+type Prop = { spec: Spec, kind: string, area: string, x: number, y: number, z: number, yaw: number, s: number, solids: { { number } }, tint: Color3?, inst: Instance?, far: boolean, wantFar: boolean, want: boolean }
 
 local folder: Folder? = nil
 local templates: { [string]: MeshPart | false } = {}
@@ -61,8 +78,7 @@ local beamOn, bossAlive = false, false
 local beam: { core: Part, halo: Part, light: ParticleEmitter }? = nil
 local stump: MeshPart? = nil
 local stumpBlock: Part? = nil
-local ambient: { anchor: Part, low: Part, flies: ParticleEmitter, mist: ParticleEmitter, motes: ParticleEmitter }? = nil
-local tint: ColorCorrectionEffect? = nil
+local ambient: { anchor: Part, low: Part, flies: ParticleEmitter, mist: ParticleEmitter, motes: ParticleEmitter, dust: ParticleEmitter, leaves: ParticleEmitter? }? = nil
 
 local function language(): string
 	local ok, value = pcall(function()
@@ -78,7 +94,13 @@ local function original(name: string): MeshPart?
 		local module = ReplicatedStorage.DBB.MeshData:FindFirstChild(name)
 		if module then
 			local ok, made = pcall(function()
-				return MeshLoader.create((require :: any)(module))
+				local data = (require :: any)(module)
+				local mesh = MeshLoader.create(data)
+				-- mesh cảnh chung (World*) khai skin thì phải khoác ảnh như Scenery; thẻ lá không có ảnh chỉ là tấm bìa trắng: bỏ cây
+				if data.skin and not (LeafSkin.load(data.skin) and LeafSkin.put(mesh, data.skin)) and data.skin == "TreeLeaf" then
+					error("thiếu ảnh " .. data.skin)
+				end
+				return mesh
 			end)
 			if ok then
 				templates[name] = made
@@ -91,9 +113,29 @@ local function original(name: string): MeshPart?
 	return got or nil
 end
 
+-- Mesh gốc đã khoác ảnh hoặc vật liệu, mỗi màu một bản để lúc rải chỉ còn nhân bản. Thiếu BambooAtlas thì trả về nil (thẻ lá sẽ thành tấm đặc).
+local dressed: { [string]: MeshPart | false } = {}
+local function outfit(name: string, atlas: boolean?, material: Enum.Material?, tint: Color3?): MeshPart?
+	if not atlas and not material then
+		return original(name)
+	end
+	local key = `{name}|{tint}`
+	if dressed[key] == nil then
+		local base = original(name)
+		local copy: MeshPart? = if base then base:Clone() else nil
+		if copy and atlas and not LeafSkin.put(copy, "BambooAtlas", tint) then
+			copy = nil
+		elseif copy and material then
+			copy.Material = material
+			copy.Color = tint or WHITE
+		end
+		dressed[key] = copy or false
+	end
+	return dressed[key] or nil
+end
+
 -- Bản sao đặt tại cf; scale chỉ nhân đều (đổi Size một lần, không đổi theo khung hình)
-local function stamp(name: string, cf: CFrame, scale: number): MeshPart?
-	local base = original(name)
+local function place(base: MeshPart?, cf: CFrame, scale: number): MeshPart?
 	if not base then
 		return nil
 	end
@@ -113,54 +155,86 @@ local function stamp(name: string, cf: CFrame, scale: number): MeshPart?
 	copy:PivotTo(cf)
 	return copy
 end
+local function stamp(name: string, cf: CFrame, scale: number): MeshPart?
+	return place(original(name), cf, scale)
+end
+
+-- Khối vô hình chỉ để chặn đường
+local function hidden(parent: Instance, shape: Enum.PartType, size: Vector3, cf: CFrame)
+	local block = Instance.new("Part")
+	block.Name = "Chan"
+	block.Shape = shape
+	block.Size = size
+	block.CFrame = cf
+	block.Transparency = 1
+	block.Anchored = true
+	block.CanQuery = false
+	block.CanTouch = false
+	block.CastShadow = false
+	block.Parent = parent
+end
+local function pillar(parent: Instance, x: number, y: number, z: number, radius: number, height: number)
+	hidden(parent, Enum.PartType.Cylinder, Vector3.new(height, radius * 2, radius * 2), CFrame.new(x, y + height / 2, z) * CFrame.Angles(0, 0, math.pi / 2))
+end
 
 local function glowColor(c: Color3): Color3
 	return Color3.new(c.R * 0.62, c.G * 0.62, c.B * 0.62) -- Neon nhân sáng màu đỉnh nên phải hãm
 end
 
 -- ===== Vật rải theo khoảng cách =====
-local function makeProp(p: BambooLayout.Prop): Prop?
+local function makeProp(p: any): Prop?
 	local spec = SPECS[p.kind]
 	if not spec then
 		return nil
 	end
 	local area = p.area or "BiaRung"
-	local colour = if spec.tints then spec.tints[area] else nil
+	local colour = if spec.atlas then TINT[area] or TINT.RungSau else nil
 	if p.kind == "Flower" then
 		colour = PETALS[1 + math.floor((p.x * 7 + p.z * 13) % #PETALS)]
+	end
+	local solids = BambooLayout.solidsOf(p)
+	local ground = BambooLayout.groundAt(p.x, p.z)
+	for _, k in if p.solids then {} else solids do
+		ground = math.min(ground, BambooLayout.groundAt(k[1], k[2])) -- nền dốc nhẹ: đứng theo chỗ thấp nhất để không lơ lửng
 	end
 	return {
 		spec = spec,
 		kind = p.kind,
 		area = area,
 		x = p.x,
-		y = BambooLayout.groundAt(p.x, p.z) - 0.3,
+		y = ground - 0.3,
 		z = p.z,
 		yaw = p.yaw,
 		s = p.s,
-		solidR = p.solid or 0,
+		solids = solids,
 		tint = colour,
 		inst = nil,
-		collider = nil,
-		bloom = nil,
+		far = false,
+		wantFar = false,
+		want = false,
 	}
+end
+
+-- Bản xa thì phải lại gần thêm 8 stud mới đổi về bản gần, để đứng ngay ranh giới không đổi qua đổi lại
+local slack = 8
+local function isFar(prop: Prop, distance: number): boolean
+	return prop.spec.far ~= nil and distance > (if prop.wantFar then NEAR - slack else NEAR) * options.view
 end
 
 local function spawn(prop: Prop)
 	local spec = prop.spec
 	local dropY = if prop.kind == "Flower" then (blessAmount - 1) * 3.2 else 0
 	local cf = CFrame.new(prop.x, prop.y + dropY, prop.z) * CFrame.Angles(0, prop.yaw, 0)
-	local mesh = stamp(spec.mesh, cf, prop.s)
+	local far = prop.wantFar
+	local mesh = place(outfit(if far then spec.far :: string else spec.mesh, spec.atlas, spec.material, prop.tint), cf, prop.s)
 	if not mesh then
 		return
 	end
 	mesh.Name = prop.kind
-	if prop.tint then
+	if prop.kind == "Flower" and prop.tint then
 		mesh.Color = prop.tint
 	end
-	if prop.kind == "Banyan" or prop.kind == "Fence" or prop.kind == "Wall" or prop.kind == "Old" then
-		mesh.CastShadow = true
-	end
+	mesh.CastShadow = spec.big or (not far and prop.kind ~= "Band" and (not spec.decor or prop.kind == "Hep"))
 	if prop.kind == "Lamp" then
 		-- đèn lồng treo ở đầu cần
 		local hook = cf * CFrame.new(3.1 * prop.s, 9 * prop.s, 0)
@@ -172,66 +246,98 @@ local function spawn(prop: Prop)
 			lantern.Parent = mesh
 		end
 	end
-	mesh.Parent = folder
-	prop.inst = mesh
-	if prop.solidR > 0 then
-		local block = Instance.new("Part")
-		block.Name = "Chan"
-		block.Shape = Enum.PartType.Cylinder
-		local h = if prop.kind == "Banyan" then 14 else 3.4
-		block.Size = Vector3.new(h, prop.solidR * 2, prop.solidR * 2)
-		block.CFrame = CFrame.new(prop.x, prop.y + h / 2, prop.z) * CFrame.Angles(0, 0, math.pi / 2)
-		block.Transparency = 1
-		block.Anchored = true
-		block.CanQuery = false
-		block.CanTouch = false
-		block.CastShadow = false
-		block.Parent = mesh
-		prop.collider = block
+	-- chỉ chặn đường khi ở gần
+	local rings = BambooLayout.Clumps[prop.kind]
+	if rings and not far then
+		-- cả cụm một hộp, ôm các vòng chặn
+		local x0: number, x1: number, z0: number, z1: number = 1e9, -1e9, 1e9, -1e9
+		for _, k in rings do
+			x0 = math.min(x0, k[1] - k[3])
+			x1 = math.max(x1, k[1] + k[3])
+			z0 = math.min(z0, k[2] - k[3])
+			z1 = math.max(z1, k[2] + k[3])
+		end
+		local s = prop.s
+		hidden(mesh, Enum.PartType.Block, Vector3.new((x1 - x0) * 0.94, 16, (z1 - z0) * 0.94) * s, cf * CFrame.new((x0 + x1) / 2 * s, 7 * s, (z0 + z1) / 2 * s))
+	elseif not far then
+		for _, k in prop.solids do
+			pillar(mesh, k[1], prop.y, k[2], k[3], if prop.kind == "Lone" then 16 else 26)
+		end
 	end
+	if prop.kind == "BamLog" then -- đi được trên lưng thân tre
+		hidden(mesh, Enum.PartType.Cylinder, Vector3.new(44, 3.8, 3.8), cf * CFrame.new(0, 2.3, 0.5))
+	end
+	if prop.kind == "Thorn" then
+		local glow = stamp("BamThornGlow", cf, prop.s)
+		if glow then
+			glow.Material = Enum.Material.Neon
+			glow.Color = glowColor(WHITE)
+			glow.Parent = mesh
+		end
+	end
+	mesh.Parent = folder
+	if prop.inst then -- đổi giữa bản gần và bản xa: hiện bản mới rồi mới gỡ bản cũ
+		prop.inst:Destroy()
+	end
+	prop.inst, prop.far = mesh, far
 end
 
 local function despawn(prop: Prop)
 	if prop.inst then
 		prop.inst:Destroy()
 		prop.inst = nil
-		prop.collider = nil
 	end
+	prop.far = false
 end
 
--- Tre chen giữa camera và nhân vật (hoặc sát camera) thì mờ đi, để đứng sát vách vẫn thấy mình và quái
-local tall: { Prop } = {} -- tre cao đang hiện cách mắt dưới 45 stud
-local function clearView(dt: number)
+-- Cụm chen giữa camera và nhân vật, hoặc giữa camera và con quái đang ngắm, thì mờ hẳn. Đổi một lần lúc bắt đầu và lúc thôi che.
+local tall: { Prop } = {} -- cụm đang hiện cách mắt dưới 60 stud
+local function between(prop: Prop, to: Vector3, margin: number): boolean
+	local ex, ez = eyePos.X, eyePos.Z
+	local fx, fz = to.X - ex, to.Z - ez
+	local len2 = math.max(fx * fx + fz * fz, 1e-3)
+	for _, k in prop.solids do
+		local u = math.clamp(((k[1] - ex) * fx + (k[2] - ez) * fz) / len2, 0, 1)
+		local dx, dz = k[1] - ex - fx * u, k[2] - ez - fz * u
+		if dx * dx + dz * dz < (k[3] + margin) ^ 2 then
+			return true
+		end
+	end
+	return false
+end
+local function clearView(target: Vector3?)
 	local camera = Workspace.CurrentCamera
-	if not camera or #tall == 0 then
+	if not camera then
 		return
 	end
 	local focus = camera.Focus.Position
-	local ex, ez = eyePos.X, eyePos.Z
-	local fx, fz = focus.X - ex, focus.Z - ez
-	local len2 = math.max(fx * fx + fz * fz, 1e-3)
 	for _, prop in tall do
 		local mesh = prop.inst :: MeshPart?
 		if mesh then
-			local u = math.clamp(((prop.x - ex) * fx + (prop.z - ez) * fz) / len2, 0, 1)
-			local dx, dz = prop.x - ex - fx * u, prop.z - ez - fz * u
-			local hides = dx * dx + dz * dz < 49 * prop.s * prop.s and eyePos.Y < prop.y + 26 * prop.s
-			local now, goal = mesh.LocalTransparencyModifier, if hides then 0.85 else 0
-			if now ~= goal then
-				local step = dt * 5
-				mesh.LocalTransparencyModifier = now + math.clamp(goal - now, -step, step)
+			local margin = if mesh.LocalTransparencyModifier > 0 then 5 else 3 -- đang mờ thì phải ra xa hơn mới hiện lại, khỏi nhấp nháy
+			local goal = if between(prop, focus, margin) or (target ~= nil and between(prop, target, margin)) then 0.85 else 0
+			if mesh.LocalTransparencyModifier ~= goal then
+				mesh.LocalTransparencyModifier = goal
 			end
 		end
 	end
 end
 
--- Vật đang chờ dựng, xa trước gần sau (lấy từ cuối). Mỗi khung hình chỉ dựng trong hạn mức thời gian để bay nhanh không giật
-local BUDGET = 0.003
+-- Vật đang chờ dựng, đổi bản hoặc gỡ; xa trước gần sau (lấy từ cuối). Mỗi khung hình chỉ làm vài vật, trong hạn mức thời gian, để đi nhanh không giật
+local BUDGET, PER_FRAME = 0.002, 3
 local pending: { Prop } = {}
 local function spawnPending()
 	local started = os.clock()
-	while #pending > 0 and os.clock() - started < BUDGET do
-		spawn(table.remove(pending) :: Prop)
+	for _ = 1, PER_FRAME do
+		local prop = table.remove(pending)
+		if not prop or os.clock() - started > BUDGET then
+			return
+		end
+		if prop.want then
+			spawn(prop)
+		else
+			despawn(prop)
+		end
 	end
 end
 
@@ -251,15 +357,16 @@ local function refresh()
 			local limit = if prop.inst then range * 1.12 else range
 			want = d2 < limit * limit
 		end
-		if want and not prop.inst then
+		prop.wantFar = isFar(prop, math.sqrt((prop.x - ex) ^ 2 + (prop.z - ez) ^ 2))
+		prop.want = want
+		if want ~= (prop.inst ~= nil) or (want and prop.wantFar ~= prop.far) then
 			table.insert(pending, prop)
-		elseif not want and prop.inst then
-			despawn(prop)
 		end
-		if prop.inst and (prop.kind == "Wall" or prop.kind == "Old") and (prop.x - ex) ^ 2 + (prop.z - ez) ^ 2 < 45 * 45 then
+		if prop.inst and prop.spec.fades and (prop.x - ex) ^ 2 + (prop.z - ez) ^ 2 < 60 * 60 then
 			table.insert(tall, prop)
 		end
 	end
+	slack = 8
 	table.sort(pending, function(a: Prop, b: Prop)
 		return (a.x - ex) ^ 2 + (a.z - ez) ^ 2 > (b.x - ex) ^ 2 + (b.z - ez) ^ 2
 	end)
@@ -316,53 +423,39 @@ local function addSign(parent: Instance, sign: { area: string, x: number, z: num
 	label.Parent = gui
 end
 
+-- Đồ đá, gỗ, rễ của sân boss và các cảnh lớn: nhuốm vân đá
+local function rock(parent: Instance, name: string, mesh: string, cf: CFrame, scale: number): MeshPart?
+	local made = place(outfit(mesh, nil, ROCK, nil), cf, scale)
+	if made then
+		made.Name = name
+		made.CastShadow = true
+		made.Parent = parent
+	end
+	return made
+end
+
 local function buildArena(parent: Instance)
 	local arena = BambooLayout.Arena
 	local ent = BambooLayout.ArenaEntrance
 	local floorY = arena.y
 	-- bậc đá cổ: lối vào ở phía -Z của mesh, xoay cho -Z hướng ra cổng
 	local entranceYaw = math.atan2(-ent.dx, -ent.dz)
-	local ring = stamp("BamRing", CFrame.new(arena.x, floorY, arena.z) * CFrame.Angles(0, entranceYaw, 0), 1)
-	if ring then
-		ring.Name = "BacDa"
-		ring.CastShadow = true
-		ring.Parent = parent
-	end
-	-- viền rễ khổng lồ, chừa lối vào
-	local n = 16
-	for i = 1, n do
-		local a = i / n * math.pi * 2 + 0.1
-		local dirx, dirz = math.sin(a), math.cos(a)
-		if dirx * ent.dx + dirz * ent.dz < 0.93 then
-			local r = arena.radius + 15
-			local x, z = arena.x + dirx * r, arena.z + dirz * r
-			local root = stamp("BamRoot", groundCF(x, z, a + math.pi / 2), 1.1 + 0.3 * ((i * 7) % 3) / 2)
-			if root then
-				root.Name = "ReKhongLo"
-				root.CastShadow = true
-				root.Parent = parent
-			end
-		end
+	rock(parent, "BacDa", "BamRing", CFrame.new(arena.x, floorY, arena.z) * CFrame.Angles(0, entranceYaw, 0), 1)
+	-- vành rễ khổng lồ: ba mảng 106 độ, chừa lối vào
+	local rimY = BambooLayout.groundAt(arena.x - ent.dx * 86, arena.z - ent.dz * 86)
+	for i = 1, 3 do
+		rock(parent, "ReKhongLo", "BamRootRing", CFrame.new(arena.x, rimY, arena.z) * CFrame.Angles(0, entranceYaw + (i - 2) * 1.85, 0), 1)
 	end
 	-- cổng vào có mặt gỗ
-	local gate = stamp("BamArenaGate", CFrame.new(ent.x, BambooLayout.groundAt(ent.x, ent.z), ent.z) * CFrame.Angles(0, entranceYaw, 0), 1)
-	if gate then
-		gate.Name = "CongMatGo"
-		gate.CastShadow = true
-		gate.Parent = parent
-	end
-	-- gốc cây lớn giữa sân khi Mộc Tinh ngủ
-	local trunk = stamp("BamStump", CFrame.new(arena.x, floorY - 0.2, arena.z), 1)
-	if trunk then
-		trunk.Name = "GocCoThu"
-		trunk.CastShadow = true
-		trunk.Parent = parent
-		stump = trunk
+	rock(parent, "CongMatGo", "BamArenaGate", groundCF(ent.x, ent.z, entranceYaw), 1)
+	-- gốc cây lớn giữa sân khi Mộc Tinh ngủ, mặt nhìn ra cổng
+	stump = rock(parent, "GocCoThu", "BamStump", CFrame.new(arena.x, floorY - 0.2, arena.z) * CFrame.Angles(0, entranceYaw, 0), 1.4)
+	if stump then
 		local block = Instance.new("Part")
 		block.Name = "ChanGoc"
 		block.Shape = Enum.PartType.Cylinder
-		block.Size = Vector3.new(12, 12, 12)
-		block.CFrame = CFrame.new(arena.x, floorY + 6, arena.z) * CFrame.Angles(0, 0, math.pi / 2)
+		block.Size = Vector3.new(16, 16, 16)
+		block.CFrame = CFrame.new(arena.x, floorY + 8, arena.z) * CFrame.Angles(0, 0, math.pi / 2)
 		block.Transparency = 1
 		block.Anchored = true
 		block.CanQuery = false
@@ -387,7 +480,7 @@ local function buildArena(parent: Instance)
 		mark.CastShadow = false
 		mark.Parent = parent
 		CollectionService:AddTag(mark, "DBBDecor")
-		local thorn = stamp("BamThorn", CFrame.new(p.x, p.y - 0.2, p.z) * CFrame.Angles(0, i, 0), 0.45)
+		local thorn = place(outfit("BamThorn", nil, ROCK, nil), CFrame.new(p.x, p.y - 0.2, p.z) * CFrame.Angles(0, i, 0), 0.4)
 		if thorn then
 			thorn.Parent = parent
 			CollectionService:AddTag(thorn, "DBBDecor")
@@ -443,6 +536,51 @@ local function buildGates(parent: Instance)
 	end
 end
 
+-- Vệt nắng xuyên vòm lá: mỗi trảng ba dải, nằm đúng hướng mặt trời. Mỗi dải một Beam trên một neo cố định.
+local shafts: { { beam: Beam, x: number, z: number } } = {}
+local function buildShafts(parent: Instance)
+	local ok, sun = pcall(function()
+		return Lighting:GetSunDirection()
+	end)
+	local dir = if ok and typeof(sun) == "Vector3" and sun.Y > 0.2 then sun else Vector3.new(0.55, 0.65, 0.52)
+	local anchor = Instance.new("Part")
+	anchor.Name = "NeoNang"
+	anchor.Size = Vector3.one
+	anchor.Transparency = 1
+	anchor.Anchored = true
+	anchor.CanCollide = false
+	anchor.CanQuery = false
+	anchor.CanTouch = false
+	anchor.Parent = parent
+	local id = ImageIds.LightShaft or ""
+	for _, c in BambooLayout.Clearings do
+		local deep = c.area == "RungSau"
+		for k = 1, 3 do
+			local a = k * 2.1 + c.x
+			local foot = Vector3.new(c.x + math.sin(a) * 13, c.y - 1, c.z + math.cos(a) * 13)
+			local low, high = Instance.new("Attachment"), Instance.new("Attachment")
+			low.Parent, high.Parent = anchor, anchor
+			low.WorldPosition, high.WorldPosition = foot, foot + dir.Unit * 95
+			local item = Instance.new("Beam")
+			item.Name = "VetNang"
+			item.Attachment0, item.Attachment1 = high, low
+			item.FaceCamera = true
+			item.Segments = 1
+			item.Width0, item.Width1 = 11 + 4 * (k % 2), 15 + 6 * (k % 2)
+			item.LightEmission = 1
+			item.LightInfluence = 0
+			item.Texture = if id == "" then "rbxasset://textures/particles/smoke_main.dds" elseif id:match("^%d+$") then "rbxassetid://" .. id else id
+			item.TextureMode = Enum.TextureMode.Stretch
+			item.TextureLength = 1
+			item.Color = ColorSequence.new(if deep then Color3.fromRGB(150, 190, 196) else Color3.fromRGB(255, 236, 186))
+			item.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.15, if deep then 0.86 else 0.78), NumberSequenceKeypoint.new(0.7, if deep then 0.9 else 0.84), NumberSequenceKeypoint.new(1, 1) })
+			item.Enabled = false
+			item.Parent = anchor
+			table.insert(shafts, { beam = item, x = c.x, z = c.z })
+		end
+	end
+end
+
 -- Đom đóm và sương: một cụm hạt đi theo người xem, đổi nhịp theo khu
 local function buildAmbient(parent: Instance)
 	local anchor = Instance.new("Part")
@@ -482,7 +620,30 @@ local function buildAmbient(parent: Instance)
 	low.Parent = parent
 	mist.LightInfluence = 0.4
 	mist.Parent = low
-	ambient = { anchor = anchor, low = low, flies = flies, mist = mist, motes = motes }
+	-- bụi sáng lơ lửng trong nắng
+	local dust = emitter("rbxasset://textures/particles/sparkles_main.dds", Color3.fromRGB(255, 240, 204), NumberSequence.new(0.16), NumberRange.new(5, 8), NumberRange.new(0.2, 0.7), 0.7, fade)
+	-- lá tre rơi xoay từ vòm xuống (chỉ khi đã có ảnh)
+	local leaves: ParticleEmitter? = nil
+	local id = ImageIds.LeafFall or ""
+	if id ~= "" then
+		local top = low:Clone()
+		top:ClearAllChildren()
+		top.Name = "LaRoi"
+		top.Parent = parent
+		local e = emitter(if id:match("^%d+$") then "rbxassetid://" .. id else id, WHITE, NumberSequence.new(1.1), NumberRange.new(9, 13), NumberRange.new(2.5, 4), 0, NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.1, 0), NumberSequenceKeypoint.new(0.92, 0), NumberSequenceKeypoint.new(1, 1) }))
+		e.LightInfluence = 1
+		e.EmissionDirection = Enum.NormalId.Bottom
+		e.SpreadAngle = Vector2.new(35, 35)
+		e.Rotation = NumberRange.new(0, 360)
+		e.RotSpeed = NumberRange.new(-90, 90)
+		e.FlipbookLayout = Enum.ParticleFlipbookLayout.Grid2x2
+		e.FlipbookMode = Enum.ParticleFlipbookMode.Random
+		e.FlipbookFramerate = NumberRange.new(0)
+		e.FlipbookStartRandom = true
+		e.Parent = top
+		leaves = e
+	end
+	ambient = { anchor = anchor, low = low, flies = flies, mist = mist, motes = motes, dust = dust, leaves = leaves }
 end
 
 local function particleScale(): number
@@ -503,6 +664,14 @@ local function updateAmbient(ground: number)
 	a.flies.Color = ColorSequence.new(if blessAmount > 0.5 then Color3.fromRGB(255, 230, 130) else Color3.fromRGB(214, 255, 120))
 	a.motes.Rate = if area == "RungSau" or area == "SanMocTinh" then 10 * k else 0
 	a.mist.Rate = if area == "RungSau" then 8 * k elseif area == "SanMocTinh" then 2 * k else 0
+	a.dust.Rate = if area == "BiaRung" then 34 * k * boost elseif area then 12 * k * boost else 0
+	if a.leaves then
+		a.leaves.Rate = if area and area ~= "SanMocTinh" then 5 * k else 0;
+		(a.leaves.Parent :: Part).CFrame = CFrame.new(eyePos.X, ground + 34, eyePos.Z)
+	end
+	for _, s in shafts do
+		s.beam.Enabled = k >= 0.7 and area ~= nil and (s.x - eyePos.X) ^ 2 + (s.z - eyePos.Z) ^ 2 < 170 * 170
+	end
 	a.anchor.CFrame = CFrame.new(eyePos.X, ground + (if area == "RungSau" then 7 else 6), eyePos.Z)
 	a.low.CFrame = CFrame.new(eyePos.X, ground + 1, eyePos.Z)
 end
@@ -521,6 +690,7 @@ function BambooDress.setQuality(opts: { decor: boolean?, view: number?, outlines
 	if opts.level then
 		options.level = opts.level
 	end
+	slack = 0 -- đổi mức đồ họa: xét lại bản gần, bản xa từ đầu
 	lastRefresh = -1
 end
 
@@ -623,11 +793,18 @@ function BambooDress.build(level: string?)
 			end
 		end
 	end
+	for _, m in BambooLayout.Landmarks do
+		table.insert(props, makeProp({ kind = m.mesh, area = "BiaRung", x = m.x, z = m.z, yaw = m.yaw, s = m.s, solids = m.solids }) :: Prop)
+	end
 	-- dựng sẵn mesh gốc, mỗi khung một cái, để vòng lặp khung hình chỉ còn nhân bản
 	original("WorldLanternA")
+	original("BamThornGlow")
+	LeafSkin.load("BambooAtlas")
 	for _, spec in SPECS do
-		original(spec.mesh)
-		task.wait()
+		for _, name in { spec.mesh, spec.far or spec.mesh } do
+			outfit(name, spec.atlas, spec.material, nil)
+			task.wait()
+		end
 	end
 	ready = true
 	for _, sign in BambooLayout.Signs do
@@ -636,6 +813,7 @@ function BambooDress.build(level: string?)
 	end
 	buildArena(fixed)
 	task.wait()
+	buildShafts(fixed)
 	buildGates(fixed)
 	buildAmbient(root)
 	-- mốc phát sáng trên đỉnh hai tháp đèn
@@ -661,63 +839,44 @@ function BambooDress.build(level: string?)
 			light.Parent = orb
 		end
 	end
-	local effect = Instance.new("ColorCorrectionEffect")
-	effect.Name = "DBBBlessed"
-	effect.Enabled = false
-	effect.Parent = Lighting
-	tint = effect
 	lastRefresh = -1
 	-- tin về boss có thể tới trước khi dựng xong
 	BambooDress.setBossBeam(beamOn)
 	BambooDress.setBossAlive(bossAlive)
 end
 
-function BambooDress.step(dt: number, eye: Vector3)
+-- target: chỗ con quái đang ngắm, nil nếu không có
+function BambooDress.step(dt: number, eye: Vector3, target: Vector3?)
 	if not ready then
 		return
 	end
 	clock += dt
 	eyePos = eye
-	clearView(dt)
+	clearView(target)
 	turnOnArrival()
 	if blessedUntil > 0 and Workspace:GetServerTimeNow() > blessedUntil then
 		blessedUntil = 0
 		BambooDress.setBlessed(false)
 	end
 	-- hoa nở: dâng dần theo 3 giây, vật Flower hạ xuống đất khi tắt
-	local target = if blessed then 1 else 0
-	if blessAmount ~= target then
+	local bloom = if blessed then 1 else 0
+	if blessAmount ~= bloom then
 		local step = dt / 3
-		blessAmount = if target > blessAmount then math.min(target, blessAmount + step) else math.max(target, blessAmount - step)
+		blessAmount = if bloom > blessAmount then math.min(bloom, blessAmount + step) else math.max(bloom, blessAmount - step)
 		for _, p in props do
 			local inst = p.inst :: MeshPart?
 			if inst and p.kind == "Flower" then
 				inst:PivotTo(CFrame.new(p.x, p.y + (blessAmount - 1) * 3.2, p.z) * CFrame.Angles(0, p.yaw, 0))
 			end
 		end
-		if tint then
-			local k = blessAmount * (if currentArea then 1 else 0)
-			tint.TintColor = Color3.new(1, 1 - 0.05 * k, 1 - 0.22 * k)
-			tint.Saturation = 0.18 * k
-			tint.Brightness = 0.05 * k
-			tint.Enabled = blessAmount > 0
-		end
+		LightRig.setBless(blessAmount)
 		lastRefresh = -1
 	end
 	if clock - lastRefresh >= 0.25 or lastRefresh < 0 then
 		lastRefresh = clock
 		local camera = Workspace.CurrentCamera
 		local area = if camera then BambooLayout.areaAt(camera.Focus.X, camera.Focus.Z) else nil -- khu của nhân vật, không phải của camera
-		if area ~= currentArea then
-			currentArea = area
-			if tint then
-				local k = blessAmount * (if area then 1 else 0)
-				tint.TintColor = Color3.new(1, 1 - 0.05 * k, 1 - 0.22 * k)
-				tint.Saturation = 0.18 * k
-				tint.Brightness = 0.05 * k
-				tint.Enabled = k > 0
-			end
-		end
+		currentArea = area
 		refresh()
 		updateAmbient(BambooLayout.groundAt(eye.X, eye.Z))
 	end

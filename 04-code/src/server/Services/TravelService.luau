@@ -1,10 +1,11 @@
 --!strict
--- TravelService: dịch chuyển tới cổng vùng. Cấm khi ngất hoặc vừa đánh nhau.
+-- TravelService: dịch chuyển tới cổng vùng trong rừng (BambooLayout.Gates) và chỗ đặt chân của từng đảo (WorldLayout.Arrivals). Cấm khi ngất hoặc vừa đánh nhau.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerScriptService = game:GetService("ServerScriptService")
 
 local Config = require(ReplicatedStorage.DBB.Config)
 local Remotes = require(ReplicatedStorage.DBB.Remotes)
+local WorldLayout = require(ReplicatedStorage.DBB.WorldLayout)
 local CombatService = require(ServerScriptService.DBB.Services.CombatService)
 local NestService = require(ServerScriptService.DBB.Services.NestService)
 local PlayerService = require(ServerScriptService.DBB.Services.PlayerService)
@@ -28,8 +29,10 @@ function TravelService.new(
 	plaza: CFrame
 ): TravelService
 	local places = { Plaza = plaza }
-	for id, gate in gates do
-		places[id] = CombatService.gatePose(gate)
+	for _, list in { gates, WorldLayout.Arrivals :: any } do
+		for id, gate in list do
+			places[id] = CombatService.gatePose(gate)
+		end
 	end
 	local state: State = { players = players, combat = combat, nests = nests, places = places }
 	return setmetatable(state, TravelService)

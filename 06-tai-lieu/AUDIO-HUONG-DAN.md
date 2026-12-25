@@ -1,3 +1,14 @@
+# Tiếng thu thật và công thức nhiều lớp (Mốc 7B)
+
+Dương đồng ý 25/12/2026 dùng tiếng Pro Sound Effects trên Creator Store. **Chỉ nhận người đăng `ProSoundEffects` hoặc `Roblox`.** Không tải file về máy, không lấy tiếng của người chơi khác.
+
+Bảng đầy đủ từng tiếng, từng lớp, từng mã và mức to: **`NGUON-AM.md`** (tự sinh, đừng sửa tay phần bảng).
+
+- `src/client/Audio/Recipes.luau`: công thức. Thường 2-3 lớp, đòn lớn tối đa 5; lớp đầu luôn kêu ngay. Đông tiếng thì bỏ lớp phụ trước; trần 24 tiếng cùng lúc.
+- `src/client/Audio/Library.luau`: danh sách bản thu, do `art/audio/ghi_library.py` sinh.
+- Bảng admin "Âm A/B": mỗi nhóm có A là bản mới, B là bản cũ (các gói ở phần dưới). Dương chọn xong thì xóa bản kia; giữ gói cũ tới lúc đó.
+- Nhạc không đổi. Gói tiếng cũ ở phần dưới nay chỉ kêu khi chọn B.
+
 # Đưa âm thanh lên Roblox
 
 **Cả 26 file đã tải xong 25/12/2026**, mã nằm trong `src/client/Audio/AudioIds.luau`. File gốc: `07-am-thanh/nang-cap`. Đường dẫn khác trong file này tính từ `04-code/`.

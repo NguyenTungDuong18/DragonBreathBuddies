@@ -2,11 +2,15 @@
 -- BamGate: cổng dịch chuyển bằng tre. Mẫu chung cho cổng ở sảnh (đội SAN) và ở các khu rừng tre.
 --   local gate = BamGate.new("BiaRung", CFrame.new(...) * CFrame.Angles(0, yaw, 0), parent, { target = "Plaza" })
 --   gate:Destroy()
--- Hình: hai cột tre buộc dây, vòm, hai đèn lồng, mặt cổng sáng (Neon) cùng hạt lấp lánh. Mặt trước nhìn về -Z của cf.
+-- Hình: hai cột tre buộc dây, vòm, hai đèn lồng, màn sương xoáy (ảnh VfxSwirl) cùng hạt lấp lánh. Mặt trước nhìn về -Z của cf.
 -- Chạm vào (ProximityPrompt ở máy này) thì gửi Remote Travel(target). Không đặt target thì mở bản đồ (MapPanel), thiếu bản đồ thì về sảnh.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local Workspace = game:GetService("Workspace")
 
 local MeshLoader = require(ReplicatedStorage.DBB.MeshLoader)
+local ImageIds: { [string]: string } = require(script.Parent.Parent.ImageIds)
+local LeafSkin = require(script.Parent.LeafSkin)
 local Remotes = require(ReplicatedStorage.DBB.Remotes)
 
 local BamGate = {}
@@ -62,6 +66,29 @@ local function open(target: string?)
 	end
 end
 
+-- Màn sương xoay chậm; camera lại gần dưới 12 stud thì tan hết để không che tầm nhìn
+local discs: { [Part]: boolean } = {}
+function BamGate.haze(distance: number): number -- độ trong của màn sương
+	return 1 - 0.55 * math.clamp((distance - 12) / 14, 0, 1)
+end
+RunService.RenderStepped:Connect(function(dt)
+	local camera = Workspace.CurrentCamera
+	if not camera then
+		return
+	end
+	for disc in discs do
+		local distance = (disc.Position - camera.CFrame.Position).Magnitude
+		if distance < 160 then
+			disc.CFrame *= CFrame.Angles(0, 0, dt * 0.5)
+			for _, item in disc:GetChildren() do
+				if item:IsA("Decal") then
+					item.Transparency = BamGate.haze(distance)
+				end
+			end
+		end
+	end
+end)
+
 function BamGate.new(placeId: string, cf: CFrame, parent: Instance, options: Options?): Gate
 	local opts: Options = options or {}
 	local model = Instance.new("Model")
@@ -74,25 +101,37 @@ function BamGate.new(placeId: string, cf: CFrame, parent: Instance, options: Opt
 		body.CanQuery = false
 		body.CanTouch = false
 		body.CastShadow = true
+		if not opts.mesh and LeafSkin.load("BambooAtlas") then
+			LeafSkin.put(body, "BambooAtlas", Color3.fromRGB(255, 250, 225))
+		end
 		body:PivotTo(cf)
 		body.Parent = model
 	end
 	local tint = opts.tint or Color3.fromRGB(120, 255, 200)
-	-- Mặt cổng: đĩa mỏng đứng, sáng, không chặn đường (đi xuyên là tới nơi)
+	-- Mặt cổng: màn sương xoáy mỏng, nhìn xuyên được, không chặn đường
 	local disc = Instance.new("Part")
 	disc.Name = "MatCong"
-	disc.Shape = Enum.PartType.Cylinder
-	disc.Size = Vector3.new(0.3, 8.6, 8.6)
-	disc.CFrame = cf * CFrame.new(0, 5, 0) * CFrame.Angles(0, math.pi / 2, 0)
-	disc.Material = Enum.Material.Neon
-	disc.Color = tint
-	disc.Transparency = 0.55
+	disc.Size = Vector3.new(9, 9, 0.05)
+	disc.CFrame = cf * CFrame.new(0, 5, 0)
+	disc.Transparency = 1
 	disc.Anchored = true
 	disc.CanCollide = false
 	disc.CanQuery = false
 	disc.CanTouch = false
 	disc.CastShadow = false
+	local id = ImageIds.VfxSwirl or ""
+	if id ~= "" then
+		for _, face in { Enum.NormalId.Front, Enum.NormalId.Back } do
+			local swirl = Instance.new("Decal")
+			swirl.Face = face
+			swirl.Texture = if id:match("^%d+$") then "rbxassetid://" .. id else id
+			swirl.Color3 = tint
+			swirl.Transparency = 1
+			swirl.Parent = disc
+		end
+	end
 	disc.Parent = model
+	discs[disc] = true
 	local sparks = Instance.new("ParticleEmitter")
 	sparks.Texture = "rbxasset://textures/particles/sparkles_main.dds"
 	sparks.Color = ColorSequence.new(tint)
@@ -129,6 +168,7 @@ function BamGate.new(placeId: string, cf: CFrame, parent: Instance, options: Opt
 	model.Parent = parent
 	local gate = { model = model } :: any
 	function gate.Destroy(self: Gate)
+		discs[disc] = nil
 		self.model:Destroy()
 	end
 	return gate :: Gate

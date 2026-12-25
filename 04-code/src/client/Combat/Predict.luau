@@ -1,13 +1,14 @@
 --!strict
--- Predict: phun hơi, chiêu, Hợp Hơi và lướt hiện NGAY trên máy mình, server xác nhận hoặc từ chối sau.
+-- Predict: phun hơi, chiêu và Hợp Hơi hiện NGAY trên máy mình, server xác nhận hoặc từ chối sau.
 -- Bị từ chối (SkillDenied) thì tắt êm hiệu ứng và trả lại hồi chiêu. Trúng đích đoán trước thì chớp và giật ngay.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local CombatRules = require(ReplicatedStorage.DBB.CombatRules)
+local Config = require(ReplicatedStorage.DBB.Config)
 local AudioBridge = require(script.Parent.Parent.AudioBridge)
 local DragonController = require(script.Parent.Parent.DragonController)
 local EffectsController = require(script.Parent.Parent.EffectsController)
-local RideController = require(script.Parent.Parent.RideController)
 local ProfileStore = require(script.Parent.Parent.ProfileStore)
 local Feedback = require(script.Parent.Feedback)
 local MobView = require(script.Parent.MobView)
@@ -18,11 +19,12 @@ local Predict = {}
 
 local player = Players.LocalPlayer
 local myKey = Net.myKey()
+local B = Config.Breath
 
--- Thứ tự ô: 1 = Chiêu 1, 2 = Chiêu 2, 3 = Hợp Hơi, 4 = Lướt
-local ACTION_SLOT: { [string]: number } = { Skill1 = 1, Skill2 = 2, Fusion = 3, Dash = 4 }
-local READY_ATTR = { "Skill1ReadyAt", "Skill2ReadyAt", "FusionReadyAt", "DashReadyAt" }
-local FALLBACK_COOLDOWN = { 6, 14, 45, 3 }
+-- Thứ tự ô: 1 = Chiêu 1, 2 = Chiêu 2, 3 = Hợp Hơi
+local ACTION_SLOT: { [string]: number } = { Skill1 = 1, Skill2 = 2, Fusion = 3 }
+local READY_ATTR = { "Skill1ReadyAt", "Skill2ReadyAt", "FusionReadyAt" }
+local FALLBACK_COOLDOWN = { 6, 14, 45 }
 local PAIRS: { [string]: string } = {
 	FireWind = "FireTornado",
 	FireIce = "SteamSpring",
@@ -31,11 +33,10 @@ local PAIRS: { [string]: string } = {
 	IceWind = "AuroraSnow",
 	StormWind = "ThunderSpout",
 }
-local DASH = { distance = 14, seconds = 0.28 }
 
 type Cooldown = { readyAt: number, total: number, castAt: number }
 local cooldowns: { Cooldown } = {}
-for i = 1, 4 do
+for i = 1, 3 do
 	cooldowns[i] = { readyAt = 0, total = FALLBACK_COOLDOWN[i], castAt = 0 }
 end
 local pendingHandle: { [number]: any } = {}
@@ -43,10 +44,9 @@ local predictedAt: { [number]: number } = {} -- giờ server lúc mình đoán c
 local castId = { 0, 0 } -- tăng mỗi lần tung hoặc bị từ chối, để bỏ nhịp trúng đã hẹn của lần cũ
 local skillData: any = nil
 local fusionRule = { minLevel = 20, minStage = 2 } -- Balance/Quests ghi đè
-local dashing: { dir: Vector3, t: number, mover: LinearVelocity?, attachment: Attachment? }? = nil
-local dashFrom: { at: number, position: Vector3 }? = nil -- chỗ đứng ngay trước lần lướt gần nhất
 local lastDenied: { slot: number, reason: string, at: number }? = nil
 local breathOn = false
+local breathStarted, breathStopped, breathReady = 0, 0, 0 -- giờ server
 local breathTimer, flashTimer = 0, 0
 
 local function loadBalance()
@@ -99,14 +99,25 @@ function Predict.init()
 			end
 		end)
 	end
+	-- Server có tiếng nói cuối về lúc phun lại được
+	player:GetAttributeChangedSignal("BreathReadyAt"):Connect(function()
+		local value = player:GetAttribute("BreathReadyAt")
+		if type(value) == "number" and not breathOn then
+			breathReady = value
+		end
+	end)
 	Net.on("SkillDenied", function(payload: Net.SkillDenied)
 		Predict.onDenied(payload)
 	end)
 end
 
--- 0..1, 1 là sẵn sàng
-function Predict.cooldown(slot: number): number
-	local cd = cooldowns[slot]
+-- 0..1, 1 là sẵn sàng. Nhận số ô hoặc tên hành động ("Skill1", "Skill2", "Fusion", "Breath")
+function Predict.cooldown(slot: number | string): number
+	if slot == "Breath" then
+		local state = Predict.breathState()
+		return if state.phase == "Cooling" then state.ratio else 1
+	end
+	local cd = cooldowns[if type(slot) == "string" then ACTION_SLOT[slot] else slot]
 	if not cd then
 		return 1
 	end
@@ -178,7 +189,7 @@ function Predict.targetsNear(point: Vector3, radius: number): () -> { Vector3 }
 	return function()
 		local list: { Vector3 } = {}
 		for _, info in MobView.list() do
-			if info.alive and (info.position - point).Magnitude <= radius and #list < 8 then
+			if info.shown and (info.position - point).Magnitude <= radius and #list < 8 then
 				table.insert(list, info.position)
 			end
 		end
@@ -217,12 +228,25 @@ function Predict.breathing(): boolean
 	return breathOn
 end
 
+-- Firing: ratio là phần hơi còn lại 1 -> 0. Cooling: ratio là tiến độ hồi 0 -> 1.
+export type BreathState = { phase: "Ready" | "Firing" | "Cooling", ratio: number }
+function Predict.breathState(): BreathState
+	local now = Net.now()
+	if breathOn then
+		return { phase = "Firing", ratio = math.clamp(1 - (now - breathStarted) / B.Burst, 0, 1) }
+	elseif now < breathReady then
+		return { phase = "Cooling", ratio = math.clamp((now - breathStopped) / math.max(breathReady - breathStopped, 0.01), 0, 1) }
+	end
+	return { phase = "Ready", ratio = 1 }
+end
+
 function Predict.breathStart(getPoint: () -> Vector3, point: Vector3)
 	local element = player:GetAttribute("Element")
 	if breathOn or type(element) ~= "string" then
 		return
 	end
 	breathOn = true
+	breathStarted = Net.now()
 	breathTimer, flashTimer = 0, 0.12 -- nhịp trúng đầu tới sau 0,08 giây, bằng lúc hơi thở chạm quái
 	EffectsController.startBreath(myKey, element, getPoint)
 	AudioBridge.cue("BreathOn", mouthCf() or CFrame.identity)
@@ -234,18 +258,12 @@ function Predict.breathStop()
 		return
 	end
 	breathOn = false
+	breathStopped = Net.now()
+	local spent = math.min(breathStopped - breathStarted, B.Burst)
+	breathReady = CombatRules.breathReadyAt(breathStarted, breathStopped, math.ceil(spent / B.Tick), B)
 	EffectsController.stopBreath(myKey)
 	AudioBridge.cue("BreathOff", mouthCf() or CFrame.identity)
 	Net.fire("BreathStop")
-end
-
-local function breathRange(): number
-	local breath = skillData and skillData.breath
-	if not breath then
-		return 26
-	end
-	local info = breath.element[player:GetAttribute("Element") :: string]
-	return breath.range * (info and info.range or 1)
 end
 
 -- Mỗi khung khi đang phun: gửi hướng 10 lần mỗi giây, đoán trúng mỗi 0,2 giây
@@ -260,14 +278,14 @@ function Predict.breathStep(dt: number, point: Vector3, targetId: string?)
 		flashTimer = 0
 		local mouth = mouthCf()
 		local info = MobView.get(targetId)
-		if mouth and info and (info.position - mouth.Position).Magnitude <= breathRange() + info.radius then
+		if mouth and info and (info.position - mouth.Position).Magnitude <= B.ConeRange * (B.Element[player:GetAttribute("Element") :: string].range or 1) + info.radius then
 			Feedback.foresee(targetId, "Breath", 0.35)
 			Feedback.predictHit(targetId, mouth.Position, "Breath")
 		end
 	end
 end
 
----------------------------------------------------------------- chiêu, Hợp Hơi, lướt
+---------------------------------------------------------------- chiêu, Hợp Hơi
 local function castSkill(slot: number, point: Vector3, targetId: string?)
 	local element = player:GetAttribute("Element")
 	local mouth = mouthCf()
@@ -336,52 +354,7 @@ local function castFusion(point: Vector3, targetId: string?)
 	})
 end
 
-local function endDash()
-	local d = dashing
-	if d then
-		if d.mover then
-			d.mover:Destroy()
-		end
-		if d.attachment then
-			d.attachment:Destroy()
-		end
-	end
-	dashing = nil
-end
-
-local function startDash()
-	local character = player.Character
-	local root = character and character:FindFirstChild("HumanoidRootPart")
-	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
-	if not root or not root:IsA("BasePart") then
-		return
-	end
-	local move = if humanoid then humanoid.MoveDirection else Vector3.zero
-	local look = root.CFrame.LookVector
-	local dir = if move.Magnitude > 0.1 then move.Unit else Vector3.new(look.X, 0, look.Z).Unit
-	setCooldown(4, cooldownOf(4))
-	dashFrom = { at = Net.now(), position = root.Position }
-	dashing = { dir = dir, t = 0 }
-	local d = dashing :: any
-	if player:GetAttribute("Mounted") ~= true then
-		-- Bộ đẩy vật lý thay vì đặt vận tốc: ma sát của Humanoid không ăn bớt quãng lướt
-		d.attachment = Instance.new("Attachment")
-		d.attachment.Parent = root
-		local mover = Instance.new("LinearVelocity")
-		mover.Attachment0 = d.attachment
-		mover.RelativeTo = Enum.ActuatorRelativeTo.World
-		mover.VelocityConstraintMode = Enum.VelocityConstraintMode.Vector
-		mover.ForceLimitsEnabled = false
-		mover.VectorVelocity = dir * (DASH.distance / DASH.seconds)
-		mover.Parent = root
-		d.mover = mover
-	end
-	Feedback.dash(root.CFrame, root.CFrame + dir * DASH.distance)
-	AudioBridge.cue("Dash", root.CFrame)
-	Net.fire("Dash", dir)
-end
-
--- action: "Skill1" | "Skill2" | "Fusion" | "Dash". point, targetId lấy từ Aim.
+-- action: "Skill1" | "Skill2" | "Fusion". point, targetId lấy từ Aim.
 function Predict.fire(action: string, point: Vector3, targetId: string?)
 	-- Bay mà nhìn thẳng xuống thì điểm ngắm nằm ngay dưới chân, không có hướng: bắn về phía trước mặt
 	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
@@ -394,48 +367,12 @@ function Predict.fire(action: string, point: Vector3, targetId: string?)
 		castSkill(2, point, targetId)
 	elseif action == "Fusion" then
 		castFusion(point, targetId)
-	elseif action == "Dash" then
-		startDash()
 	end
-end
-
--- Lướt: đẩy nhân vật 14 stud trong 0,28 giây. Đang cưỡi thì ghi đè vận tốc bay của RideController.
-function Predict.step(dt: number)
-	local d = dashing
-	if not d then
-		return
-	end
-	d.t += dt
-	local character = player.Character
-	local root = character and character:FindFirstChild("HumanoidRootPart")
-	if d.t >= DASH.seconds or not root or not root:IsA("BasePart") then
-		endDash()
-		RideController.setOverride(nil)
-		return
-	end
-	if player:GetAttribute("Mounted") == true then
-		RideController.setOverride(d.dir * (DASH.distance / DASH.seconds))
-	end
-end
-
-function Predict.dashing(): boolean
-	return dashing ~= nil
-end
-
--- Né sát: đòn giáng lúc hitAt, mình vừa lướt trong 0,45 giây trước đó và chỗ đứng cũ nằm trong vùng trúng
-function Predict.dodged(act: Net.MobAct): boolean
-	local from = dashFrom
-	if not from or from.at > act.hitAt or act.hitAt - from.at > 0.45 then
-		return false
-	end
-	return Rules.inShape(act, from.position)
 end
 
 -- Ngất hoặc mất rồng: bỏ hết phần đang đoán
 function Predict.cancelAll()
 	Predict.breathStop()
-	endDash()
-	RideController.setOverride(nil)
 end
 
 return Predict

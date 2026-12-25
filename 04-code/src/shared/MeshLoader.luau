@@ -17,6 +17,7 @@ export type Packed = {
 	uv: string?,
 	bi: string?,
 	bw: string?,
+	zip: boolean?, -- các chuỗi nén zstd và uv là u16/32768 (art/lib/meshzip.py)
 }
 export type BoneInfo = { name: string, parent: number, pos: { number } }
 export type Data = { mesh: Packed, outline: Packed?, bones: { BoneInfo }? }
@@ -32,13 +33,15 @@ local recent = (LruCache.new(14) :: any) :: LruCache.LruCache<Entry>
 local packedIds: { [any]: number } = {}
 local nextPackedId = 0
 
-local function decode(text: string): buffer
-	return service("EncodingService"):Base64Decode(buffer.fromstring(text))
+local function decode(text: string, zip: boolean?): buffer
+	local coding = service("EncodingService")
+	local raw = coding:Base64Decode(buffer.fromstring(text))
+	return if zip then coding:DecompressBuffer(raw, Enum.CompressionAlgorithm.Zstd) else raw
 end
 
 -- Hộp bao của các đỉnh (tọa độ gốc trong file mesh). decodeFn: chuỗi base64 -> buffer, mặc định là của Roblox.
 function MeshLoader.bounds(packed: Packed, decodeFn: ((string) -> buffer)?): (Vector3, Vector3)
-	local pos = (decodeFn or decode)(packed.pos)
+	local pos = if decodeFn then decodeFn(packed.pos) else decode(packed.pos, packed.zip)
 	local s = packed.scale
 	local low: any = Vector3.new(math.huge, math.huge, math.huge)
 	local high: any = -low
@@ -65,8 +68,9 @@ end
 local function buildMesh(packed: Packed, bones: { BoneInfo }?, look: Look?): (EditableMesh, Vector3)
 	local mesh = service("AssetService"):CreateEditableMesh()
 	assert(mesh, "Không tạo được EditableMesh: hết hạn mức bộ nhớ, hoặc chưa bật Allow Mesh / Image APIs")
-	local pos, nrm, col, tri = decode(packed.pos), decode(packed.nrm), decode(packed.col), decode(packed.tri)
-	local uv = if packed.uv then decode(packed.uv) else nil
+	local zip = packed.zip
+	local pos, nrm, col, tri = decode(packed.pos, zip), decode(packed.nrm, zip), decode(packed.col, zip), decode(packed.tri, zip)
+	local uv = if packed.uv then decode(packed.uv, zip) else nil
 	local boneIds: { number } = {}
 	if bones then
 		for i, bone in bones do
@@ -78,8 +82,8 @@ local function buildMesh(packed: Packed, bones: { BoneInfo }?, look: Look?): (Ed
 			})
 		end
 	end
-	local bi = if packed.bi then decode(packed.bi) else nil
-	local bw = if packed.bw then decode(packed.bw) else nil
+	local bi = if packed.bi then decode(packed.bi, zip) else nil
+	local bw = if packed.bw then decode(packed.bw, zip) else nil
 	local n = packed.vertices
 	local v, nn, cc, uu = table.create(n, 0), table.create(n, 0), table.create(n, 0), table.create(n, 0)
 	local s = packed.scale
@@ -115,7 +119,11 @@ local function buildMesh(packed: Packed, bones: { BoneInfo }?, look: Look?): (Ed
 			buffer.readu8(col, i * 4 + 3) / 255
 		)
 		if uv then
-			uu[i + 1] = mesh:AddUV(Vector2.new(buffer.readf32(uv, i * 8), buffer.readf32(uv, i * 8 + 4)))
+			uu[i + 1] = mesh:AddUV(
+				if zip
+					then Vector2.new(buffer.readu16(uv, i * 4), buffer.readu16(uv, i * 4 + 2)) / 32768
+					else Vector2.new(buffer.readf32(uv, i * 8), buffer.readf32(uv, i * 8 + 4))
+			)
 		end
 		if bi and bw then
 			local ids, weights = {}, {}

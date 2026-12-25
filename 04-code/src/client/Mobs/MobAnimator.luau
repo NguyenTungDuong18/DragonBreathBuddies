@@ -1,5 +1,7 @@
 --!strict
--- Quái Rừng tre: dựng mesh + viền (MeshLoader), điều khiển xương bằng code, mắt ác mộng là hai khối cầu Neon.
+-- Quái Rừng tre: thân mang ảnh nướng (MobSkin), bản gọn tô màu đỉnh cho xa trên 60 stud và máy nhẹ, điều khiển xương bằng code.
+-- Mắt là hai khối Neon dẹt nằm sâu trong hốc; vết nứt ác mộng phát sáng đều. Nhịp thở và lúc gồng chỉ đổi MẮT:
+-- mỗi lần đổi EmissiveStrength là Roblox dựng lại cụm mesh (đo bằng MicroProfiler), nên chỉ đổi lúc bắt đầu tan.
 -- Ý chính để chuyển động không giật và đọc được ngay:
 --  * Mọi thứ là hàm liên tục theo thời gian hoặc lò xo tắt dần: không có chỗ nào đổi dáng đột ngột.
 --  * Đòn đánh có 3 nhịp, tính từ `seconds` của Act: GỒNG (nén, ngả ra sau, mắt sáng dần) -> BUNG (nhanh, chạm đúng lúc hết
@@ -67,16 +69,18 @@ type Fields = {
 	accum: number,
 	-- dựng hình
 	model: Model?,
-	parts: { { part: MeshPart, bones: { Bone | false }, ink: boolean } },
-	eyes: { { part: Part, bone: number, pos: Vector3, size: number } },
+	parts: { { part: MeshPart, bones: { Bone | false }, lite: boolean, skin: SurfaceAppearance? } }, -- thân đầy đủ, rồi bản gọn
+	eyes: { { part: Part, bone: number, at: CFrame } },
+	gone: boolean, -- đang dùng bản gọn vì ở xa
+	shades: { { part: BasePart, bone: number, at: CFrame } }, -- khối đổ bóng thay cho thân
+	motes: ParticleEmitter?, -- đom đóm lúc thanh tẩy
 	skinned: boolean,
 	quality: string,
 	highlight: Highlight?,
-	smiling: boolean,
 	frozenTint: boolean,
 	tint: Color3,
 	fadeOn: boolean,
-	veilStep: ((any, Camera?, number, (Vector3, Vector3) -> boolean) -> (number, CFrame?))?, -- Veil.step, chỉ có ở con to (Tre Trăm Đốt)
+	veilStep: ((any, Camera?, number, (Vector3, Vector3) -> boolean) -> (number, CFrame?))?, -- Veil.step
 	height: number,
 	radius: number,
 	dead: boolean,
@@ -87,7 +91,12 @@ Mob.__index = Mob
 export type Mob = typeof(setmetatable({} :: Fields, Mob))
 
 local SPAWN_TIME, PURIFY_TIME, FLASH_TIME = 0.9, 1.2, 0.08
-local LOD_FAR = 150
+local LOD_FAR, LOD_CALM = 75, 30 -- xa hơn thì hai khung mới tính tư thế một lần; mốc sau cho con đang đứng hoặc đi
+local SHINE, SHINE_PURE = 3, 6 -- EmissiveStrength của vết nứt: thường, lúc vỏ vỡ
+local WHITE = Color3.new(1, 1, 1)
+local LITE_IN, LITE_OUT = 56, 62 -- xa hơn 62 stud dùng bản gọn, về dưới 56 mới trở lại bản đầy đủ
+local SHADE = Color3.fromRGB(24, 16, 26)
+local PARK = 80 -- mảnh không dùng nằm sau camera: ẩn bằng Transparency thì Roblox dựng lại cả cụm mesh có xương
 local ACT_TAIL = 0.95 -- sau lúc trúng chừng này thì mọi dáng đánh đã về không
 local BLEND = 0.1 -- giây hòa dáng khi đòn mới chồng lên đòn cũ; dài hơn thì tay roi lệch quá nửa vòng, Lerp đi đường tắt
 local OWL_FLY = 5 -- Balance/Mobs.CuMoc.fly: server đặt chân cú cách đất chừng này
@@ -95,7 +104,7 @@ local MAX_HIGHLIGHTS = 20
 local highlights = 0
 local seed = 0
 -- giờ chạy giả của mắt: tím ác mộng tối -> sáng, và ấm lên khi được thanh tẩy
-local EYE_DIM, EYE_HOT, EYE_PURE = Color3.fromRGB(118, 66, 196), Color3.fromRGB(236, 206, 255), Color3.fromRGB(255, 226, 160)
+local EYE_DIM, EYE_HOT, EYE_PURE = Color3.fromRGB(176, 70, 255), Color3.fromRGB(236, 196, 255), Color3.fromRGB(255, 214, 132)
 
 -- ====================================================================== tiện ích số
 local function smooth(a: number, b: number, x: number): number
@@ -151,6 +160,18 @@ local function legSwing(self: Mob, name: string, swing: number, roll: number, ex
 	self.T[i] = euler(swing + extra, 0, self.sgn[i] * roll)
 end
 
+-- giật cục: vẹo nhanh một cái, ghì lại rồi từ từ về; 0 phần lớn thời gian
+local function tic(t: number, period: number): number
+	local u = t % period
+	return smooth(0, 0.18, u) * (1 - smooth(0.6, 1.2, u))
+end
+
+-- dời xương theo stud của hình gốc, nhân cỡ thật của loài (meta.scale); advance đặt `size` trước khi gọi pose
+local size = 1
+local function AT(x: number, y: number, z: number): CFrame
+	return CF(x * size, y * size, z * size)
+end
+
 local function poseMangTinh(self: Mob)
 	local I, T = self.I, self.T
 	local w, ph, t = self.walkW, self.ph, self.t
@@ -158,22 +179,23 @@ local function poseMangTinh(self: Mob)
 	local s, c = sin(ph), cos(ph)
 	local hop, crouch = w * max(0, s), w * max(0, -s)
 	local bob = (1 - w) * sin(t * 2.3 + self.p0)
+	local rattle = (0.05 * ch + 0.03 * stg) * sin(self.rt * 38) + 0.05 * w * max(0, -c) * sin(ph * 2)
 	local back = ch - st * 1.1 -- dương: ngả ra sau; âm: húc về trước
 	local shiver = sin(self.rt * 43) * 0.02 * ch
 	local lx, lz, sq = self.lx, self.lz, self.sq
 	local wob = stg * sin(t * 9 + self.p0)
 	local leap = sin(smooth(-0.14, 0.12, sinceHit(self)) * pi) -- nhảy bổ tới, đầu cắm xuống
-	T[I.Root] = CF(lx * 0.35, hop * 0.34 + bob * 0.03 - crouch * 0.12 - 0.3 * ch + 0.1 * st + leap * 0.9 + sq * 0.18, lz * 0.35 + 0.35 * ch - 1.7 * st)
+	T[I.Root] = AT(lx * 0.35, hop * 0.34 + bob * 0.03 - crouch * 0.12 - 0.4 * ch + 0.1 * st + leap * 1.1 + sq * 0.18, lz * 0.35 + 0.35 * ch - 1.7 * st)
 		* euler(0.12 * crouch - 0.12 * hop + shiver, s * 0.1 * w, wob * 0.25 + c * 0.06 * w)
-	T[I.Belly] = lean(self, 0.3) * euler(0.2 * back + 0.06 * bob, 0, 0)
-	T[I.Chest] = CF(0, sq * 0.16, 0) * lean(self, 0.35) * euler(0.22 * back + 0.05 * hop, 0, wob * 0.15)
+	T[I.Belly] = lean(self, 0.3) * euler(0.2 * back + 0.07 * bob, 0.05 * bob, 0)
+	T[I.Chest] = AT(0, sq * 0.16, 0) * lean(self, 0.35) * euler(0.22 * back + 0.05 * hop, 0, wob * 0.15)
 	local look = sin(t * 0.8 + self.p0) * 0.25 * (1 - w) * (1 - ch)
-	T[I.Head] = CF(0, sq * 0.2, 0) * lean(self, 0.35) * euler(0.4 * back - 0.1 * hop + 0.25 * stg * sin(t * 7) + 0.3 * af, look + 0.4 * stg * sin(t * 5), 0)
-	T[I.Tip] = CF(0, sq * 0.1, 0) * euler(-0.45 * back + 0.16 * sin(t * 3.1 + self.p0) + 0.5 * af, 0, 0.12 * sin(t * 2.7))
+	T[I.Head] = AT(0, sq * 0.2, 0) * lean(self, 0.35) * euler(0.4 * back - 0.1 * hop + 0.25 * stg * sin(t * 7) + 0.3 * af, look + 0.4 * stg * sin(t * 5), 0.16 * tic(t + self.p0, 5.3) * (1 - ch))
+	T[I.Tip] = AT(0, sq * 0.1, 0) * euler(-0.45 * back + 0.16 * sin(t * 3.1 + self.p0) + 0.5 * af, 0, 0.12 * sin(t * 2.7))
 	local flare = 0.1 + 0.45 * ch + 0.7 * st + 0.3 * sin(ph * 2) * w
-	T[I.Sheath1] = CF(0, 0.05 * ch, 0) * euler(-flare + 0.4 * af, 0, 0)
-	T[I.Sheath2] = CF(0, 0.06 * ch, 0) * euler(-flare * 0.85 + 0.5 * af, 0, 0)
-	T[I.Sheath3] = euler(-flare * 0.7 + 0.6 * af + 0.08 * sin(t * 3.4), 0, 0)
+	T[I.Sheath1] = AT(0, 0.05 * ch + 0.02 * bob, 0) * euler(-0.4 * flare + 0.4 * af + rattle, 0.6 * rattle, 0)
+	T[I.Sheath2] = AT(0, 0.08 * ch + 0.035 * bob, 0) * euler(-flare * 0.35 + 0.5 * af - rattle, 0, 0.8 * rattle)
+	T[I.Sheath3] = AT(0, 0.05 * ch, 0) * euler(-flare * 0.3 + 0.6 * af + 0.04 * sin(t * 3.4) + rattle, -rattle, 0)
 	legSwing(self, "LegFL", s * 0.8 * w, 0.06 + 0.4 * ch, -0.35 * st)
 	legSwing(self, "LegBR", s * 0.8 * w, 0.06 + 0.4 * ch, 0.25 * st)
 	legSwing(self, "LegFR", -s * 0.8 * w, 0.06 + 0.4 * ch, -0.35 * st)
@@ -181,7 +203,7 @@ local function poseMangTinh(self: Mob)
 	for _, name in { "ArmL", "ArmR" } do
 		local i = I[name]
 		local g = self.sgn[i]
-		T[i] = euler(-s * 0.5 * w * g + 1.1 * st + 0.3 * af, 0, g * (0.25 + 1.0 * ch - 0.5 * st) + g * 0.1 * sin(t * 3 + self.p0) * (1 - w))
+		T[i] = euler(-s * 0.5 * w * g - 0.5 * ch + 1.5 * st + 0.3 * af, 0, g * (0.25 + 1.2 * ch - 0.5 * st) + g * 0.1 * sin(t * 3 + self.p0) * (1 - w))
 	end
 end
 
@@ -199,10 +221,10 @@ local function poseCuMoc(self: Mob)
 	local p = sinceHit(self)
 	local dive = smooth(-0.2, 0.05, p) * (1 - smooth(0.32, 0.9, p))
 	local flutter = stg * 0.7 * sin(self.rt * 22)
-	T[I.Root] = CF(lx * 0.4, hover - 0.14 * fl + 0.7 * ch - 4.4 * dive + sq * 0.2, lz * 0.4 + 0.6 * ch - 1.6 * st)
+	T[I.Root] = AT(lx * 0.4, hover - 0.14 * fl + 0.7 * ch - 4.8 / size * dive + sq * 0.2, lz * 0.4 + 0.6 * ch - 1.6 * st)
 		* euler(pitch + 0.06 * sin(ph - 1), 0.1 * sin(t * 0.9) * (1 - calm), stg * 0.5 * sin(t * 8 + self.p0) + 0.03 * fl)
 	T[I.Body] = lean(self, 0.8) * euler(0.12 * af, 0, 0)
-	T[I.Head] = lean(self, 0.4) * euler(-0.55 * pitch + 0.1 * sin(t * 1.1) - 0.25 * ch + 0.3 * af, sin(t * 0.7 + self.p0) * 0.35 * (1 - calm) + 0.5 * stg * sin(t * 6), 0)
+	T[I.Head] = lean(self, 0.4) * euler(-0.55 * pitch + 0.1 * sin(t * 1.1) - 0.25 * ch + 0.3 * af, sin(t * 0.7 + self.p0) * 0.35 * (1 - calm) + 0.5 * stg * sin(t * 6), 0.42 * tic(t + self.p0, 4.1) * (1 - calm))
 	T[I.Beak] = euler(0.3 * ch + 0.55 * st, 0, 0)
 	for _, name in { "WingL", "WingR" } do
 		local i1, i2, i3 = I[name .. "1"], I[name .. "2"], I[name .. "3"]
@@ -218,7 +240,7 @@ local function poseCuMoc(self: Mob)
 	T[I.FootR] = euler(-0.2 * (1 - st) + 0.9 * st, 0, self.sgn[I.FootR] * (0.1 + 0.4 * ch))
 	for _, name in { "EarL", "EarR" } do
 		local i = I[name]
-		T[i] = euler(0.6 * ch + 0.5 * st, 0, self.sgn[i] * (0.06 * sin(t * 3.3 + i) + 0.1 * af))
+		T[i] = euler(0.6 * ch + 0.5 * st, 0, self.sgn[i] * (0.06 * sin(t * 3.3 + i) + 0.1 * af + 0.05 * ch * sin(self.rt * 41 + i)))
 	end
 end
 
@@ -235,12 +257,14 @@ local function poseTreGay(self: Mob)
 	local _, st2, af2 = envelope(D, aa + 0.045)
 	local wob = stg * sin(t * 8 + self.p0)
 	local sway = sin(t * 1.3 + self.p0)
-	T[I.Root] = CF(lx * 0.4, -0.12 * ch - 0.15 * w * abs(sin(ph)) + sq * 0.3 + 0.1 * st, lz * 0.4 + 0.4 * ch - 1.1 * st)
-		* euler(0.05 * w + 0.12 * ch - 0.1 * st, 0.18 * sin(ph) * w, 0.1 * sin(ph) * w + wob * 0.2)
+	local snap = tic(t + self.p0, 4.7) * (1 - ch) * (1 - st)
+	local limp = 0.12 * w * max(0, sin(ph))
+	T[I.Root] = AT(lx * 0.4, -0.12 * ch - 0.15 * w * abs(sin(ph)) + sq * 0.3 + 0.1 * st, lz * 0.4 + 0.4 * ch - 1.1 * st)
+		* euler(0.05 * w + 0.12 * ch - 0.1 * st, 0.18 * sin(ph) * w, 0.1 * sin(ph) * w + limp + wob * 0.2)
 	T[I.Spine] = lean(self, 0.25) * euler(-0.08 * w + 0.25 * ch - 0.15 * st + 0.03 * sway, 0.25 * ch - 0.2 * st - 0.12 * sin(ph) * w, 0)
-	T[I.Chest] = CF(0, sq * 0.2, 0) * lean(self, 0.35) * euler(-0.05 * w + 0.2 * ch - 0.2 * st + 0.04 * sway, 0.45 * ch - 0.7 * st + 0.15 * af - 0.1 * sin(ph) * w, 0.04 * sway + wob * 0.15)
-	T[I.Neck] = lean(self, 0.2) * euler(-0.12 * ch + 0.05 * st, 0, 0)
-	T[I.Head] = CF(0, sq * 0.2, 0) * lean(self, 0.2) * euler(-0.16 + 0.3 * ch - 0.2 * st + 0.15 * stg * sin(t * 6) + 0.15 * af, sin(t * 0.7 + self.p0) * 0.3 * (1 - w) * (1 - ch) + 0.4 * stg * sin(t * 5), 0.05 * sway)
+	T[I.Chest] = AT(0, sq * 0.2 + 0.05 * sin(t * 1.9), -0.04 * sin(t * 1.9)) * lean(self, 0.35) * euler(-0.05 * w + 0.2 * ch - 0.2 * st + 0.04 * sway, 0.45 * ch - 0.7 * st + 0.15 * af - 0.1 * sin(ph) * w, 0.04 * sway + wob * 0.15)
+	T[I.Neck] = lean(self, 0.2) * euler(-0.12 * ch + 0.05 * st, 0, 0.24 * snap)
+	T[I.Head] = AT(0, sq * 0.2, 0) * lean(self, 0.2) * euler(-0.16 + 0.3 * ch - 0.2 * st + 0.15 * stg * sin(t * 6) + 0.15 * af, sin(t * 0.7 + self.p0) * 0.3 * (1 - w) * (1 - ch) + 0.4 * stg * sin(t * 5), 0.10 + 0.05 * sway + 0.38 * snap)
 	T[I.Crest] = euler(-0.3 * (ch - st) + 0.2 * sin(t * 2.6 + self.p0) + 0.5 * af, 0, 0)
 	for _, side in { "L", "R" } do
 		local i1, i2, i3 = I["Arm" .. side .. "1"], I["Arm" .. side .. "2"], I["Arm" .. side .. "3"]
@@ -291,7 +315,7 @@ local function poseTreTramDot(self: Mob)
 		local j = sin(self.rt * 47 + k * 1.7) * jitter
 		T[i] = CF(off.X, off.Y, off.Z) * euler(rx + j, ry, rz + j)
 	end
-	T[I.Root] = CF(lx * 0.4, 0.5 * ch + sq * 0.3 - 0.25 * st, lz * 0.4) * euler(0, spin - 0.55 * ch, 0.02 * sin(t * 0.8))
+	T[I.Root] = AT(lx * 0.4, 0.5 * ch + sq * 0.3 - 0.25 * st, lz * 0.4) * euler(0, spin - 0.55 * ch, 0.02 * sin(t * 0.8))
 	local wave = 1.4 + 0.5 * w
 	for k = 1, 6 do
 		local i = I["Spine" .. k]
@@ -304,8 +328,8 @@ local function poseTreTramDot(self: Mob)
 		end
 	end
 	node(I.Neck, 7, -0.1 * ch + 0.05 * sin(t * 1.1), 0, 0)
-	T[I.Head] = lean(self, 0.3) * euler(-0.1 + 0.22 * ch - 0.25 * st + 0.3 * af + 0.2 * stg * sin(t * 5), sin(t * 0.6 + self.p0) * 0.35 * (1 - ch) * (1 - bump), 0)
-	T[I.Mane1] = CF(0, 0.5 * ch, 0) * euler(0.05 * sin(t * 2 + 1) + 0.3 * af - 0.3 * ch + 0.3 * st, 0, 0) -- mang xòe dựng lên khi dọa
+	T[I.Head] = lean(self, 0.3) * euler(-0.1 + 0.22 * ch - 0.25 * st + 0.3 * af + 0.2 * stg * sin(t * 5), sin(t * 0.6 + self.p0) * 0.35 * (1 - ch) * (1 - bump), 0.14 * tic(t + self.p0, 6.1) * (1 - ch) * (1 - bump))
+	T[I.Mane1] = AT(0, 0.5 * ch, 0) * euler(0.05 * sin(t * 2 + 1) + 0.3 * af - 0.3 * ch + 0.3 * st + 0.03 * ch * sin(self.rt * 44), 0, 0.02 * ch * sin(self.rt * 37)) -- mang xòe dựng lên khi dọa
 	T[I.Mane2] = euler(0.12 * sin(t * 2.2) + 0.5 * af, 0, 0)
 	for k = 1, 10 do
 		local i = I["Tail" .. k]
@@ -348,7 +372,7 @@ local function newState(kind: string, bones: { any }, meta: any): Mob
 		T = table.create(n, IDENT),
 		W = table.create(n, IDENT),
 		stamp = table.create(n, -1),
-		frame = 0,
+		frame = math.random(0, 1), -- lệch nhau để các con không cùng tính một khung
 		state = "Idle",
 		speed = 0,
 		cf = IDENT,
@@ -385,7 +409,9 @@ local function newState(kind: string, bones: { any }, meta: any): Mob
 		skinned = false,
 		quality = "High",
 		highlight = nil,
-		smiling = false,
+		gone = false,
+		shades = {},
+		motes = nil,
 		frozenTint = false,
 		tint = Color3.new(1, 1, 1),
 		fadeOn = false,
@@ -476,6 +502,7 @@ local function advance(self: Mob, dt: number)
 	if self.flashT > 0 then
 		self.flashT -= dt
 	end
+	size = self.meta.scale
 	def.pose(self)
 	local from = self.from
 	if from then
@@ -488,17 +515,15 @@ local function advance(self: Mob, dt: number)
 			self.from = nil
 		end
 	end
-	-- lông mày: cau khi gồng, nhíu lo khi choáng, giãn ra thành mặt hiền khi được thanh tẩy
-	local calm = if self.purifyT >= 0 then smooth(0.15, 0.4, self.purifyT) else 0.7 * self.stg
+	-- lông mày: sập xuống khi gồng, trễ ra khi choáng
 	for _, name in { "BrowL", "BrowR" } do
 		local i = self.I[name]
-		self.T[i] = CF(0, self.height * (0.045 * calm - 0.012 * ch), 0) * euler(0, 0, self.sgn[i] * (0.15 * ch - 1.05 * calm))
+		self.T[i] = CF(0, -self.height * 0.008 * ch, 0) * euler(0, 0, self.sgn[i] * (0.16 * ch - 0.3 * self.stg))
 	end
-	-- thanh tẩy: nhún mừng hai nhịp
+	-- thanh tẩy: rướn lên, người chùng xuống rồi nhẹ bẫng trôi khỏi mặt đất
 	if self.purifyT >= 0 then
 		local p = self.purifyT
-		local hopP = abs(sin((p - 0.2) * pi * 3)) * 0.14 * smooth(0.2, 0.35, p) * (1 - smooth(0.85, 1.1, p)) * self.height
-		self.T[1] = CF(0, hopP, 0) * self.T[1]
+		self.T[1] = CF(0, self.height * (0.05 * smooth(0, 0.25, p) + 0.12 * smooth(0.4, 1.2, p)), 0) * self.T[1]
 	end
 end
 
@@ -539,45 +564,96 @@ local function modules(): any
 		return deps
 	end
 	local Shared = game:GetService("ReplicatedStorage"):WaitForChild("DBB")
-	return { loader = (require :: any)(Shared:WaitForChild("MeshLoader")), data = Shared:WaitForChild("MeshData"), veil = require(script.Parent.Veil) }
+	return { loader = (require :: any)(Shared:WaitForChild("MeshLoader")), data = Shared:WaitForChild("MeshData"), veil = require(script.Parent.Veil), skin = require(script.Parent.MobSkin) }
 end
 
 -- Biến thể màu: MeshPart.Color nhân với màu đỉnh, nên đổi màu mà không phải dựng thêm mesh nào.
--- 0 = gốc, 1 = rêu lạnh, 2 = tre khô
-local WHITE = Color3.new(1, 1, 1)
-local TINTS: { Color3 } = { Color3.fromRGB(188, 255, 226), Color3.fromRGB(255, 212, 150) }
-local FROZEN, INK, GHOST = Color3.fromRGB(140, 205, 255), Color3.fromRGB(41, 18, 33), Color3.fromRGB(150, 96, 255)
+-- 0 = gốc, 1 = xanh lạnh, 2 = tím ác mộng (màu tre khô lẫn vào nền lá)
+local TINTS: { Color3 } = { Color3.fromRGB(150, 235, 225), Color3.fromRGB(222, 176, 255) }
+local FROZEN, GHOST = Color3.fromRGB(140, 205, 255), Color3.fromRGB(150, 96, 255)
+
+-- nhuộm cả con: thân có ảnh thì nhuộm qua SurfaceAppearance, không thì qua màu mảnh
+local function dye(self: Mob, color: Color3)
+	for _, item in self.parts do
+		item.part.Color = color
+		if item.skin then
+			item.skin.Color = color
+		end
+	end
+end
+
+-- Mỗi con chỉ một khối bầu dục đơn giản nằm trong thân đổ bóng (tinh anh hai: thân và đầu bờm); thân 7.000 tam giác mà đổ bóng
+-- thì cả khu tốn hơn triệu tam giác. Cỡ ngang, cao, dày theo hình gốc, nhân meta.scale.
+local SHADES: { [string]: { { bone: string, size: Vector3, back: number? } } } = {
+	MangTinh = { { bone = "Chest", size = V3(1.5, 1.7, 1.5) } },
+	CuMoc = { { bone = "Body", size = V3(1.3, 1.6, 1.2) } },
+	TreGay = { { bone = "Chest", size = V3(1, 2.4, 0.45), back = 0.4 } },
+	TreTramDot = { { bone = "Spine3", size = V3(2, 9, 2) }, { bone = "Head", size = V3(2, 2.2, 2) } },
+}
+local function shade(self: Mob, model: Model, bone: string, dims: Vector3, back: number)
+	local part = Instance.new("Part")
+	part.Name = "shade"
+	part.Anchored, part.CanCollide, part.CanQuery, part.CanTouch, part.CastShadow = true, false, false, false, true
+	part.Size = dims
+	part.Color = SHADE
+	part.CFrame = CF(0, -5000, 0)
+	local ball = Instance.new("SpecialMesh")
+	ball.MeshType = Enum.MeshType.Sphere
+	ball.Parent = part
+	part.Parent = model
+	self.shades[#self.shades + 1] = { part = part, bone = self.I[bone], at = CF(0, 0, back) }
+end
+
+-- vỏ ác mộng nứt ra thì đom đóm bay lên: một nguồn hạt đứng yên, chỉ phun lúc thanh tẩy
+local function fireflies(self: Mob, model: Model): ParticleEmitter
+	local box = Instance.new("Part")
+	box.Name = "motes"
+	box.Anchored, box.CanCollide, box.CanQuery, box.CanTouch, box.CastShadow = true, false, false, false, false
+	box.Transparency = 1
+	box.Size = V3(self.radius * 1.4, self.height * 0.8, self.radius * 1.4)
+	box.CFrame = CF(0, -5000, 0)
+	local e = Instance.new("ParticleEmitter")
+	e.Texture = "rbxasset://textures/particles/sparkles_main.dds"
+	e.Rate = 0
+	e.Lifetime = NumberRange.new(0.9, 2)
+	e.Speed = NumberRange.new(1, 4)
+	e.SpreadAngle = Vector2.new(50, 50)
+	e.Acceleration = V3(0, 2.5, 0)
+	e.Drag = 1.6
+	e.LightEmission = 0.75
+	e.Color = ColorSequence.new(Color3.fromRGB(255, 232, 150), Color3.fromRGB(150, 210, 90))
+	e.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0), NumberSequenceKeypoint.new(0.15, 0.38), NumberSequenceKeypoint.new(1, 0) })
+	e.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.1), NumberSequenceKeypoint.new(0.6, 0.3), NumberSequenceKeypoint.new(1, 1) })
+	e.Parent = box
+	box.Parent = model
+	return e
+end
 
 function MobAnimator.new(kind: string, parent: Instance, quality: string, variant: number?): Mob
 	local m = modules()
 	local data = (require :: any)(m.data:WaitForChild("Mob" .. kind))
 	local self = newState(kind, data.bones, data.meta)
 	self.quality = quality
-	self.veilStep = if kind == "TreTramDot" then m.veil.step else nil -- chỉ con to mới che kín được màn hình
+	self.veilStep = m.veil.step
 	local model = Instance.new("Model")
 	model.Name = kind
 	self.model = model
 	self.tint = TINTS[variant or 0] or WHITE
-	local noInk = quality == "Light" or quality == "Potato"
-	for _, part in { "mesh", "outline" } do
-		if part == "outline" and noInk then
-			continue
-		end
-		local ok, result = pcall(m.loader.create, data, part)
+	-- máy nhẹ: chỉ bản gọn. Còn lại: bản đầy đủ mang ảnh nướng; không dựng được ảnh thì chính mesh đó có sẵn màu đỉnh
+	local names = if quality == "Light" or quality == "Potato" then { "lite" } else { "mesh", "lite" }
+	for _, name in names do
+		local ok, result = pcall(m.loader.create, data, name)
 		if not ok then
-			if part == "mesh" then
+			if #self.parts == 0 and name == "lite" then
 				model:Destroy()
 				error(`MobAnimator: không dựng được {kind}: {result}`)
 			end
-			warn(`MobAnimator: không dựng được viền {kind}: {result}`)
+			warn(`MobAnimator: không dựng được {name} của {kind}: {result}`)
 			continue
 		end
 		local mp = result :: MeshPart
-		mp.Name = if part == "mesh" then "body" else "ink"
-		mp.Color = if part == "mesh" then self.tint else INK
-		if part == "outline" then
-			mp.CastShadow = false
-		end
+		mp.Name = if name == "mesh" then "body" else "lite"
+		mp.CastShadow = false -- xem SHADES
 		local bones: { Bone | false } = table.create(self.N, false)
 		local found = 0
 		for _, item in mp:GetDescendants() do
@@ -587,25 +663,44 @@ function MobAnimator.new(kind: string, parent: Instance, quality: string, varian
 			end
 		end
 		mp.Parent = model
-		if part == "mesh" then
+		if #self.parts == 0 then
 			model.PrimaryPart = mp
 			self.skinned = found >= self.N
 		end
-		self.parts[#self.parts + 1] = { part = mp, bones = bones, ink = part == "outline" }
+		local item = { part = mp, bones = bones, lite = name == "lite", skin = nil :: SurfaceAppearance? }
+		self.parts[#self.parts + 1] = item
+		if name == "mesh" and m.skin then
+			-- ảnh chưa về thì thân mang màu đỉnh: gắn ColorMap chưa tải xong là cả con hiện thành khối nhạt
+			task.spawn(function()
+				local skin = m.skin.get(data.meta.skin)
+				if skin and not self.dead then
+					skin.Color = mp.Color
+					skin.EmissiveStrength = if self.fadeOn then SHINE_PURE else SHINE
+					skin.EmissiveTint = if self.fadeOn then EYE_PURE else WHITE
+					skin.Parent = mp
+					item.skin = skin
+				end
+			end)
+		end
 	end
+	dye(self, self.tint)
 	for _, e in data.meta.eyes do
 		local eye = Instance.new("Part")
 		eye.Name = "eye"
 		eye.Material = Enum.Material.Neon
 		eye.Anchored, eye.CanCollide, eye.CanQuery, eye.CanTouch, eye.CastShadow = true, false, false, false, false
-		eye.Size = V3(e.size, e.size, e.size)
+		eye.Size = V3(e.size[1], e.size[2], e.size[3])
 		eye.Color = EYE_DIM
-		-- SpecialMesh chứ không phải Shape Ball: Ball luôn tròn, không bẹt lại thành mắt cười được
-		local ball = Instance.new("SpecialMesh")
+		local ball = Instance.new("SpecialMesh") -- Shape Ball luôn tròn, không dẹt thành khe mắt được
 		ball.MeshType = Enum.MeshType.Sphere
 		ball.Parent = eye
 		eye.Parent = model
-		self.eyes[#self.eyes + 1] = { part = eye, bone = self.I[e.bone], pos = V3(e.pos[1], e.pos[2], e.pos[3]), size = e.size }
+		self.eyes[#self.eyes + 1] = { part = eye, bone = self.I[e.bone], at = CF(e.pos[1], e.pos[2], e.pos[3]) * euler(0, 0, math.rad(e.tilt)) }
+	end
+	if #self.parts > 1 then
+		for _, s in SHADES[kind] do
+			shade(self, model, s.bone, s.size * data.meta.scale, (s.back or 0) * data.meta.scale) -- back: lùi ra sau, khỏi che tim tím
+		end
 	end
 	-- chưa có chỗ đứng thì giấu dưới đất
 	for _, item in self.parts do
@@ -614,6 +709,7 @@ function MobAnimator.new(kind: string, parent: Instance, quality: string, varian
 	for _, e in self.eyes do
 		e.part.CFrame = CF(0, -5000, 0)
 	end
+	self.gone = #self.parts == 1
 	model.Parent = parent
 	return self
 end
@@ -632,11 +728,22 @@ function Mob.SetState(self: Mob, state: string)
 	end
 	local old = self.state
 	self.state = state
+	if state ~= "Purify" then
+		self.purifyT = -1 -- con lấy lại từ kho (MobView) đã tan một lần: không xóa thì nó sống lại mà vô hình
+	end
 	if state == "Spawn" then
 		self.spawnT = 0
 	elseif state == "Purify" then
 		self.purifyT = 0
 		self.act = nil
+		if self.quality ~= "Potato" and not self.motes then
+			self.motes = fireflies(self, self.model :: Model) -- chỉ con nào bị hạ mới tốn thêm khối này
+		end
+		local motes = self.motes
+		if motes and self.placed then
+			(motes.Parent :: BasePart).CFrame = self.cf * CF(0, self.height * 0.5, 0)
+			motes:Emit(math.floor((if self.quality == "High" then 26 else 14) * sqrt(self.height / 4)))
+		end
 	elseif state == "Attack" and not self.act and old ~= "Attack" then
 		self:Act("Attack", 0.12)
 	end
@@ -671,10 +778,10 @@ function Mob.Hurt(self: Mob, direction: Vector3, strength: number)
 		h = V3(0, 0, -1) -- đòn từ trên xuống: nghiêng về trước
 	end
 	h = h.Unit
-	self.lx += h.X * strength * 0.22
-	self.lz += h.Z * strength * 0.22
-	self.lxv += h.X * strength * 9
-	self.lzv += h.Z * strength * 9
+	self.lx += h.X * strength * 0.27
+	self.lz += h.Z * strength * 0.27
+	self.lxv += h.X * strength * 11
+	self.lzv += h.Z * strength * 11
 	self.sq -= strength * 0.25
 	self.sqv -= strength * 5
 end
@@ -722,7 +829,7 @@ function Mob.Flash(self: Mob, strength: number?)
 		self.flashCount += 1
 	end
 	self.flashT = FLASH_TIME * (0.6 + 0.4 * k)
-	local body = self.parts[1]
+	local body = self.parts[if self.gone then #self.parts else 1]
 	local h = highlightFor(self)
 	if h and body then
 		h.Adornee = body.part
@@ -765,30 +872,37 @@ function Mob.Covers(self: Mob, eye: Vector3, head: Vector3): boolean
 	return false
 end
 
--- đẩy tư thế lên xương và mắt; ink: bóng tím bong ra khi thanh tẩy
+-- đẩy tư thế lên xương, vết sáng và mắt; bản gọn làm vỏ tím bong ra khi thanh tẩy
 local function present(self: Mob, dt: number)
 	local pivot = pivotOf(self)
 	local pu = self.purifyT
 	local fading = pu >= 0
-	local fade = if fading then smooth(0.88, 1.2, pu) else 0
-	local lift = if fading then smooth(0.05, 0.6, pu) * self.height * 0.5 else 0
+	local camera = (workspace :: any).CurrentCamera
 	local clear, parked = 0, nil :: CFrame?
-	if self.veilStep and not fading then
-		clear, parked = self.veilStep(self, (workspace :: any).CurrentCamera, dt, function(eye: Vector3, head: Vector3): boolean
+	-- che mặt người chơi chỉ xảy ra khi camera ở gần: xa thì khỏi tính
+	local close = camera ~= nil and (camera.CFrame.Position - self.cf.Position).Magnitude < 45
+	if self.veilStep and not fading and (close or ((self :: any).veil or 0) > 0) then
+		clear, parked = self.veilStep(self, camera, dt, function(eye: Vector3, head: Vector3): boolean
 			return self:Covers(eye, head)
 		end)
 	end
+	local hidden = if camera then CF(camera.CFrame.Position - camera.CFrame.LookVector * PARK) else CF(0, -5000, 0)
+	-- đang mờ vì che người chơi mà bị hạ: giữ độ mờ, bỏ vỏ tím, không thì vỏ phủ kín màn hình
+	local veiled = (self :: any).veil or 0
+	local fade = if fading then max(smooth(0.8, 1.2, pu), 0.75 * veiled) else clear
 	for _, item in self.parts do
 		local part = item.part
-		if parked and item.ink then
-			place(part, parked :: CFrame)
+		local ghost = fading and item.lite and not self.gone and veiled == 0
+		if item.lite ~= self.gone and not ghost then
+			place(part, hidden)
 			continue
 		end
-		if self.veilStep and not fading and not item.ink and part.Transparency ~= clear then
-			part.Transparency = clear
+		place(part, if ghost then pivot * CF(0, smooth(0.05, 0.7, pu) * self.height * 0.3, 0) else pivot)
+		local through = if ghost then clamp(0.35 + smooth(0.05, 0.65, pu) * 0.65, 0, 1) else fade
+		if part.Transparency ~= through then
+			part.Transparency = through
 		end
-		place(part, if item.ink and fading then pivot * CF(0, lift, 0) else pivot)
-		if self.skinned and part.Transparency < 1 then
+		if self.skinned and through < 1 then
 			local T = self.T
 			for i, bone in item.bones do
 				if bone then
@@ -796,45 +910,74 @@ local function present(self: Mob, dt: number)
 				end
 			end
 		end
-		if fading or self.fadeOn then
-			if item.ink then
-				part.Transparency = if fading then clamp(smooth(0.05, 0.6, pu) * 0.85 + fade, 0, 1) else 0
-				part.Color = if fading then GHOST else INK
-			else
-				part.Transparency = if fading then fade else clear
+	end
+	if fading ~= self.fadeOn then
+		self.fadeOn = fading
+		local skin = self.parts[1].skin
+		if skin then
+			skin.EmissiveStrength = if fading then SHINE_PURE else SHINE
+			skin.EmissiveTint = if fading then EYE_PURE else WHITE
+		end
+		local lite = self.parts[#self.parts]
+		if not self.gone then
+			lite.part.Color = if fading then GHOST else self.tint
+		end
+		if not fading then
+			for _, item in self.parts do
+				item.part.Transparency = 0
 			end
 		end
 	end
-	self.fadeOn = fading
 	local body = self.parts[1]
 	if body then
 		local frozen = self.state == "Frozen"
 		if frozen ~= self.frozenTint then
 			self.frozenTint = frozen
-			body.part.Color = if frozen then FROZEN else self.tint
+			dye(self, if frozen then FROZEN else self.tint)
 		end
 		if self.flashT <= 0 then
 			local h = self.highlight
 			if h and h.Enabled then
 				h.Enabled = false
-			elseif not h and body.part.Material == Enum.Material.Neon then
-				body.part.Material = Enum.Material.SmoothPlastic
+			elseif not h then
+				for _, item in self.parts do
+					if item.part.Material == Enum.Material.Neon then
+						item.part.Material = Enum.Material.SmoothPlastic
+					end
+				end
 			end
+		end
+	end
+	local dark = if self.gone or fading or clear > 0 then 1 else 0 -- xa hơn 62 stud, đang tan hoặc đang mờ: không bóng
+	for _, s in self.shades do
+		if s.part.Transparency ~= dark then
+			s.part.Transparency = dark
+		end
+		if dark == 0 then
+			s.part.CFrame = pivot * world(self, s.bone) * s.at
 		end
 	end
 	local color, transparency = eyeLook(self)
 	for _, e in self.eyes do
 		local part = e.part
-		part.CFrame = parked or pivot * world(self, e.bone) * CF(e.pos)
+		part.CFrame = parked or pivot * world(self, e.bone) * e.at
 		part.Color = color
 		part.Transparency = transparency
 	end
-	local smile = fading and pu > 0.3
-	if smile ~= self.smiling then
-		self.smiling = smile
-		for _, e in self.eyes do
-			e.part.Size = if smile then V3(e.size * 1.5, e.size * 0.34, e.size * 1.15) else V3(e.size, e.size, e.size)
+end
+
+-- khung không tính tư thế: chỉ dời chỗ, để con quái đi vẫn trơn
+local function follow(self: Mob)
+	for _, item in self.parts do
+		if item.lite == self.gone then
+			place(item.part, self.cf)
 		end
+	end
+	for _, e in self.eyes do
+		e.part.CFrame = self.cf * self.W[e.bone] * e.at
+	end
+	for _, s in self.shades do
+		s.part.CFrame = self.cf * self.W[s.bone] * s.at
 	end
 end
 
@@ -844,10 +987,18 @@ function Mob.Update(self: Mob, dt: number)
 	end
 	-- ở xa thì tính cách khung nhưng gộp dt, nên chuyển động vẫn đúng tốc độ
 	local camera = (workspace :: any).CurrentCamera
-	local far = camera ~= nil and (camera.CFrame.Position - self.cf.Position).Magnitude > LOD_FAR
+	local away = if camera then (camera.CFrame.Position - self.cf.Position).Magnitude else 0
+	local calm = (self.state == "Idle" or self.state == "Walk") and not self.act and self.flashT <= 0 and self.spawnT >= SPAWN_TIME and ((self :: any).veil or 0) == 0
+	local was = self.gone
+	if #self.parts > 1 and self.purifyT < 0 then
+		self.gone = away > (if self.gone then LITE_IN else LITE_OUT)
+	end
 	self.accum += dt
-	if far and self.frame % 2 == 0 then
+	if self.frame > 1 and self.frame % 2 == 0 and (away > LOD_FAR or (calm and away > LOD_CALM)) and self.gone == was then
 		self.frame += 1
+		if calm then
+			follow(self)
+		end
 		return
 	end
 	dt = clamp(self.accum, 0, 0.1)

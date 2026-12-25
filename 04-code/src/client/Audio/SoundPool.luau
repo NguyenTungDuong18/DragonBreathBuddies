@@ -1,5 +1,6 @@
 --!strict
--- SoundPool: chọn nguồn tiếng (mã riêng -> gói gộp -> tiếng có sẵn), giữ sẵn Sound để dùng lại, giới hạn số tiếng kêu cùng lúc.
+-- SoundPool: chọn nguồn tiếng (công thức nhiều lớp ở Recipes -> mã riêng -> gói gộp -> tiếng có sẵn), giữ sẵn Sound để dùng lại, giới hạn số tiếng kêu cùng lúc.
+-- Một tiếng có công thức là vài Sound chồng nhau: lớp đầu kêu ngay, lớp sau trễ vài phần trăm giây. Đông tiếng thì bỏ lớp phụ trước.
 local ContentProvider = game:GetService("ContentProvider")
 local RunService = game:GetService("RunService")
 local SoundService = game:GetService("SoundService")
@@ -10,11 +11,13 @@ local AudioPack = require(script.Parent.AudioPack)
 local AudioPackFast = require(script.Parent.AudioPackFast)
 local AudioPackFight = require(script.Parent.AudioPackFight)
 local Fallback = require(script.Parent.Fallback)
+local Recipes = require(script.Parent.Recipes)
 local SoundBook = require(script.Parent.SoundBook)
 
 local SoundPool = {}
 
-export type Source = { id: string, speed: number, volume: number, from: number, to: number, real: boolean, slow: boolean } -- slow: nằm trong gói dài, khoảng 0,08 giây sau Play() mới ra tiếng
+export type Source = { id: string, speed: number, volume: number, from: number, to: number, real: boolean, slow: boolean, -- slow: nằm trong gói dài, khoảng 0,08 giây sau Play() mới ra tiếng
+	vary: number?, eq: { number }?, drive: number?, fade: number? } -- chỉ lớp của công thức có. eq: trầm, trung, cao (dB); drive: méo 0..1; fade: giây tắt dần ở chỗ cắt
 export type Voice = {
 	sound: Sound,
 	anchor: Attachment?, -- nil: tiếng phẳng, không có vị trí
@@ -30,6 +33,9 @@ export type Voice = {
 	held: boolean, -- tiếng lặp đang có chủ
 	priority: number, -- 0 nền, 1 thường, 2 quan trọng, 3 tối quan trọng: tiếng cao hơn được giật chỗ của tiếng thấp hơn khi đông
 	group: string,
+	mates: { Voice }?, -- các lớp khác của cùng một tiếng lặp: dời, tắt, chỉnh to nhỏ cùng nhau
+	startAt: number?, -- lớp phụ đang chờ tới giờ kêu
+	skip: number, -- bỏ qua ngần ấy giây đầu
 }
 
 SoundPool.groups = {} :: { [string]: SoundGroup }
@@ -46,8 +52,14 @@ local random = Random.new()
 local home: Instance? = nil
 local muted = false
 local reverbs: { ReverbSoundEffect } = {}
-local reverbGoal, reverbNow = 0, 0 -- 0 ngoài trời, 1 trong hang
-local lastVariant: { [string]: string } = {}
+-- Vang theo nơi: { độ ướt (dB), độ dài (giây), độ dày }. Rừng tán xạ ngắn và mờ, sân đá dội rõ, hang vang dài
+local SPACES: { [string]: { number } } = { Open = { -24, 1.1, 0.5 }, Forest = { -17, 1.7, 0.35 }, Deep = { -13, 2, 0.45 }, Yard = { -14, 2.3, 0.7 }, Cave = { -7, 3.4, 0.8 } }
+local space, spaceNow = SPACES.Open, table.clone(SPACES.Open)
+local tails: { Voice } = {} -- tiếng ngắn bị cắt giữa chừng: nhỏ dần ở cuối cho khỏi "tách"
+local waiting: { Voice } = {} -- lớp phụ chờ tới giờ
+local LOOP_EDGE = 0.35 -- giây: tiếng lặp thu thật nhỏ dần rồi to lại quanh chỗ nối, khỏi nghe vấp
+local SPARE = 8 -- chỉ còn chừng này chỗ trống thì thôi phát lớp phụ (tiếng tối quan trọng vẫn đủ lớp)
+local lastVariant: { [string]: number } = {}
 
 local function normalise(id: string?): string?
 	if not id then
@@ -58,7 +70,7 @@ local function normalise(id: string?): string?
 end
 
 local function logFallback(name: string, state: string)
-	if SoundPool.fallbackLog[name] then
+	if SoundPool.fallbackLog[name] or Recipes.book[name] then -- có công thức mà tới đây là đang nghe bản B, bản cũ vốn không có tiếng này
 		return
 	end
 	SoundPool.fallbackLog[name] = state
@@ -88,13 +100,13 @@ function SoundPool.sourceOf(name: string): Source?
 		end
 	end
 	if own then
-		found = { id = own, speed = 1, volume = 1, from = 0, to = 0, real = true, slow = false }
+		found = { id = own, speed = 1, volume = 1, from = 0, to = 0, real = true, slow = false } :: Source
 	elseif pack and region then
-		found = { id = pack, speed = 1, volume = 1, from = region[1] :: number, to = region[2] :: number, real = true, slow = not string.find(tostring(region[3]), "^Fast") }
+		found = { id = pack, speed = 1, volume = 1, from = region[1] :: number, to = region[2] :: number, real = true, slow = not string.find(tostring(region[3]), "^Fast") } :: Source
 	else
 		local ref = Fallback.refs[name] or Fallback.refs[(string.gsub(name, "%d$", ""))]
 		if ref then
-			found = { id = ref.file, speed = ref.speed, volume = ref.volume, from = 0, to = 0, real = false, slow = false }
+			found = { id = ref.file, speed = ref.speed, volume = ref.volume, from = 0, to = 0, real = false, slow = false } :: Source
 		end
 		-- Chỉ ghi nhận khi thật sự tiếng này có trong sách tiếng (tên lạ gọi nhầm không làm bẩn nhật ký)
 		if SoundBook.entries[name] or SoundBook.entries[(string.gsub(name, "%d$", ""))] then
@@ -106,7 +118,7 @@ function SoundPool.sourceOf(name: string): Source?
 end
 
 function SoundPool.init()
-	for _, name in { "Music", "Sfx", "Ui", "Dragon" } do
+	for _, name in { "Music", "Sfx", "Ui", "Dragon", "Ambient" } do
 		local old = SoundService:FindFirstChild("DBB_" .. name)
 		if old then
 			old:Destroy()
@@ -117,18 +129,35 @@ function SoundPool.init()
 		group.Parent = SoundService
 		SoundPool.groups[name] = group
 	end
-	-- Vang chung cho tiếng động và tiếng rồng: ngoài trời gần như khô, trong hang vang dài (đổi bằng setReverb)
+	-- Vang chung cho tiếng động và tiếng rồng, đổi theo nơi bằng setSpace. Nén: nhiều tiếng chồng nhau vẫn dày mà không vỡ
 	table.clear(reverbs)
 	for _, name in { "Sfx", "Dragon" } do
 		local room = Instance.new("ReverbSoundEffect")
 		room.Name = "DBB_Vang"
-		room.DecayTime = 1.2
-		room.Density = 0.6
-		room.Diffusion = 0.7
+		room.WetLevel, room.DecayTime, room.Density = spaceNow[1], spaceNow[2], spaceNow[3]
+		room.Diffusion = 0.85
 		room.DryLevel = 0
-		room.WetLevel = -22
 		room.Parent = SoundPool.groups[name]
 		table.insert(reverbs, room)
+		local glue = Instance.new("CompressorSoundEffect")
+		glue.Name = "DBB_Nen"
+		glue.Threshold, glue.Ratio, glue.Attack, glue.Release, glue.GainMakeup = -14, 3, 0.1, 0.25, 0
+		glue.Priority = 1
+		glue.Parent = SoundPool.groups[name]
+	end
+	-- Tiếng động to lên thì nhạc tự lùi một chút (đòn đánh luôn nổi hơn nhạc)
+	local dip = Instance.new("CompressorSoundEffect")
+	dip.Name = "DBB_NhacLui"
+	dip.Threshold, dip.Ratio, dip.Attack, dip.Release = -26, 3, 0.1, 0.4
+	dip.SideChain = SoundPool.groups.Sfx
+	dip.Parent = SoundPool.groups.Music
+	-- Gió, rừng, sóng cũng lùi khi có đòn hoặc tiếng gầm, lùi sâu hơn nhạc
+	for _, name in { "Sfx", "Dragon" } do
+		local back = Instance.new("CompressorSoundEffect")
+		back.Name = "DBB_NenLui"
+		back.Threshold, back.Ratio, back.Attack, back.Release = -30, 4, 0.1, 0.6
+		back.SideChain = SoundPool.groups[name]
+		back.Parent = SoundPool.groups.Ambient
 	end
 	local folder = Instance.new("Folder")
 	folder.Name = "DBB_Sounds"
@@ -164,13 +193,21 @@ function SoundPool.newVoice(name: string, entry: SoundBook.Entry, source: Source
 		sound.RollOffMaxDistance = entry.far
 		sound.Parent = point
 		anchor = point
-		-- Xa thì tối đi: Equalizer hạ tiếng cao theo khoảng cách lúc bắt đầu phát
-		local eq = Instance.new("EqualizerSoundEffect")
-		eq.Name = "DBB_Xa"
-		eq.HighGain = 0
-		eq.Parent = sound
 	else
 		sound.Parent = home
+	end
+	local tone = source.eq
+	if placed or tone then
+		-- Xa thì tối đi: Equalizer hạ tiếng cao theo khoảng cách lúc bắt đầu phát (cộng với màu tiếng của công thức)
+		local eq = Instance.new("EqualizerSoundEffect")
+		eq.Name = "DBB_Xa"
+		eq.LowGain, eq.MidGain, eq.HighGain = if tone then tone[1] else 0, if tone then tone[2] else 0, if tone then tone[3] else 0
+		eq.Parent = sound
+	end
+	if source.drive then
+		local drive = Instance.new("DistortionSoundEffect")
+		drive.Level = source.drive
+		drive.Parent = sound
 	end
 	return {
 		sound = sound,
@@ -187,6 +224,7 @@ function SoundPool.newVoice(name: string, entry: SoundBook.Entry, source: Source
 		held = false,
 		priority = entry.priority,
 		group = entry.group,
+		skip = 0,
 	}
 end
 
@@ -251,17 +289,18 @@ local function steal(priority: number): boolean
 	end
 	if victim then
 		victim.sound:Stop()
-		victim.busyUntil = 0
+		victim.busyUntil, victim.startAt = 0, nil
 		return true
 	end
 	return false
 end
 
-local function pickVoice(name: string, entry: SoundBook.Entry, source: Source, placed: boolean): Voice?
-	local pool = pools[name]
+-- key: mỗi lớp mỗi bản thu có kho Sound riêng (đổi SoundId lúc chơi thì phải nạp lại, trễ)
+local function pickVoice(key: string, name: string, entry: SoundBook.Entry, source: Source, placed: boolean): Voice?
+	local pool = pools[key]
 	if not pool then
 		pool = { flat = {}, placed = {} }
-		pools[name] = pool
+		pools[key] = pool
 	end
 	local list = if placed then pool.placed else pool.flat
 	local oldest: Voice? = nil
@@ -282,52 +321,98 @@ local function pickVoice(name: string, entry: SoundBook.Entry, source: Source, p
 	return if entry.loop then nil else oldest -- đủ số tiếng rồi: tiếng ngắn cũ nhất nhường chỗ, tiếng lặp thì thôi
 end
 
-local function prepare(name: string, position: Vector3?, volume: number, speed: number): (Voice?, SoundBook.Entry?)
+-- Tiếng này có được kêu lúc này không (tên lạ, tắt tiếng, vừa kêu xong, ngoài tầm nghe thì không)
+local function admit(name: string, position: Vector3?): (SoundBook.Entry?, string)
 	local base = string.gsub(name, "%d$", "")
 	local entry = SoundBook.entries[name] or SoundBook.entries[base]
 	if not entry or muted and entry.group ~= "Music" then
-		return nil, nil
+		return nil, base
 	end
-	local now = SoundPool.clock
-	if now - (lastPlay[base] or -math.huge) < entry.gap or (position and not near(position, entry.far)) then
-		return nil, nil
+	if SoundPool.clock - (lastPlay[base] or -math.huge) < entry.gap or (position and not near(position, entry.far)) then
+		return nil, base
 	end
-	local pick = name
-	if entry.variants > 1 and name == base then
-		-- Bản biến thể không lặp lại bản vừa phát để tai không nhận ra
-		local index = random:NextInteger(1, entry.variants)
-		if base .. index == lastVariant[base] then
-			index = index % entry.variants + 1
-		end
-		pick = base .. index
-		lastVariant[base] = pick
+	return entry, base
+end
+
+-- Bốc ngẫu nhiên 1..count, không lặp lại bản vừa phát để tai không nhận ra
+local function pickIndex(key: string, count: number): number
+	local index = random:NextInteger(1, count)
+	if count > 1 and index == lastVariant[key] then
+		index = index % count + 1
 	end
-	local source = SoundPool.sourceOf(pick)
-	if not source then
-		return nil, nil
+	lastVariant[key] = index
+	return index
+end
+
+-- Xa thì đục: hạ tiếng cao theo khoảng cách tới máy quay
+local function dull(voice: Voice, position: Vector3)
+	local eq = voice.sound:FindFirstChild("DBB_Xa")
+	if eq and eq:IsA("EqualizerSoundEffect") then
+		local tone, near0, far0 = voice.source.eq, voice.sound.RollOffMinDistance, voice.sound.RollOffMaxDistance
+		eq.HighGain = (if tone then tone[3] else 0) - math.clamp((distanceTo(position) - near0) / math.max(1, far0 - near0), 0, 1) * 16
 	end
+end
+
+-- Lấy một Sound cho nguồn này, đặt sẵn độ to, cao độ, chỗ đứng. Hết chỗ thì trả nil
+local function equip(key: string, name: string, entry: SoundBook.Entry, source: Source, position: Vector3?, volume: number, speed: number): Voice?
 	-- Đang đông tiếng: tiếng ưu tiên cao giật chỗ tiếng thấp hơn, không giật được thì bỏ tiếng mới
 	if entry.group ~= "Music" and activeCount() >= SoundBook.MAX_ACTIVE and not steal(entry.priority) then
-		return nil, nil
+		return nil
 	end
-	lastPlay[base] = now
-	local voice = pickVoice(pick, entry, source, position ~= nil)
+	local voice = pickVoice(key, name, entry, source, position ~= nil)
 	if not voice then
-		return nil, nil
+		return nil
 	end
 	voice.priority, voice.group = entry.priority, entry.group
 	voice.volume = entry.volume * source.volume * volume
-	voice.speed = source.speed * speed * (1 + (random:NextNumber() * 2 - 1) * entry.vary)
-	voice.startedAt = now
+	voice.speed = source.speed * speed * (1 + (random:NextNumber() * 2 - 1) * (source.vary or entry.vary))
+	voice.startedAt = SoundPool.clock
+	voice.busyUntil = SoundPool.clock + 0.05 -- giữ chỗ ngay để lớp kế đếm đúng số tiếng; play đặt lại
+	voice.startAt, voice.skip, voice.mates = nil, 0, nil
 	voice.sound.PlaybackSpeed = voice.speed
 	if voice.anchor and position then
 		voice.anchor.WorldPosition = position
-		local eq = voice.sound:FindFirstChild("DBB_Xa")
-		if eq and eq:IsA("EqualizerSoundEffect") then
-			eq.HighGain = -math.clamp((distanceTo(position) - entry.near) / math.max(1, entry.far - entry.near), 0, 1) * 16
+		dull(voice, position)
+	end
+	return voice
+end
+
+-- Các lớp của một tiếng, đã sẵn sàng phát: { voice, trễ }. Tiếng chưa có công thức thì là một lớp lấy từ gói cũ
+local function prepare(name: string, position: Vector3?, volume: number, speed: number): { { voice: Voice, at: number } }
+	local out = {}
+	local entry, base = admit(name, position)
+	if not entry then
+		return out
+	end
+	local recipe = Recipes.of(name)
+	if not recipe then
+		local pick = if entry.variants > 1 and name == base then base .. pickIndex(base, entry.variants) else name
+		local source = SoundPool.sourceOf(pick)
+		local voice = if source then equip(pick, pick, entry, source, position, volume, speed) else nil
+		if voice then
+			table.insert(out, { voice = voice, at = 0 })
+		end
+	else
+		for i, layer in recipe do
+			if i > 1 and entry.priority < 3 and activeCount() >= SoundBook.MAX_ACTIVE - SPARE then
+				break
+			end
+			local key = Recipes.key(name, i)
+			local take = pickIndex(key, #layer.sources)
+			local source: Source = layer.sources[take]
+			if not dead[source.id] then
+				-- Lớp phụ mang tên "+Tên" để đếm tiếng thì chỉ đếm lớp chính
+				local voice = equip(key .. "/" .. take, if i == 1 then name else "+" .. name, entry, source, position, volume, speed)
+				if voice then
+					table.insert(out, { voice = voice, at = layer.at })
+				end
+			end
 		end
 	end
-	return voice, entry
+	if #out > 0 then
+		lastPlay[base] = SoundPool.clock
+	end
+	return out
 end
 
 local function lengthOf(voice: Voice): number
@@ -341,59 +426,134 @@ local function lengthOf(voice: Voice): number
 	return if ok and length > 0 then length else 1.5 -- chưa nạp xong thì đoán
 end
 
--- Phát một tiếng ngắn
+local function fire(voice: Voice)
+	voice.startAt = nil
+	voice.sound.Volume = voice.volume
+	voice.sound.TimePosition = voice.source.from + voice.skip
+	voice.sound:Play()
+end
+
+-- Phát một tiếng ngắn, trả về lớp chính
 -- seek: bỏ qua ngần ấy giây đầu (tiếng đến trễ so với mốc server)
 function SoundPool.play(name: string, position: Vector3?, volume: number?, speed: number?, seek: number?): Voice?
-	local voice = prepare(name, position, volume or 1, speed or 1)
-	if voice then
-		local skip = math.max(0, seek or 0)
-		voice.busyUntil = SoundPool.clock + math.max(0.05, lengthOf(voice) - skip) / voice.speed
-		voice.sound.Volume = voice.volume
-		voice.sound.TimePosition = voice.source.from + skip
-		voice.sound:Play()
+	local late = math.max(0, seek or 0)
+	local first: Voice? = nil
+	for _, item in prepare(name, position, volume or 1, speed or 1) do
+		local voice, wait = item.voice, item.at - late
+		voice.skip = math.max(0, -wait) * voice.speed -- TimePosition tính theo giây của file
+		local left = lengthOf(voice) - voice.skip
+		if left > 0 then
+			voice.busyUntil = SoundPool.clock + math.max(0, wait) + math.max(0.05, left / voice.speed)
+			if wait > 0 then
+				voice.startAt = SoundPool.clock + wait
+				if not table.find(waiting, voice) then
+					table.insert(waiting, voice)
+				end
+			else
+				fire(voice)
+			end
+			if voice.source.fade and not table.find(tails, voice) then
+				table.insert(tails, voice)
+			end
+			first = first or voice
+		end
 	end
-	return voice
+	return first
 end
 
 -- Bật tiếng lặp, trả về voice để dời chỗ (move) và tắt (release)
 function SoundPool.hold(name: string, position: Vector3?, fadeIn: number): Voice?
-	local voice = prepare(name, position, 1, 1)
-	if voice then
+	local first: Voice? = nil
+	for _, item in prepare(name, position, 1, 1) do
+		local voice = item.voice
 		voice.held = true
-		voice.fade, voice.fadeTo, voice.fadeRate = 0, 1, 1 / fadeIn
+		voice.fade, voice.fadeTo, voice.fadeRate, voice.level = 0, 1, 1 / fadeIn, 1
 		voice.sound.Volume = 0
-		voice.sound.TimePosition = voice.source.from
+		voice.sound.TimePosition = voice.source.from + (if voice.source.vary then LOOP_EDGE else 0)
 		voice.sound:Play()
 		if not table.find(loops, voice) then
 			table.insert(loops, voice)
 		end
+		if first then
+			local mates = first.mates or {}
+			table.insert(mates, voice)
+			first.mates = mates
+		else
+			first = voice
+		end
 	end
-	return voice
+	return first
+end
+
+local function each(voice: Voice, action: (Voice) -> ())
+	action(voice)
+	for _, mate in voice.mates or {} do
+		action(mate)
+	end
 end
 
 function SoundPool.release(voice: Voice, fadeOut: number)
-	voice.held = false
-	voice.fadeTo, voice.fadeRate = 0, 1 / fadeOut
+	each(voice, function(item)
+		item.held = false
+		item.fadeTo, item.fadeRate = 0, 1 / fadeOut
+	end)
+end
+
+-- Chỗ nối của tiếng lặp thu thật: nhỏ dần trước khi hết đoạn, to dần khi vào lại
+local function loopEdge(voice: Voice): number
+	local source = voice.source
+	if not source.vary then
+		return 1 -- vòng lặp cũ đã khít sẵn trong file
+	end
+	local at = voice.sound.TimePosition
+	return math.clamp(math.min(at - source.from, source.to - at) / LOOP_EDGE, 0, 1)
+end
+
+local function refresh(voice: Voice)
+	voice.sound.Volume = voice.volume * voice.fade * voice.level * loopEdge(voice)
 end
 
 function SoundPool.setLevel(voice: Voice, level: number)
-	voice.level = level
-	voice.sound.Volume = voice.volume * voice.fade * level
+	each(voice, function(item)
+		item.level = level
+		refresh(item)
+	end)
+end
+
+-- Đổi cao độ tiếng lặp (gió theo tốc độ)
+function SoundPool.setPitch(voice: Voice, ratio: number)
+	each(voice, function(item)
+		item.sound.PlaybackSpeed = item.speed * ratio
+	end)
 end
 
 function SoundPool.move(voice: Voice, position: Vector3)
-	if voice.anchor then
-		voice.anchor.WorldPosition = position
-	end
+	each(voice, function(item)
+		if item.anchor then
+			item.anchor.WorldPosition = position
+			dull(item, position)
+		end
+	end)
 end
 
--- Vang theo vùng: 0 ngoài trời, 1 trong hang; đổi từ từ trong step
-function SoundPool.setReverb(amount: number)
-	reverbGoal = math.clamp(amount, 0, 1)
+-- Vang theo nơi: "Open", "Forest", "Yard", "Cave"; đổi từ từ trong step
+function SoundPool.setSpace(name: string)
+	space = SPACES[name]
 end
 
+-- 0 ngoài trời, 1 trong hang (cho bài kiểm tra)
 function SoundPool.reverbLevel(): number
-	return reverbNow
+	return (spaceNow[2] - SPACES.Open[2]) / (SPACES.Cave[2] - SPACES.Open[2])
+end
+
+-- Tiếng nằm trong gói dài ra chậm chừng này giây: ai hẹn giờ thì gọi sớm lên cho khớp hình
+function SoundPool.lead(name: string): number
+	local entry = SoundBook.entries[name]
+	if not entry or Recipes.of(name) then
+		return 0
+	end
+	local source = SoundPool.sourceOf(if entry.variants > 1 then name .. "1" else name)
+	return if source and source.slow then 0.08 else 0
 end
 
 -- Tắt tiếng động: im ngay cả những tiếng lặp
@@ -403,11 +563,31 @@ end
 
 function SoundPool.step(dt: number)
 	SoundPool.clock += dt
-	if reverbNow ~= reverbGoal then
-		reverbNow += math.clamp(reverbGoal - reverbNow, -dt * 0.5, dt * 0.5)
+	if math.abs(spaceNow[2] - space[2]) > 0.01 then
+		for i = 1, 3 do
+			spaceNow[i] += (space[i] - spaceNow[i]) * (1 - math.exp(-1.5 * dt))
+		end
 		for _, room in reverbs do
-			room.WetLevel = -22 + 15 * reverbNow
-			room.DecayTime = 1.2 + 2.2 * reverbNow
+			room.WetLevel, room.DecayTime, room.Density = spaceNow[1], spaceNow[2], spaceNow[3]
+		end
+	end
+	for i = #waiting, 1, -1 do
+		local voice = waiting[i]
+		local due = voice.startAt
+		if not due or SoundPool.clock >= due then
+			table.remove(waiting, i)
+			if due then
+				fire(voice)
+			end
+		end
+	end
+	for i = #tails, 1, -1 do
+		local voice = tails[i]
+		local left = voice.busyUntil - SoundPool.clock
+		if left <= 0 then
+			table.remove(tails, i)
+		elseif not voice.startAt then
+			voice.sound.Volume = voice.volume * math.clamp(left / (voice.source.fade or 0.01), 0, 1)
 		end
 	end
 	for i = #loops, 1, -1 do
@@ -415,7 +595,9 @@ function SoundPool.step(dt: number)
 		if voice.fade ~= voice.fadeTo then
 			local change = voice.fadeRate * dt
 			voice.fade = if voice.fade < voice.fadeTo then math.min(voice.fadeTo, voice.fade + change) else math.max(voice.fadeTo, voice.fade - change)
-			voice.sound.Volume = voice.volume * voice.fade * voice.level
+			refresh(voice)
+		elseif voice.source.vary then
+			refresh(voice)
 		end
 		if voice.fade <= 0 and not voice.held then
 			voice.sound:Stop()
@@ -424,26 +606,43 @@ function SoundPool.step(dt: number)
 	end
 end
 
--- Nạp trước những tiếng cần kêu đúng lúc
+-- Nạp trước những tiếng cần kêu đúng lúc. Giữ lại một Sound cho mỗi file ngắn: hủy đi là Roblox dỡ file, lần phát sau trễ 0,3 giây (đo trong Studio)
+local KEEP_UNDER = 12 -- giây; file dài hơn là tiếng nền, trễ không sao
+local kept: { [string]: boolean } = {}
 function SoundPool.preload(names: { string })
 	-- Đưa Sound chứ không đưa chuỗi mã: chuỗi mã bị Roblox nạp như ảnh và báo lỗi "Asset type does not match"
 	local list: { Sound } = {}
-	local seen: { [string]: boolean } = {}
-	for _, name in names do
-		local source = SoundPool.sourceOf(name)
-		if source and not seen[source.id] then
-			seen[source.id] = true
+	local function want(source: Source?)
+		if source and not kept[source.id] then
+			kept[source.id] = true
 			local sound = Instance.new("Sound")
 			sound.SoundId = source.id
 			sound.Parent = home
 			table.insert(list, sound)
 		end
 	end
+	for _, name in names do
+		local recipe = Recipes.of(name)
+		if recipe then
+			for _, layer in recipe do
+				for _, source in layer.sources do
+					want(source)
+				end
+			end
+		else
+			want(SoundPool.sourceOf(name))
+		end
+	end
 	pcall(function()
 		ContentProvider:PreloadAsync(list)
 	end)
 	for _, sound in list do
-		sound:Destroy()
+		if sound.IsLoaded and sound.TimeLength < KEEP_UNDER then
+			sound.Name = "DBB_Giu"
+		else
+			kept[sound.SoundId] = sound.IsLoaded -- chưa nạp được thì lần sau thử lại
+			sound:Destroy()
+		end
 	end
 end
 

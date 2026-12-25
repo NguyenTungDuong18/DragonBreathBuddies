@@ -16,7 +16,7 @@ export type Input = {
 	climb: boolean,
 	descend: boolean,
 	jump: boolean, -- vừa nhấn nhảy trong khung này
-	face: Vector3?, -- đang phun hơi: từ rồng tới mục tiêu, thân sẽ xoay để miệng với tới
+	face: Vector3?, -- đang phun hơi hoặc tung chiêu: từ rồng tới mục tiêu, thân sẽ xoay để miệng với tới
 }
 export type Env = {
 	position: Vector3,
@@ -24,6 +24,7 @@ export type Env = {
 	groundY: number?, -- mặt đất ngay bên dưới, nil nếu bên dưới là biển
 	seatHeight: number,
 	size: number?, -- 1 = Thiếu niên, 1.8 = Trưởng thành: tránh vách từ xa hơn, quay người đằm hơn
+	ceiling: number?, -- trần bay riêng (sân boss)
 	wall: { normal: Vector3, distance: number }?, -- vật cản phía trước
 	steer: (x: number, z: number, vx: number, vz: number) -> (number, number),
 }
@@ -103,7 +104,7 @@ end
 -- Giới hạn cứng nhưng mềm tay: trần, sàn, tường mây và vách đá
 local function limit(velocity: Vector3, env: Env): Vector3
 	local y = velocity.Y
-	y = math.min(y, (WORLD.Ceiling - env.position.Y) * 1.5)
+	y = math.min(y, math.max((math.min(WORLD.Ceiling, env.ceiling or math.huge) - env.position.Y) * 1.5, -40))
 	local floor = math.max(env.groundY or -math.huge, WORLD.SeaLevel + 0.6)
 	local clearance = clearanceTo(floor, env)
 	if clearance < 14 then

@@ -333,7 +333,7 @@ local function nearest(f: Fight, standing: { Fighter }): (Fighter, number)
 	return best, bestD
 end
 
--- Ép cấp người trong sân, cho xuống rồng, trả lại khi ra. Trả về người còn đứng và số người ngất.
+-- Ép cấp người trong sân, trả lại khi ra. Trả về người còn đứng và số người ngất.
 local function roster(self: BossService, f: Fight): ({ Fighter }, number)
 	local ctx, a, s = self.ctx, self.ctx.arena, B.schedule
 	local standing: { Fighter }, downs, now = {}, 0, {} :: { [number]: boolean }
@@ -343,10 +343,6 @@ local function roster(self: BossService, f: Fight): ({ Fighter }, number)
 			now[userId] = true
 			if not f.inside[userId] then
 				ctx.combat.setOverride(userId, { levelCap = B.arena.levelCap, reviveAfter = s.downReviveInArena, reviveAt = a.entrance })
-			end
-			if ctx.attr(userId, "Mounted") then
-				ctx.mount(userId, false)
-				ctx.notice(userId, "BossNoRide")
 			end
 			if ctx.combat.isDown(userId) then
 				downs += 1

@@ -24,6 +24,7 @@ export type Info = {
 	element: string?,
 	boss: boolean,
 	alive: boolean,
+	shown: boolean, -- đã dựng hình và trồi lên xong: chỉ con này mới được khóa, đoán trúng, hiện số
 	position: Vector3, -- tâm thân (điểm ngắm)
 	ground: Vector3, -- chân
 	radius: number,
@@ -44,6 +45,7 @@ type Entry = {
 	speed: number,
 	frozen: boolean,
 	mob: any?,
+	shownFrom: number, -- giờ hình trồi lên xong
 	building: boolean,
 	removed: boolean,
 	lastPose: Vector3,
@@ -74,6 +76,7 @@ local FAR_NONE = 180 -- xa hơn: không dựng
 local FAR_BOSS = 600 -- Mộc Tinh to như ngọn đồi: thấy từ xa, luôn cập nhật mượt và không tính vào số mô hình tối đa
 local FAR_SLOW = 60 -- xa hơn: cập nhật thưa (mỗi 3 khung)
 local CAP = { High = 28, Medium = 20, Light = 12 } :: { [string]: number }
+local RISE = 0.9 -- giây hình trồi lên từ đất (MobAnimator)
 local POOL_MAX = 2 -- mỗi loại, mỗi biến thể giữ lại tối đa chừng này mô hình rảnh
 local THRESHOLD = 0.03 -- đủ ngưỡng nhận thưởng khi gây từ 3% máu tối đa
 
@@ -89,7 +92,6 @@ local targetId: string? = nil
 local sizes: any = nil
 local groundAt: ((number, number) -> number)? = nil
 local codec: any = nil
-local evictTimer = 0
 local blobs: { Rules.Blob } = {} -- quái, người và rồng quanh mình trong khung này, để tách hình
 local bossProps: any = nil -- rễ chạy và vòng gai của Mộc Tinh
 local APPEAR_QUICK = 1 -- giây, cảnh boss trồi lên khi đã xem
@@ -168,10 +170,14 @@ local function loadModules(root: Instance)
 	animators.Mob = OptionalModules.load(mobs, "MobAnimator", "new")
 	animators.Boss = OptionalModules.load(mobs, "BossAnimator", "new")
 	bossProps = opt("BossProps", mobs)
-	-- Dựng sẵn mỗi loài một con: lần đầu phải nặn mesh, để lúc gặp quái mới dựng thì khựng hình
-	for _, kind in { "MangTinh", "CuMoc", "TreGay", "TreTramDot" } do
-		release(kind, 0, acquire(kind, 0))
-		task.wait()
+	-- Dựng sẵn mỗi loài, mỗi màu một con: lần đầu phải nặn mesh, để lúc gặp quái mới dựng thì quái hiện trễ
+	for variant = 0, 2 do
+		for _, kind in { "MangTinh", "CuMoc", "TreGay", "TreTramDot" } do
+			if variant == 0 or kind ~= "TreTramDot" then
+				release(kind, variant, acquire(kind, variant))
+				task.wait()
+			end
+		end
 	end
 end
 
@@ -179,6 +185,7 @@ local function dropVisual(entry: Entry)
 	if entry.mob then
 		release(entry.info.kind, variantOf(entry), entry.mob)
 		entry.mob = nil
+		entry.info.shown, entry.shownFrom = false, math.huge
 		if not entry.info.boss then
 			visuals -= 1
 		end
@@ -268,6 +275,7 @@ local function startBuild(entry: Entry)
 			return
 		end
 		entry.mob = mob
+		entry.shownFrom = os.clock() + (if entry.info.state == "Spawn" and not entry.info.boss then RISE else 0)
 		if not entry.info.boss then
 			visuals += 1
 		end
@@ -327,6 +335,7 @@ local function add(config: Instance)
 		element = config:GetAttribute("Element") :: string?,
 		boss = kind == "MocTinh",
 		alive = true,
+		shown = false,
 		position = Vector3.zero,
 		ground = Vector3.zero,
 		radius = radius,
@@ -346,6 +355,7 @@ local function add(config: Instance)
 		speed = 0,
 		frozen = false,
 		mob = nil,
+		shownFrom = math.huge,
 		building = false,
 		removed = false,
 		lastPose = Vector3.zero,
@@ -450,6 +460,7 @@ local function refresh(entry: Entry, serverNow: number)
 	local state = (c:GetAttribute("State") :: string?) or info.state
 	local frozen = ((c:GetAttribute("FrozenUntil") :: number?) or 0) > serverNow
 	info.alive = state ~= "Purify" and info.hp > 0
+	info.shown = info.alive and state ~= "Spawn" and os.clock() >= entry.shownFrom
 	if state ~= info.state or frozen ~= entry.frozen then
 		info.state, entry.frozen = state, frozen
 		if entry.mob then
@@ -528,6 +539,31 @@ local function showHitbox(entry: Entry, on: boolean)
 	end
 end
 
+-- Dựng con gần nhất trước, để quái có hình từ rất xa trước khi lọt vào tầm đánh. Hết chỗ thì lấy chỗ của con xa nhất.
+local function buildNearest(camPos: Vector3, cap: number)
+	if building >= 2 then
+		return
+	end
+	local worst: Entry?, worstD = nil, 0
+	local next: Entry?, nextD = nil, FAR_NONE
+	for _, entry in entries do
+		if not entry.info.boss then
+			local d = (entry.info.ground - camPos).Magnitude
+			if entry.mob and d > worstD then
+				worst, worstD = entry, d
+			elseif not entry.mob and not entry.building and entry.info.alive and d < nextD then
+				next, nextD = entry, d
+			end
+		end
+	end
+	if next and visuals + building >= cap and worst and nextD + 12 < worstD then
+		dropVisual(worst)
+	end
+	if next and visuals + building < cap then
+		startBuild(next)
+	end
+end
+
 -- bodies: người chơi trước, rồi rồng (id rỗng): quái đứng tránh ra, không đè lên
 function MobView.step(dt: number, camPos: Vector3, bodies: { Rules.Blob })
 	local now = os.clock()
@@ -567,10 +603,8 @@ function MobView.step(dt: number, camPos: Vector3, bodies: { Rules.Blob })
 			info.position = entry.lastPose + Vector3.new(0, info.height * 0.5, 0)
 			continue
 		end
-		if not entry.mob then
-			if not entry.building and building < 2 and (visuals < cap or info.boss) and info.alive then
-				startBuild(entry)
-			end
+		if info.boss and not entry.mob and not entry.building and info.alive then
+			startBuild(entry)
 		end
 		-- 60-180 stud: cập nhật thưa, mỗi 3 khung
 		local step = dt
@@ -603,26 +637,7 @@ function MobView.step(dt: number, camPos: Vector3, bodies: { Rules.Blob })
 	if bossProps then
 		bossProps.step(dt)
 	end
-	-- Hết chỗ mà quái gần chưa có hình thì nhường chỗ của quái xa nhất
-	evictTimer -= dt
-	if evictTimer <= 0 then
-		evictTimer = 0.5
-		if visuals >= cap then
-			local worst: Entry?, worstD = nil, 0
-			local near: number = math.huge
-			for _, entry in entries do
-				local d = (entry.info.ground - camPos).Magnitude
-				if entry.mob and not entry.info.boss and d > worstD then
-					worst, worstD = entry, d
-				elseif not entry.mob and entry.info.alive and d < near then
-					near = d
-				end
-			end
-			if worst and near + 20 < worstD then
-				dropVisual(worst)
-			end
-		end
-	end
+	buildNearest(camPos, cap)
 end
 
 ------------------------------------------------------------ cho module khác
@@ -657,11 +672,11 @@ function MobView.nearest(position: Vector3, range: number): Info?
 end
 
 local cands: { Rules.Cand } = {}
--- Danh sách ứng viên ngắm: quái sống trong tầm. Bảng dùng lại giữa các lần gọi.
+-- Danh sách ứng viên ngắm: quái đang thấy được trong tầm. Bảng dùng lại giữa các lần gọi.
 function MobView.candidates(origin: Vector3, range: number): { Rules.Cand }
 	table.clear(cands)
 	for _, info in infos do
-		if info.alive and (info.ground - origin).Magnitude <= range + info.radius then
+		if info.shown and (info.ground - origin).Magnitude <= range + info.radius then
 			table.insert(cands, { id = info.id, position = info.position, radius = info.radius })
 		end
 	end

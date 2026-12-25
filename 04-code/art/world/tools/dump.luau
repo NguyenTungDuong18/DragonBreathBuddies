@@ -14,11 +14,8 @@ local C = scene.client.World
 local scenery, ambience, dress = scene.require(C.Scenery), scene.require(C.Ambience), scene.require(C.NestDress)
 scenery.build("High")
 ambience.build("High")
-dress.buildEggs("High")
+dress.build()
 local V = require("@lune/roblox").Vector3
-for _ = 1, 40 do
-	scenery.step(V.new(0, 20, 0)) -- hiện hết những gì gần sân
-end
 ambience.step(3.3, V.new(-140, 20, -160), 0)
 ambience.step(3.3, V.new(0, 20, -400), 1)
 dress.step(1, 1, V.zero)
@@ -63,15 +60,22 @@ local function visit(item, group)
 end
 -- mọi vật cảnh, kể cả vật đang ẩn vì xa: đưa hết vào cây
 for _, item in scene.Workspace:GetChildren() do
-	visit(item, item.Name)
-end
-local seen = {}
-for _, prop in scenery.all() do
-	if not prop.shown then
-		visit(prop.part, "Canh")
+	if item.Name ~= "DBBScenery" then
+		visit(item, item.Name)
 	end
 end
-local letters = { Limestone = "L", LeafyGrass = "G", Sand = "S", Slate = "D", Ground = "M" }
+for _, prop in scenery.all() do
+	local item = prop.item
+	if prop.range > 0 then
+		local cf = {}
+		for i, v in { item.cf:GetComponents() } do
+			cf[i] = r(v)
+		end
+		local k = item.tint
+		table.insert(meshes, { mesh = item.mesh, part = "mesh", n = item.mesh, c = cf, s = { r(item.scale.X), r(item.scale.Y), r(item.scale.Z) }, k = if k then { r(k.R), r(k.G), r(k.B) } else { 1, 1, 1 }, t = item.glow or item.fade or 0, m = if item.glow then "Neon" else "", far = math.min(prop.range, 1e5), near = prop.minRange })
+	end
+end
+local letters = { Limestone = "L", LeafyGrass = "G", Sand = "S", Slate = "D", Ground = "M", Sandstone = "E", Mud = "U", Rock = "R", Cobblestone = "C", Grass = "Y", Glacier = "W" } -- màu ở render_world.py
 local tiles = {}
 for i, v in scene.voxels do
 	local rows = {}

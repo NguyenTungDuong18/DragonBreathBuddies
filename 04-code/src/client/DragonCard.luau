@@ -1,5 +1,5 @@
 --!strict
--- DragonCard: thẻ rồng vẽ bằng Frame: mặt rồng theo hệ, khung theo độ hiếm. Nhẹ hơn nhiều so với dựng 20 model 3D.
+-- DragonCard: thẻ rồng: mặt rồng pixel của từng loài, khung theo độ hiếm. Nhẹ hơn nhiều so với dựng 20 model 3D.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Species = require(ReplicatedStorage.DBB.Species)
@@ -7,6 +7,8 @@ local Palette = require(script.Parent.Palette)
 local UiKit = require(script.Parent.UiKit)
 
 local DragonCard = {}
+
+local C = Palette.Ui
 
 local RAINBOW = ColorSequence.new({
 	ColorSequenceKeypoint.new(0, Color3.fromHex("FF7A8A")),
@@ -36,50 +38,27 @@ function DragonCard.paint(target: Instance, rarity: string)
 	end
 end
 
--- Mặt rồng bé. known = false thì chỉ còn bóng đen để tò mò.
-function DragonCard.face(parent: Instance, element: string, rarity: string, known: boolean, pixels: number, position: UDim2): Frame
-	local box = Instance.new("Frame")
-	box.Name = "MatRong"
-	box.Size = UDim2.fromOffset(pixels, pixels)
-	box.Position = position
-	box.AnchorPoint = Vector2.new(0.5, 0.5)
-	box.BackgroundTransparency = 1
-	box.Parent = parent
-	local colors = Palette.of(element)
-	local shadow = Color3.fromHex("8A6A55")
-	local function tint(color: Color3): Color3
-		return if known then color else shadow
+-- Chữ mang màu độ hiếm (Thần thoại lấy màu hồng của nó, chữ không tô cầu vồng cho dễ đọc)
+function DragonCard.paintText(label: TextLabel, rarity: string)
+	label.TextColor3 = (if Palette.safe() then C.Text else Species.rarityColor[rarity]) or C.Text
+end
+
+-- Mặt rồng của một loài. known = false thì chỉ còn bóng đen để tò mò.
+function DragonCard.face(parent: Instance, species: string, known: boolean, pixels: number, position: UDim2): ImageLabel
+	local image = UiKit.icon(parent, species, pixels, position, Vector2.new(0.5, 0.5))
+	image.Name = "MatRong"
+	UiKit.corner(image, 4)
+	local info = Species.get(species)
+	if known and info and Palette.safe() then -- mặt rồng chỉ khác nhau ở màu: đeo thêm biểu tượng hệ
+		local badge = UiKit.icon(image, info.element, 0, UDim2.fromScale(0, 1), Vector2.new(0, 1))
+		badge.Name = "He"
+		badge.Size = UDim2.fromScale(0.4, 0.4)
 	end
-	local rank = Species.rank(rarity)
-	-- Bờm: càng hiếm càng xòe rộng
-	for i = -2, 2 do
-		UiKit.drop(box, 0.3 + rank * 0.025, 0.26 + math.abs(i) * 0.05, tint(colors.dark))
-		local petal = box:GetChildren()[#box:GetChildren()] :: Frame
-		petal.Position = UDim2.fromScale(0.5 + i * (0.13 + rank * 0.012), 0.27 + math.abs(i) * 0.06)
-		petal.Rotation = 45 + i * 22
+	if not known then
+		image.ImageColor3 = Color3.fromRGB(26, 34, 38)
+		UiKit.outline(UiKit.title(image, "?", math.floor(pixels * 0.6), C.Dim, UDim2.fromScale(1, 1), UDim2.new()), 2)
 	end
-	local horn = tint(if rank >= 4 then Palette.Gold else colors.core)
-	UiKit.bar(box, 0.3, 0.26, 0.1, 0.3 + rank * 0.03, horn, -26)
-	UiKit.bar(box, 0.7, 0.26, 0.1, 0.3 + rank * 0.03, horn, 26)
-	UiKit.bar(box, 0.5, 0.58, 0.72, 0.6, tint(colors.mid))
-	UiKit.bar(box, 0.5, 0.74, 0.46, 0.27, tint(colors.light))
-	if known then
-		for _, side in { -1, 1 } do
-			UiKit.bar(box, 0.5 + side * 0.17, 0.53, 0.14, 0.2, colors.ink)
-			UiKit.bar(box, 0.5 + side * 0.17 - 0.02, 0.48, 0.05, 0.07, Color3.new(1, 1, 1))
-			UiKit.bar(box, 0.5 + side * 0.07, 0.7, 0.04, 0.05, colors.ink)
-		end
-		if Palette.safe() then -- khuôn mặt chỉ khác nhau ở màu: đeo thêm biểu tượng hệ
-			local badge = UiKit.frame(box, UDim2.fromScale(0.44, 0.44), UDim2.fromScale(0.2, 0.84), Palette.Cream, -1)
-			badge.Name = "He"
-			badge.AnchorPoint = Vector2.new(0.5, 0.5)
-			UiKit.stroke(badge, Palette.Brown, 1.5)
-			UiKit.icon(badge, element :: UiKit.Icon, pixels * 0.34, UDim2.fromScale(0.5, 0.5), Vector2.new(0.5, 0.5))
-		end
-	else
-		UiKit.label(box, "?", math.floor(pixels * 0.42), Palette.Cream, UDim2.fromScale(1, 0.6), UDim2.fromScale(0, 0.28))
-	end
-	return box
+	return image
 end
 
 -- Dãy chấm đếm độ hiếm, để ai khó phân biệt màu vẫn đọc được
@@ -92,36 +71,46 @@ function DragonCard.pips(parent: Instance, rarity: string, size: number, positio
 	row.Position = position
 	row.Parent = parent
 	for i = 1, rank do
-		local pip = UiKit.frame(row, UDim2.fromOffset(size, size), UDim2.fromOffset((i - 1) * (size + 3) + 1, 0), Palette.Gold, 2)
+		local pip = UiKit.frame(row, UDim2.fromOffset(size, size), UDim2.fromOffset((i - 1) * (size + 3) + 1, 0), C.Gold, 1)
 		pip.Rotation = 45
-		UiKit.stroke(pip, Palette.Brown, 1)
+		UiKit.stroke(pip, C.Ink, 1.5)
 	end
 end
 
 export type Options = { species: string, known: boolean, caption: string, corner: string?, locked: boolean?, order: number? }
 
+-- Thẻ tự co theo ô lưới: hình vuông chiếm hết bề ngang, tên nằm dưới
 function DragonCard.new(parent: Instance, options: Options): TextButton
 	local info = Species.get(options.species) :: Species.Info
 	local card = Instance.new("TextButton")
 	card.Name = options.species
 	card.Text = ""
-	card.BackgroundColor3 = if options.known then Palette.of(info.element).core else Palette.Sand
+	card.AutoButtonColor = false
+	card.BackgroundColor3 = C.Row
 	card.BorderSizePixel = 0
 	card.LayoutOrder = options.order or 0
 	card.Parent = parent
-	UiKit.corner(card, 14)
-	DragonCard.paint(UiKit.stroke(card, Color3.new(1, 1, 1), 4), info.rarity)
-	DragonCard.face(card, info.element, info.rarity, options.known, 60, UDim2.new(0.5, 0, 0, 36))
-	DragonCard.pips(card, info.rarity, 8, UDim2.new(0.5, 0, 0, 72))
-	local caption = UiKit.label(card, options.caption, 16, Palette.Brown, UDim2.new(1, -4, 1, -78), UDim2.fromOffset(2, 78))
+	UiKit.corner(card, UiKit.RADIUS)
+	local stroke = UiKit.stroke(card, C.Line, if options.known then 2 else 1)
+	DragonCard.paint(stroke, info.rarity)
+	stroke.Transparency = if options.known then 0 else 0.6
+	UiKit.feedback(card)
+	local image = DragonCard.face(card, options.species, options.known, 0, UDim2.new(0.5, 0, 0, 4))
+	image.AnchorPoint = Vector2.new(0.5, 0)
+	image.Size = UDim2.new(1, -8, 1, -8)
+	image.SizeConstraint = Enum.SizeConstraint.RelativeXX
+	DragonCard.pips(card, info.rarity, 8, UDim2.new(0.5, 0, 1, -30))
+	local caption = UiKit.label(card, options.caption, 16, if options.known then C.Text else C.Dim, UDim2.new(1, -4, 0, 22), UDim2.new(0, 2, 1, -23))
 	caption.TextTruncate = Enum.TextTruncate.AtEnd
 	caption.TextWrapped = false
 	if options.corner then
-		local tag = UiKit.frame(card, UDim2.fromOffset(34, 22), UDim2.fromOffset(3, 3), Palette.Brown, 8)
-		UiKit.label(tag, options.corner, 16, Palette.Cream, UDim2.fromScale(1, 1), UDim2.new())
+		local tag = UiKit.title(card, options.corner, 17, C.Ink, UDim2.fromOffset(28, 20), UDim2.fromOffset(4, 4))
+		tag.BackgroundTransparency = 0
+		tag.BackgroundColor3 = C.Gold
+		UiKit.corner(tag, 3)
 	end
 	if options.locked then
-		UiKit.icon(card, "Lock", 22, UDim2.new(1, -25, 0, 3))
+		UiKit.icon(card, "Lock", 24, UDim2.new(1, -26, 0, 3))
 	end
 	return card
 end

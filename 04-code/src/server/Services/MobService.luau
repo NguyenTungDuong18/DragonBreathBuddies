@@ -84,6 +84,8 @@ local function mobOf(self: MobService, brain: MobBrain.Mob): Entry
 	return self.mobs[brain.id]
 end
 
+local SPAWN_CLEAR, SPAWN_WAIT = 25, 8 -- mọc lại cách người chơi chừng này stud; đợi tối đa chừng này giây để có chỗ như thế
+
 local function nearGate(layout: Layout, x: number, z: number, radius: number): boolean
 	for _, gate in layout.Gates do
 		if (x - gate.x) ^ 2 + (z - gate.z) ^ 2 < radius * radius then
@@ -382,7 +384,7 @@ end
 -- Trừ máu quái. userId nil là môi trường (không tính đóng góp). Trả về máu thật bị trừ.
 function MobService.Damage(self: MobService, id: string, amount: number, userId: number?, kind: string): number
 	local entry = self.mobs[id]
-	if not entry or entry.dead or entry.immune or amount ~= amount or amount <= 0 then
+	if not entry or entry.dead or entry.immune or entry.brain.state == "Spawn" or amount ~= amount or amount <= 0 then
 		return 0
 	end
 	local b = entry.brain
@@ -502,12 +504,12 @@ function MobService.Pull(self: MobService, id: string, cx: number, cz: number, d
 	end
 end
 
--- Quái còn sống trong bán kính (tính cả bán kính quái). Mỗi phần tử { entry, distance }.
+-- Quái còn sống, đã trồi lên xong, trong bán kính (tính cả bán kính quái). Mỗi phần tử { entry, distance }.
 -- Có y thì bỏ con lệch cao quá C.MaxHeight, để người bay thật cao không đánh xuống an toàn được.
 function MobService.Nearby(self: MobService, x: number, z: number, radius: number, y: number?): { { entry: Entry, distance: number } }
 	local list = {}
 	for _, entry in self.mobs do
-		if not entry.dead then
+		if not entry.dead and entry.brain.state ~= "Spawn" then
 			local b = entry.brain
 			local d = math.sqrt((b.x - x) ^ 2 + (b.z - z) ^ 2)
 			if d <= radius + b.def.radius and (not y or math.abs(b.y - y) <= C.MaxHeight) then
@@ -540,17 +542,38 @@ function MobService.SpawnAll(self: MobService)
 	end
 end
 
-function MobService.SpawnRow(self: MobService, index: number): boolean
+-- Khoảng cách ngang tới người còn sống gần nhất
+local function awayFromPlayers(self: MobService, x: number, z: number, now: number): number
+	local best = math.huge
+	for userId in self.players.sessions do
+		local p = self.players:GetPosition(userId)
+		if p and not self.combat:IsDown(userId, now) then
+			best = math.min(best, math.sqrt((p.X - x) ^ 2 + (p.Z - z) ^ 2))
+		end
+	end
+	return best
+end
+
+-- late: chỉ có khi mọc lại, là số giây đã quá hẹn. Chưa quá SPAWN_WAIT thì thà chưa mọc (trả về false) còn hơn mọc sát người chơi.
+function MobService.SpawnRow(self: MobService, index: number, now: number?, late: number?): boolean
 	local row = self.rows[index]
 	local def = Config.Mobs[row.kind]
-	local x, z = row.x, row.z
+	local x, z, away = row.x, row.z, -1
 	for _ = 1, 8 do
 		local angle, radius = self.rng:NextNumber() * math.pi * 2, math.sqrt(self.rng:NextNumber()) * row.radius
 		local px, pz = row.x + math.cos(angle) * radius, row.z + math.sin(angle) * radius
 		if self.layout.walkable(px, pz) and not nearGate(self.layout, px, pz, C.GateSafe + 10) then
-			x, z = px, pz
-			break
+			local d = if now then awayFromPlayers(self, px, pz, now) else math.huge
+			if d > away then
+				x, z, away = px, pz, d
+			end
+			if d >= SPAWN_CLEAR then
+				break
+			end
 		end
+	end
+	if late and late < SPAWN_WAIT and away < SPAWN_CLEAR then
+		return false
 	end
 	local level = self.rng:NextInteger(row.low, row.high)
 	local y = self.layout.groundAt(x, z) + (def.fly or 0)
@@ -692,7 +715,7 @@ function MobService.Step(self: MobService, now: number)
 
 	for i = #self.respawns, 1, -1 do
 		local respawn = self.respawns[i]
-		if now >= respawn.at and self:SpawnRow(respawn.row) then
+		if now >= respawn.at and self:SpawnRow(respawn.row, now, now - respawn.at) then
 			table.remove(self.respawns, i)
 		end
 	end

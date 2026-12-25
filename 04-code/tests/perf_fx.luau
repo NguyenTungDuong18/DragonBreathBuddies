@@ -24,15 +24,19 @@ local function look(part)
 end
 
 -- chạy `seconds` giây, trả về số khung có việc đắt và tên mảnh gây ra
-local META = fake.load("Common").META
-local function rebuilds(seconds, each, bonesOnly)
+-- Soft để mọi Beam trong một Part không bao giờ gỡ: Part đó đổi chỗ cha là hỏng cả luật này
+local function hostSteady()
+	local host = fake.workspace:FindFirstChild("HatMem")
+	return host ~= nil and host.Parent == fake.workspace
+end
+local function rebuilds(seconds, each)
 	local before, frames, who = nil, 0, {}
 	for i = 1, seconds / H do
 		if each then each(i * H, i) end
 		fake.frame(H)
 		local now, dirty = {}, false
 		for _, part in fake.folder() and fake.folder():GetChildren() or {} do
-			if heavy(part) and not (bonesOnly and not (META[part.Name] and META[part.Name].rest)) then
+			if heavy(part) then
 				now[part] = look(part)
 				if before and before[part] ~= now[part] then dirty, who[part.Name] = true, true end
 			end
@@ -130,11 +134,11 @@ do
 	local FireTornado = fake.load("FireTornado")
 	settle()
 	FireTornado.play(Vector3.zero, { quality = "High", reduced = false })
-	local n, who = rebuilds(4.2, nil, true)
-	check("Lốc Lửa: mesh có xương đổi cỡ gom 4 khung một lần", n <= 110, `{n} khung trong 4,2 giây {who}`)
+	local n, who = rebuilds(4.2)
+	check("Lốc Lửa: chỉ hạt và dải, không dựng lại gì", n == 0, `{n} khung trong 4,2 giây {who}`)
 end
 
-print("== Một lần tung chiêu (số để theo dõi, đội chiêu làm chủ) ==")
+print("== Một lần tung chiêu  ==")
 for _, id in { "FireBall", "FireCoil", "WindBlade", "WindVortex", "IceLance", "IceGarden", "StormChain", "StormStep" } do
 	local Skills = fake.load("Skills")
 	local element = id:match("^%u%l+")
@@ -146,7 +150,40 @@ for _, id in { "FireBall", "FireCoil", "WindBlade", "WindVortex", "IceLance", "I
 				getTargets = function() return { Vector3.new(0, 3, -20) } end, element = element, quality = "High", reduced = false, mine = true, seed = 3 })
 		end
 	end)
-	print(`  {id}: {n} khung dựng lại trong một lần tung  ({who})`)
+	check(`{id}: vật rắn chỉ vào và ra`, n <= (if element == "Ice" then 8 else 0), `{n} khung dựng lại {who}`)
+end
+
+check("Part giữ hạt và dải đứng yên trong cảnh", hostSteady())
+print("== Đánh trong trận: phun, 4 quái trúng đòn, 2 chiêu, 3 vệt báo ==")
+do -- đếm lời gọi đắt mỗi khung: đây là phần script thật sự tốn khi lên Roblox
+	local Breath, HitFx, Skills, Telegraph = fake.load("Breath"), fake.load("HitFx"), fake.load("Skills"), fake.load("Telegraph")
+	local calls, live = 0, {}
+	fake.onEmit = function(e, n) calls += 1 table.insert(live, { fake.clock + e.Lifetime.Max, n }) end
+	local handle = Breath.start("Fire", function() return CFrame.new(0, 5, 0) end, function() return Vector3.new(0, 3, -24) end, "High", false, function() return 1.5 end)
+	local peak, frames = 0, 0
+	for i = 1, 240 do
+		if i % 12 == 0 then
+			for m = 1, 4 do HitFx.hit("Fire", Vector3.new(m * 3, 3, -24), Vector3.zAxis, "Breath", { quality = "High", reduced = false }) end
+		end
+		if i % 120 == 1 then
+			for _, id in { "FireBall", "FireCoil" } do
+				Skills.play(id, { origin = Vector3.new(0, 5, 0), aim = Vector3.new(0, 5, -30), getMouth = function() return CFrame.new(0, 5, 0) end, getTargets = function() return {} end, element = "Fire", quality = "High", reduced = false, mine = true, seed = i })
+			end
+		end
+		if i % 60 == 1 then
+			for m = 1, 3 do Telegraph.show({ shape = "Cone", range = 9, radius = 0, angle = 80, origin = Vector3.new(m * 4, 0, -20), yaw = 0, at = fake.clock, hitAt = fake.clock + 0.8 }, { strong = false, reduced = false }) end
+		end
+		fake.frame(H)
+		frames += 1
+		local n = 0
+		for k = #live, 1, -1 do if live[k][1] < fake.clock then table.remove(live, k) else n += live[k][2] end end
+		peak = math.max(peak, n)
+	end
+	handle:Stop()
+	fake.onEmit = nil
+	check("dưới 24 lần Emit mỗi khung", calls / frames < 24, string.format("%.1f", calls / frames))
+	check("dưới 600 hạt sống cùng lúc ở mức Cao", peak < 600, peak) -- Dương đổi hướng 25/12: ít hạt mà to
+	settle()
 end
 
 print(`\nKết quả: {passed} đạt, {failed} lỗi`)

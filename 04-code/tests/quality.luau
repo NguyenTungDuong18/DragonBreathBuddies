@@ -14,7 +14,7 @@ end)
 roblox.implementMethod("Instance", "WaitForChild", function(instance, name)
 	return instance:FindFirstChild(name)
 end)
-for class, names in { RemoteEvent = { "OnClientEvent" }, ProximityPrompt = { "Triggered" }, GuiButton = { "Activated", "MouseButton1Down", "MouseButton1Up", "MouseLeave" }, GuiObject = { "InputBegan", "InputEnded" } } do
+for class, names in { RemoteEvent = { "OnClientEvent" }, ProximityPrompt = { "Triggered" }, GuiButton = { "Activated", "MouseButton1Down", "MouseButton1Up", "MouseEnter", "MouseLeave", "SelectionGained", "SelectionLost" }, GuiObject = { "InputBegan", "InputEnded" } } do
 	for _, name in names do
 		roblox.implementProperty(class, name, function()
 			return { Connect = function() end }
@@ -109,7 +109,7 @@ local function sample(key)
 			end
 		end
 	end
-	return { Dash = "Z" }
+	return { Fusion = "Z" }
 end
 local function bad(key)
 	local def = Spec.DEFS[key]
@@ -126,7 +126,7 @@ local function bad(key)
 	end
 	if def.kind == "keys" then
 		table.insert(ok, { Nope = "Z" })
-		table.insert(ok, { Dash = "not a key!" })
+		table.insert(ok, { Fusion = "not a key!" })
 	end
 	return ok
 end
@@ -154,7 +154,7 @@ for _, key in allKeys() do
 		local value = sample(key)
 		eq(S.set(key, value), true)
 		if type(value) == "table" then
-			eq(S.get(key).Dash, "Z")
+			eq(S.get(key).Fusion, "Z")
 		else
 			eq(S.get(key), value)
 		end
@@ -171,7 +171,7 @@ for _, key in allKeys() do
 		local fresh = machine()
 		fresh.S.restore(patch)
 		if type(value) == "table" then
-			eq(fresh.S.get(key).Dash, "Z")
+			eq(fresh.S.get(key).Fusion, "Z")
 		else
 			eq(fresh.S.get(key), value)
 		end
@@ -266,19 +266,19 @@ test("về mặc định đưa mọi khóa về như ban đầu", function()
 	local m = machine()
 	m.S.set("quality", "Potato")
 	m.S.set("volMaster", 0.2)
-	m.S.set("keys", { Dash = "Z" })
+	m.S.set("keys", { Fusion = "Z" })
 	m.S.reset()
 	eq(m.S.get("volMaster"), 1)
 	eq(m.S.get("quality"), "Auto")
-	eq(m.S.key("Dash"), roblox.Enum.KeyCode.Q)
+	eq(m.S.key("Fusion"), roblox.Enum.KeyCode.X)
 end)
-test("phím: mặc định Breath E, Skill1 R, Skill2 V, Fusion X, Dash Q; đổi được", function()
+test("phím: mặc định Breath E, Skill1 R, Skill2 V, Fusion X; đổi được", function()
 	local m = machine()
-	for action, name in { Breath = "E", Skill1 = "R", Skill2 = "V", Fusion = "X", Dash = "Q" } do
+	for action, name in { Breath = "E", Skill1 = "R", Skill2 = "V", Fusion = "X" } do
 		eq(m.S.key(action).Name, name)
 	end
-	m.S.set("keys", { Dash = "Z" })
-	eq(m.S.key("Dash").Name, "Z")
+	m.S.set("keys", { Fusion = "Z" })
+	eq(m.S.key("Fusion").Name, "Z")
 end)
 
 
@@ -462,7 +462,7 @@ test("Auto nối với Settings: khung chậm thì mức và các khóa hình �
 end)
 
 print("Mức đồ họa trên cảnh thật")
-local PLACES = { ["sảnh"] = V.new(0, 14, 60), ["Rừng tre"] = V.new(650, 40, 860) }
+local PLACES = { ["sảnh"] = V.new(0, 14, 60), ["Rừng tre"] = V.new(650 + 1180, 40, 860 + 552) } -- rừng: chỗ cũ cộng độ dời của đảo (Islands)
 -- Máy có cả cảnh: Scenery, Ambience, BambooDress chạy qua Applier như trong game
 local function world(clock)
 	local m = machine({ clock = clock })
@@ -472,7 +472,7 @@ local function world(clock)
 	local air = roblox.Instance.new("Atmosphere")
 	air.Density = 0.3
 	air.Parent = lighting
-	W.Terrain.WaterWaveSize, W.Terrain.WaterReflectance = 0.15, 0.6
+	m.Sea = m.scene.require(c.World.SeaView)
 	local post = roblox.Instance.new("Part")
 	post.Name = "KhoiTrangTri"
 	post.Parent = W
@@ -486,6 +486,7 @@ local function world(clock)
 	m.Applier.init(m.Bamboo)
 	m.Scenery.build()
 	m.Ambience.build()
+	m.scene.require(c.World.NestDress).build() -- như trong game: mỗi chuồng chỉ hiện mesh đúng cấp, không phải cả 5 cấp chồng nhau
 	m.Bamboo.build(m.S.level())
 	function m.settle(eye)
 		m.Applier.step()
@@ -495,6 +496,8 @@ local function world(clock)
 			m.Terrace.step(eye, m.S.get("viewDistance"))
 		end
 		m.Ambience.step(0, eye, 0)
+		m.Sea.step(0, eye, nil, false)
+		assert((W.DBBSea.MatBien.Reflectance > 0) == m.S.get("water"), "mặt biển không theo cài đặt Nước")
 	end
 	function m.count()
 		local mesh, all = 0, 0
@@ -519,7 +522,7 @@ local function world(clock)
 			table.insert(list, text)
 		end
 		table.sort(list)
-		table.insert(list, `{lighting.GlobalShadows}|{air.Density}|{W.Terrain.WaterWaveSize}|{W.Terrain.WaterReflectance}`)
+		table.insert(list, `{lighting.GlobalShadows}|{air.Density}|{W.DBBSea.MatBien.Reflectance}`)
 		return list
 	end
 	return m
@@ -538,17 +541,58 @@ for place, eye in PLACES do
 		end
 		print("       " .. place .. ": " .. table.concat(line, " · "))
 		local high, low = base.High, base.Potato
-		assert(low[1] <= high[1] * 0.4, "mesh còn quá nhiều")
-		assert(low[2] <= high[2] * 0.5, "Instance còn quá nhiều")
+		assert(low[1] <= high[1] * 0.4, `mesh còn quá nhiều: {low[1]}`)
+		assert(low[2] <= high[2] * 0.5, `Instance còn quá nhiều: {low[2]}`)
 		m.S.set("quality", "High")
 		m.settle(eye)
 		local after = m.snapshot()
+		if #after ~= #before then -- nêu tên vật thừa, thiếu cho dễ lần
+			local left = {}
+			for _, text in before do
+				left[text] = (left[text] or 0) + 1
+			end
+			for _, text in after do
+				left[text] = (left[text] or 0) - 1
+			end
+			for text, n in left do
+				if n ~= 0 then
+					print(`       lệch {-n}: {text:sub(1, 160)}`)
+				end
+			end
+		end
 		eq(#after, #before, "số vật")
 		for i, text in before do
 			eq(after[i], text)
 		end
 	end)
 end
+test("mặt biển đi theo người chơi: phủ 1700 stud mỗi phía ở mọi nơi, đáy đỡ người mà vẫn tính là dưới nước", function()
+	local m = world()
+	local SEA = m.scene.require(m.scene.game:GetService("ReplicatedStorage").DBB.WorldLayout).SeaLevel
+	for _, at in { V.new(0, 5, 0), V.new(3999, 5, -3990), V.new(-255, 5, 257) } do
+		m.Sea.step(0.1, at, at, false)
+		for _, name in { "MatBien", "DayBien" } do
+			for _, probe in { V.new(0, 0, 0), V.new(1700, 0, 1700), V.new(-1700, 0, 1700), V.new(1700, 0, -1700), V.new(-1700, 0, -1700) } do
+				local covered = false
+				for _, p in m.scene.Workspace.DBBSea:GetChildren() do
+					local d = p.CFrame.Position - at - probe
+					if p.Name == name and math.abs(d.X) <= p.Size.X / 2 and math.abs(d.Z) <= p.Size.Z / 2 then
+						covered = true
+						local top = p.CFrame.Position.Y + p.Size.Y / 2
+						assert(not p.CanQuery, "tia dò mặt đất trúng biển")
+						assert(p.CanCollide == (name == "DayBien"), name .. " va chạm sai")
+						if name == "MatBien" then
+							eq(top, SEA)
+						else
+							assert(top + 3 < SEA + 1, "đứng trên đáy phải thấp hơn mức MotionService đưa lên bờ")
+						end
+					end
+				end
+				assert(covered, name .. " hở")
+			end
+		end
+	end
+end)
 test("bay qua vùng mới: mỗi khung hình dừng dựng khi hết hạn mức thời gian, gần dựng trước", function()
 	local now = 0
 	local m = world(function() -- mỗi lần nhìn đồng hồ trôi 1 ms: giả máy chậm
@@ -627,12 +671,12 @@ test("đổi ngôn ngữ: mọi chữ trên bảng đổi ngay, trang đang mở
 end)
 test("đổi phím: nhận phím mới, báo trùng và giữ nguyên, về mặc định thì bỏ khỏi bảng", function()
 	local m = panelMachine()
-	eq(m.Panel.bind("Dash", "Z"), true)
-	eq(m.S.key("Dash").Name, "Z")
-	eq(m.Panel.bind("Skill1", "Z"), false, "Z đang dùng cho Lướt")
+	eq(m.Panel.bind("Fusion", "Z"), true)
+	eq(m.S.key("Fusion").Name, "Z")
+	eq(m.Panel.bind("Skill1", "Z"), false, "Z đang dùng cho Hợp Hơi")
 	eq(m.S.key("Skill1").Name, "R")
 	eq(m.Panel.bind("Skill1", "E"), false, "E là phím phun hơi mặc định")
-	eq(m.Panel.bind("Dash", "Q"), true)
+	eq(m.Panel.bind("Fusion", "X"), true)
 	eq(next(m.S.get("keys")), nil, "phím về mặc định thì không lưu")
 end)
 

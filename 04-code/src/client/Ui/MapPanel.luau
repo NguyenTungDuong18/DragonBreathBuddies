@@ -1,5 +1,5 @@
 --!strict
--- MapPanel: các khu của Rừng tre (cấp đề nghị), boss sắp ra, dịch chuyển nhanh về cổng khu. Cấm dịch chuyển khi vừa đánh (server cũng chặn).
+-- MapPanel: các khu của Rừng tre (cấp đề nghị), boss sắp ra, các đảo khác; dịch chuyển nhanh tới cổng. Cấm dịch chuyển khi vừa đánh (server cũng chặn).
 local Players = game:GetService("Players")
 local Workspace = game:GetService("Workspace")
 
@@ -14,9 +14,12 @@ local Net = require(script.Parent.Net)
 
 local MapPanel = {}
 
+local C = Palette.Ui
+local ICONS: { [string]: string } = { Plaza = "Egg", BiaRung = "LaTre", SuoiDomDom = "Mana", RungSau = "Bamboo", SanMocTinh = "Seal3" }
 local player = Players.LocalPlayer
 local window: PanelKit.Window
-local order = 0
+local order: { Frame } = {}
+local scroll: ScrollingFrame
 local rows: { [string]: { button: TextButton, note: TextLabel, frame: Frame } } = {}
 local bossAt = 0 -- giờ boss kế tiếp xuất hiện (từ BossEvent "Soon"); 0 nếu chưa biết
 local bossKind = "MocTinh"
@@ -37,24 +40,32 @@ local function bossNote(): string
 end
 
 local function refresh()
-	local here = tostring(player:GetAttribute("Area") or "Plaza")
+	local character = player.Character
+	local isle = if character then Data.isleAt(character:GetPivot().Position) else nil
+	local here = tostring(player:GetAttribute("Area") or if isle and rows[isle] then isle else "Plaza")
 	for id, row in rows do
-		row.frame.BackgroundColor3 = if id == here then Palette.Gold else Palette.Sand
+		row.frame.BackgroundColor3 = if id == here then C.Gold:Lerp(C.Row, 0.6) else C.Row
 		UiKit.enable(row.button, id ~= here)
 	end
 	rows.SanMocTinh.note.Text = bossNote()
 end
 
 local function build()
-	local function add(id: string, note: () -> string)
-		local frame = UiKit.frame(window.body, UDim2.new(1, 0, 0, 52), UDim2.fromOffset(0, order * 58), Palette.Sand, 12)
-		order += 1
-		local name = UiKit.label(frame, "", 19, Palette.Brown, UDim2.new(1, -190, 0, 26), UDim2.fromOffset(16, 2))
-		Strings.bind(name, "Area_" .. id)
-		name.TextXAlignment = Enum.TextXAlignment.Left
-		local sub = UiKit.label(frame, note(), 16, Palette.Brown, UDim2.new(1, -190, 0, 22), UDim2.fromOffset(16, 27))
-		sub.TextXAlignment = Enum.TextXAlignment.Left
-		local go = UiKit.button(frame, "", 17, UDim2.fromOffset(150, 48), UDim2.new(1, -154, 0, 2), Palette.Elements.Wind.light, Palette.Brown)
+	scroll = PanelKit.grid(window.body, Vector2.new(100, 52), 6)
+	scroll.Size = UDim2.fromScale(1, 1)
+	local function add(id: string, note: () -> string, title: { vi: string, en: string }?)
+		local frame = UiKit.row(scroll, UDim2.new(), UDim2.new())
+		frame.LayoutOrder = #order
+		UiKit.icon(frame, ICONS[id] or "Map", 32, UDim2.new(0, 12, 0.5, 0), Vector2.new(0, 0.5))
+		table.insert(order, frame)
+		local name = UiKit.oneLine(UiKit.title(frame, "", 20, C.Text, UDim2.new(1, -220, 0, 26), UDim2.new(0, 56, 0.5, -25)))
+		if title then
+			name.Text = Strings.pick(title)
+		else
+			Strings.bind(name, "Area_" .. id)
+		end
+		local sub = UiKit.oneLine(UiKit.label(frame, note(), 16, C.Dim, UDim2.new(1, -220, 0, 22), UDim2.new(0, 56, 0.5, 2)))
+		local go = UiKit.button(frame, "", 17, UDim2.fromOffset(150, 48), UDim2.new(1, -154, 0.5, -24), C.Button, C.Text)
 		Strings.bind(go, "Travel")
 		go.Activated:Connect(function() -- vừa đánh xong thì server từ chối và gửi lời nhắc TravelBlocked
 			AudioBridge.ui("Click")
@@ -65,6 +76,9 @@ local function build()
 		rows[id] = { button = go, note = sub, frame = frame }
 		Strings.onChanged(function()
 			sub.Text = note()
+			if title then
+				name.Text = Strings.pick(title)
+			end
 		end)
 	end
 	add("Plaza", function()
@@ -75,14 +89,22 @@ local function build()
 			return Data.levels(area.levelMin, area.levelMax)
 		end)
 	end
+	for _, isle in Data.isles() do
+		add(isle.id, function()
+			return Strings.get("IsleNote")
+		end, isle)
+	end
 end
 
 function MapPanel.init(gui: ScreenGui)
 	if window then
 		return
 	end
-	window = PanelKit.window(gui, "BangDo", "MapTitle", 600, 358)
+	window = PanelKit.window(gui, "BangDo", "MapTitle", 600, 358, 820, 500)
 	build()
+	PanelKit.arrange(window, function(wide)
+		(scroll:FindFirstChildOfClass("UIGridLayout") :: UIGridLayout).CellSize = UDim2.new(1, -14, 0, if wide then 76 else 52)
+	end)
 	window.focus = rows.Plaza.button
 	window.onOpen = function()
 		token += 1

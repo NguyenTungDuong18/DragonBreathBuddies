@@ -38,7 +38,7 @@ export type Services = {
 
 local RemoteHandlers = {}
 
--- Bấm phun, ngắm, chiêu và lướt đếm riêng để bấm dồn thứ này không nuốt mất thứ kia
+-- Bấm phun, ngắm và chiêu đếm riêng để bấm dồn thứ này không nuốt mất thứ kia
 local breathLimiter = RateLimiter.new(Config.Breath.MaxRequestsPerSecond * 2) -- bấm và nhả
 local aimLimiter = RateLimiter.new(Config.Breath.AimPerSecond + 5) -- nới để gói tới dồn cục không bị rớt
 local actionLimiter = RateLimiter.new(Config.Combat.ActionsPerSecond)
@@ -94,7 +94,6 @@ function RemoteHandlers.bind(services: Services)
 	on("SelectDragon", function(userId, _, dragonId)
 		if type(dragonId) == "string" then
 			services.dragons:Select(userId, dragonId)
-			services.nests:Refresh(userId)
 		end
 	end)
 	on("ReleaseDragon", function(userId, _, dragonId)
@@ -157,7 +156,9 @@ function RemoteHandlers.bind(services: Services)
 	end
 	onLimited(Remotes.get("BreathStart"), breathLimiter, function(player, now, aim)
 		services.players:MarkActive(player.UserId, now) -- có nhấn thả nút thật
-		services.breath:Start(player.UserId, aim, now)
+		if services.breath:Start(player.UserId, aim, now) == "Mount" then
+			Remotes.get("SkillDenied"):FireClient(player, { slot = 0, reason = "Mount" })
+		end
 	end)
 	onLimited(Remotes.unreliable("BreathAim"), aimLimiter, function(player, _, aim)
 		services.breath:Aim(player.UserId, aim)
@@ -171,12 +172,6 @@ function RemoteHandlers.bind(services: Services)
 		local reason = services.skills:Cast(player.UserId, slot, aim, targetId, now)
 		if reason and (slot == 1 or slot == 2) then
 			Remotes.get("SkillDenied"):FireClient(player, { slot = slot, reason = if reason == "Invalid" then "Locked" else reason })
-		end
-	end)
-	onLimited(Remotes.get("Dash"), actionLimiter, function(player, now, direction)
-		services.players:MarkActive(player.UserId, now)
-		if typeof(direction) == "Vector3" then
-			services.combat:Dash(player.UserId, direction, now)
 		end
 	end)
 

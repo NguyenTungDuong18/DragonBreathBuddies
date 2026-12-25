@@ -76,9 +76,6 @@ local combat = CombatService.new(players, {
 	place = function(userId, cf)
 		motion:Place(userId, cf)
 	end,
-	allow = function(userId, studs, now)
-		motion:Allow(userId, studs, now)
-	end,
 	kindOf = function(id)
 		local entry = mobs:Get(id)
 		return if entry then entry.kind else id
@@ -108,6 +105,7 @@ local travel = TravelService.new(players, combat, nests, BambooLayout.Gates, pla
 local eggs = EggService.new(players, profiles, dragons, nests)
 
 growth:OnChange(function(userId, grown)
+	nests:Refresh(userId) -- quả trứng đầu nở hay đổi rồng chính: cờ và huy hiệu Tổ theo hệ mới
 	combat:Recompute(userId, Workspace:GetServerTimeNow())
 	if grown then
 		dragons:Sync(userId) -- cấp, điểm của rồng phụ và rồng tự cộng chỉ nằm trong hồ sơ

@@ -9,12 +9,28 @@ def like(m, name):
 
 def _roof(m, w, d, h, y0, rl=0.0, tile=TILE): return roof(m, w, d, h, rl, y0=y0, curl=1.0, tile=tile, rows=1, orn=False)[0]
 def pagoda_far():
-    arch.set_lod(1); m = M(); y = plinth(m, (0, 0, 0), 34, 34, [(2.4, 0), (2.4, 2.4)], STONE, 0, 1)
-    for i in range(9):
-        rw = 27.0 - i * 2.35; bw = rw * .66; hb = 7.4 - i * .22; hr = 4.9 - i * .17
-        block(m, (0, y, 0), (bw, hb, bw), lambda f, j: BRICK[1] if f != 't' else STONE[0], 0, 1); y = _roof(m, rw, rw, hr, y + hb - .2) + .3
-    m.lathe([(1.2, y), (.8, y + 6), (.05, y + 15)], 4, GILT)
-    return like(m, 'PagodaTower')
+    from towers import PAG_W, PAG_H
+    arch.set_lod(1); m = M(); block(m, (0, 0, 0), (43, 7, 43), lambda f, j: STONE[1] if f != 't' else STONE[0], 0, 1); y = 7
+    for i, (w, h) in enumerate(zip(PAG_W, PAG_H)):
+        t = h * .64; E = w / 2 + 7.4 - i * .55; I = PAG_W[i + 1] / 2 if i < 6 else .6; hr = h - t if i < 6 else 8.4
+        block(m, (0, y, 0), (w, t + .6, w), lambda f, j: RED[1] if j else mix(RED[2], INK, .3), 0, 2, top=False)
+        for k in range(4):                                                                         # mái vênh góc: mỗi phía hai nửa gập ở giữa
+            q = M(); c = TILE[1]; L_, C_, R_ = V3(-E - 1, y + t + 2.2, E + 1), V3(0, y + t - .2, E), V3(E + 1, y + t + 2.2, E + 1); a, b = V3(-I, y + t + hr, I), V3(I, y + t + hr, I)
+            face(q, [L_, C_, a], c, (0, 1, 1)); face(q, [C_, b, a], c, (0, 1, 1)); face(q, [C_, R_, b], c, (0, 1, 1)); face(q, [L_, C_, V3(0, y + t, 0)], RED[2], (0, -1, 0)); face(q, [C_, R_, V3(0, y + t, 0)], RED[2], (0, -1, 0)); m.join(q, rotY(k * math.pi / 2))
+        y += h if i < 6 else t + 8.4
+    m.lathe([(2.6, y - .4), (1.8, y + 2), (1.0, y + 11), (.9, y + 14), (.05, y + 17.6)], 5, GILT); return like(m, 'PagodaTower')
+
+def cham_great_far():
+    arch.set_lod(1); m = M(); S = [(226, 186, 136), (200, 160, 112)]; block(m, (0, 0, 0), (42, 8, 42), S[1], 0, 1); y = 8.0
+    for i, (w, h) in enumerate(((28.0, 33.0), (20.6, 18.5), (15.0, 13.0), (10.6, 9.0))):
+        block(m, (0, y, 0), (w, h - 2.4, w), lambda f, j: BRICKC[1], 0, 1); block(m, (0, y + h - 2.4, 0), (w * 1.12, 2.2, w * 1.12), S[1], 0, 1, bottom=True)
+        for k in range(4): q = M(); block(q, (0, y + 2, w / 2), (w * .3, h * .62, 1.2), S[0], 0, 1); m.join(q, rotY(k * math.pi / 2))
+        if i < 2:
+            for sx in (-1, 1):
+                for sz in (-1, 1): m.lathe([(1.9 - i * .4, y + h), (1.6 - i * .4, y + h + 5 - i), (.05, y + h + 9 - i * 2)], 4, BRICKC[0], c=(sx * w * .42, 0, sz * w * .42), phase=.5)
+        y += h - .1
+    m.lathe([(5.2, y), (5.8, y + 2.4), (3.4, y + 6), (2.4, y + 8), (2.0, y + 11), (.1, y + 13.6)], 4, S[0]); block(m, (0, 0, 17), (13, 23, 13), lambda f, j: BRICKC[1], 0, 1, taper=(12, 12)); m.lathe([(7, 23), (4, 27), (.1, 32)], 4, S[1], c=(0, 0, 17), phase=.5)
+    face(m, [V3(-2.8, 8, 23.7), V3(2.8, 8, 23.7), V3(2.8, 17, 23.7), V3(0, 20, 23.7), V3(-2.8, 17, 23.7)], INK, (0, 0, 1)); face(m, [V3(-4, 0, 31), V3(4, 0, 31), V3(4, 8, 22), V3(-4, 8, 22)], S[1], (0, 1, 1)); return like(m, 'ChamGreat')
 
 def gate_far():
     arch.set_lod(1); m = M()
@@ -35,9 +51,15 @@ def cham_far():
     m.lathe([(2.4, y - 1.0), (2.8, y + 1.2), (1.4, y + 3.6), (.9, y + 5.6), (.05, y + 10.8)], 6, lambda i, j: BRICKC[0] if i < 3 else GILT); return like(m, 'ChamTower')
 
 def lighthouse_far():
-    arch.set_lod(1); m = M(); block(m, (0, 0, 0), (19, 4.2, 19), lambda f, j: STONE[1], 0, 1)
-    for k, (r0, r1, y0, y1, c) in enumerate(((7.4, 6.2, 4.2, 20, (250, 240, 220)), (6.2, 5.7, 20, 40, BRICK[0]), (5.7, 5.0, 40, 60, (250, 240, 220)))): m.lathe([(r0, y0), (r1, y1)], 8, c, phase=.5)
-    m.lathe([(8.4, 60), (8.4, 61.2), (5.2, 61.2), (5.2, 68.6)], 8, (255, 240, 170)); m.lathe([(8.0, 68.6), (3.4, 74), (.2, 78.4), (.2, 81)], 8, RED[1]); return like(m, 'Lighthouse')
+    arch.set_lod(1); m = M(); W_ = (236, 228, 210); m.lathe([(16.4, 0), (15.0, 9.4), (10.6, 10)], 10, STONE[1], phase=.5); r = lambda y: 10.6 - 4.2 * min(1, max(0, (y - 10) / 94)) ** .8
+    for q in range(6): a, b = 10 + q * 94 / 6, 10 + (q + 1) * 94 / 6; m.lathe([(r(a), a), (r(b), b)], 9, BRICK[0] if q % 2 else W_, phase=.5)
+    P = []
+    for q in range(15): t = q / 14; a = 1.1 + t * 2.35 * 6.2832; y = 13 + 76 * t; P.append(V3(math.sin(a) * (r(y) + 2), y, math.cos(a) * (r(y) + 2)))
+    a = 1.1 + 2.35 * 6.2832; o = V3(math.sin(a), 0, math.cos(a)); tn = V3(math.cos(a), 0, -math.sin(a)); P += [P[-1] + tn * 7 + o * 2 + V3(0, 5.5, 0), P[-1] + tn * 7 + o * 14 + V3(0, 9, 0)]
+    m.tube(P, 2.0, (150, 166, 162), 4); m.blob(P[-1] + o * 2, (3, 2.4, 3.4), STONE, 1, .05, 4, 2)
+    m.lathe([(9.8, 104), (9.8, 107), (5.8, 107), (5.8, 119)], 8, (244, 222, 150), phase=.5)
+    for k in range(4): q = M(); face(q, [V3(-10.5, 121.6, 10.5), V3(0, 119.4, 9.2), V3(0, 128, 0)], TILE[1], (0, 1, 1)); face(q, [V3(0, 119.4, 9.2), V3(10.5, 121.6, 10.5), V3(0, 128, 0)], TILE[1], (0, 1, 1)); face(q, [V3(-10.5, 121.6, 10.5), V3(0, 119.4, 9.2), V3(10.5, 121.6, 10.5), V3(0, 119.2, 0)], RED[2], (0, -1, 0)); m.join(q, rotY(k * math.pi / 2))
+    m.lathe([(1.8, 127.6), (1.4, 133), (.05, 140)], 5, GILT); return like(m, 'Lighthouse')
 
 def statue_far():
     arch.set_lod(1); m = M(); y = plinth(m, (0, 0, 0), 24, 24, [(2.4, 0), (2.4, 2.8)], STONE, 0, 1)
@@ -56,9 +78,9 @@ def communal_far():
 
 def temple_far():
     arch.set_lod(1); m = M(); y = plinth(m, (0, 0, -4), 50, 42, [(1.6, 0), (1.6, 1.4), (1.6, 1.4)], STONE, 0, 1)
-    block(m, (0, y, -6), (22, 8.4, 19), lambda f, j: LIME[1], 0, 1); ya = _roof(m, 33, 28, 7.6, y + 8.7, 7.5)
-    block(m, (0, ya + .6, -6), (11.6, 5.2, 9.2), lambda f, j: LIME[1], 0, 1); yb = _roof(m, 22, 18, 6.6, ya + 6, 4.2)
-    block(m, (0, yb + .5, -6), (7.4, 3.8, 6.2), lambda f, j: LIME[1], 0, 1); yc = _roof(m, 14.5, 12.5, 5.4, yb + 4.3); m.lathe([(1, yc), (.05, yc + 9)], 4, GILT)
+    block(m, (0, y, -6), (22, 8.4, 19), lambda f, j: LIME[1], 0, 1); k = M(); ya = _roof(k, 33, 28, 7.6, y + 8.7, 7.5); block(k, (0, ya - 4, 0), (12, 4.6, 10), lambda f, j: STONE[1], 0, 1)
+    block(k, (0, ya + .6, 0), (11.6, 5.2, 9.2), lambda f, j: LIME[1], 0, 1); yb = _roof(k, 22, 18, 6.6, ya + 6, 4.2)
+    block(k, (0, yb - 3, 0), (7.8, 7.3, 6.6), lambda f, j: LIME[1], 0, 1); yc = _roof(k, 14.5, 12.5, 5.4, yb + 4.3); k.lathe([(1, yc), (.05, yc + 9)], 4, GILT); m.join(k, None, (0, 0, -6))
     for sx in (-1, 1): block(m, (sx * 19.6, y, -4), (7.4, 4.8, 7.4), lambda f, j: LIME[1], 0, 1); _roof(m, 13.4, 13.4, 5.2, y + 5, 1.6)
     return like(m, 'Temple')
 
@@ -74,5 +96,5 @@ def water_far():
     block(m, (0, y, 0), (18, 8.6, 18), lambda f, j: RED[1] if f != 't' else WOOD[2], 0, 1); ya = _roof(m, 25.8, 25.8, 7.4, y + 9, tile=TILE_JADE)
     block(m, (0, ya - .8, 0), (8.4, 4, 8.4), lambda f, j: CREAM, 0, 1); yb = _roof(m, 14.6, 14.6, 5.4, ya + 3.0, tile=TILE_JADE); m.lathe([(1.5, yb), (.05, yb + 4.4)], 4, GILT); return like(m, 'WaterPavilion')
 
-JOBS = {'WorldPagodaTowerFar': (pagoda_far, {}), 'WorldGateGrandFar': (gate_far, {}), 'WorldWallTowerFar': (wall_tower_far, {}), 'WorldChamTowerFar': (cham_far, {}), 'WorldLighthouseFar': (lighthouse_far, {}),
+JOBS = {'WorldPagodaTowerFar': (pagoda_far, {}), 'WorldGateGrandFar': (gate_far, {}), 'WorldWallTowerFar': (wall_tower_far, {}), 'WorldChamTowerFar': (cham_far, {}), 'WorldChamGreatFar': (cham_great_far, {}), 'WorldLighthouseFar': (lighthouse_far, {}),
         'WorldDragonStatueFar': (statue_far, {}), 'WorldDrumMonumentFar': (drum_mon_far, {}), 'WorldCommunalHouseFar': (communal_far, {}), 'WorldTempleFar': (temple_far, {}), 'WorldStoneBridgeFar': (bridge_far, {}), 'WorldWaterPavilionFar': (water_far, {})}

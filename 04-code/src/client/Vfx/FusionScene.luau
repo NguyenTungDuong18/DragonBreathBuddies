@@ -3,20 +3,21 @@
 --!optimize 2
 -- FusionScene: màn Hợp Hơi 3,2 giây (tài liệu V2 mục 4) rồi tung chiêu của cặp.
 --   FusionScene.play(ctx) -> { castAt, Stop }   castAt: giờ server lúc chiêu nổ (= ctx.at + 1,6)
---   0,0 gồng, trống sáng dưới chân   0,2-0,9 rồng phụ hiện từ đuôi lên đầu   0,9-1,5 hai con xoắn quanh nhau bay lên, khí hai màu bện theo
+--   0,0 gồng, trống sáng dưới chân   0,2-0,9 rồng phụ hiện dần từ sương   0,9-1,5 hai con xoắn quanh nhau bay lên, khí hai màu bện theo
 --   1,5 tan vào ngực, lặng           1,6 chiêu nổ                             3,0-3,2 khí tàn cuốn về đuôi
---   Rồng chính trong màn là một bản diễn dựng qua DragonFactory: thay chỗ rồng thật từ giây 0,8 tới 2,9 (ctx.getPose, ctx.hideMain).
---   Thiếu hai hàm đó, đang cưỡi, hoặc chưa dựng kịp thì rồng chính đứng yên, chỉ rồng phụ và khí xoắn quanh.
+--   Đang cưỡi (ca chính): rồng thật chở người thật bốc lên, lượn, giật lùi rồi hạ về chỗ cũ qua ctx.moveMain(offset) thuần hình; rồng phụ xoắn quanh.
+--   Đứng đất (rồng Bé): rồng chính trong màn là một bản diễn dựng qua DragonFactory, thay chỗ rồng thật từ giây 0,8 tới 2,9 (ctx.getPose, ctx.hideMain).
+--   Thiếu các hàm đó hoặc chưa dựng kịp thì rồng chính đứng yên, chỉ rồng phụ và khí xoắn quanh.
 --   ctx.getMain: CFrame miệng (hoặc thân) rồng chính. ctx.getPartner: vị trí rồng của người Song Hợp (không có thì tự tìm).
 --   FusionScene.preload(player, element, quality): dựng sẵn hai con để lần tung đầu không phải chờ.
 local Players = game:GetService("Players")
 local Workspace = game:GetService("Workspace")
 
-local AuraChoreo = require(script.Parent.AuraChoreo)
 local Common = require(script.Parent.Common)
 local FireTornado = require(script.Parent.FireTornado)
 local Fusion = require(script.Parent.Skill.Fusion)
 local Kit = require(script.Parent.Skill.Kit)
+local Soft = require(script.Parent.Soft)
 
 local FusionScene = {}
 
@@ -24,20 +25,18 @@ export type Ctx = {
 	pair: string, mainKey: string, getMain: () -> CFrame, main: string, companion: string,
 	aim: Vector3, at: number, duet: boolean, quality: string, reduced: boolean,
 	getPartner: (() -> Vector3)?, getTargets: (() -> { Vector3 })?,
-	getPose: (() -> CFrame?)?, -- bàn chân rồng thật khi đang đứng trên đất, nil khi cưỡi, bay, tiến hóa
+	getPose: (() -> CFrame?)?, -- bàn chân rồng thật (đang cưỡi thì chưa cộng offset), nil khi tiến hóa
 	hideMain: ((hidden: boolean) -> ())?,
+	moveMain: ((offset: CFrame?) -> ())?, -- đang cưỡi: dời hình rồng và người so với chỗ thật; nil = trả về
 }
 export type Handle = { castAt: number, Stop: (self: Handle) -> () }
 
-local PTS = AuraChoreo.points
-local PX, PY, PZ, NX, NY, NZ = PTS[1], PTS[2], PTS[3], PTS[4], PTS[5], PTS[6]
 local smooth, span = Kit.smooth, Kit.span
 local sin, cos, pi, tau, clamp = math.sin, math.cos, math.pi, math.pi * 2, math.clamp
 local max = math.max :: (...number) -> number
 local UP = Vector3.yAxis
 local CAST, TOTAL = 1.6, 3.2
 local SHOW, BODY, TWIST, MERGE = 0.2, 0.55, 0.9, 1.5
-local SIGIL: { [string]: string } = { Fire = "VfxAuSigilFire", Wind = "VfxAuSigilWind", Ice = "VfxAuSigilIce", Storm = "VfxAuDrums" }
 local ENTER, DESCEND, LAND = 0.8, 2.1, 2.9 -- bản diễn vào thay rồng thật, hạ xuống, trả chỗ
 local LOOKS = { "Baby", "Youth", "Adult" }
 -- theo cỡ rồng: bán kính vòng xoắn, độ cao bay lên, tâm thân cách đất
@@ -131,19 +130,35 @@ end
 ----------------------------------------------------------------- ai đang hợp hơi: để nối dải sáng Song Hợp
 local playing: { [string]: { at: number, getMain: () -> CFrame } } = {}
 
-local function trace(scene: Kit.Scene, slot: string, mesh: string, tr: number, tint: { number }?, point: (number) -> (Vector3, Vector3))
-	for j = 1, 14 do
-		local q, n = point((j - 1) / 13)
-		PX[j], PY[j], PZ[j] = q.X, q.Y, q.Z
-		NX[j], NY[j], NZ[j] = n.X, n.Y, n.Z
+-- khí của một hệ chảy dọc một đường (u 0..1): dải sáng liền làm thân, vài cụm khí mềm phủ ngoài
+local function trace(scene: Kit.Scene, slot: string, element: string, alpha: number, size: number, point: (number) -> Vector3)
+	if alpha <= 0.02 then
+		return
 	end
-	scene.strand(slot, mesh, 14, tr, tint)
+	local rate = scene.dt * alpha
+	local parts = if scene.detail >= 2 then 4 else 2
+	for i = 1, parts do
+		local u0, u1 = (i - 1) / parts, i / parts
+		local a, b = point(u0), point(u1)
+		local wide = size * 4.4
+		scene.soft.beam(slot .. i, a, b, { tex = "Stream", w0 = wide * (1 - 0.8 * u0), w1 = wide * (1 - 0.8 * u1), clear = 1 - 0.85 * alpha * scene.fade, color = Kit.PALETTE[element][2], glow = 0.6, bright = 1.3, repeats = 14, offset = -scene.t * 3,
+			bow0 = (point(u0 + 0.02) - a) * 50 / parts / 3, bow1 = (b - point(u1 - 0.02)) * 50 / parts / 3, soft0 = i == 1, soft1 = i == parts, z = 0.5 })
+	end
+	for _ = 1, if scene.detail >= 2 then 2 else 1 do
+		local u = scene.rng:NextNumber()
+		local at = point(u)
+		local along = point(math.max(0, u - 0.04)) - at -- đầu dải (u = 0) dẫn đường
+		scene.emit(element .. "Body", at, along, 70 * rate, 9, 18, size * 0.9)
+		scene.emit(element .. "Mote", at, along, 14 * rate, 8, 40, 1.8)
+	end
+	scene.emit(element .. "Halo", point(0), Vector3.yAxis, 40 * rate, 1, 90, size * 0.9)
+	scene.emit(element .. "Bit", point(scene.rng:NextNumber()), Vector3.yAxis, 24 * rate, 9, 60)
 end
 
 function FusionScene.play(ctx: Ctx): Handle
 	local late = clamp(Workspace:GetServerTimeNow() - ctx.at, 0, TOTAL)
-	local main = if SIGIL[ctx.main] then ctx.main else "Fire"
-	local companion = if SIGIL[ctx.companion] then ctx.companion else main
+	local main = if Kit.PALETTE[ctx.main] then ctx.main else "Fire"
+	local companion = if Kit.PALETTE[ctx.companion] then ctx.companion else main
 	local userId = tonumber(string.match(ctx.mainKey, "%d+$") or "")
 	local player = if userId then Players:GetPlayerByUserId(userId) else nil
 	local mine = player ~= nil and player == Players.LocalPlayer
@@ -169,9 +184,12 @@ function FusionScene.play(ctx: Ctx): Handle
 		local flat = Vector3.new(v.X, 0, v.Z)
 		return if flat.Magnitude > 0.05 then flat.Unit else -Vector3.zAxis
 	end
-	-- chỗ rồng thật đứng; nil khi không diễn thay được
+	local function mounted(): boolean
+		return player ~= nil and player:GetAttribute("Mounted") == true
+	end
+	-- chỗ rồng thật đứng; nil khi không diễn được
 	local function poseAt(): CFrame?
-		if not ctx.getPose or not ctx.hideMain or (player and player:GetAttribute("Mounted") == true) then
+		if not ctx.getPose or (if mounted() then not ctx.moveMain else not ctx.hideMain) then
 			return nil
 		end
 		local ok, cf = pcall(ctx.getPose)
@@ -231,7 +249,7 @@ function FusionScene.play(ctx: Ctx): Handle
 		summon(companion, "Companion", function(made)
 			dragon = made
 		end)
-		if late < ENTER and ctx.quality ~= "Potato" and poseAt() then
+		if late < ENTER and ctx.quality ~= "Potato" and not mounted() and poseAt() then
 			summon(main, "Main", function(made)
 				double = made
 			end)
@@ -266,16 +284,23 @@ function FusionScene.play(ctx: Ctx): Handle
 			keep(d)
 		end
 	end
+	local moved = false -- rồng thật đang bị dời hình
+	local function settleMain()
+		if moved then
+			moved = false
+			pcall(ctx.moveMain :: (CFrame?) -> (), nil)
+		end
+	end
 	local function drop()
 		gone = true
+		settleMain()
 		dropDouble()
 		dropCompanion()
 	end
 
-	local veilA, veilB = AuraChoreo.VEIL[main], AuraChoreo.VEIL[companion]
-	local tintB = Kit.TINT[companion]
+	local hueA, hueB = Soft.HUE[main], Soft.HUE[companion]
 	Kit.run(kitCtx(main), {
-		meshes = { veilA, veilB, SIGIL[companion], "VfxDrumCore", "VfxDrumDots" },
+		meshes = {},
 		start = function(scene: Kit.Scene)
 			local floorY = Kit.ground(last.Position, 6)
 			local burst = false
@@ -288,6 +313,7 @@ function FusionScene.play(ctx: Ctx): Handle
 			local home = last.Position -- tâm thân rồng chính lúc đứng trên đất
 			local before: Vector3? = nil
 			local turnSign = 1
+			local ride = Vector3.zero -- phần dời hiện tại của rồng thật khi đang cưỡi
 			-- vòng xoắn hướng về nơi ngắm, nằm ở phía gần giữa màn hình để camera thường thấy cả hai con
 			local function chooseSide()
 				chosen = true
@@ -313,6 +339,8 @@ function FusionScene.play(ctx: Ctx): Handle
 				local forward = ahead * (push * ((if acting then sin(pi * k) ^ 2 else 0) + (if side > 0 then 1 - smooth(k, 0, 0.6) else 0)))
 				if acting then
 					return home + toward * open + radial * open + forward + up, radial
+				elseif moved then -- rồng phụ xoắn quanh rồng đang chở người
+					return home + ride + radial * (2.1 * open) + UP * (lift * (0.35 * sin(2 * pi * k) + 0.5 * (1 - smooth(k, 0, 0.7)))), radial
 				end
 				return home + radial * (2 * open) + UP * (lift * (0.8 * sin(pi * k) + 0.55 * (1 - smooth(k, 0, 0.7)))) + forward, radial
 			end
@@ -320,6 +348,28 @@ function FusionScene.play(ctx: Ctx): Handle
 			local function heading(k: number, side: number): Vector3
 				local a = tau * k ^ 1.2
 				return ((ahead * cos(a) + toward * sin(a)) * -side + UP * (0.45 * sin(pi * k))).Unit
+			end
+			-- đang cưỡi: rồng thật chở người bốc lên, lượn một vòng nhỏ, giật lùi khi chiêu nổ, hạ êm về chỗ cũ
+			local function carry(t: number)
+				if not mounted() or not ctx.moveMain or t >= LAND or stopped then
+					settleMain()
+					ride = Vector3.zero
+					return
+				end
+				if t < SHOW or not chosen then
+					return
+				end
+				moved = true
+				local rise = smooth(t, SHOW, 1.3) * (1 - smooth(t, DESCEND, LAND - 0.05))
+				local k = span(t, TWIST - 0.3, MERGE)
+				local a = tau * k ^ 1.2
+				local round = 3.2 * sin(pi * k) ^ 2
+				local kick = t - CAST
+				local recoil = if kick > 0 then 2.6 * smooth(kick, 0, 0.07) * math.exp(-4 * kick) else 0
+				ride = UP * (lift * rise + 0.35 * sin(3.5 * t) * rise) + (toward * cos(a) - ahead * sin(a)) * round - ahead * recoil
+				local bank = 0.5 * sin(pi * k) * -turnSign
+				local pitch = 0.22 * smooth(t, SHOW, 0.8) * (1 - smooth(t, 1.1, MERGE)) + 0.16 * recoil / 2.6
+				pcall(ctx.moveMain :: (CFrame?) -> (), CFrame.new(ride) * CFrame.Angles(pitch, 0, bank))
 			end
 			-- bản diễn của rồng chính: nhập vai, xoắn lên, lơ lửng phun chiêu, hạ xuống rồi trả chỗ
 			local function act(t: number, dt: number)
@@ -329,7 +379,7 @@ function FusionScene.play(ctx: Ctx): Handle
 				end
 				local dr = d.dragon
 				local pose = poseAt()
-				if not pose or t >= LAND or (t > ENTER + 0.15 and not acting) then
+				if not pose or mounted() or t >= LAND or (t > ENTER + 0.15 and not acting) then
 					dropDouble()
 					return
 				end
@@ -399,6 +449,7 @@ function FusionScene.play(ctx: Ctx): Handle
 				local t = raw + late
 				local pose = poseAt()
 				act(t, scene.dt)
+				carry(t)
 				local here = mainAt()
 				local face = look()
 				local right = face:Cross(UP)
@@ -410,7 +461,7 @@ function FusionScene.play(ctx: Ctx): Handle
 				end
 				if pose then
 					local rest = actor and (actor.dragon :: any).rootRest
-					home = if typeof(rest) == "Vector3" then pose:PointToWorldSpace(rest) else pose.Position + UP * CENTER[mainLook]
+					home = if typeof(rest) == "Vector3" and not mounted() then pose:PointToWorldSpace(rest) else pose.Position + UP * CENTER[mainLook]
 				else
 					home = chest
 				end
@@ -422,17 +473,17 @@ function FusionScene.play(ctx: Ctx): Handle
 
 				-- 1. gồng: mặt trống sáng dưới chân, tắt khi chiêu nổ
 				local drum = smooth(t, 0, 0.12) * (1 - smooth(t, CAST, CAST + 0.3))
-				if drum > 0.02 then
-					scene.put("dc", "VfxDrumCore", 0, base.X, base.Y, base.Z, 0, 0, 1.5 * t + 3 * t * t, 1.1, 1.1, 1.1, 1 - drum, 1, 1, 1)
-					scene.put("dd", "VfxDrumDots", 0, base.X, base.Y + 0.03, base.Z, 0, 0, -t - 2 * t * t, 1.1, 1.1, 1.1, 1 - drum * smooth(t, 0.1, 0.3), 1, 1, 1)
-				end
-				if t < TWIST then
-					local a = scene.rng:NextNumber() * tau
-					local rim = Vector3.new(cos(a), 0, sin(a))
-					scene.spark(base + rim * 6 + UP * 0.3, UP - rim * 0.6, 1.4, 18, 8)
+				scene.flat("drum", "Drum", base + UP * 0.05, 1.15 * R + 3, 1.5 * t + 3 * t * t, 0.75 * drum, hueA[2])
+				scene.flat("swirl", "Swirl", base + UP * 0.03, 1.7 * R + 4, -2 * t - 2 * t * t, 0.5 * drum, hueB[2], 0.6)
+				if t < TWIST then -- khí hai màu bị hút từ mép vào
+					for side = 1, 2 do
+						local a = scene.rng:NextNumber() * tau
+						local rim = Vector3.new(cos(a), 0.05, sin(a))
+						scene.emit((if side == 1 then main else companion) .. "Mote", base + rim * (R + 5) + UP * 0.3, UP * 0.8 - rim, 60 * scene.dt, 20, 10, 1.5)
+					end
 				end
 
-				-- 2. rồng phụ: luồng khí vẽ thân từ đuôi lên đầu, vảy lấp theo sau
+				-- 2. rồng phụ: sương tụ dọc thân từ đuôi lên đầu, vảy hiện ra bên trong
 				if d and t < MERGE then
 					local dr = d.dragon
 					if bodyFrom < 0 then
@@ -468,20 +519,14 @@ function FusionScene.play(ctx: Ctx): Handle
 						end
 						return nil, 0.5
 					end
-					for s = -1, 1, 2 do
-						trace(scene, "edge" .. s, veilB, tr, tintB, function(u: number)
-							local along = 1 - (1 - u) * grow -- 1 = chóp đuôi, đầu dải chạy dần về phía đầu rồng
-							local cf, r = spine(along)
-							if cf then
-								return cf.Position + cf.RightVector * (s * (r + 0.25)) + cf.UpVector * 0.2, cf.UpVector
-							end
-							return helix(0, 1) + toward * (s * 0.8) + ahead * ((along - 0.4) * 12) + UP * (0.8 * sin(along * 6 + 4 * t)), UP
-						end)
-					end
-					local ring = spine(1 - grow)
-					if ring and grow < 1 then -- vầng sáng quét dọc thân
-						scene.disc("sweep", SIGIL[companion], ring.Position, ring.RightVector, ring.UpVector, 2.6, 5 * t, 0.2 + tr * 0.8, tintB)
-					end
+					local head = helix(0, 1)
+					trace(scene, "show", companion, 1 - tr, 0.16 * R + 0.35, function(u: number)
+						local along = 1 - (1 - u) * grow -- 1 = chóp đuôi, đầu dải chạy dần về phía đầu rồng
+						local cf = spine(along)
+						return if cf then cf.Position else head + ahead * ((along - 0.4) * 12) + UP * (0.8 * sin(along * 6 + 4 * t))
+					end)
+					local cf = spine(scene.rng:NextNumber())
+					scene.emit(companion .. "Haze", if cf then cf.Position else head, UP, 110 * scene.dt * (1 - tr), 4, 90, 0.24 * R + 0.3)
 				end
 
 				-- 3. hai luồng khí hai màu bện quanh nhau bay lên rồi dồn vào ngực
@@ -489,8 +534,8 @@ function FusionScene.play(ctx: Ctx): Handle
 					local head = span(t, TWIST - 0.1, MERGE)
 					local tail = smooth(t, TWIST + 0.2, CAST)
 					for s = -1, 1, 2 do
-						trace(scene, "braid" .. s, if s == 1 then veilB else veilA, 1 - 0.9 * smooth(t, TWIST - 0.15, TWIST), if s == 1 then tintB else nil, function(u: number)
-							return helix(head + (tail - head) * u, s)
+						trace(scene, "twist" .. s, if s == 1 then companion else main, smooth(t, TWIST - 0.15, TWIST), 0.14 * R + 0.4, function(u: number)
+							return (helix(head + (tail - head) * u, s))
 						end)
 					end
 				end
@@ -498,18 +543,25 @@ function FusionScene.play(ctx: Ctx): Handle
 				-- 4. nhập vào ngực: một chùm sáng, rồi lặng tới lúc nổ
 				if t >= MERGE and not burst then
 					burst = true
-					scene.spark(chest, UP, 26, 20, 90)
+					for _, el in { main, companion } do
+						scene.emit(el .. "Halo", chest, UP, 3, 1, 90, 0.3 * R + 1)
+						scene.emit(el .. "Mote", chest, UP, 26, 30, 180, 1.8)
+						scene.emit(el .. "Haze", chest, UP, 6, 13, 180, 0.14 * R + 0.4)
+					end
 				end
 				-- 5. hai màu quấn thân lúc phun, cuối cùng cuốn về đuôi
 				if t >= CAST then
-					local away = smooth(t, 2.9, TOTAL)
-					local tr = 1 - 0.75 * smooth(t, CAST, CAST + 0.12) * (1 - away)
+					local away = smooth(t, 2.7, TOTAL)
 					for s = -1, 1, 2 do
-						trace(scene, "wrap" .. s, if s == 1 then veilB else veilA, tr, if s == 1 then tintB else nil, function(u: number)
+						trace(scene, "wrap" .. s, if s == 1 then companion else main, 0.7 * (1 - away) * (1 - 0.5 * smooth(t, CAST, 2.4)), 0.07 * R + 0.3, function(u: number)
 							local a = s * pi / 2 + 9 * t - u * 5
-							local radial = right * cos(a) + UP * sin(a)
-							return chest - face * (u * 9 + away * 6 - 1) + radial * 2.4, radial
+							return chest - face * (u * 9 - 1) + (right * cos(a) + UP * sin(a)) * (1.4 + 0.2 * R)
 						end)
+					end
+					-- miệng phun: lóe hai màu lúc chiêu nổ
+					if t < CAST + 0.12 then
+						scene.emit(main .. "Core", here.Position, face, 90 * scene.dt, 30, 12, 0.3 * R + 1)
+						scene.emit(companion .. "Core", here.Position, face, 60 * scene.dt, 40, 16, 0.24 * R + 0.8)
 					end
 				end
 				-- Song Hợp: dải sáng nối hai rồng
@@ -517,14 +569,10 @@ function FusionScene.play(ctx: Ctx): Handle
 				if other then
 					local gap = other - chest
 					if gap.Magnitude > 2 and gap.Magnitude < 120 then
-						local n = gap:Cross(UP)
-						n = if n.Magnitude > 0.1 then n.Unit else right
-						local tr = 1 - 0.8 * smooth(t, 0.3, 0.6) * (1 - smooth(t, 2.7, TOTAL))
+						local lit = smooth(t, 0.3, 0.6) * (1 - smooth(t, 2.7, TOTAL))
 						for s = -1, 1, 2 do
-							trace(scene, "link" .. s, if s == 1 then veilB else veilA, tr, if s == 1 then tintB else nil, function(u: number)
-								local bow = sin(pi * u)
-								return chest + gap * u + UP * (bow * (3 + s * 1.2 * sin(9 * t - u * 9))) + n * (s * bow * 1.4 * cos(9 * t - u * 9)), n
-							end)
+							local bow = UP * (9 + 3 * s * sin(5 * t))
+							scene.soft.beam("link" .. s, chest, other, { tex = "Stream", w0 = 2.4, w1 = 2.4, clear = 1 - 0.7 * lit * scene.fade, color = if s == 1 then hueB[2] else hueA[2], bright = 1.4, repeats = 14, offset = -t * 2.5 * s, bow0 = gap / 3 + bow, bow1 = gap / 3 - bow, soft0 = true, soft1 = true })
 						end
 					end
 				end
@@ -539,10 +587,21 @@ function FusionScene.play(ctx: Ctx): Handle
 						castHandle = Kit.run(kitCtx(if pair == Fusion.Resonance then main else companion), {
 							meshes = pair.meshes,
 							start = function(inner: Kit.Scene)
-								return pair.start(inner, { ground = ground, size = size, look = look })
+								local shot = { ground = ground, size = size, look = look }
+								local step, bang = pair.start(inner, shot), pair.bang
+								return function(at: number): boolean
+									if bang and at >= bang[1] then
+										inner.finale(shot.ground, bang[2] * size, main, companion)
+										bang = nil
+									end
+									return step(at)
+								end
 							end,
 						})
 					end
+				end
+				if t < CAST then
+					Soft.hold(scene.soft) -- máy ít bộ nhớ hay bỏ ảnh dải: nạp lại trước lúc nổ
 				end
 				if not kicked and t >= CAST then
 					kicked = true

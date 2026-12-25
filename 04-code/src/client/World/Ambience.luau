@@ -4,6 +4,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 
+local Config = require(ReplicatedStorage.DBB.Config)
 local WorldLayout = require(ReplicatedStorage.DBB.WorldLayout)
 local Spec = require(script.Parent.Parent.Quality.Spec)
 local Scenery = require(script.Parent.Scenery)
@@ -11,17 +12,17 @@ local Scenery = require(script.Parent.Scenery)
 local Ambience = {}
 
 local sin, cos = math.sin, math.cos
-local REACH: { [string]: number } = { Boat = 420, Lantern = 130, Flame = 170, Cloud = math.huge, Shaft = 400, Mother = math.huge }
+local REACH: { [string]: number } = { Boat = 420, Lantern = 130, Flame = 170, Shaft = 400, Mother = math.huge, Ring = 60 }
 
 type Bird = { part: MeshPart, left: Bone?, right: Bone?, x: number, y: number, z: number, radius: number, speed: number, phase: number }
-type Fall = { strips: { MeshPart }, base: CFrame, height: number, puffs: { BasePart }, width: number, built: boolean }
+type Fall = { strips: { MeshPart }, base: CFrame, height: number, mist: BasePart?, width: number, built: boolean }
 type Glint = { part: BasePart, x: number, y: number, z: number, phase: number }
 local birds: { Bird } = {}
 local falls: { Fall } = {}
 local glints: { Glint } = {}
 local breathA: { Bone }, breathB: { Bone }, heads: { Bone } = {}, {}, {}
 local home: Folder? = nil
-local motherPart: MeshPart?, motherRim: MeshPart? = nil, nil
+local motherPart: MeshPart? = nil
 local fallBase: MeshPart? = nil
 local want = { birds = 15, glints = 40, water = true }
 local STRIP = 9 -- khoảng cách hai dải nước nối nhau
@@ -74,13 +75,13 @@ local function dropFall(fall: Fall)
 	for _, strip in fall.strips do
 		strip:Destroy()
 	end
-	for _, puff in fall.puffs do
-		puff:Destroy()
+	if fall.mist then
+		fall.mist:Destroy()
 	end
-	fall.strips, fall.puffs, fall.built = {}, {}, false
+	fall.strips, fall.mist, fall.built = {}, nil, false
 end
 
--- Dựng thác khi lại gần: dải nước nối nhau và bọt chân thác
+-- Dựng thác khi lại gần: dải nước nối nhau và sương bốc ở chân thác
 local function buildFall(fall: Fall, original: MeshPart)
 	for i = 1, math.ceil(fall.height / STRIP) + 1 do
 		local strip = original:Clone()
@@ -90,28 +91,35 @@ local function buildFall(fall: Fall, original: MeshPart)
 			strip.PivotOffset = CFrame.new(-center.X * fall.width, -center.Y, -center.Z)
 		end
 		strip.Name = "Thac"
-		strip.Transparency = 0.12
+		strip.Transparency = 0.28
 		strip.CastShadow = false
 		strip.Parent = home
 		fall.strips[i] = strip
 	end
-	for i = 1, 7 do
-		local puff = Instance.new("Part")
-		puff.Name = "BotThac"
-		puff.Shape = Enum.PartType.Ball
-		puff.Material = Enum.Material.SmoothPlastic
-		puff.Color = Color3.fromRGB(240, 254, 255)
-		puff.Anchored = true
-		puff.CanCollide = false
-		puff.CanQuery = false
-		puff.CanTouch = false
-		puff.CastShadow = false
-		puff.Transparency = 0.15
-		puff.Size = Vector3.one * (4 + i % 3 * 1.6)
-		puff.CFrame = fall.base * CFrame.new((i - 4) * 1.5 * fall.width, 0.6, (i % 2) * 2)
-		puff.Parent = home
-		fall.puffs[i] = puff
-	end
+	local mist = Instance.new("Part")
+	mist.Name = "SuongThac"
+	mist.Size = Vector3.new(9 * fall.width, 1, 5)
+	mist.CFrame = fall.base * CFrame.new(0, 1, 2)
+	mist.Transparency = 1
+	mist.Anchored = true
+	mist.CanCollide = false
+	mist.CanQuery = false
+	mist.CanTouch = false
+	local spray = Instance.new("ParticleEmitter")
+	spray.Texture = "rbxasset://textures/particles/smoke_main.dds"
+	spray.Color = ColorSequence.new(Color3.fromRGB(214, 230, 232))
+	spray.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 3), NumberSequenceKeypoint.new(1, 11) })
+	spray.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.2, 0.72), NumberSequenceKeypoint.new(1, 1) })
+	spray.Lifetime = NumberRange.new(2.2, 3.6)
+	spray.Rate = 9
+	spray.Speed = NumberRange.new(2, 5)
+	spray.SpreadAngle = Vector2.new(50, 50)
+	spray.Rotation = NumberRange.new(0, 360)
+	spray.RotSpeed = NumberRange.new(-14, 14)
+	spray.LightInfluence = 1
+	spray.Parent = mist
+	mist.Parent = home
+	fall.mist = mist
 	fall.built = true
 end
 
@@ -168,7 +176,7 @@ function Ambience.build(level: string?)
 	folder.Parent = Workspace
 	home = folder
 	for _, f in FALLS do
-		table.insert(falls, { strips = {} :: { MeshPart }, puffs = {} :: { BasePart }, built = false, base = CFrame.new(f.x, f.foot, f.z) * CFrame.Angles(0, f.yaw, 0), height = f.top - f.foot, width = f.width })
+		table.insert(falls, { strips = {} :: { MeshPart }, mist = nil :: BasePart?, built = false, base = CFrame.new(f.x, f.foot, f.z) * CFrame.Angles(0, f.yaw, 0), height = f.top - f.foot, width = f.width })
 	end
 	local preset = if level then Spec.PRESETS[level] else nil
 	if preset then
@@ -179,18 +187,16 @@ function Ambience.build(level: string?)
 end
 
 local function stepMother(clock: number, prop: Scenery.Prop)
-	if motherPart ~= prop.part or motherRim ~= prop.rim then
-		-- Rồng Mẹ (hoặc viền) vừa được dựng lại: lấy lại xương
-		motherPart, motherRim = prop.part, prop.rim
+	if motherPart ~= prop.part then
+		-- Rồng Mẹ vừa được dựng lại: lấy lại xương
+		motherPart = prop.part
 		table.clear(breathA)
 		table.clear(breathB)
 		table.clear(heads)
-		for _, part in { prop.part, prop.rim } :: { any } do
-			for name, list in { ThoA = breathA, ThoB = breathB, Dau = heads } :: { [string]: { Bone } } do
-				local bone = part:FindFirstChild(name, true)
-				if bone and bone:IsA("Bone") then
-					table.insert(list, bone)
-				end
+		for name, list in { ThoA = breathA, ThoB = breathB, Dau = heads } :: { [string]: { Bone } } do
+			local bone = (prop.part :: MeshPart):FindFirstChild(name, true)
+			if bone and bone:IsA("Bone") then
+				table.insert(list, bone)
 			end
 		end
 	end
@@ -208,6 +214,15 @@ local function stepMother(clock: number, prop: Scenery.Prop)
 	for _, bone in heads do
 		bone.Transform = head
 	end
+end
+
+-- Độ trong của vòng bay theo khoảng cách từ ống kính tới viền vòng: dưới 25 stud mờ dần, dưới 8 thì tan hẳn,
+-- kẻo cưỡi rồng lớn lượn sát vòng là cả dải màn hình bị che
+function Ambience.ringFade(cf: CFrame, eye: Vector3, glow: number): number
+	local p = cf:PointToObjectSpace(eye)
+	local side = math.sqrt(p.X * p.X + p.Y * p.Y) - Config.Rings.Radius
+	local near = math.sqrt(side * side + p.Z * p.Z)
+	return 1 - (1 - glow) * math.clamp((near - 8) / 17, 0, 1)
 end
 
 local function stepProps(clock: number, eye: Vector3)
@@ -229,10 +244,11 @@ local function stepProps(clock: number, eye: Vector3)
 			local lift = 1 + 0.16 * sin(clock * 9 + p) + 0.08 * sin(clock * 15.7 + p)
 			-- Lửa liếm bằng cách nhấp nhô và nghiêng, KHÔNG đổi Size: đổi cỡ mesh liên tục làm game lag dần
 			cf *= CFrame.new(0, (lift - 1) * 1.6, 0) * CFrame.Angles(0.10 * sin(clock * 5.3 + p), clock * 1.8, 0.12 * sin(clock * 6.1 + p * 2))
-		elseif motion == "Cloud" then
-			cf = CFrame.new(((cf.X + clock * 2.2 + 1700) % 3400) - 1700, cf.Y + 3 * sin(clock * 0.1 + p), cf.Z) * cf.Rotation
 		elseif motion == "Shaft" then
 			(prop.part :: MeshPart).Transparency = (prop.item.glow or 0.9) + 0.02 * sin(clock * 0.6 + p)
+			continue
+		elseif motion == "Ring" then
+			(prop.part :: MeshPart).Transparency = Ambience.ringFade(cf, eye, prop.item.glow or 0)
 			continue
 		elseif motion == "Mother" then
 			stepMother(clock, prop)
@@ -269,9 +285,6 @@ function Ambience.step(clock: number, eye: Vector3, cave: number)
 			for i, strip in fall.strips do
 				local down = (i - 1) * STRIP + slide
 				strip:PivotTo(fall.base * CFrame.new(0.5 * sin(i * 2.2), math.max(fall.height - down, 7), 0.35 * (i % 2)))
-			end
-			for i, puff in fall.puffs do
-				puff.CFrame = fall.base * CFrame.new((i - 4) * 2.1, 0.3 + 0.9 * sin(clock * 3.1 + i * 2), 1 + (i % 2) * 1.8)
 			end
 		end
 	end

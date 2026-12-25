@@ -2,28 +2,48 @@
 --!native
 --!optimize 2
 -- Kit: khung chung của mọi chiêu. Một chiêu = { meshes, start(scene, P) -> (t) -> boolean }, ba nhịp: tụ, tung, tan.
--- Kit lo: mặt đất, ngân sách vật thể theo chất lượng, hạt (nhân với Settings "particles"), đèn, giới hạn chớp, tắt mềm khi Stop().
--- Mọi mảnh chỉ co giãn bằng xương và độ trong; mảnh cứng giữ một cỡ cố định suốt đời chiêu (không đổi Size theo khung).
+-- Kit lo: mặt đất, hạt và dải sáng mềm (Soft, nhân với Settings "particles"), đèn, giới hạn chớp, tắt mềm khi Stop().
+-- Mesh chỉ dành cho vật rắn thật (tinh thể băng): scene.solid, giữ một cỡ suốt đời chiêu.
 local Players = game:GetService("Players")
 local Workspace = game:GetService("Workspace")
 
-local AuraChoreo = require(script.Parent.Parent.AuraChoreo)
-local Choreo = require(script.Parent.Parent.Choreo)
 local Common = require(script.Parent.Parent.Common)
+local Soft = require(script.Parent.Parent.Soft)
 
 local Kit = {}
 
 local sin, cos, max, min, floor, pi = math.sin, math.cos, math.max, math.min, math.floor, math.pi
 local hex = Color3.fromHex
 
-Kit.bones = Choreo.bones
-Kit.smooth, Kit.span, Kit.hash, Kit.spring, Kit.outCubic = Choreo.smooth, Choreo.span, Choreo.hash, Choreo.spring, Choreo.outCubic
+----------------------------------------------------------------- hàm nhịp
+local function clamp01(v: number): number
+	return max(0, min(1, v))
+end
+function Kit.span(t: number, a: number, b: number): number
+	return clamp01((t - a) / (b - a))
+end
+function Kit.smooth(t: number, a: number, b: number): number
+	local v = clamp01((t - a) / (b - a))
+	return v * v * (3 - 2 * v)
+end
+function Kit.outCubic(v: number): number
+	return 1 - (1 - v) ^ 3
+end
+-- lò xo tắt dần từ 0 lên 1, có vọt lố rồi lắng
+function Kit.spring(t: number, damp: number, freq: number): number
+	return if t <= 0 then 0 else 1 - math.exp(-damp * t) * (cos(freq * t) + damp / freq * sin(freq * t))
+end
+local function hash(a: number, b: number): number
+	local v = sin(a * 12.9898 + b * 78.233 + 3.1) * 43758.5453
+	return v - floor(v)
+end
+Kit.hash = hash
 
--- Số vật thể tối đa của một chiêu (MeshPart + Part hạt), hạt, đèn
+-- Số mesh tối đa của một chiêu, hệ số hạt, đèn, độ chi tiết
 local LEVEL = {
 	High = { parts = 60, fx = 1, light = true, detail = 3 },
 	Medium = { parts = 35, fx = 0.55, light = true, detail = 2 },
-	Light = { parts = 15, fx = 0.25, light = false, detail = 1 },
+	Light = { parts = 15, fx = 0.27, light = false, detail = 1 },
 	Potato = { parts = 8, fx = 0.1, light = false, detail = 0 },
 } :: { [string]: { parts: number, fx: number, light: boolean, detail: number } }
 Kit.LEVEL = LEVEL
@@ -35,10 +55,10 @@ Kit.PALETTE = {
 	Ice = { hex("F7FEFF"), hex("BFEFFF"), hex("6FC8F2"), hex("C9C2FF") },
 	Storm = { hex("FFFBD6"), hex("FFE45C"), hex("C8F04A"), hex("8E6BE8") },
 } :: { [string]: { Color3 } }
--- màu nhân vào mesh (1 = giữ màu gốc); mesh vàng của mặt trống ám sang hệ khác
-Kit.TINT = {
-	Fire = { 1, 1, 1 }, Wind = { 0.75, 1, 0.9 }, Ice = { 0.7, 0.9, 1 }, Storm = { 0.85, 0.7, 1 },
-} :: { [string]: { number } }
+-- đèn hắt lên cảnh; Sét tím nhạt vì vàng hắt lên tre ra màu chanh
+local VEIL = { Storm = hex("6A3FE0") } :: { [string]: Color3 } -- màu đậm ngoài tia sét, để nổi cả trên nền rừng sáng
+local LAMP: { [string]: Color3 } = { Fire = hex("FFA24A"), Wind = hex("BFF5E4"), Ice = hex("A8DCFF"), Storm = hex("C9B6FF") }
+local WHITE = Color3.new(1, 1, 1)
 
 ----------------------------------------------------------------- cài đặt hạt
 local settingsModule: any = nil
@@ -87,71 +107,37 @@ function Kit.ground(position: Vector3, drop: number?): (number, Vector3)
 	return position.Y - (drop or 2.6), Vector3.yAxis
 end
 
------------------------------------------------------------------ hạt (một Part, hai bộ phát, một đèn)
-type Rig = { part: Part, spark: ParticleEmitter, puff: ParticleEmitter, light: PointLight, at: Attachment, element: string }
-local rigs: { Rig } = {}
-
-local function newRig(): Rig
-	local part = Common.anchorPart("ChieuHat", Vector3.new(0.6, 0.6, 0.6))
-	local spark = Instance.new("ParticleEmitter")
-	spark.Texture = Common.TEXTURE.spark
-	spark.EmissionDirection = Enum.NormalId.Front
-	spark.RotSpeed = NumberRange.new(-220, 220)
-	spark.Rotation = NumberRange.new(0, 360)
-	spark.LightInfluence = 0
-	spark.Rate = 0
-	spark.Parent = part
-	local puff = Instance.new("ParticleEmitter")
-	puff.Texture = Common.TEXTURE.smoke
-	puff.EmissionDirection = Enum.NormalId.Front
-	puff.Rotation = NumberRange.new(0, 360)
-	puff.RotSpeed = NumberRange.new(-40, 40)
-	puff.LightInfluence = 0
-	puff.Rate = 0
-	puff.Parent = part
-	local at = Instance.new("Attachment") -- đèn có chỗ riêng nên không đi theo điểm phát hạt
-	at.Parent = part
-	local light = Instance.new("PointLight")
-	light.Shadows = false
-	light.Enabled = false
-	light.Parent = at
-	return { part = part, spark = spark, puff = puff, light = light, at = at, element = "" }
-end
-
-local function dressRig(rig: Rig, element: string, reduced: boolean)
-	local colors = Kit.PALETTE[element] or Kit.PALETTE.Fire
-	rig.element = element
-	rig.spark.Color = Common.steps({ colors[1], colors[2], colors[3] })
-	rig.spark.Size = Common.sequence({ { 0, 0.55, 0.2 }, { 1, 0 } })
-	rig.spark.Lifetime = NumberRange.new(0.4, 0.8)
-	rig.spark.Drag = 2
-	rig.spark.LightEmission = if reduced then 0 else 0.4
-	rig.puff.Color = ColorSequence.new(colors[3], colors[4])
-	rig.puff.Size = Common.sequence({ { 0, 1.2 }, { 0.4, 3.2, 0.6 }, { 1, 4.2 } })
-	rig.puff.Transparency = Common.sequence({ { 0, 0.55 }, { 0.6, 0.78 }, { 1, 1 } })
-	rig.puff.Lifetime = NumberRange.new(0.5, 0.9)
-	rig.puff.Drag = 3
-	rig.puff.LightEmission = if reduced then 0 else 0.25
-	rig.light.Color = colors[2]
-end
-
 ----------------------------------------------------------------- cảnh
 export type Ctx = {
 	origin: Vector3, aim: Vector3, element: string, quality: string, reduced: boolean, mine: boolean,
+	side: boolean?, -- hiệu ứng phụ (quái tan, lên cấp, hồi máu): không giành trần hạt của chiêu
 	getMouth: (() -> CFrame)?, getTargets: (() -> { Vector3 })?, seed: number?,
 }
+export type Hit = { along: number, at: Vector3, done: boolean }
 export type Scene = {
 	ctx: Ctx, t: number, dt: number, fade: number, level: typeof(LEVEL.High), detail: number, fx: number, element: string,
 	reduced: boolean, mine: boolean, rng: Random, seed: number,
-	palette: { Color3 }, tint: { number },
-	put: Choreo.Put, skin: Choreo.Skin,
-	solid: (slot: string, mesh: string, pos: Vector3, fwd: Vector3, upHint: Vector3, roll: number, sx: number, sy: number, sz: number, tr: number, tint: { number }?, longX: boolean?) -> (),
-	strand: (slot: string, mesh: string, n: number, tr: number, tint: { number }?, size: number?) -> (),
-	disc: (slot: string, mesh: string, c: Vector3, a: Vector3, b: Vector3, radius: number, turn: number, tr: number, tint: { number }?) -> (),
-	spark: (pos: Vector3, dir: Vector3, n: number, speed: number, spread: number) -> (),
-	puff: (pos: Vector3, dir: Vector3, n: number, speed: number, spread: number) -> (),
-	glow: (pos: Vector3, power: number) -> (),
+	palette: { Color3 },
+	soft: Soft.Soft,
+	-- vật rắn: mũi (-Z của mesh) nhìn theo fwd
+	solid: (slot: string, mesh: string, pos: Vector3, fwd: Vector3, upHint: Vector3, roll: number, sx: number, sy: number, sz: number, tr: number, tint: Color3?) -> (),
+	emit: (recipe: string, pos: Vector3, dir: Vector3, n: number, speed: number, spread: number, size: number?) -> (),
+	-- cùng emit nhưng tự ghép tên hệ: body, core, bit, smoke
+	body: (pos: Vector3, dir: Vector3, n: number, speed: number, spread: number, size: number?) -> (),
+	core: (pos: Vector3, dir: Vector3, n: number, speed: number, spread: number, size: number?) -> (),
+	spark: (pos: Vector3, dir: Vector3, n: number, speed: number, spread: number, size: number?) -> (),
+	puff: (pos: Vector3, dir: Vector3, n: number, speed: number, spread: number, size: number?) -> (),
+	burst: (pos: Vector3, radius: number) -> (), -- va chạm: chớp, sóng xung kích, đất đá, bụi; một lần
+	finale: (pos: Vector3, radius: number, a: string, b: string) -> (), -- cú kết Hợp Hơi, hai hệ
+	flat: (slot: string, tex: string, center: Vector3, radius: number, turn: number, alpha: number, color: Color3?, glow: number?) -> (), -- ảnh trải đất, alpha 0..1
+	flow: (slot: string, a: Vector3, b: Vector3, w0: number, w1: number, alpha: number, color: Color3, slide: number) -> (), -- dải khí chảy
+	bolt: (slot: string, a: Vector3, b: Vector3, width: number, alpha: number, id: number, bow: number?, color: Color3?) -> (), -- tia sét đổi dáng 20 lần mỗi giây
+	funnel: (base: Vector3, height: number, r0: number, r1: number, alpha: number, t: number, lean: Vector3?, tint: Color3?) -> (), -- phễu khí xoáy từ đất lên
+	pillar: (slot: string, base: Vector3, height: number, radius: number, alpha: number, colors: { Color3 }) -> (), -- cột sáng ba lớp, đầu trên tan
+	glow: (pos: Vector3, power: number, range: number?) -> (),
 	flash: () -> boolean,
+	hits: (origin: Vector3, dir: Vector3, range: number) -> { Hit }, -- mục tiêu nằm dọc đường bay
+	strike: (hits: { Hit }, reach: number, hit: (Vector3) -> ()) -> (), -- gọi hit một lần khi chiêu bay tới từng mục tiêu
 	mouth: () -> Vector3,
 	targets: () -> { Vector3 },
 	stopping: boolean,
@@ -159,7 +145,6 @@ export type Scene = {
 export type Spec = { meshes: { string }, start: (scene: Scene) -> (number) -> boolean }
 export type Handle = { Stop: (self: Handle) -> () }
 
-local ORIGIN_FALLBACK = Vector3.zero
 
 function Kit.basis(dir: Vector3): (Vector3, Vector3)
 	local flat = if math.abs(dir.Y) > 0.97 then Vector3.xAxis else Vector3.yAxis
@@ -177,19 +162,16 @@ function Kit.aimFrom(origin: Vector3, aim: Vector3, range: number, fallback: Vec
 	return d.Unit, min(range, d.Magnitude)
 end
 
--- Dải xương nối đuôi: điểm 1..n đã ghi vào AuraChoreo.points[1..3]; xương nhìn dọc dải, "lên" gần (ux, uy, uz)
-function Kit.chain(n: number, ux: number, uy: number, uz: number)
-	local PX, PY, PZ = AuraChoreo.points[1], AuraChoreo.points[2], AuraChoreo.points[3]
-	local lx, ly, lz = 0, 0, -1
-	for i = 1, n do
-		local a, b = max(1, i - 1), min(n, i + 1)
-		local fx, fy, fz = PX[a] - PX[b], PY[a] - PY[b], PZ[a] - PZ[b]
-		if fx * fx + fy * fy + fz * fz < 1e-6 then
-			fx, fy, fz = lx, ly, lz
-		end
-		lx, ly, lz = fx, fy, fz
-		Choreo.aimBone(i, PX[i], PY[i], PZ[i], fx, fy, fz, ux, uy, uz)
+-- Chiêu bay thẳng: vùng trúng trên server là một vệt dài hết tầm trên mặt đất. Đứng thấp mà nhắm con sát chân thì chiêu vẫn lướt đi, không cắm xuống đất.
+function Kit.skim(origin: Vector3, aim: Vector3, range: number): Vector3
+	local dir = Kit.aimFrom(origin, aim, range)
+	local height = origin.Y - Kit.ground(origin, 99)
+	local low = (3 - height) / range
+	if height > 14 or dir.Y >= low then
+		return dir
 	end
+	local flat = Vector3.new(dir.X, 0, dir.Z)
+	return ((if flat.Magnitude > 1e-3 then flat.Unit else -Vector3.zAxis) + Vector3.new(0, low, 0)).Unit
 end
 
 -- cleanup: gọi đúng một lần khi xong, dừng hoặc lỗi
@@ -203,149 +185,146 @@ function Kit.run(ctx: Ctx, spec: Spec, cleanup: (() -> ())?): Handle
 	local scene: any = {
 		ctx = ctx, t = 0, dt = 0, fade = 1, level = level, detail = level.detail, fx = fx, element = element,
 		reduced = reduced, mine = ctx.mine, rng = rng, seed = seed % 97 + 0.5,
-		palette = Kit.PALETTE[element], tint = Kit.TINT[element], stopping = false,
+		palette = Kit.PALETTE[element], stopping = false,
 	}
 	Common.need(spec.meshes)
 	local stage = Common.newStage()
-	local rig = table.remove(rigs) or newRig()
-	dressRig(rig, element, reduced)
-	rig.part.CFrame = CFrame.new(ctx.origin)
-	rig.part.Parent = Common.getFolder()
+	local soft = Soft.open(fx, reduced, ctx.mine and not ctx.side)
+	scene.soft = soft
 
-	-- ngân sách: mỗi khe mảnh dùng một lần, hết suất thì mảnh mới bị bỏ (mảnh quan trọng vẽ trước)
-	local used: { [string]: boolean } = {}
-	local usedCount = 0
-	local cap = level.parts - 1 -- một suất cho Part hạt
 	-- mảnh sát ống kính thì bỏ: không gì được che màn hình người chơi
 	local lens = Vector3.new(0, 1e6, 0)
-	local function clear(x: number, y: number, z: number): boolean
-		return (x - lens.X) ^ 2 + (y - lens.Y) ^ 2 + (z - lens.Z) ^ 2 > 45
-	end
-	local function allow(slot: string): boolean
-		if used[slot] then
-			return true
-		end
-		if usedCount >= cap then
+	local used, usedCount = {} :: { [string]: boolean }, 0
+	local function allow(slot: string, pos: Vector3): boolean
+		if (pos - lens).Magnitude < 6.7 then
 			return false
 		end
-		used[slot] = true
-		usedCount += 1
+		if not used[slot] then
+			if usedCount >= level.parts then
+				return false
+			end
+			used[slot] = true
+			usedCount += 1
+		end
 		return true
 	end
-	local put, skin = stage.put, stage.skin
 	local fade = 1 -- độ hiện chung, về 0 khi Stop()
-	scene.put = function(slot: string, mesh: string, mode: number, x: number, y: number, z: number, a: number, b: number, c: number, sx: number, sy: number, sz: number, tr: number, r: number, g: number, b2: number)
-		if clear(x, y, z) and allow(slot) then
-			put(slot, mesh, mode, x, y, z, a, b, c, sx, sy, sz, 1 - (1 - tr) * fade, r, g, b2)
-		end
-	end
-	scene.skin = function(slot: string, mesh: string, x: number, y: number, z: number, size: number, tr: number, r: number, g: number, b: number, count: number)
-		if clear(x, y, z) and allow(slot) then
-			skin(slot, mesh, x, y, z, size, 1 - (1 - tr) * fade, r, g, b, count)
+	scene.solid = function(slot: string, mesh: string, pos: Vector3, fwd: Vector3, upHint: Vector3, roll: number, sx: number, sy: number, sz: number, tr: number, tint: Color3?)
+		if allow(slot, pos) then
+			local up = if math.abs(fwd.Unit:Dot(upHint.Unit)) > 0.995 then (if math.abs(fwd.Unit.X) > 0.9 then Vector3.zAxis else Vector3.xAxis) else upHint
+			local frame = CFrame.lookAlong(pos, fwd, up)
+			stage.solid(slot, mesh, if roll == 0 then frame else frame * CFrame.Angles(0, 0, roll), Vector3.new(sx, sy, sz), 1 - (1 - tr) * fade, tint or WHITE)
 		end
 	end
 
-	local PX, PY, PZ = AuraChoreo.points[1], AuraChoreo.points[2], AuraChoreo.points[3]
-	-- mảnh cứng đặt theo hướng: mũi (-Z của mesh) nhìn theo fwd, roll xoay quanh trục đó; longX = mesh dài dọc X (lá, mảnh băng dẹt)
-	local rigid = stage.rigid
-	local B = Choreo.bones
-	scene.solid = function(slot: string, mesh: string, pos: Vector3, fwd: Vector3, upHint: Vector3, roll: number, sx: number, sy: number, sz: number, tr: number, tint: { number }?, longX: boolean?)
-		if not clear(pos.X, pos.Y, pos.Z) or not allow(slot) then
-			return
+	local colors: { Color3 } = scene.palette
+	scene.emit = function(recipe: string, pos: Vector3, dir: Vector3, n: number, speed: number, spread: number, size: number?)
+		if scene.dt > 0 and fade > 0 and (pos - lens).Magnitude > 4 then
+			soft.emit(recipe, pos, dir, n * fade, speed, spread, size)
 		end
-		local right: Vector3, up: Vector3, back: Vector3
-		if longX then
-			right = fwd.Unit
-			local u = upHint - right * upHint:Dot(right)
-			if u.Magnitude < 1e-3 then
-				u = Vector3.zAxis - right * right.Z
+	end
+	-- ít mà to: { tên hạt, nhân số lượng, nhân cỡ }
+	for key, layer in { body = { "Body", 0.7, 1.15 }, core = { "Core", 0.7, 1.1 }, spark = { "Bit", 0.45, 1.4 }, puff = { "Smoke", 0.45, 1.2 } } :: { [string]: { any } } do
+		scene[key] = function(pos: Vector3, dir: Vector3, n: number, speed: number, spread: number, size: number?)
+			if key == "body" then
+				scene.emit(element .. "Rim", pos, if dir.Magnitude < 1e-3 then Vector3.yAxis else dir, n * 0.25, speed, spread, size)
 			end
-			up = u.Unit
-			back = right:Cross(up)
-			if roll ~= 0 then
-				local c, sn = cos(roll), sin(roll)
-				up, back = up * c + back * sn, back * c - up * sn
+			scene.emit(element .. layer[1], pos, if dir.Magnitude < 1e-3 then Vector3.yAxis else dir, n * layer[2], speed, spread, (size or 1) * layer[3])
+		end
+	end
+	-- Va chạm đủ tầng: chớp, hai vòng xung kích (sát đất và đứng), đất đá văng, bụi cuộn ra sát mép vùng trúng
+	scene.burst = function(pos: Vector3, radius: number)
+		if scene.flash() then
+			soft.emit(element .. "Flash", pos + Vector3.new(0, 1.6, 0), Vector3.yAxis, 1, 0.1, 0, radius / 4, true)
+		end
+		soft.emit(element .. "GroundRing", pos + Vector3.new(0, 0.25, 0), Vector3.yAxis, 1, 0.1, 0, radius / 0.84, true)
+		if level.detail >= 2 then
+			soft.emit(element .. "Shock", pos + Vector3.new(0, radius * 0.25, 0), Vector3.yAxis, 1, 0.1, 0, radius * 0.9, true)
+			local spokes = if level.detail >= 3 then 8 else 5
+			for i = 1, spokes do
+				local a = i / spokes * pi * 2 + seed
+				local out = Vector3.new(cos(a), 0.06, sin(a))
+				scene.emit("Roll", pos + out * radius * 0.25 + Vector3.new(0, 0.8, 0), out, 1, radius * 1.9, 8, radius / 7)
 			end
 		else
-			back = -fwd.Unit
-			local r = upHint:Cross(back)
-			if r.Magnitude < 1e-3 then
-				r = Vector3.xAxis:Cross(back)
-			end
-			right = r.Unit
-			up = back:Cross(right)
-			if roll ~= 0 then
-				local c, sn = cos(roll), sin(roll)
-				right, up = right * c + up * sn, up * c - right * sn
-			end
+			scene.emit("Roll", pos + Vector3.new(0, 0.6, 0), Vector3.yAxis, 8, radius * 1.6, 85, radius / 8)
 		end
-		B[1], B[2], B[3] = pos.X, pos.Y, pos.Z
-		B[4], B[5], B[6] = right.X, up.X, back.X
-		B[7], B[8], B[9] = right.Y, up.Y, back.Y
-		B[10], B[11], B[12] = right.Z, up.Z, back.Z
-		local k = tint or scene.tint
-		rigid(slot, mesh, sx, sy, sz, 1 - (1 - tr) * fade, k[1], k[2], k[3])
+		scene.emit("Rubble", pos + Vector3.new(0, 0.4, 0), Vector3.yAxis, 7, 22 + radius * 1.6, 48, 1.4 + radius / 9)
 	end
-	-- dải mềm: người gọi ghi điểm vào AuraChoreo.points[1..6] (x, y, z, pháp tuyến mặt dải) rồi gọi strand
-	scene.strand = function(slot: string, mesh: string, n: number, tr: number, tint: { number }?, size: number?)
-		AuraChoreo.strandBones(n)
-		local m = (n + 1) // 2
-		local k = tint or scene.tint
-		scene.skin(slot, mesh, PX[m], PY[m], PZ[m], size or 1, tr, k[1], k[2], k[3], n)
-	end
-
-	-- vầng phẳng nhiều xương (sigil): c = tâm, a/b = hai trục mặt phẳng, radius = bán kính nhìn thấy (stud), turn = góc xoay
-	local bones = Choreo.bones
-	scene.disc = function(slot: string, mesh: string, c: Vector3, a: Vector3, b: Vector3, radius: number, turn: number, tr: number, tint: { number }?)
-		local bind = AuraChoreo.bindOf(Common.META, mesh)
-		local k = radius * 2 / Common.META[mesh].size[1]
-		local n = #bind // 3
-		a = -a -- mesh vầng chỉ có một mặt, quay về -Z: lật để mặt nhìn thấy là a x b
-		local nrm = a:Cross(b)
-		local ct, st = cos(turn), sin(turn)
+	-- Cú kết của Hợp Hơi: vòng lửa hai màu khép kín bung ra, cột khí dựng lên ở giữa
+	scene.finale = function(pos: Vector3, radius: number, a: string, b: string)
+		scene.burst(pos, radius)
+		soft.emit(b .. "GroundRing", pos + Vector3.new(0, 0.5, 0), Vector3.yAxis, 1, 0.1, 0, radius * 0.8, true)
+		local n = if level.detail >= 3 then 18 elseif level.detail == 2 then 12 else 6
 		for i = 1, n do
-			local x, y = bind[(i - 1) * 3 + 1], bind[(i - 1) * 3 + 2]
-			if i == 1 then
-				x, y = 0, 0
-			end
-			local px = (x * ct - y * st) * k
-			local py = (x * st + y * ct) * k
-			local o = (i - 1) * 12
-			bones[o + 1], bones[o + 2], bones[o + 3] = c.X + a.X * px + b.X * py, c.Y + a.Y * px + b.Y * py, c.Z + a.Z * px + b.Z * py
-			bones[o + 4], bones[o + 5], bones[o + 6] = a.X * ct + b.X * st, b.X * ct - a.X * st, nrm.X
-			bones[o + 7], bones[o + 8], bones[o + 9] = a.Y * ct + b.Y * st, b.Y * ct - a.Y * st, nrm.Y
-			bones[o + 10], bones[o + 11], bones[o + 12] = a.Z * ct + b.Z * st, b.Z * ct - a.Z * st, nrm.Z
+			local angle = i / n * pi * 2 + seed
+			local out = Vector3.new(cos(angle), 0.12, sin(angle))
+			soft.emit((if i % 2 == 0 then a else b) .. "Body", pos + out * radius * 0.3 + Vector3.new(0, 1.4, 0), out, 1, radius * 2.4, 4, radius / (n * 0.55), true)
 		end
-		local kk = tint or scene.tint
-		scene.skin(slot, mesh, c.X, c.Y, c.Z, 1, tr, kk[1], kk[2], kk[3], n)
+		scene.emit(a .. "Rim", pos, Vector3.yAxis, 4, 40, 18, 1.8)
+		scene.emit(a .. "Body", pos, Vector3.yAxis, 6, 52, 14, 1.8)
+		scene.emit(b .. "Body", pos, Vector3.yAxis, 4, 36, 26, 1.6)
+		soft.emit(a .. "Core", pos + Vector3.new(0, 3, 0), Vector3.yAxis, 2, 4, 90, radius / 3, true)
 	end
-
-	local function emitter(which: ParticleEmitter, pos: Vector3, dir: Vector3, n: number, speed: number, spread: number)
-		local count = n * fx
-		count = floor(count + rng:NextNumber())
-		if count <= 0 or scene.dt <= 0 then
+	scene.flat = function(slot: string, tex: string, center: Vector3, radius: number, turn: number, alpha: number, color: Color3?, glow: number?)
+		soft.flat(slot, tex, center, radius, turn, color or colors[2], 1 - alpha * fade, glow)
+	end
+	scene.flow = function(slot: string, a: Vector3, b: Vector3, w0: number, w1: number, alpha: number, color: Color3, slide: number)
+		soft.beam(slot, a, b, { tex = "Stream", w0 = w0, w1 = w1, clear = 1 - alpha * fade, color = color, bright = 0.9, repeats = 16, offset = -slide, soft0 = true, soft1 = true })
+	end
+	scene.bolt = function(slot: string, a: Vector3, b: Vector3, width: number, alpha: number, id: number, bow: number?, color: Color3?)
+		local d = b - a
+		local far = d.Magnitude
+		if far < 0.3 then
 			return
 		end
-		if dir.Magnitude < 1e-3 then
-			dir = Vector3.yAxis
+		local side, lift = Kit.basis(d.Unit)
+		local beat = floor(scene.t * 20)
+		local function kink(n: number): Vector3
+			local a0 = hash(beat + n, id) * pi * 2
+			return (side * cos(a0) + lift * sin(a0)) * min(4, far * 0.16) + Vector3.new(0, bow or 0, 0) * (if n == 1 then 1 else -1)
 		end
-		rig.part.CFrame = CFrame.lookAlong(pos, dir)
-		which.Speed = NumberRange.new(speed * 0.6, speed)
-		which.SpreadAngle = Vector2.new(spread, spread)
-		which:Emit(count)
+		soft.beam(slot, a, b, { tex = "Bolt", w0 = width, w1 = width, clear = 1 - alpha * fade * (0.7 + 0.3 * hash(beat, id + 5)), color = color or colors[1], bright = 1.8, repeats = 24,
+			offset = hash(beat, id + 9), bow0 = d / 3 + kink(1), bow1 = d / 3 + kink(2) })
+		soft.beam(slot .. "h", a, b, { tex = "Stream", w0 = width * 1.4, w1 = width * 1.4, clear = 1 - 0.6 * alpha * fade, color = VEIL[element] or colors[4], glow = 0.25, bright = 1.1, repeats = 18, offset = scene.t * 3 + id, bow0 = d / 3 + kink(1) * 0.5, bow1 = d / 3 + kink(2) * 0.5 })
 	end
-	scene.spark = function(pos, dir, n, speed, spread)
-		emitter(rig.spark, pos, dir, n, speed, spread)
+	-- Phễu: nhiều vòng khí xoáy xếp từ gốc lên ngọn, thành phễu là sương và bụi, vài dải khí cuộn quanh làm nét xoáy liền
+	scene.funnel = function(base: Vector3, height: number, r0: number, r1: number, alpha: number, t: number, lean: Vector3?, tint: Color3?)
+		local tilt = lean or Vector3.zero
+		local function at(h: number, a: number): (Vector3, Vector3, number)
+			local r = r0 + (r1 - r0) * h ^ 1.4
+			return base + Vector3.new(cos(a) * r, height * h + 0.4, sin(a) * r) + tilt * h * h, Vector3.new(-sin(a), 0, cos(a)), r
+		end
+		for _ = 1, if level.detail >= 2 then 3 else 1 do
+			local h, a = rng:NextNumber(), rng:NextNumber() * pi * 2
+			local p, along, r = at(h, a)
+			local axis = Vector3.new(base.X, p.Y, base.Z) + tilt * h * h
+			scene.emit("WindWall", axis, Vector3.yAxis, 40 * scene.dt * alpha, 4, 5, r * 1.1)
+			scene.emit(element .. "Body", p, along + Vector3.new(0, 0.5, 0), 34 * scene.dt * alpha, 7, 10, 0.5 + 0.07 * r + 0.4 * h)
+			if h < 0.55 then
+				scene.emit("WindSmoke", p, along + Vector3.new(0, 0.3, 0), 14 * scene.dt * alpha, 8, 14, 0.6 + 0.5 * h)
+			end
+		end
+		local coils = 2 + 2 * level.detail
+		for k = 1, coils do
+			local lap = (t * 0.9 + k / coils) % 1 -- mỗi dải trườn từ gốc lên ngọn rồi sinh lại
+			local h0, h1 = lap * 0.8, min(1, lap * 0.8 + 0.2)
+			local a0 = 8.5 * t + k * 2.4 + h0 * 5
+			local p, d0, r = at(h0, a0)
+			local q, d1 = at(h1, a0 + 2.3)
+			local pull = r * 1.1
+			soft.beam("coil" .. k, p, q, { tex = "Stream", w0 = 1.6 + 2 * h0, w1 = 1.8 + 2.6 * h1, clear = 1 - 0.75 * alpha * fade * sin(pi * lap), color = tint or colors[if k % 2 == 0 then 1 else 3], glow = 0.5, bright = 1.1, repeats = 12, offset = -t * 3 + k * 0.3, bow0 = d0 * pull, bow1 = d1 * pull, soft0 = true, soft1 = true, z = 1 })
+		end
 	end
-	scene.puff = function(pos, dir, n, speed, spread)
-		emitter(rig.puff, pos, dir, n, speed, spread)
+	scene.pillar = function(slot: string, base: Vector3, height: number, radius: number, alpha: number, hues: { Color3 })
+		for i, w in { 0.34, 0.75, 1.3 } do
+			soft.beam(slot .. i, base, base + Vector3.new(0, height * (1.1 - 0.12 * i), 0), { tex = "Stream", w0 = radius * w * 2, w1 = radius * w * 1.4, clear = 1 - (0.62 - 0.17 * i) * alpha * fade,
+				color = hues[i], bright = 1, repeats = max(8, height * 0.8), offset = -scene.t * (2.4 - 0.4 * i), soft1 = true })
+		end
 	end
-	scene.glow = function(pos: Vector3, power: number)
+	scene.glow = function(pos: Vector3, power: number, range: number?)
 		if level.light then
-			rig.at.WorldPosition = pos
-			rig.light.Range = 18
-			rig.light.Enabled = power > 0.02
-			rig.light.Brightness = 0.35 * power * fade * (if reduced then 0.5 else 1)
+			soft.light(pos, 1.7 * power * fade, LAMP[element], range or 22)
 		end
 	end
 	scene.flash = function(): boolean
@@ -365,6 +344,25 @@ function Kit.run(ctx: Ctx, spec: Spec, cleanup: (() -> ())?): Handle
 		return if ok and list then list else {}
 	end
 
+	scene.hits = function(origin: Vector3, dir: Vector3, range: number): { Hit }
+		local list = {}
+		for _, p in scene.targets() do
+			local along = (p - origin):Dot(dir)
+			if along > 0 and along < range then
+				table.insert(list, { along = along, at = p, done = false })
+			end
+		end
+		return list
+	end
+	scene.strike = function(hits: { Hit }, reach: number, hit: (Vector3) -> ())
+		for _, item in hits do
+			if not item.done and reach >= item.along then
+				item.done = true
+				hit(item.at)
+			end
+		end
+	end
+
 	local frameFn = spec.start(scene :: Scene)
 	local stopAt: number? = nil
 	Common.run(function(dt: number): boolean
@@ -379,21 +377,18 @@ function Kit.run(ctx: Ctx, spec: Spec, cleanup: (() -> ())?): Handle
 				return false
 			end
 		end
-		stage.begin(ORIGIN_FALLBACK, 1)
+		stage.begin()
 		local camera = Workspace.CurrentCamera
 		if camera then
 			lens = camera.CFrame.Position
 		end
 		local alive = frameFn(scene.t)
 		stage.finish()
+		soft.finish()
 		return alive
 	end, function()
 		stage.destroy()
-		rig.light.Enabled = false
-		rig.spark:Clear()
-		rig.puff:Clear()
-		rig.part.Parent = nil
-		table.insert(rigs, rig)
+		soft.close()
 		if cleanup then
 			cleanup()
 		end
@@ -404,90 +399,6 @@ function Kit.run(ctx: Ctx, spec: Spec, cleanup: (() -> ())?): Handle
 		scene.stopping = true
 	end
 	return handle :: Handle
-end
-
------------------------------------------------------------------ rồng lửa VfxDragon (38 xương)
--- Thân: điểm 1..22 (đầu trước) đã ghi vào AuraChoreo.points[1..3]. Đặt đủ 38 xương: thân, đầu, hàm, bờm, râu, chân.
-local MANE = { { 1.425, 1.2, 0.45 }, { 1.425, -0.45, 0.3 }, { -1.425, 1.2, 0.45 }, { -1.425, -0.45, 0.3 } }
-local function pitchBone(i: number, angle: number)
-	local B = Choreo.bones
-	local o = (i - 1) * 12
-	local c, s = cos(angle), sin(angle)
-	for row = 4, 10, 3 do
-		local u, b = B[o + row + 1], B[o + row + 2]
-		B[o + row + 1], B[o + row + 2] = u * c + b * s, b * c - u * s
-	end
-end
-local function yawBone(i: number, angle: number)
-	local B = Choreo.bones
-	local o = (i - 1) * 12
-	local c, s = cos(angle), sin(angle)
-	for row = 4, 10, 3 do
-		local r, b = B[o + row], B[o + row + 2]
-		B[o + row], B[o + row + 2] = r * c - b * s, r * s + b * c
-	end
-end
-function Kit.dragonPose(t: number, jaw: number)
-	local B = Choreo.bones
-	local aim = Choreo.aimBone
-	local PX, PY, PZ = AuraChoreo.points[1], AuraChoreo.points[2], AuraChoreo.points[3]
-	for k = 1, 22 do
-		local p, n = max(1, k - 1), min(22, k + 1)
-		aim(k, PX[k], PY[k], PZ[k], PX[p] - PX[n], PY[p] - PY[n], PZ[p] - PZ[n], 0, 1, 0)
-	end
-	local fx, fy, fz = PX[1] - PX[3], PY[1] - PY[3], PZ[1] - PZ[3]
-	if fx * fx + fy * fy + fz * fz < 1e-6 then
-		fx, fy, fz = 0, 0, -1
-	end
-	local hx, hy, hz = PX[1], PY[1], PZ[1]
-	aim(23, hx, hy, hz, fx, fy, fz, 0, 1, 0)
-	local o = 22 * 12
-	local rx, ry, rz, ux, uy, uz, bx, by, bz = B[o + 4], B[o + 7], B[o + 10], B[o + 5], B[o + 8], B[o + 11], B[o + 6], B[o + 9], B[o + 12]
-	local function hang(i: number, x: number, y: number, z: number)
-		local q = (i - 1) * 12
-		B[q + 1], B[q + 2], B[q + 3] = hx + rx * x + ux * y + bx * z, hy + ry * x + uy * y + by * z, hz + rz * x + uz * y + bz * z
-	end
-	aim(24, 0, 0, 0, fx, fy, fz, 0, 1, 0)
-	pitchBone(24, jaw)
-	hang(24, 0, -1.575, -0.45)
-	for i = 1, 4 do
-		local id = i * 1.7
-		aim(24 + i, 0, 0, 0, fx, fy, fz, 0, 1, 0)
-		pitchBone(24 + i, 0.16 * sin(9.2 * t + id) + 0.07 * sin(15 * t + id))
-		yawBone(24 + i, (if i <= 2 then 1 else -1) * (0.10 + 0.13 * sin(8.1 * t + id * 1.4)))
-		local m = MANE[i]
-		hang(24 + i, m[1], m[2], -m[3])
-	end
-	aim(29, 0, 0, 0, fx, fy, fz, 0, 1, 0)
-	pitchBone(29, 0.14 * sin(7.7 * t))
-	hang(29, 0, 2.25, -0.9)
-	aim(30, 0, 0, 0, fx, fy, fz, 0, 1, 0)
-	yawBone(30, 0.18 * sin(8.8 * t))
-	pitchBone(30, 0.12 * sin(10.5 * t + 1))
-	hang(30, 0, 1.2, -7.5)
-	for j = 0, 2 do
-		local u = if j == 0 then 0 elseif j == 1 then 0.42 else 0.85
-		local wy0 = (0.2 - 5 * u + 0.9 * sin(u * 6.3)) * 1.5
-		local wz0 = -(5.4 + 1.9 * sin(pi * u * 0.9)) * 1.5
-		for side = 0, 1 do
-			local i = 31 + side * 3 + j
-			local sgn = if side == 0 then 1 else -1
-			aim(i, 0, 0, 0, fx, fy, fz, 0, 1, 0)
-			local sway = u * (1.1 * sin(6.8 * t - 1.4 * j + side * 2) + 0.5 * sin(11 * t - 2 * j))
-			hang(i, sgn * (0.85 + 1.5 * u) * 1.5 + sway, wy0, wz0 + 0.6 * u * sin(7.7 * t + side))
-		end
-	end
-	for j = 0, 1 do
-		local src = (if j == 0 then 4 else 11) * 12
-		local dst = (36 + j) * 12
-		for c = 1, 12 do
-			B[dst + c] = if c <= 3 then B[src + c] + (B[src + 12 + c] - B[src + c]) * 0.38 else B[src + c]
-		end
-		B[dst + 1] += B[dst + 4] * 0.8
-		B[dst + 2] += B[dst + 7] * 0.8
-		B[dst + 3] += B[dst + 10] * 0.8
-		pitchBone(37 + j, 0.55 * sin(7.4 * t + j * 2.2))
-	end
 end
 
 return Kit

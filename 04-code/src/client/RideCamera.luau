@@ -9,11 +9,13 @@ local Workspace = game:GetService("Workspace")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local BambooLayout = require(ReplicatedStorage.DBB.BambooLayout)
 local Config = require(ReplicatedStorage.DBB.Config)
 local CinemaCamera = require(script.Parent.CinemaCamera)
 local DragonController = require(script.Parent.DragonController)
 local FlightModel = require(script.Parent.FlightModel)
 local Ground = require(script.Parent.Ground)
+local MobView = require(script.Parent.Combat.MobView)
 local Perf = require(script.Parent.Perf)
 local RideController = require(script.Parent.RideController)
 local Settings = require(script.Parent.Settings)
@@ -27,8 +29,12 @@ local myKey = "p" .. Players.LocalPlayer.UserId
 local fov, bank, bankRate = BASE_FOV, 0, 0
 local kick, wasFast = 0, false -- cú giật góc nhìn khi vọt nhanh
 local pull, lift, dodge = 0, 0, 0 -- lùi, nâng, tránh thân rồng (stud)
+local foePoint: Vector3? = nil -- quái đang đánh: lùi đủ thấy cả rồng lẫn nó
+local foeWide = 0 -- góc nhìn mở thêm khi đánh boss khổng lồ (độ)
+local foeTilt, foeLow = 0, 0 -- khi đánh boss khổng lồ: phần ngẩng thêm (radian); 1 = lùi ngang chứ không lùi lên cao
 local steering = false -- màn leo lên đang xoay camera
 local lastLook: Vector3? = nil
+local stageMove = Vector3.zero
 local turn: { point: () -> Vector3?, untilAt: number }? = nil -- Hợp Hơi vào con sau lưng: camera ngoái theo
 local changedFov = false
 type CloseUp = {
@@ -119,11 +125,37 @@ local function approach(now: number, goal: number, rate: number, dt: number): nu
 	return goal + (now - goal) * math.exp(-rate * dt)
 end
 
+-- Còn lùi được bao xa trước khi ra khỏi sân boss: cổng và rễ quanh vành là hình của riêng máy khách, tia dò vách không thấy
+local function arenaRoom(cf: CFrame): number
+	local arena = BambooLayout.Arena
+	local at = Vector3.new(cf.X - arena.x, 0, cf.Z - arena.z)
+	local back = -cf.LookVector * Vector3.new(1, 0, 1)
+	if back.Magnitude < 0.01 then
+		return 0
+	end
+	local along = at:Dot(back.Unit)
+	local root = along * along - at:Dot(at) + (arena.radius - 4) ^ 2
+	return if root > 0 then math.max(math.sqrt(root) - along, 0) else 0
+end
+
+-- Mắt của boss khổng lồ đang bị khóa: camera lùi và ngẩng cho thấy từ chân tới mắt. nil: quái thường
+local function bossEyes(): Vector3?
+	if foePoint then
+		for _, foe in MobView.list() do
+			if foe.boss and foe.shown and ((foe.ground - foePoint) * Vector3.new(1, 0, 1)).Magnitude < foe.radius + 6 then
+				return foe.ground + Vector3.new(0, foe.height * 0.8, 0)
+			end
+		end
+	end
+	return nil
+end
+
 -- Dời camera ra sau và lên trên, chừa vách đá, nâng lên khi sắp chạm thân rồng
 local function frameDragon(camera: Camera, dt: number, info: { velocity: Vector3, flying: boolean, yawRate: number }?)
 	local size = DragonController.sizeOf(myKey)
 	local shot = DragonController.mountCamera(myKey)
 	local wantPull, wantLift = 0, 0
+	local foeEyes = if info and not shot then bossEyes() else nil
 	if shot then
 		wantPull, wantLift = shot.pull * shot.weight, shot.up * shot.weight
 	elseif info and size > 1 then
@@ -132,15 +164,26 @@ local function frameDragon(camera: Camera, dt: number, info: { velocity: Vector3
 		wantPull = if speed > 32 then 13 else 10
 		wantLift = if not info.flying then 5 elseif speed > 8 then 6 else 1.5
 	end
+	if info and not shot and foePoint then
+		-- quái càng gần rồng càng phải lùi: nó nằm sát chân thì thân rồng che mất
+		local gap = (foePoint - camera.Focus.Position).Magnitude
+		wantPull += math.clamp(9 - gap * 0.2, 2, 7)
+		wantLift += if foeEyes then 0 else 2.5
+		if foeEyes then
+			local flat = (foeEyes - camera.Focus.Position) * Vector3.new(1, 0, 1)
+			wantPull = math.min(wantPull + math.clamp(26 - flat.Magnitude * 0.5, 0, 16), math.max(wantPull, arenaRoom(camera.CFrame)))
+		end
+	end
 	pull, lift = approach(pull, wantPull, 2.6, dt), approach(lift, wantLift, 2.2, dt)
 	if not info and pull < 0.05 and math.abs(lift) < 0.05 then
-		dodge, dragonWall = 0, 1
+		dodge, dragonWall, stageMove, foeTilt, foeLow, foeWide = 0, 1, Vector3.zero, 0, 0, 0
 		return
 	end
 	local base = camera.CFrame
 	clean = base
-	local aim = camera.Focus.Position
-	local offset = -base.LookVector * pull + Vector3.yAxis * (lift + dodge)
+	local aim = camera.Focus.Position + stageMove
+	foeLow = approach(foeLow, if foeEyes then 1 else 0, 2.6, dt)
+	local offset = -(base.LookVector * Vector3.new(1, 1 - foeLow, 1)) * pull + Vector3.yAxis * (lift + dodge)
 	-- có vách đá phía sau thì chỉ lùi tới sát vách
 	local length = offset.Magnitude
 	local free = 1
@@ -153,7 +196,9 @@ local function frameDragon(camera: Camera, dt: number, info: { velocity: Vector3
 	-- vách hiện ra hay mất đi thì camera co vào, giãn ra êm chứ không bật cái một
 	dragonWall = approach(dragonWall, free, if free < dragonWall then 14 else 3, dt)
 	offset *= dragonWall
-	local position = base.Position + offset
+	-- Hợp Hơi chở rồng bay lên: camera theo mềm một phần
+	stageMove = stageMove:Lerp(DragonController.stageOffset(myKey) * 0.6, 1 - math.exp(-5 * dt))
+	local position = base.Position + offset + stageMove
 	local floor = Ground.below(position + Vector3.new(0, 3, 0), 6)
 	if floor and position.Y < floor + 1.2 then
 		position = Vector3.new(position.X, floor + 1.2, position.Z)
@@ -182,6 +227,19 @@ local function frameDragon(camera: Camera, dt: number, info: { velocity: Vector3
 	else
 		camera.CFrame = base.Rotation + position
 	end
+	local function pitch(v: Vector3): number
+		return math.asin(math.clamp(v.Unit.Y, -1, 1))
+	end
+	local up, wide = 0, 0
+	if foeEyes then
+		-- mắt boss ở dưới thanh máu của nó, nhưng người cưỡi vẫn phải ở trên hàng nút; hai thứ cách nhau quá xa thì mở rộng góc nhìn
+		local eyes, rider, half = pitch(foeEyes - position), pitch(aim - position), math.tan(math.rad(camera.FieldOfView) / 2)
+		up = math.max(math.min(eyes - math.atan(0.66 * half), rider + math.atan(0.46 * half)) - pitch(camera.CFrame.LookVector), 0)
+		wide = math.clamp(math.deg(eyes - rider) - 42, 0, EXTRA_FOV)
+	end
+	foeWide = approach(foeWide, wide, 2.6, dt)
+	foeTilt = approach(foeTilt, up, 3, dt)
+	camera.CFrame *= CFrame.Angles(foeTilt, 0, 0)
 end
 
 -- Màn leo lên: camera đi trên MỘT đường cong liền mạch quanh điểm ngắm: từ chỗ người chơi đang đứng, vòng sang hông rồng cho thấy
@@ -313,7 +371,7 @@ local function apply(dt: number)
 	kick = approach(kick, 0, 2.2, dt)
 	if info and not reduced then
 		local ratio = math.clamp(info.velocity.Magnitude / Config.Ride.FlySpeed, 0, 1.1)
-		wantFov += EXTRA_FOV * ratio ^ 1.6 + kick
+		wantFov += math.max(EXTRA_FOV * ratio ^ 1.6, foeWide) + kick
 		wantBank = math.clamp(info.yawRate * 0.13, -1, 1) * MAX_BANK * 0.8 * math.min(1, ratio * 1.4)
 	end
 	fov += (wantFov - fov) * (1 - math.exp(-3.5 * dt))
@@ -348,6 +406,11 @@ end
 function RideCamera.turnTo(point: () -> Vector3?, seconds: number)
 	turn = { point = point, untilAt = os.clock() + seconds }
 	lastLook = nil
+end
+
+-- Quái đang đánh, nil khi thôi
+function RideCamera.setFoe(point: Vector3?)
+	foePoint = point
 end
 
 function RideCamera.showCloseUp(focus: () -> Vector3, seconds: number, away: Vector3?, distance: number?, still: (() -> boolean)?)

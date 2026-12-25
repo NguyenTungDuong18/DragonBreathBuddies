@@ -1,14 +1,15 @@
 --!strict
 -- Applier: áp từng cài đặt hình ảnh lên thế giới. Đổi là thấy ngay; trả cài đặt về cũ thì mọi thứ về đúng như lúc đầu
--- (giá trị gốc của ánh sáng, nước, tên người chơi được giữ lại ở lần áp đầu tiên).
+-- (giá trị gốc của ánh sáng, tên người chơi được giữ lại ở lần áp đầu tiên).
 local CollectionService = game:GetService("CollectionService")
 local Lighting = game:GetService("Lighting")
 local Players = game:GetService("Players")
 local Workspace = game:GetService("Workspace")
 
 local Ambience = require(script.Parent.Parent.World.Ambience)
-local CaveLight = require(script.Parent.Parent.World.CaveLight)
+local LightRig = require(script.Parent.Parent.World.LightRig)
 local Scenery = require(script.Parent.Parent.World.Scenery)
+local SeaView = require(script.Parent.Parent.World.SeaView)
 local Settings = require(script.Parent.Parent.Settings)
 local Spec = require(script.Parent.Spec)
 
@@ -23,8 +24,7 @@ local TAG = "DBBDecor" -- khối chỉ để trang trí do server gắn; máy y�
 
 local applied: { [string]: any } = {}
 local dirty = true
-local fogPending = true
-local base: { shadows: boolean?, density: number?, wave: number?, reflectance: number? } = {}
+local base: { shadows: boolean? } = {}
 local hidden: { [Instance]: Instance } = {} -- khối decor đã gỡ -> chỗ cũ
 local names: { [Humanoid]: Enum.HumanoidDisplayDistanceType } = {}
 local unhide: ScreenGui? = nil
@@ -106,21 +106,6 @@ local function setHud(hide: boolean)
 	end
 end
 
--- Sương dày thêm khi tầm nhìn ngắn để che mép cắt. Trong động thì CaveLight đang giữ ánh sáng: chờ ra ngoài.
-local function applyFog()
-	if CaveLight.amount() > 0.004 then
-		return
-	end
-	local atmosphere = Lighting:FindFirstChildOfClass("Atmosphere")
-	if atmosphere then
-		base.density = base.density or atmosphere.Density
-		local density = base.density :: number
-		local boost = 1 + (1 - (applied.viewDistance :: number)) * 0.8
-		atmosphere.Density = math.min(density * boost, math.max(density, 0.6))
-		fogPending = false
-	end
-end
-
 -- Áp những khóa đã đổi kể từ lần trước
 function Applier.apply()
 	local diff: { [string]: boolean } = {}
@@ -130,9 +115,8 @@ function Applier.apply()
 		applied[key] = value
 	end
 	local decor, view = applied.decor, applied.viewDistance
-	if diff.viewDistance or diff.decor or diff.outlines then
-		Scenery.configure({ view = Spec.viewScale(view), small = Spec.smallScale(view), decor = decor, outlines = applied.outlines })
-		fogPending = true
+	if diff.viewDistance or diff.decor then
+		Scenery.configure({ view = Spec.viewScale(view), small = Spec.smallScale(view), decor = decor })
 	end
 	if diff.decor then
 		setDecorTag(decor)
@@ -144,12 +128,11 @@ function Applier.apply()
 		base.shadows = if base.shadows == nil then Lighting.GlobalShadows else base.shadows
 		Lighting.GlobalShadows = if applied.shadows then base.shadows :: boolean else false
 	end
+	if diff.shadows or diff.quality or diff.viewDistance then
+		LightRig.setQuality(Settings.level(), 1 + (1 - view) * 0.8) -- sương dày thêm khi tầm nhìn ngắn để che mép cắt
+	end
 	if diff.water then
-		local terrain = Workspace.Terrain
-		base.wave = base.wave or terrain.WaterWaveSize
-		base.reflectance = base.reflectance or terrain.WaterReflectance
-		terrain.WaterWaveSize = if applied.water then base.wave :: number else 0
-		terrain.WaterReflectance = if applied.water then base.reflectance :: number else 0
+		SeaView.configure(applied.water)
 	end
 	if bamboo and (diff.viewDistance or diff.decor or diff.outlines) then
 		pcall(bamboo.setQuality, { decor = decor, view = Spec.viewScale(view), outlines = applied.outlines, level = Settings.level() })
@@ -194,14 +177,11 @@ function Applier.init(bambooDress: any?)
 	dirty = false
 end
 
--- Mỗi khung hình: áp phần vừa đổi, và chỉnh sương khi đã ra khỏi động
+-- Mỗi khung hình: áp phần vừa đổi
 function Applier.step()
 	if dirty then
 		dirty = false
 		Applier.apply()
-	end
-	if fogPending then
-		applyFog()
 	end
 end
 

@@ -148,7 +148,7 @@ for class, names in {
 	RunService = { "Heartbeat", "RenderStepped" },
 	UserInputService = { "InputBegan", "InputEnded", "InputChanged", "WindowFocusReleased", "JumpRequest" },
 	Player = { "CharacterAdded" },
-	GuiButton = { "Activated", "MouseButton1Down", "MouseButton1Up", "MouseLeave" },
+	GuiButton = { "Activated", "MouseButton1Down", "MouseButton1Up", "MouseEnter", "MouseLeave", "SelectionGained", "SelectionLost" },
 	GuiObject = { "InputBegan", "InputEnded", "InputChanged" },
 	ValueBase = { "Changed" },
 	Instance = { "ChildAdded", "ChildRemoved", "Destroying" },
@@ -167,6 +167,8 @@ valueProperty("Humanoid", "Jump", false)
 valueProperty("Humanoid", "PlatformStand", false)
 valueProperty("Humanoid", "AutoRotate", true)
 valueProperty("Humanoid", "FloorMaterial", roblox.Enum.Material.Plastic)
+valueProperty("Sound", "IsLoaded", true)
+valueProperty("Sound", "TimeLength", 2)
 valueProperty("Player", "CameraMinZoomDistance", 0.5)
 valueProperty("Player", "CameraMaxZoomDistance", 128)
 valueProperty("Bone", "Transform", CFrame.new())
@@ -338,8 +340,16 @@ method("Humanoid", "GetState", function(humanoid)
 end)
 method("Terrain", "SetMaterialColor", function() end)
 method("Terrain", "FillBlock", function() end)
+method("Terrain", "SetMaterialSlot", function() end)
 method("Terrain", "ReadVoxelChannels", function()
-	return { LiquidOccupancy = {} }
+	local function grid(depth)
+		return setmetatable({}, { __index = function(t, k)
+			local v = if depth > 1 then grid(depth - 1) else nil
+			rawset(t, k, v)
+			return v
+		end })
+	end
+	return { LiquidOccupancy = {}, SolidMaterialIndex = grid(3), SolidOccupancy = {} }
 end)
 method("Terrain", "WriteVoxelChannels", function() end)
 method("Instance", "WaitForChild", function(instance, name, timeout)
@@ -399,6 +409,7 @@ local collectionService = {
 	GetInstanceRemovedSignal = newSignal,
 }
 method("ParticleEmitter", "Emit", function() end)
+method("Beam", "SetTextureOffset", function() end)
 for _, name in { "Play", "Stop", "Pause" } do method("Sound", name, function() end) end
 method("ParticleEmitter", "Clear", function() end)
 method("Trail", "Clear", function() end)
@@ -1016,7 +1027,7 @@ if soak then
 		humanoid.MoveDirection = Vector3.new(1, 0, 0)
 		advance(1)
 		humanoid.MoveDirection = Vector3.zero
-		-- Đánh nhau trong rừng: phun, chiêu, lướt, hạ được con nào hay con đó; rồi về Quảng trường
+		-- Đánh nhau trong rừng: phun (tự lên rồng), chiêu, hạ được con nào hay con đó; rồi về Quảng trường
 		debugAction("God")
 		debugAction("Mana")
 		debugAction("BiaRung")
@@ -1038,8 +1049,6 @@ if soak then
 				press("R")
 			elseif second % 7 == 2 then
 				press("V")
-			elseif second % 5 == 3 then
-				press("Q")
 			end
 			advance(1)
 		end
@@ -1180,6 +1189,13 @@ tap(hatchCard().DiThoi)
 advance(2.5)
 check("xong cảnh thì dọn sạch", hatchCard() == nil and #Workspace.DBBHatch:GetChildren() == 0, #Workspace.DBBHatch:GetChildren())
 check("chọn Lửa, bảng chọn đóng", me:GetAttribute("Element") == "Fire" and not gui.ChonRong.Visible, "chưa đóng")
+do -- quả trứng đầu nở là Tổ phải đổi theo hệ, không đợi đổi rồng chính
+	local own
+	for _, d in Workspace:GetDescendants() do
+		own = if d:GetAttribute("Owner") == me.DisplayName then d else own
+	end
+	check("Tổ lên màu hệ sau quả trứng đầu", own ~= nil and own:GetAttribute("Element") == "Fire", own and own:GetAttribute("Element") or "không thấy Tổ")
+end
 myRoot.CFrame = CFrame.new(-21, 3, 10)
 local stats = me.leaderstats
 local character = me.Character
@@ -1291,8 +1307,38 @@ check("thôi đánh thì trả quyền xoay cho Roblox", humanoid.AutoRotate, "c
 -- Chiêu 1
 debugAction("God")
 debugAction("Mana")
+-- Quái đang trồi lên, hoặc máy chưa dựng xong hình: không được khóa, không được mất máu
+local temp = clientModule("Combat/MobTemp")
+local newTemp = temp.new
+temp.new = function(...)
+	task.wait(2) -- máy yếu: nặn mesh lâu
+	return newTemp(...)
+end
+key("E", true)
 debugAction("Mobs")
-advance(1)
+local early, unseen, lockedAfter = nil, nil, false
+advance(5, function()
+	local id = Combat.target()
+	local config = id and mobs:FindFirstChild(id)
+	if config and config:GetAttribute("State") == "Spawn" then
+		early = id
+	end
+	if id and not MobView.get(id).shown then
+		unseen = id
+	end
+	lockedAfter = lockedAfter or id ~= nil
+	for _, mob in mobs:GetChildren() do
+		if mob:GetAttribute("State") == "Spawn" and mob:GetAttribute("Hp") < mob:GetAttribute("HpMax") then
+			early = mob.Name
+		end
+	end
+end)
+key("E", false)
+temp.new = newTemp
+check("quái đang trồi từ đất thì chưa bị khóa, chưa mất máu", early == nil, early)
+check("chỉ khóa con đã hiện hình, hiện rồi thì khóa được", unseen == nil and lockedAfter, unseen or "không khóa con nào")
+debugAction("Mobs")
+advance(2)
 target = nearestMob()
 face(target, 10)
 advance(0.2)
@@ -1362,17 +1408,6 @@ do
 	advance(2)
 end
 
--- Lướt
-local from, pivotsDash = myRoot.CFrame.Position, pivots
-humanoid.MoveDirection = Vector3.new(1, 0, 0)
-key("Q", true)
-key("Q", false)
-advance(0.6)
-humanoid.MoveDirection = Vector3.zero
-local moved = Vector3.new(myRoot.CFrame.X - from.X, 0, myRoot.CFrame.Z - from.Z).Magnitude
-check("lướt đi khoảng 14 stud, không để lại bộ đẩy", moved > 12 and moved < 16 and myRoot:FindFirstChildOfClass("LinearVelocity") == nil, moved)
-check("lướt: server cấp hồi 3 giây, không nắn vị trí", attribute("DashReadyAt") > clock + 1.5 and pivots == pivotsDash, pivots - pivotsDash)
-
 -- Lên cấp nhờ đánh
 local level = attribute("Level")
 foughtFor = 0
@@ -1429,7 +1464,6 @@ for _, bad in { "x", 5, nan, huge, {}, true } do
 	remote("BreathStart").OnServerEvent:Fire(friend, bad)
 	remote("BreathAim").OnServerEvent:Fire(friend, bad)
 	remote("SkillCast").OnServerEvent:Fire(friend, bad, bad, bad)
-	remote("Dash").OnServerEvent:Fire(friend, bad)
 	remote("Travel").OnServerEvent:Fire(friend, bad)
 	advance(0.3)
 end
@@ -1439,13 +1473,13 @@ advance(5) -- cho vết cháy cũ tắt hẳn
 local far, farD = nil, 0 -- con xa nhất trong khu: phun về phía nó từ tận đây
 for _, mob in mobs:GetChildren() do
 	local d = (mobPosition(mob) - friendRoot.CFrame.Position).Magnitude
-	if d > farD and d < 380 and mob:GetAttribute("Hp") == mob:GetAttribute("HpMax") then
+	if d > farD and d < 380 and mob:GetAttribute("Hp") >= mob:GetAttribute("HpMax") then
 		far, farD = mob, d
 	end
 end
 remote("BreathStart").OnServerEvent:Fire(friend, mobPosition(far))
 advance(1)
-check("phun từ quá xa không gây sát thương", farD > 60 and far:GetAttribute("Hp") == far:GetAttribute("HpMax"), farD)
+check("phun từ quá xa không gây sát thương", farD > 60 and far:GetAttribute("Hp") >= far:GetAttribute("HpMax"), farD)
 Players.PlayerRemoving:Fire(friend)
 table.remove(playerList, 2)
 friend.Parent = nil
@@ -1453,8 +1487,8 @@ advance(1)
 check("bạn rời giữa lúc phun không gây lỗi", #errors == before, errors[#errors])
 
 -- Bị ngất rồi tỉnh
+local acts, hurts = #seenEvents.MobAct, #seenEvents.PlayerHit -- đếm trước khi chờ: đòn báo ngay lúc này vẫn tính
 advance(1)
-local acts, hurts = #seenEvents.MobAct, #seenEvents.PlayerHit
 effects.combat:SetImmune(me.UserId, 0, clock)
 effects.combat:Get(me.UserId).immuneUntil = 0
 foughtFor = 0
@@ -1544,14 +1578,52 @@ if useReal then
 	check("đang dùng model thiếu niên thật", Workspace.DBBDragons:FindFirstChild("DragonYouthFire") ~= nil, "là rồng tạm")
 end
 -- Đi bộ tới sân (đặt phịch một phát thì server coi là gian lận và nắn về)
-for _ = 1, 200 do
-	local to = Vector3.new(-21, 3, 10) - myRoot.CFrame.Position
-	if to.Magnitude < 0.5 then
-		break
+local function walkToYard()
+	for _ = 1, 200 do
+		local to = Vector3.new(-21, 3, 10) - myRoot.CFrame.Position
+		if to.Magnitude < 0.5 then
+			break
+		end
+		myRoot.CFrame += to.Unit * math.min(1, to.Magnitude)
+		advance(1 / 30)
 	end
-	myRoot.CFrame += to.Unit * math.min(1, to.Magnitude)
-	advance(1 / 30)
 end
+walkToYard()
+advance(0.5)
+-- Còn dưới đất mà bấm phun: tự nhảy lên rồng rồi phun ngay
+check("rồng lớn mà đứng dưới đất: báo cần lên rồng", Combat.view().needMount == true, "không báo")
+camera.CFrame = CFrame.lookAt(myRoot.CFrame.Position + Vector3.new(0, 6, 12), myRoot.CFrame.Position)
+local boardAt, boardedIn = clock, nil
+key("E", true)
+advance(1.5, function()
+	if not boardedIn and Combat.isHolding() then
+		boardedIn = clock - boardAt
+	end
+end, 60)
+check("bấm phun dưới đất: lên rồng và phun trong 0,7 giây", boardedIn ~= nil and boardedIn < 0.7 and me:GetAttribute("Mounted") == true, boardedIn or "không phun")
+print(string.format("       từ lúc bấm tới lúc phun %.2f giây", boardedIn or -1))
+key("E", false)
+advance(1)
+ride(false)
+advance(2)
+local cast = #seenEvents.SkillFired
+debugAction("Mana")
+key("R", true)
+key("R", false)
+advance(1.2, nil, 60)
+check("bấm chiêu dưới đất: lên rồng rồi chiêu vẫn ra", #seenEvents.SkillFired == cast + 1 and me:GetAttribute("Mounted") == true, #seenEvents.SkillFired - cast)
+-- Lơ lửng tại chỗ, ngắm ra sau lưng: cả thân xoay cho miệng với tới
+local back = -flat(myRoot.CFrame.LookVector).Unit
+key("E", true)
+advance(1.5, function()
+	camera.CFrame = CFrame.lookAt(myRoot.CFrame.Position - back * 12 + Vector3.new(0, 6, 0), myRoot.CFrame.Position + back * 12)
+end, 60)
+check("đang cưỡi mà ngắm ra sau: rồng quay lại phun đúng hướng", flat(myRoot.CFrame.LookVector).Unit:Dot(back) > 0.8, flat(myRoot.CFrame.LookVector).Unit:Dot(back))
+key("E", false)
+advance(2)
+ride(false)
+advance(2)
+walkToYard() -- bật khỏi rồng có thể rơi lên bậc thềm
 advance(0.5)
 ride(true)
 advance(4, nil, 60)
@@ -1699,11 +1771,6 @@ key("V", true)
 key("V", false)
 advance(0.6, lookDown)
 check("đang bay, nhìn thẳng xuống vẫn tung được chiêu 2", #seenEvents.SkillFired == fired + 1 and seenEvents.SkillFired[#seenEvents.SkillFired].skill == "FireCoil", #seenEvents.SkillFired - fired)
-local dashAt = myRoot.CFrame.Position
-key("Q", true)
-key("Q", false)
-advance(0.5)
-check("đang bay lướt được", (myRoot.CFrame.Position - dashAt).Magnitude > 8, (myRoot.CFrame.Position - dashAt).Magnitude)
 key("E", false)
 advance(4)
 
@@ -1818,6 +1885,35 @@ else
 	check("thiếu module thì cảnh báo rồi vẫn chạy", #warnings >= (if useReal then 2 else 4), #warnings)
 end
 check("không có lỗi chạy nào", #errors == 0, errors[1])
+-- Hợp Hơi lúc cưỡi: rồng thật bay theo phần dời, nhân vật vật lý đứng yên; quên trả thì tự về
+ride(true)
+advance(4, nil, 60)
+do
+	local Dragons = clientModule("DragonController")
+	local key = "p" .. me.UserId
+	local mouth, stay = Dragons.getMouth(key).Position.Y, myRoot.CFrame.Position
+	advance(1, function()
+		Dragons.setStage(key, CFrame.new(0, 8, 0))
+	end, 60)
+	check("Hợp Hơi khi cưỡi: dời hình rồng lên, không dời nhân vật", Dragons.getMouth(key).Position.Y - mouth > 6 and (myRoot.CFrame.Position - stay).Magnitude < 1, Dragons.getMouth(key).Position.Y - mouth)
+	check("Hợp Hơi khi cưỡi: chỗ gốc của rồng không tính phần dời", Dragons.standPose(key) ~= nil and Dragons.standPose(key).Position.Y < 2, tostring(Dragons.standPose(key)))
+	advance(1.5, nil, 60)
+	check("màn diễn hỏng giữa chừng thì rồng tự về chỗ", math.abs(Dragons.getMouth(key).Position.Y - mouth) < 1.5, Dragons.getMouth(key).Position.Y - mouth)
+end
+-- Bị hạ khi đang bay: rơi khỏi rồng xuống nằm, không nhảy lộn
+key("Space", true)
+advance(1, nil, 60)
+key("Space", false)
+local fellFrom = myRoot.CFrame.Y
+me:SetAttribute("DownUntil", clock + 3)
+local rose = 0
+advance(2.5, function()
+	rose = math.max(rose, myRoot.CFrame.Y - fellFrom)
+end, 60)
+check("bị hạ khi đang cưỡi: rơi khỏi rồng, nằm dưới đất", fellFrom > 8 and rose < 1 and myRoot.CFrame.Y < fellFrom - 5 and humanoid.PlatformStand and myRoot:FindFirstChildOfClass("LinearVelocity") == nil, myRoot.CFrame.Y)
+remote("Mount"):FireServer(false)
+me:SetAttribute("DownUntil", nil)
+advance(1)
 -- ===== Mốc 3 và 4: bộ sưu tập, Sổ Tay, tổ, lưu hồ sơ =====
 ride(false)
 key("E", false)

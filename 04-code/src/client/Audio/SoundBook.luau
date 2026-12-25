@@ -1,7 +1,7 @@
 --!strict
 -- SoundBook: cách phát từng tiếng: nhóm, độ to, tầm nghe (stud), số tiếng kêu cùng lúc, độ lệch cao độ ngẫu nhiên, độ ưu tiên.
 export type Entry = {
-	group: "Sfx" | "Ui" | "Music" | "Dragon",
+	group: "Sfx" | "Ui" | "Music" | "Dragon" | "Ambient", -- Ambient: tiếng nền, theo thanh Tiếng động nhưng tự lùi khi có đòn
 	volume: number,
 	near: number, -- trong tầm này nghe to đều
 	far: number, -- xa hơn thì không phát
@@ -18,6 +18,7 @@ local entries: { [string]: Entry } = {}
 SoundBook.entries = entries
 
 -- Số tiếng kêu cùng lúc tối đa (không tính nhạc). Đủ số thì tiếng ưu tiên cao giật chỗ tiếng thấp (SoundPool.steal)
+-- Tiếng nền và gió giữ sẵn tới 6 chỗ trong số này
 SoundBook.MAX_ACTIVE = 24
 
 local function add(name: string, volume: number, near: number, far: number, more: { [string]: any }?)
@@ -73,14 +74,22 @@ add("LanternBell", 0.3, 14, 100, { vary = 0.09, variants = 2 })
 add("CaveDrip", 0.4, 10, 90, { variants = 4, voices = 3, vary = 0.14 })
 add("CaveAir", 0.35, 10, 60, { voices = 1, loop = true, vary = 0 })
 add("BirdCall", 0.35, 14, 110, { variants = 4, voices = 2, vary = 0.1, gap = 1.2 })
+add("FlightSwoosh", 0.4, 10, 60, { gap = 0.5 })
 add("SeaLoop", 0.3, 10, 60, { voices = 1, loop = true, vary = 0 })
+add("OwlCall", 0.3, 14, 110, { gap = 1.2 })
+for _, area in { "BiaRung", "SuoiDomDom", "RungSau", "SanMocTinh" } do -- nền từng khu, theo attribute Area của người chơi
+	add("Area" .. area, 0.32, 10, 60, { voices = 1, loop = true, vary = 0 })
+end
 
 -- Khúc hiệu: nhạc ngắn nhưng thuộc nhóm tiếng động, để tắt nhạc vẫn nghe
-add("StingAscend", 0.85, 40, 300, { voices = 1, vary = 0, priority = 2 })
-add("StingLevelUp", 0.6, 20, 120, { vary = 0, priority = 2 })
+add("EvolveStart", 0.8, 40, 300, { voices = 1, vary = 0, priority = 3 })
+add("EvolveReveal", 0.95, 40, 300, { voices = 1, vary = 0, priority = 3 })
+add("LevelUp", 0.75, 20, 120, { vary = 0, priority = 3, gap = 0.3 })
+add("XpTick", 0.3, 10, 50, { group = "Ui", gap = 0.05, voices = 3 })
 
 -- Giao diện
 local uiVolumes: { [string]: { number } } = { UiClick = { 0.35, 3 }, UiOpen = { 0.4, 2 }, UiClose = { 0.35, 1 }, UiError = { 0.4, 1 }, UiBuy = { 0.5, 1 } }
+add("UiHover", 0.12, 10, 60, { group = "Ui", gap = 0.05, priority = 0 }) -- rê chuột lên nút
 for name, info in uiVolumes do
 	add(name, info[1], 10, 60, { group = "Ui", vary = 0.02, variants = info[2], priority = 2 })
 end
@@ -104,9 +113,9 @@ for _, skill in SoundBook.SKILLS do
 	fight(skill .. "Cast", 0.7, 26, 210, 3, 2, { gap = 0.05 })
 	fight(skill .. "Blast", 0.85, 32, 260, 3, 2, { gap = 0, voices = 4 })
 end
-fight("Dash", 0.55, 14, 90, 3, 2, { gap = 0.1 })
-fight("DashPerfect", 0.7, 14, 90, 3, 3, { gap = 0.2 })
 fight("NoMana", 0.5, 10, 50, 3, 2, { group = "Ui", gap = 0.12 })
+add("BreathEmpty", 0.45, 10, 50, { group = "Dragon", gap = 0.5, priority = 2 }) -- cạn hơi, phải chờ hồi
+add("BreathReady", 0.35, 10, 50, { group = "Ui", gap = 0.3, priority = 2 }) -- hồi xong, phun được
 fight("SkillReady", 0.5, 10, 50, 3, 2, { group = "Ui", gap = 0.1 })
 fight("UiPoints", 0.45, 10, 50, 3, 2, { group = "Ui", gap = 0.05 })
 fight("UiMerge", 0.5, 10, 50, 1, 3, { group = "Ui" })
@@ -125,7 +134,7 @@ end
 fight("BossRoar", 0.8, 80, 600, 3, 3, { voices = 2, gap = 1 })
 fight("BossStep", 0.8, 50, 300, 3, 2, { gap = 0.3 })
 fight("BossSlam", 0.95, 60, 400, 3, 3, { gap = 0.3 })
-fight("BossRoots", 0.8, 50, 350, 3, 2, { gap = 0.3 })
+fight("BossRoots", 0.8, 50, 350, 3, 3, { gap = 0.3 })
 fight("BossThorns", 0.8, 50, 350, 3, 2, { gap = 0.3 })
 fight("BossStun", 0.85, 50, 350, 1, 3, { voices = 1 })
 fight("BossGong", 1, 100, 800, 2, 3, { voices = 2, gap = 0.5, vary = 0.01 })
@@ -144,8 +153,12 @@ for _, element in SoundBook.ELEMENTS do
 		entries["Breath" .. kind .. element].group = "Dragon"
 	end
 end
-for _, name in { "BirdCall", "CaveDrip", "LanternBell", "MountRunStep", "FootHeavy", "FootYouth", "FootBaby" } do
+for _, name in { "CaveDrip", "MountRunStep", "FootHeavy", "FootYouth", "FootBaby" } do
 	entries[name].priority = 0
+end
+
+for _, name in { "SeaLoop", "FlightWindLo", "FlightWindHi", "CaveAir", "BirdCall", "OwlCall", "LanternBell", "AreaBiaRung", "AreaSuoiDomDom", "AreaRungSau", "AreaSanMocTinh" } do
+	entries[name].group, entries[name].priority = "Ambient", 0
 end
 
 -- Nhạc: mỗi bài Plaza, Bay, Flight có ba lớp phát đồng bộ; Cave, Hatch, Night chỉ một file

@@ -48,8 +48,8 @@ local entries: { [string]: { vi: Entry, en: Entry } } = {
 		en = { title = "Firefly Brook", line = "The fireflies gather at the brook. Wood Owls live there; watch for red marks on the ground.", hint = "Reach Firefly Brook" },
 	},
 	m10_owls = {
-		vi = { title = "Cú Mộc", line = "Cú Mộc lao rất nhanh, nhưng luôn báo trước. Lướt sang bên khi thấy vệt đỏ.", hint = "Thanh tẩy 15 Cú Mộc" },
-		en = { title = "Wood Owls", line = "Wood Owls dive fast but always telegraph it. Dash aside when you see the red mark.", hint = "Purify 15 Wood Owls" },
+		vi = { title = "Cú Mộc", line = "Cú Mộc lao rất nhanh, nhưng luôn báo trước. Chạy sang bên khi thấy vệt đỏ.", hint = "Thanh tẩy 15 Cú Mộc" },
+		en = { title = "Wood Owls", line = "Wood Owls dive fast but always telegraph it. Run aside when you see the red mark.", hint = "Purify 15 Wood Owls" },
 	},
 	m11_deep = {
 		vi = { title = "Vào Rừng Sâu", line = "Rừng Sâu tối hơn, quái cũng trâu hơn. Đi cùng bạn sẽ vui hơn nhiều.", hint = "Tới Rừng Sâu" },
