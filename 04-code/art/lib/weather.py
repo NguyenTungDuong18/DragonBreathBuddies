@@ -9,7 +9,7 @@ DEFAULT = (.35, .8, 1.25)
 TUNE = {
     'WorldVillage': (.25, 1, 1), 'WorldLiftNet': (.15, 1, 1), 'WorldTerrace': (0, 0, 1), 'WorldPaddy': (0, 0, 1),
     'WorldWallSeg': (.6, .8, 1), 'WorldWallTower': (.6, .8, 1), 'WorldGateGrand': (.5, .8, 1), 'WorldGateRuin': (.8, 1, 1.5), 'WorldChamTower': (.5, .8, 1.3), 'WorldTemple': (.4, .8, 1), 'WorldCommunalHouse': (.3, .7, 1), 'WorldWaterPavilion': (.3, .7, 1), 'WorldDrumMonument': (0, .7, 1), 'WorldPagodaTower': (.3, .6, 1), 'WorldChamGreat': (.35, .7, 1), 'YardHouse': (.3, .8, 1.15), 'YardHouse1': (.3, .8, 1),
-    'YardPlaza': (.45, 1, 1), 'YardTamQuan': (.45, 1, 1), 'YardDragonPillar': (.15, .8, 1), 'YardRing': (0, .6, 1),
+    'WorldLantern': (0, 0, 1), 'YardPlaza': (.45, 1, 1), 'YardTamQuan': (.45, 1, 1), 'YardDragonPillar': (.15, .8, 1), 'YardRing': (0, .6, 1),
     'WorldMother': (.85, .8, 1), 'WorldCaveMouth': (.7, 1, 1.3), 'WorldStack': (.7, 1, 1), 'WorldNestRock': (.8, 1, 1), 'WorldFar': (0, .3, 1), 'WorldDragonStatue': (.6, 1, 1.2), 'WorldStoneLantern': (.7, 1, 1.4), 'WorldStoneBridge': (.7, 1, 1),
     'WorldLighthouse': (.25, .7, 1), 'WorldCliffStairs': (.8, 1, 1.4), 'YardIsle': (.8, 1, 1), 'YardBridge': (.2, 1, 1), 'YardPortal': (.12, .8, 1), 'YardPedestal': (.5, 1, 1), 'WorldDrum': (0, .7, 1), 'WorldJunk': (.1, 1, 1), 'WorldSampan': (.1, 1, 2), 'WorldRaftRoof': (.3, 1, 3), 'WorldBuffalo': (0, .5, 1.2),
 }
