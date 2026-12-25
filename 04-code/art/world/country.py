@@ -173,9 +173,9 @@ def terrace(k):
         C = GREEN if p['kind'] == 'green' else GOLD; wet = p['kind'] == 'water'
         for i in range(4):                                                                         # mặt bùn dưới lúa (dưới nước ở thửa ngập)
             xa, xb = -L / 2 + L * i / 4, -L / 2 + L * (i + 1) / 4; face(q, [V3(xa, y - (.75 if wet else .35), f + B), V3(xb, y - (.75 if wet else .35), f + B), V3(xb, y - (.75 if wet else .35), d / 2 + .4), V3(xa, y - (.75 if wet else .35), d / 2 + .4)], EARTH[2] if wet else mix(C[2], EARTH[2], .4), (0, 1, 0))
-        crop(q, -L / 2, L / 2, f + .55, y + .1, .8, .5, GREEN, 24, sd)                                # cỏ mép bờ
+        crop(q, -L / 2, L / 2, f + .55, y + .1, .8, .5, GREEN, 16, sd)                                # cỏ mép bờ
         rows = 2 if wet and (p['tread'] + k) % 2 else 0 if wet else max(3, round((d - B) / 3)); step = (d - B) / max(rows, 1)
-        for j in range(rows): crop(q, -L / 2 + .4 * wet, L / 2 - .4 * wet, f + B + step * (j + .5), y - (.7 if wet else .4), 1.3 if wet else 2.1, step * (.2 if wet else .52), GREEN if wet else C, 36, sd * 7 + j)
+        for j in range(rows): crop(q, -L / 2 + .4 * wet, L / 2 - .4 * wet, f + B + step * (j + .5), y - (.7 if wet else .4), 1.3 if wet else 2.1, step * (.2 if wet else .52), GREEN if wet else C, 30, sd * 7 + j)
         if rnd(sd, 8) < .5: x = (rnd(sd, 9) - .5) * L * .7; q.blob((x, y - 1.6, f - .5), (1.4, 1.1, .9), [(128, 126, 114), (106, 104, 94), (82, 82, 74)], sd, .1, 7, 4)          # đá kè bờ
         m.join(q, R, t)
     return m
