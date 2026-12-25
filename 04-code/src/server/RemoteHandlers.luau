@@ -94,7 +94,6 @@ function RemoteHandlers.bind(services: Services)
 	on("SelectDragon", function(userId, _, dragonId)
 		if type(dragonId) == "string" then
 			services.dragons:Select(userId, dragonId)
-			services.nests:Refresh(userId)
 		end
 	end)
 	on("ReleaseDragon", function(userId, _, dragonId)

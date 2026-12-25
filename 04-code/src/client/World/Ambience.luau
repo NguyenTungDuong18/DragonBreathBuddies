@@ -4,6 +4,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 
+local Config = require(ReplicatedStorage.DBB.Config)
 local WorldLayout = require(ReplicatedStorage.DBB.WorldLayout)
 local Spec = require(script.Parent.Parent.Quality.Spec)
 local Scenery = require(script.Parent.Scenery)
@@ -11,7 +12,7 @@ local Scenery = require(script.Parent.Scenery)
 local Ambience = {}
 
 local sin, cos = math.sin, math.cos
-local REACH: { [string]: number } = { Boat = 420, Lantern = 130, Flame = 170, Shaft = 400, Mother = math.huge }
+local REACH: { [string]: number } = { Boat = 420, Lantern = 130, Flame = 170, Shaft = 400, Mother = math.huge, Ring = 60 }
 
 type Bird = { part: MeshPart, left: Bone?, right: Bone?, x: number, y: number, z: number, radius: number, speed: number, phase: number }
 type Fall = { strips: { MeshPart }, base: CFrame, height: number, mist: BasePart?, width: number, built: boolean }
@@ -215,6 +216,15 @@ local function stepMother(clock: number, prop: Scenery.Prop)
 	end
 end
 
+-- Độ trong của vòng bay theo khoảng cách từ ống kính tới viền vòng: dưới 25 stud mờ dần, dưới 8 thì tan hẳn,
+-- kẻo cưỡi rồng lớn lượn sát vòng là cả dải màn hình bị che
+function Ambience.ringFade(cf: CFrame, eye: Vector3, glow: number): number
+	local p = cf:PointToObjectSpace(eye)
+	local side = math.sqrt(p.X * p.X + p.Y * p.Y) - Config.Rings.Radius
+	local near = math.sqrt(side * side + p.Z * p.Z)
+	return 1 - (1 - glow) * math.clamp((near - 8) / 17, 0, 1)
+end
+
 local function stepProps(clock: number, eye: Vector3)
 	for _, prop in Scenery.moving do
 		if not prop.shown then
@@ -236,6 +246,9 @@ local function stepProps(clock: number, eye: Vector3)
 			cf *= CFrame.new(0, (lift - 1) * 1.6, 0) * CFrame.Angles(0.10 * sin(clock * 5.3 + p), clock * 1.8, 0.12 * sin(clock * 6.1 + p * 2))
 		elseif motion == "Shaft" then
 			(prop.part :: MeshPart).Transparency = (prop.item.glow or 0.9) + 0.02 * sin(clock * 0.6 + p)
+			continue
+		elseif motion == "Ring" then
+			(prop.part :: MeshPart).Transparency = Ambience.ringFade(cf, eye, prop.item.glow or 0)
 			continue
 		elseif motion == "Mother" then
 			stepMother(clock, prop)

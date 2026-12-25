@@ -167,6 +167,8 @@ valueProperty("Humanoid", "Jump", false)
 valueProperty("Humanoid", "PlatformStand", false)
 valueProperty("Humanoid", "AutoRotate", true)
 valueProperty("Humanoid", "FloorMaterial", roblox.Enum.Material.Plastic)
+valueProperty("Sound", "IsLoaded", true)
+valueProperty("Sound", "TimeLength", 2)
 valueProperty("Player", "CameraMinZoomDistance", 0.5)
 valueProperty("Player", "CameraMaxZoomDistance", 128)
 valueProperty("Bone", "Transform", CFrame.new())
@@ -1187,6 +1189,13 @@ tap(hatchCard().DiThoi)
 advance(2.5)
 check("xong cảnh thì dọn sạch", hatchCard() == nil and #Workspace.DBBHatch:GetChildren() == 0, #Workspace.DBBHatch:GetChildren())
 check("chọn Lửa, bảng chọn đóng", me:GetAttribute("Element") == "Fire" and not gui.ChonRong.Visible, "chưa đóng")
+do -- quả trứng đầu nở là Tổ phải đổi theo hệ, không đợi đổi rồng chính
+	local own
+	for _, d in Workspace:GetDescendants() do
+		own = if d:GetAttribute("Owner") == me.DisplayName then d else own
+	end
+	check("Tổ lên màu hệ sau quả trứng đầu", own ~= nil and own:GetAttribute("Element") == "Fire", own and own:GetAttribute("Element") or "không thấy Tổ")
+end
 myRoot.CFrame = CFrame.new(-21, 3, 10)
 local stats = me.leaderstats
 local character = me.Character
