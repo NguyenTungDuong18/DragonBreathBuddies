@@ -146,7 +146,7 @@ export type Scene = {
 	palette: { Color3 }, tint: { number },
 	put: Choreo.Put, skin: Choreo.Skin,
 	solid: (slot: string, mesh: string, pos: Vector3, fwd: Vector3, upHint: Vector3, roll: number, sx: number, sy: number, sz: number, tr: number, tint: { number }?, longX: boolean?) -> (),
-	strand: (slot: string, mesh: string, n: number, tr: number, tint: { number }?) -> (),
+	strand: (slot: string, mesh: string, n: number, tr: number, tint: { number }?, size: number?) -> (),
 	disc: (slot: string, mesh: string, c: Vector3, a: Vector3, b: Vector3, radius: number, turn: number, tr: number, tint: { number }?) -> (),
 	spark: (pos: Vector3, dir: Vector3, n: number, speed: number, spread: number) -> (),
 	puff: (pos: Vector3, dir: Vector3, n: number, speed: number, spread: number) -> (),
@@ -300,11 +300,11 @@ function Kit.run(ctx: Ctx, spec: Spec, cleanup: (() -> ())?): Handle
 		rigid(slot, mesh, sx, sy, sz, 1 - (1 - tr) * fade, k[1], k[2], k[3])
 	end
 	-- dải mềm: người gọi ghi điểm vào AuraChoreo.points[1..6] (x, y, z, pháp tuyến mặt dải) rồi gọi strand
-	scene.strand = function(slot: string, mesh: string, n: number, tr: number, tint: { number }?)
+	scene.strand = function(slot: string, mesh: string, n: number, tr: number, tint: { number }?, size: number?)
 		AuraChoreo.strandBones(n)
 		local m = (n + 1) // 2
 		local k = tint or scene.tint
-		scene.skin(slot, mesh, PX[m], PY[m], PZ[m], 1, tr, k[1], k[2], k[3], n)
+		scene.skin(slot, mesh, PX[m], PY[m], PZ[m], size or 1, tr, k[1], k[2], k[3], n)
 	end
 
 	-- vầng phẳng nhiều xương (sigil): c = tâm, a/b = hai trục mặt phẳng, radius = bán kính nhìn thấy (stud), turn = góc xoay
@@ -358,7 +358,7 @@ function Kit.run(ctx: Ctx, spec: Spec, cleanup: (() -> ())?): Handle
 			rig.at.WorldPosition = pos
 			rig.light.Range = 18
 			rig.light.Enabled = power > 0.02
-			rig.light.Brightness = 0.55 * power * fade * (if reduced then 0.5 else 1)
+			rig.light.Brightness = 0.35 * power * fade * (if reduced then 0.5 else 1)
 		end
 	end
 	scene.flash = function(): boolean
