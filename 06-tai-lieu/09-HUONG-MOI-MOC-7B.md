@@ -1,12 +1,18 @@
-# Mốc 7B: làm lại theo góp ý chơi thử của Dương (25/12/2026)
+# Mốc 7B: nâng cấp theo góp ý chơi thử của Dương (25/12/2026)
 
-File này thắng `06`, `03`, `08` ở chỗ khác nhau. Các bản duyệt cũ về hình, giao diện, VFX của Mốc 6-7 KHÔNG còn là chuẩn: Dương đã chơi thật và chê.
+File này thắng `06`, `03`, `08` ở chỗ khác nhau. Các bản duyệt cũ về hình, giao diện, VFX của Mốc 6-7 không còn là chuẩn cuối: Dương đã chơi thật và góp ý.
+
+**NGUYÊN TẮC SỐ 1 (Dương nhắc riêng): "tôi không bảo đập đi xây lại mà là cải thiện, chỉnh sửa và nâng cấp".**
+- Bắt đầu từ thứ đang có: giữ bố cục, luồng, tên hàm, dữ liệu, bản đồ, ý tưởng nhân vật. Sửa đúng chỗ bị chê.
+- Quái và boss giữ nguyên ý tưởng, tỉ lệ, bộ xương, đòn đánh; nâng chi tiết, mặt, chất liệu, màu. Rừng giữ nguyên vị trí 3 khu, trảng, cổng, sân boss; nâng cây, tầng tán, ánh sáng.
+- Chỉ thay hẳn một phần khi sửa không cứu được, và phải ghi lý do trong báo cáo.
+- Người chơi mở bản mới phải thấy "vẫn game đó, nhưng xịn hơn hẳn".
 
 ## 1. Dương chê gì
 
 | Dương nói | Nghĩa là |
 | --- | --- |
-| UI, UX xấu, không giống game Roblox | Bỏ khung kem viền nâu dày. Làm lại từ đầu |
+| UI, UX xấu, không giống game Roblox | Nâng cấp bộ `UiKit`, `PanelKit` đang có: nền tối trong, viền mảnh, phân cấp rõ. Giữ các bảng và luồng hiện có |
 | Trên PC nhìn giống điện thoại | PC có thanh chiêu nằm ngang ở giữa dưới. Cụm nút tròn chỉ còn trên cảm ứng |
 | Hình chiêu nên đầu tư, kiểu pixel cũng được | Mỗi chiêu một icon pixel art vẽ riêng |
 | Chưa thấy thanh kinh nghiệm | Thanh to, rõ, luôn hiện, có số |
@@ -16,7 +22,7 @@ File này thắng `06`, `03`, `08` ở chỗ khác nhau. Các bản duyệt cũ 
 | Chiêu "như hình biết bay" | Bỏ mảnh phẳng viền mực. Làm bằng khói, lửa, sáng mờ, mép tan |
 | Từ cấp 20 đã tiến hóa phải cưỡi mới đánh | Không còn rồng chạy bên cạnh đánh hộ |
 | Bỏ lướt Q | Gỡ sạch |
-| Tiếng đanh, trống rỗng, nghe như AI | Làm lại từ âm thu thật |
+| Tiếng đanh, trống rỗng, nghe như AI | Sửa đúng nhóm bị chê (gió, gầm, nở trứng, đánh, trúng đòn), tiếng ổn thì giữ |
 | Lên cấp, tiến hóa cần âm thanh | Phải có khoảnh khắc: hình và tiếng |
 | Quái, boss, cảnh con nít, thô sơ | Gai góc, có chất liệu, chi tiết |
 | Rừng tre phải như lạc vào rừng thật | Khổng lồ, dày, tối dần, có ánh sáng xuyên tán |
