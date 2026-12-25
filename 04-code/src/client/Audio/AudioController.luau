@@ -61,6 +61,7 @@ local flying, speed, landedFrom = false, 0, 0
 local turning, swooshAt = 0, 0 -- tốc độ quay (radian mỗi giây), giờ được vút tiếp
 local stride = 0
 local sea: SoundPool.Voice?, windLo: SoundPool.Voice?, windHi: SoundPool.Voice?, cave: SoundPool.Voice? = nil, nil, nil, nil
+local areaLoop: SoundPool.Voice?, areaName: string? = nil, nil -- nền riêng của khu rừng đang đứng
 local eggHold: SoundPool.Voice? = nil
 local eggHoldUntil = 0
 local seaLevel, windLevel, hiLevel, caveLevel = 0, 0, 0, 0
@@ -868,7 +869,7 @@ local function stepZone(at: Vector3)
 		zone = "Bay"
 	end
 	Music.setZone(zone)
-	SoundPool.setSpace(if zone == "Cave" then "Cave" elseif zone == "Bamboo" then "Forest" elseif zone == "Boss" then "Yard" else "Open")
+	SoundPool.setSpace(if zone == "Cave" then "Cave" elseif area == "RungSau" then "Deep" elseif zone == "Bamboo" then "Forest" elseif zone == "Boss" then "Yard" else "Open")
 end
 
 local function readRide(root: BasePart?)
@@ -904,7 +905,7 @@ local function ambience(at: Vector3, root: BasePart?)
 	local stage = player:GetAttribute("Stage") :: string?
 	local isMounted = player:GetAttribute("Mounted") == true
 	-- Sóng biển nhỏ dần theo độ cao, tắt hẳn trong động
-	local wantSea = if zone == "Cave" then 0 else math.clamp(1 - (at.Y + 4) / 170, 0.1, 1) * (if zone == "Plaza" then 0.6 else 1)
+	local wantSea = if zone == "Cave" then 0 else math.clamp(1 - (at.Y + 4) / 170, 0.1, 1) * (if zone == "Plaza" then 0.6 elseif zone == "Bamboo" or zone == "Boss" then 0.25 else 1)
 	-- Gió bay hai tầng: nhẹ từ lúc bay chậm, ù dày khi nhanh; lên cao thì gió lộng hơn dù bay chậm
 	local wantLo = if flying then math.clamp((speed - 8) / 24 + math.clamp((at.Y - 40) / 260, 0, 0.35), 0.12, 1) else 0
 	local wantHi = if flying then math.clamp((speed - 26) / 26, 0, 1) else 0
@@ -927,8 +928,19 @@ local function ambience(at: Vector3, root: BasePart?)
 	if sea then
 		SoundPool.setLevel(sea, seaLevel)
 	end
+	local area = player:GetAttribute("Area")
+	local wantArea = if type(area) == "string" and SoundBook.entries["Area" .. area] then "Area" .. area else nil
+	if areaLoop and areaName ~= wantArea then
+		SoundPool.release(areaLoop, 2.5)
+		areaLoop = nil
+	end
+	if soundOn and wantArea and not areaLoop then
+		areaLoop, areaName = SoundPool.hold(wantArea, nil, 2.5), wantArea
+	end
+	-- Gió giật nhẹ, hai tầng lệch nhau, để không nghe ra một dải đều
+	local gustLo, gustHi = 1 + 0.35 * math.noise(clock * 0.5, 1.3), 1 + 0.45 * math.noise(clock * 0.7, 7.9)
 	if windLo then
-		SoundPool.setLevel(windLo, windLevel)
+		SoundPool.setLevel(windLo, windLevel * gustLo)
 		SoundPool.setPitch(windLo, 0.9 + 0.2 * windLevel)
 		if windLevel < 0.02 and wantLo == 0 then
 			SoundPool.release(windLo, 0.1)
@@ -936,7 +948,7 @@ local function ambience(at: Vector3, root: BasePart?)
 		end
 	end
 	if windHi then
-		SoundPool.setLevel(windHi, hiLevel)
+		SoundPool.setLevel(windHi, hiLevel * gustHi)
 		SoundPool.setPitch(windHi, 0.94 + 0.12 * hiLevel) -- đổi ít thôi: cao độ lên nhiều thì gió thành tiếng rít
 		if hiLevel < 0.02 and wantHi == 0 then
 			SoundPool.release(windHi, 0.1)
@@ -965,7 +977,7 @@ local function ambience(at: Vector3, root: BasePart?)
 	-- Chim ở ngoài trời, gần mặt đất
 	if zone ~= "Cave" and not flying and at.Y < 60 and clock > birdAt then
 		birdAt = clock + random:NextNumber(7, 18)
-		play("BirdCall", at + Vector3.new(random:NextNumber(-45, 45), random:NextNumber(6, 18), random:NextNumber(-45, 45)))
+		play(if area == "RungSau" and random:NextNumber() < 0.6 then "OwlCall" else "BirdCall", at + Vector3.new(random:NextNumber(-45, 45), random:NextNumber(6, 18), random:NextNumber(-45, 45)))
 	end
 	if root and clock > callAt then
 		callAt = clock + random:NextNumber(26, 55)
@@ -1014,6 +1026,7 @@ local function setGroups()
 	local volumes: { [string]: number } = {
 		Music = math.clamp(tonumber(setting("volMusic", 1)) or 1, 0, 1),
 		Sfx = math.clamp(tonumber(setting("volSfx", 1)) or 1, 0, 1),
+		Ambient = math.clamp(tonumber(setting("volSfx", 1)) or 1, 0, 1),
 		Dragon = math.clamp(tonumber(setting("volDragon", 1)) or 1, 0, 1),
 		Ui = math.clamp(tonumber(setting("volUi", 1)) or 1, 0, 1),
 	}
@@ -1156,7 +1169,7 @@ function AudioController.init()
 	for name in AudioPackFast do
 		table.insert(names, name)
 	end
-	for name in Recipes.book do
+	for _, name in Recipes.names do
 		table.insert(names, name)
 	end
 	task.spawn(SoundPool.preload, names)
@@ -1216,15 +1229,28 @@ function AudioController.setSound(on: boolean)
 	setGroups()
 end
 
--- Bảng admin "Âm A/B": đổi phương án của một nhóm rồi nghe thử ngay một tiếng của nhóm đó
+-- Bảng admin "Âm A/B" (A mới, B cũ): đổi một nhóm rồi nghe thử ngay một tiếng của nhóm đó
 AudioController.abGroups = Recipes.GROUPS
 AudioController.abGet = Recipes.choice
 
 function AudioController.abSet(group: string, pick: "A" | "B")
 	Recipes.choose(group, pick)
+	-- Tiếng nền đang chạy thì tắt, nhịp sau tự mở lại theo bản vừa chọn
+	for _, voice in { sea, windLo, windHi, cave, areaLoop } :: { any } do
+		SoundPool.release(voice, 0.3)
+	end
+	sea, windLo, windHi, cave, areaLoop = nil, nil, nil, nil, nil
+	local sample = Recipes.SAMPLE[group]
 	task.spawn(function()
-		SoundPool.preload({ Recipes.SAMPLE[group] })
-		play(Recipes.SAMPLE[group])
+		SoundPool.preload({ sample })
+		if not SoundBook.entries[sample].loop then
+			play(sample)
+		elseif soundOn then
+			local voice = SoundPool.hold(sample, nil, 0.2)
+			if voice then
+				task.delay(3.5, SoundPool.release, voice, 0.6)
+			end
+		end
 	end)
 end
 

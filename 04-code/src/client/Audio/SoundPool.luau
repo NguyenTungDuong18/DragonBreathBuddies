@@ -53,12 +53,12 @@ local home: Instance? = nil
 local muted = false
 local reverbs: { ReverbSoundEffect } = {}
 -- Vang theo nơi: { độ ướt (dB), độ dài (giây), độ dày }. Rừng tán xạ ngắn và mờ, sân đá dội rõ, hang vang dài
-local SPACES: { [string]: { number } } = { Open = { -24, 1.1, 0.5 }, Forest = { -17, 1.7, 0.35 }, Yard = { -14, 2.3, 0.7 }, Cave = { -7, 3.4, 0.8 } }
+local SPACES: { [string]: { number } } = { Open = { -24, 1.1, 0.5 }, Forest = { -17, 1.7, 0.35 }, Deep = { -13, 2, 0.45 }, Yard = { -14, 2.3, 0.7 }, Cave = { -7, 3.4, 0.8 } }
 local space, spaceNow = SPACES.Open, table.clone(SPACES.Open)
 local tails: { Voice } = {} -- tiếng ngắn bị cắt giữa chừng: nhỏ dần ở cuối cho khỏi "tách"
 local waiting: { Voice } = {} -- lớp phụ chờ tới giờ
 local LOOP_EDGE = 0.35 -- giây: tiếng lặp thu thật nhỏ dần rồi to lại quanh chỗ nối, khỏi nghe vấp
-local SPARE = 6 -- chỉ còn chừng này chỗ trống thì thôi phát lớp phụ
+local SPARE = 8 -- chỉ còn chừng này chỗ trống thì thôi phát lớp phụ (tiếng tối quan trọng vẫn đủ lớp)
 local lastVariant: { [string]: number } = {}
 
 local function normalise(id: string?): string?
@@ -118,7 +118,7 @@ function SoundPool.sourceOf(name: string): Source?
 end
 
 function SoundPool.init()
-	for _, name in { "Music", "Sfx", "Ui", "Dragon" } do
+	for _, name in { "Music", "Sfx", "Ui", "Dragon", "Ambient" } do
 		local old = SoundService:FindFirstChild("DBB_" .. name)
 		if old then
 			old:Destroy()
@@ -151,6 +151,14 @@ function SoundPool.init()
 	dip.Threshold, dip.Ratio, dip.Attack, dip.Release = -26, 3, 0.1, 0.4
 	dip.SideChain = SoundPool.groups.Sfx
 	dip.Parent = SoundPool.groups.Music
+	-- Gió, rừng, sóng cũng lùi khi có đòn hoặc tiếng gầm, lùi sâu hơn nhạc
+	for _, name in { "Sfx", "Dragon" } do
+		local back = Instance.new("CompressorSoundEffect")
+		back.Name = "DBB_NenLui"
+		back.Threshold, back.Ratio, back.Attack, back.Release = -30, 4, 0.08, 0.6
+		back.SideChain = SoundPool.groups[name]
+		back.Parent = SoundPool.groups.Ambient
+	end
 	local folder = Instance.new("Folder")
 	folder.Name = "DBB_Sounds"
 	folder.Parent = SoundService
@@ -336,6 +344,15 @@ local function pickIndex(key: string, count: number): number
 	return index
 end
 
+-- Xa thì đục: hạ tiếng cao theo khoảng cách tới máy quay
+local function dull(voice: Voice, position: Vector3)
+	local eq = voice.sound:FindFirstChild("DBB_Xa")
+	if eq and eq:IsA("EqualizerSoundEffect") then
+		local tone, near0, far0 = voice.source.eq, voice.sound.RollOffMinDistance, voice.sound.RollOffMaxDistance
+		eq.HighGain = (if tone then tone[3] else 0) - math.clamp((distanceTo(position) - near0) / math.max(1, far0 - near0), 0, 1) * 16
+	end
+end
+
 -- Lấy một Sound cho nguồn này, đặt sẵn độ to, cao độ, chỗ đứng. Hết chỗ thì trả nil
 local function equip(key: string, name: string, entry: SoundBook.Entry, source: Source, position: Vector3?, volume: number, speed: number): Voice?
 	-- Đang đông tiếng: tiếng ưu tiên cao giật chỗ tiếng thấp hơn, không giật được thì bỏ tiếng mới
@@ -350,14 +367,12 @@ local function equip(key: string, name: string, entry: SoundBook.Entry, source: 
 	voice.volume = entry.volume * source.volume * volume
 	voice.speed = source.speed * speed * (1 + (random:NextNumber() * 2 - 1) * (source.vary or entry.vary))
 	voice.startedAt = SoundPool.clock
+	voice.busyUntil = SoundPool.clock + 0.05 -- giữ chỗ ngay để lớp kế đếm đúng số tiếng; play đặt lại
 	voice.startAt, voice.skip, voice.mates = nil, 0, nil
 	voice.sound.PlaybackSpeed = voice.speed
 	if voice.anchor and position then
 		voice.anchor.WorldPosition = position
-		local eq = voice.sound:FindFirstChild("DBB_Xa")
-		if eq and eq:IsA("EqualizerSoundEffect") then
-			eq.HighGain = (if source.eq then source.eq[3] else 0) - math.clamp((distanceTo(position) - entry.near) / math.max(1, entry.far - entry.near), 0, 1) * 16
-		end
+		dull(voice, position)
 	end
 	return voice
 end
@@ -379,7 +394,7 @@ local function prepare(name: string, position: Vector3?, volume: number, speed: 
 		end
 	else
 		for i, layer in recipe do
-			if i > 1 and activeCount() >= SoundBook.MAX_ACTIVE - SPARE then
+			if i > 1 and entry.priority < 3 and activeCount() >= SoundBook.MAX_ACTIVE - SPARE then
 				break
 			end
 			local key = Recipes.key(name, i)
@@ -516,6 +531,7 @@ function SoundPool.move(voice: Voice, position: Vector3)
 	each(voice, function(item)
 		if item.anchor then
 			item.anchor.WorldPosition = position
+			dull(item, position)
 		end
 	end)
 end
