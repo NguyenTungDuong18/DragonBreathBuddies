@@ -6,24 +6,23 @@ ROCK = ((150, 154, 146), (74, 80, 80)); MOSSY = (74, 94, 48); BROWN = ((112, 101
 def flat3(a): return V3(math.sin(a), 0, math.cos(a))
 
 def culm(g, x, z, h, r0, lean, yaw, seed, sides=12, lod=0, seg0=4.0, seg1=7.5, foot=11, dim=40, side=0.0):
-    """một cây tre: gốc to, lóng dài dần rồi ngắn lại, mắt gồ, ngọn cong về hướng yaw (0 = -Z). Gốc rêu, khoảng giữa khuất nắng, trên cao sáng: ba cột vỏ của atlas, đổi cột ngay mắt tre.
+    """một cây tre: gốc to, lóng dài dần rồi ngắn lại, mắt gồ, ngọn cong về hướng yaw (0 = -Z). Gốc rêu, khoảng giữa khuất nắng, trên cao sáng: ba cột vỏ của atlas, trong một lóng tre u trượt dần sang cột kề nên không thành bậc sáng tối.
     lod 0 gần, 1 xa. Trả về hàm vị trí và bán kính theo t"""
     d = V3(-math.sin(yaw), 0, -math.cos(yaw)); w = V3(d[2], 0, -d[0])
     at = lambda t: V3(x, 0, z) + UP * (h * (t - .16 * max(0, t - .55) ** 2 / .45 ** 2)) + d * (lean * t ** 3) + w * (h * .012 * math.sin(t * 5 + seed) + side * t)
     rad = lambda t: r0 * (1 + .22 * max(0, 1 - t * 14)) * (1 - .3 * t) * (1 if t < .6 else max(.12, 1 - ((t - .6) / .4) ** 1.4 * .88))
-    parts = []; P = [V3(x, -7, z)]; R = [r0 * 1.3]; U = [.7]; y = 0.0; k = 0; cell = FOOT
+    P = [V3(x, -7, z)]; R = [r0 * 1.3]; U = [.7]; Q = [FOOT]; y = 0.0; k = 0; cell = FOOT
     while y < h - 1:
         L = min(h - y, (seg0 + (seg1 - seg0) * min(1, y / (h * .3))) * (1 if y < h * .7 else .75) * (.9 + .2 * rnd(seed, k))); r = rad(y / h); v = -k * .5; big = lod == 0 and r > .55
         want = FOOT if y < foot * (.7 + .6 * rnd(seed, 1)) else DIM if y < dim * (.7 + .6 * rnd(seed, 2)) else SUN
         if lod == 0 or k % 3 == 0 or want is not cell:
-            P.append(at(y / h)); R.append(r * (1.09 if lod == 0 else 1)); U.append(v)
-            if want is not cell: parts.append((P, R, U, cell)); P, R, U, cell = [P[-1]], [R[-1]], [v], want
+            P.append(at(y / h)); R.append(r * (1.09 if lod == 0 else 1)); U.append(v); Q.append(cell)
             if big and L > 1.5:
-                P += [at((y + .14 * r0) / h)]; R += [r * .985]; U += [v - .02]
-                if y < 46: P += [at((y + L * .5) / h), at((y + L - .2 * r0) / h)]; R += [r * .955, r * .985]; U += [v - .25, v - .48]
+                P += [at((y + .14 * r0) / h)]; R += [r * .985]; U += [v - .02]; Q += [cell]
+                if y < 46: P += [at((y + L * .5) / h), at((y + L - .2 * r0) / h)]; R += [r * .955, r * .985]; U += [v - .25, v - .48]; Q += [tuple(lerp(a, b, .5) for a, b in zip(cell, want)), want]
+            cell = want
         y += L; k += 1
-    P.append(at(1)); R.append(rad(1) * .4); U.append(-k * .5); parts.append((P, R, U, cell)); nw = 4 if sides >= 8 else 2
-    for P, R, U, c in parts: g.tube(P, R, sides, WHITE, (nw, U, c))
+    P.append(at(1)); R.append(rad(1) * .4); U.append(-k * .5); Q.append(cell); g.tube(P, R, sides, WHITE, (4 if sides >= 8 else 2, U, Q))
     return at, rad
 def limb(at, rad, seed, lo, n, L0, i):
     """cành thứ i: gốc, hướng, dài, đường võng"""

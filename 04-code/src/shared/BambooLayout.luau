@@ -382,6 +382,9 @@ local function generate(): { Prop }
 		for lap, spec: any in { { 27, { "Da" } }, { 23, { "Vach1", "Vach2", "Gay", "Day", "Vach2" } }, { 22.4, { "Thua", "Hep" } }, { 46, { "Day", "Vach1", "Thua" } } } :: { { any } } do
 			local r = c.r + spec[1]
 			local n = floor(2 * math.pi * r / (if lap == 1 then 90 elseif lap == 4 then 34 else 5))
+			if lap == 4 and c.area == "RungSau" then
+				n = 0 -- trên cao nguyên một lớp tường đã kín, lớp ngoài chỉ tốn tam giác
+			end
 			local from = rand()
 			for k = 1, n do
 				local a = (k + from) / n * 2 * math.pi
