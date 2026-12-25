@@ -28,10 +28,13 @@ local KINDS = mod.KINDS
 local serde = require("@lune/serde")
 local skins = luau.load(luau.compile(fs.readFile(R .. "client/Mobs/MobSkin.luau")), { debugName = "skin" })()
 local LIMIT = { MangTinh = { 7000, 2300 }, CuMoc = { 7000, 2300 }, TreGay = { 7000, 2300 }, TreTramDot = { 12000, 3900 } }
-local HEIGHT = { MangTinh = { 2.6, 4 }, CuMoc = { 3, 5 }, TreGay = { 6.5, 8.5 }, TreTramDot = { 12, 15 } }
-local data = {}
+-- nới trần ngày 25/12: Dương chê quái "con nít", nhìn từ 40 stud không đọc ra hình, nên phóng to 1,2-1,5 lần (META.scale)
+local HEIGHT = { MangTinh = { 5.5, 6.5 }, CuMoc = { 6.5, 7.5 }, TreGay = { 9, 10 }, TreTramDot = { 17, 19 } }
+local data, tex = {}, {}
 for _, k in KINDS do
 	data[k] = luau.load(luau.compile(fs.readFile(R .. "shared/MeshData/Mob" .. k .. ".luau")), { debugName = k })()
+	local sheet = data[k].meta.skin
+	tex[k] = tex[k] or luau.load(luau.compile(fs.readFile(R .. "shared/MeshData/Tex" .. sheet .. ".luau")), { debugName = sheet })()
 end
 
 -- ---- MeshLoader giả: MeshPart có cây Bone như thật
@@ -96,6 +99,25 @@ local function base64(text: string): string
 	return string.sub(buffer.tostring(out), 1, #text // 4 * 3 - #string.match(text, "=*$") :: string)
 end
 
+print("== Ảnh da đã tải ==")
+do
+	-- đủ bốn mã mới dùng ảnh đã tải; thiếu một mã thì trả nil để dựng từ bản nhúng
+	local look = {}
+	local kit = luau.load(luau.compile(fs.readFile(R .. "client/Mobs/MobSkin.luau")), {
+		environment = { Instance = { new = function() return look end }, Content = { fromUri = function(uri: string) return { Uri = uri } end } }, injectGlobals = true, debugName = "skin2",
+	})()
+	local ids = { MobX = "11", MobXN = "rbxassetid://12", MobXR = "13", MobXE = "" }
+	check("thiếu một mã ảnh: chưa dùng ảnh đã tải", kit.uploaded("MobX", ids) == nil)
+	ids.MobXE = "14"
+	check("đủ bốn mã: gán đúng ảnh vào đúng lớp", kit.uploaded("MobX", ids) == look and look.ColorMap == "rbxassetid://11" and look.NormalMap == "rbxassetid://12" and look.RoughnessMap == "rbxassetid://13" and look.EmissiveMaskContent.Uri == "rbxassetid://14")
+	local listed = luau.load(luau.compile(fs.readFile(R .. "client/ImageIds.luau")), { debugName = "ids" })()
+	local missing = ""
+	for _, k in KINDS do
+		for _, s in { "", "N", "R", "E" } do if listed[data[k].meta.skin .. s] == nil then missing ..= " " .. data[k].meta.skin .. s end end
+	end
+	check("ImageIds có đủ khóa ảnh của bốn loài", missing == "", missing)
+end
+
 print("== Mô hình ==")
 for _, k in KINDS do
 	local d = data[k]
@@ -104,8 +126,8 @@ for _, k in KINDS do
 	check(k .. " bản gọn <= " .. lim[2], d.lite.triangles <= lim[2], d.lite.triangles)
 	-- ảnh nướng: giải nén ra đúng 7 lớp, có màu, có chỗ phát sáng, MobSkin tách ra ảnh đặc (alpha 255)
 	do
-		local size = d.skin.size
-		local raw = buffer.fromstring(serde.decompress("zstd", base64(d.skin.data)))
+		local size = tex[k].size
+		local raw = buffer.fromstring(serde.decompress("zstd", base64(tex[k].data)))
 		check(k .. " ảnh nướng đủ 7 lớp", buffer.len(raw) == size * size * 7, size)
 		local color, normal, glow = skins.unpack(raw, size)
 		local lit, dark, solid, flat, n = 0, 0, true, 0, size * size

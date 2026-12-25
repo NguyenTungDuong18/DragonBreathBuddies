@@ -162,6 +162,12 @@ local function tic(t: number, period: number): number
 	return smooth(0, 0.18, u) * (1 - smooth(0.6, 1.2, u))
 end
 
+-- dời xương theo stud của hình gốc, nhân cỡ thật của loài (meta.scale); advance đặt `size` trước khi gọi pose
+local size = 1
+local function AT(x: number, y: number, z: number): CFrame
+	return CF(x * size, y * size, z * size)
+end
+
 local function poseMangTinh(self: Mob)
 	local I, T = self.I, self.T
 	local w, ph, t = self.walkW, self.ph, self.t
@@ -175,17 +181,17 @@ local function poseMangTinh(self: Mob)
 	local lx, lz, sq = self.lx, self.lz, self.sq
 	local wob = stg * sin(t * 9 + self.p0)
 	local leap = sin(smooth(-0.14, 0.12, sinceHit(self)) * pi) -- nhảy bổ tới, đầu cắm xuống
-	T[I.Root] = CF(lx * 0.35, hop * 0.34 + bob * 0.03 - crouch * 0.12 - 0.3 * ch + 0.1 * st + leap * 0.9 + sq * 0.18, lz * 0.35 + 0.35 * ch - 1.7 * st)
+	T[I.Root] = AT(lx * 0.35, hop * 0.34 + bob * 0.03 - crouch * 0.12 - 0.3 * ch + 0.1 * st + leap * 0.9 + sq * 0.18, lz * 0.35 + 0.35 * ch - 1.7 * st)
 		* euler(0.12 * crouch - 0.12 * hop + shiver, s * 0.1 * w, wob * 0.25 + c * 0.06 * w)
 	T[I.Belly] = lean(self, 0.3) * euler(0.2 * back + 0.07 * bob, 0.05 * bob, 0)
-	T[I.Chest] = CF(0, sq * 0.16, 0) * lean(self, 0.35) * euler(0.22 * back + 0.05 * hop, 0, wob * 0.15)
+	T[I.Chest] = AT(0, sq * 0.16, 0) * lean(self, 0.35) * euler(0.22 * back + 0.05 * hop, 0, wob * 0.15)
 	local look = sin(t * 0.8 + self.p0) * 0.25 * (1 - w) * (1 - ch)
-	T[I.Head] = CF(0, sq * 0.2, 0) * lean(self, 0.35) * euler(0.4 * back - 0.1 * hop + 0.25 * stg * sin(t * 7) + 0.3 * af, look + 0.4 * stg * sin(t * 5), 0.16 * tic(t + self.p0, 5.3) * (1 - ch))
-	T[I.Tip] = CF(0, sq * 0.1, 0) * euler(-0.45 * back + 0.16 * sin(t * 3.1 + self.p0) + 0.5 * af, 0, 0.12 * sin(t * 2.7))
+	T[I.Head] = AT(0, sq * 0.2, 0) * lean(self, 0.35) * euler(0.4 * back - 0.1 * hop + 0.25 * stg * sin(t * 7) + 0.3 * af, look + 0.4 * stg * sin(t * 5), 0.16 * tic(t + self.p0, 5.3) * (1 - ch))
+	T[I.Tip] = AT(0, sq * 0.1, 0) * euler(-0.45 * back + 0.16 * sin(t * 3.1 + self.p0) + 0.5 * af, 0, 0.12 * sin(t * 2.7))
 	local flare = 0.1 + 0.45 * ch + 0.7 * st + 0.3 * sin(ph * 2) * w
-	T[I.Sheath1] = CF(0, 0.05 * ch + 0.02 * bob, 0) * euler(-0.4 * flare + 0.4 * af + rattle, 0.6 * rattle, 0)
-	T[I.Sheath2] = CF(0, 0.08 * ch + 0.035 * bob, 0) * euler(-flare * 0.35 + 0.5 * af - rattle, 0, 0.8 * rattle)
-	T[I.Sheath3] = CF(0, 0.05 * ch, 0) * euler(-flare * 0.3 + 0.6 * af + 0.04 * sin(t * 3.4) + rattle, -rattle, 0)
+	T[I.Sheath1] = AT(0, 0.05 * ch + 0.02 * bob, 0) * euler(-0.4 * flare + 0.4 * af + rattle, 0.6 * rattle, 0)
+	T[I.Sheath2] = AT(0, 0.08 * ch + 0.035 * bob, 0) * euler(-flare * 0.35 + 0.5 * af - rattle, 0, 0.8 * rattle)
+	T[I.Sheath3] = AT(0, 0.05 * ch, 0) * euler(-flare * 0.3 + 0.6 * af + 0.04 * sin(t * 3.4) + rattle, -rattle, 0)
 	legSwing(self, "LegFL", s * 0.8 * w, 0.06 + 0.4 * ch, -0.35 * st)
 	legSwing(self, "LegBR", s * 0.8 * w, 0.06 + 0.4 * ch, 0.25 * st)
 	legSwing(self, "LegFR", -s * 0.8 * w, 0.06 + 0.4 * ch, -0.35 * st)
@@ -211,7 +217,7 @@ local function poseCuMoc(self: Mob)
 	local p = sinceHit(self)
 	local dive = smooth(-0.2, 0.05, p) * (1 - smooth(0.32, 0.9, p))
 	local flutter = stg * 0.7 * sin(self.rt * 22)
-	T[I.Root] = CF(lx * 0.4, hover - 0.14 * fl + 0.7 * ch - 4.4 * dive + sq * 0.2, lz * 0.4 + 0.6 * ch - 1.6 * st)
+	T[I.Root] = AT(lx * 0.4, hover - 0.14 * fl + 0.7 * ch - 4.4 / size * dive + sq * 0.2, lz * 0.4 + 0.6 * ch - 1.6 * st)
 		* euler(pitch + 0.06 * sin(ph - 1), 0.1 * sin(t * 0.9) * (1 - calm), stg * 0.5 * sin(t * 8 + self.p0) + 0.03 * fl)
 	T[I.Body] = lean(self, 0.8) * euler(0.12 * af, 0, 0)
 	T[I.Head] = lean(self, 0.4) * euler(-0.55 * pitch + 0.1 * sin(t * 1.1) - 0.25 * ch + 0.3 * af, sin(t * 0.7 + self.p0) * 0.35 * (1 - calm) + 0.5 * stg * sin(t * 6), 0.42 * tic(t + self.p0, 4.1) * (1 - calm))
@@ -249,12 +255,12 @@ local function poseTreGay(self: Mob)
 	local sway = sin(t * 1.3 + self.p0)
 	local snap = tic(t + self.p0, 4.7) * (1 - ch) * (1 - st)
 	local limp = 0.12 * w * max(0, sin(ph))
-	T[I.Root] = CF(lx * 0.4, -0.12 * ch - 0.15 * w * abs(sin(ph)) + sq * 0.3 + 0.1 * st, lz * 0.4 + 0.4 * ch - 1.1 * st)
+	T[I.Root] = AT(lx * 0.4, -0.12 * ch - 0.15 * w * abs(sin(ph)) + sq * 0.3 + 0.1 * st, lz * 0.4 + 0.4 * ch - 1.1 * st)
 		* euler(0.05 * w + 0.12 * ch - 0.1 * st, 0.18 * sin(ph) * w, 0.1 * sin(ph) * w + limp + wob * 0.2)
 	T[I.Spine] = lean(self, 0.25) * euler(-0.08 * w + 0.25 * ch - 0.15 * st + 0.03 * sway, 0.25 * ch - 0.2 * st - 0.12 * sin(ph) * w, 0)
-	T[I.Chest] = CF(0, sq * 0.2 + 0.05 * sin(t * 1.9), -0.04 * sin(t * 1.9)) * lean(self, 0.35) * euler(-0.05 * w + 0.2 * ch - 0.2 * st + 0.04 * sway, 0.45 * ch - 0.7 * st + 0.15 * af - 0.1 * sin(ph) * w, 0.04 * sway + wob * 0.15)
+	T[I.Chest] = AT(0, sq * 0.2 + 0.05 * sin(t * 1.9), -0.04 * sin(t * 1.9)) * lean(self, 0.35) * euler(-0.05 * w + 0.2 * ch - 0.2 * st + 0.04 * sway, 0.45 * ch - 0.7 * st + 0.15 * af - 0.1 * sin(ph) * w, 0.04 * sway + wob * 0.15)
 	T[I.Neck] = lean(self, 0.2) * euler(-0.12 * ch + 0.05 * st, 0, 0.24 * snap)
-	T[I.Head] = CF(0, sq * 0.2, 0) * lean(self, 0.2) * euler(-0.16 + 0.3 * ch - 0.2 * st + 0.15 * stg * sin(t * 6) + 0.15 * af, sin(t * 0.7 + self.p0) * 0.3 * (1 - w) * (1 - ch) + 0.4 * stg * sin(t * 5), 0.10 + 0.05 * sway + 0.38 * snap)
+	T[I.Head] = AT(0, sq * 0.2, 0) * lean(self, 0.2) * euler(-0.16 + 0.3 * ch - 0.2 * st + 0.15 * stg * sin(t * 6) + 0.15 * af, sin(t * 0.7 + self.p0) * 0.3 * (1 - w) * (1 - ch) + 0.4 * stg * sin(t * 5), 0.10 + 0.05 * sway + 0.38 * snap)
 	T[I.Crest] = euler(-0.3 * (ch - st) + 0.2 * sin(t * 2.6 + self.p0) + 0.5 * af, 0, 0)
 	for _, side in { "L", "R" } do
 		local i1, i2, i3 = I["Arm" .. side .. "1"], I["Arm" .. side .. "2"], I["Arm" .. side .. "3"]
@@ -305,7 +311,7 @@ local function poseTreTramDot(self: Mob)
 		local j = sin(self.rt * 47 + k * 1.7) * jitter
 		T[i] = CF(off.X, off.Y, off.Z) * euler(rx + j, ry, rz + j)
 	end
-	T[I.Root] = CF(lx * 0.4, 0.5 * ch + sq * 0.3 - 0.25 * st, lz * 0.4) * euler(0, spin - 0.55 * ch, 0.02 * sin(t * 0.8))
+	T[I.Root] = AT(lx * 0.4, 0.5 * ch + sq * 0.3 - 0.25 * st, lz * 0.4) * euler(0, spin - 0.55 * ch, 0.02 * sin(t * 0.8))
 	local wave = 1.4 + 0.5 * w
 	for k = 1, 6 do
 		local i = I["Spine" .. k]
@@ -319,7 +325,7 @@ local function poseTreTramDot(self: Mob)
 	end
 	node(I.Neck, 7, -0.1 * ch + 0.05 * sin(t * 1.1), 0, 0)
 	T[I.Head] = lean(self, 0.3) * euler(-0.1 + 0.22 * ch - 0.25 * st + 0.3 * af + 0.2 * stg * sin(t * 5), sin(t * 0.6 + self.p0) * 0.35 * (1 - ch) * (1 - bump), 0.14 * tic(t + self.p0, 6.1) * (1 - ch) * (1 - bump))
-	T[I.Mane1] = CF(0, 0.5 * ch, 0) * euler(0.05 * sin(t * 2 + 1) + 0.3 * af - 0.3 * ch + 0.3 * st + 0.03 * ch * sin(self.rt * 44), 0, 0.02 * ch * sin(self.rt * 37)) -- mang xòe dựng lên khi dọa
+	T[I.Mane1] = AT(0, 0.5 * ch, 0) * euler(0.05 * sin(t * 2 + 1) + 0.3 * af - 0.3 * ch + 0.3 * st + 0.03 * ch * sin(self.rt * 44), 0, 0.02 * ch * sin(self.rt * 37)) -- mang xòe dựng lên khi dọa
 	T[I.Mane2] = euler(0.12 * sin(t * 2.2) + 0.5 * af, 0, 0)
 	for k = 1, 10 do
 		local i = I["Tail" .. k]
@@ -492,6 +498,7 @@ local function advance(self: Mob, dt: number)
 	if self.flashT > 0 then
 		self.flashT -= dt
 	end
+	size = self.meta.scale
 	def.pose(self)
 	local from = self.from
 	if from then
@@ -610,7 +617,7 @@ function MobAnimator.new(kind: string, parent: Instance, quality: string, varian
 	-- máy nhẹ: chỉ bản gọn. Còn lại: bản đầy đủ mang ảnh nướng; không dựng được ảnh thì chính mesh đó có sẵn màu đỉnh
 	local names = if quality == "Light" or quality == "Potato" then { "lite" } else { "mesh", "lite" }
 	for _, name in names do
-		local skin = if name == "mesh" and m.skin then m.skin.get(data.skin) else nil
+		local skin = if name == "mesh" and m.skin then m.skin.get(m.data:FindFirstChild("Tex" .. data.meta.skin), data.meta.skin) else nil
 		local ok, result = pcall(m.loader.create, if skin then m.skin.white(data) else data, name)
 		if not ok then
 			if #self.parts == 0 and name == "lite" then

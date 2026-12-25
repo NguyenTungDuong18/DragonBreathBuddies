@@ -1,12 +1,13 @@
 --!strict
 --!native
--- MobSkin: ảnh nướng sẵn (màu, pháp tuyến, phát sáng, nhám) trong MeshData -> SurfaceAppearance, dùng chung cho quái và boss.
+-- MobSkin: ảnh nướng sẵn (màu, pháp tuyến, nhám, phát sáng) -> SurfaceAppearance, dùng chung cho quái và boss.
+-- Có đủ mã <tên>, <tên>N, <tên>R, <tên>E trong ImageIds thì dùng ảnh đã tải; thiếu thì dựng từ bản nhúng `skin` trong MeshData.
 -- skin = { size = S, data = base64(zstd(R, G, B, nx, ny, sáng, nhám)) }: mỗi lớp S×S byte, từng hàng là hiệu với điểm bên trái;
 -- nx, ny: 127 là phẳng, lên trên và sang phải là dương. Dữ liệu do art/mobs/build_mobs.py (skin_bytes) xuất.
 export type Skin = { size: number, data: string }
 
 local MobSkin = {}
-local made: { [Skin]: SurfaceAppearance | false } = {}
+local made: { [any]: SurfaceAppearance | false } = {}
 local busy = false
 
 local function service(name: string): any
@@ -64,22 +65,44 @@ local function build(skin: Skin): SurfaceAppearance
 	return assets:CreateSurfaceAppearanceAsync(maps)
 end
 
--- Bản mới của SurfaceAppearance cho một MeshPart (nhớ theo bảng skin nên chỉ giải ảnh một lần). nil: máy không dựng được, dùng màu đỉnh.
+-- Ảnh đã tải lên; nil khi chưa khai đủ bốn mã
+local MAPS = { ColorMap = "", NormalMap = "N", RoughnessMap = "R", EmissiveMaskContent = "E" }
+function MobSkin.uploaded(name: string, ids: { [string]: string }): SurfaceAppearance?
+	for _, suffix in MAPS do
+		if (ids[name .. suffix] or "") == "" then
+			return nil
+		end
+	end
+	local look = Instance.new("SurfaceAppearance") :: any
+	for map, suffix in MAPS do
+		local id = ids[name .. suffix]
+		local uri = if string.match(id, "^%d+$") then "rbxassetid://" .. id else id
+		look[map] = if map == "EmissiveMaskContent" then Content.fromUri(uri) else uri
+	end
+	return look
+end
+
+-- Bản mới của SurfaceAppearance cho một MeshPart (mỗi bộ ảnh chỉ dựng một lần). nil: máy không dựng được, dùng màu đỉnh.
+-- skin: bảng Skin, hoặc ModuleScript trả về nó (chỉ nạp khi thiếu ảnh đã tải). name: tên bộ ảnh trong ImageIds.
 -- Đổi được lúc chạy: Color (nhuộm), EmissiveStrength, EmissiveTint.
-function MobSkin.get(skin: Skin): SurfaceAppearance?
-	while busy and made[skin] == nil do
+function MobSkin.get(skin: (Skin | ModuleScript)?, name: string?): SurfaceAppearance?
+	local key: any = name or skin
+	while busy and made[key] == nil do
 		task.wait()
 	end
-	if made[skin] == nil then
+	if made[key] == nil then
 		busy = true
-		local ok, result = pcall(build, skin)
+		local ok, result = pcall(function(): any
+			local look = if name then MobSkin.uploaded(name, (require :: any)(script.Parent.Parent.ImageIds)) else nil
+			return look or build(if typeof(skin) == "Instance" then (require :: any)(skin) else assert(skin, "thiếu cả mã ảnh lẫn bản nhúng") :: any)
+		end)
 		busy = false
 		if not ok then
 			warn("[DBB] MobSkin: không dựng được ảnh, dùng màu đỉnh: " .. tostring(result))
 		end
-		made[skin] = if ok then result else false
+		made[key] = if ok then result else false
 	end
-	local first = made[skin]
+	local first = made[key]
 	return if first then first:Clone() else nil
 end
 

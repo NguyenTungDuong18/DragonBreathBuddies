@@ -42,7 +42,7 @@ class Ctx:
 
 class Mesh:
     """Gom các khối. lod 0: bản đầy đủ. lod 1: bản gọn (ít đoạn hơn, bỏ mảnh vụn), cùng ô ảnh với bản đầy đủ."""
-    def __init__(s, bones, lod=0): s.names = list(bones); s.lod = lod; s.parts = []; s.k = 0; s.shared = {}; s.sizes = {}
+    def __init__(s, bones, lod=0): s.names = list(bones); s.lod = lod; s.scale = 1.; s.parts = []; s.k = 0; s.shared = {}; s.sizes = {}
 
     def weights(s, spec, P, t):
         nb = len(s.names); W = np.zeros((len(P), nb))
@@ -165,16 +165,19 @@ def spread(mask, arrs, it):
         mask |= new
     return mask
 
-def layout(M, S, pad=2):
-    own = [p for p in M.parts if p['chart'] == p['id']]; d, pos, rot = pack([p['size'] for p in own], S, pad); return d, {p['id']: (pos[i], rot[i], p['size']) for i, p in enumerate(own)}
+def layout(Ms, S, base=1024, pad=4):
+    """xếp ô của nhiều con vào chung một ảnh, ở cỡ base rồi co về S nên ảnh cỡ nào cũng dùng chung một UV. Trả về mỗi con một bảng ô"""
+    own = [(m, p) for m, M in enumerate(Ms) for p in M.parts if p['chart'] == p['id']]; d, pos, rot = pack([p['size'] for _, p in own], base, pad); k = S / base; out = [{} for _ in Ms]
+    for i, (m, p) in enumerate(own): out[m][p['id']] = ((pos[i][0] * k, pos[i][1] * k), rot[i], p['size'])
+    return [(d * k, table) for table in out]
 def to_px(p, lay):
     d, table = lay; (x, y), r, (w, h) = table[p['chart']]; uv = p['UV'] * d; uv = np.stack([uv[:, 1], w * d - uv[:, 0]], 1) if r else uv; return uv + [x, y]
 
-def bake(M, S, reach=1.2, tint=None):
+def bake(M, S, reach=1.2, lay=None):
     """nướng ảnh S×S: màu sRGB, pháp tuyến tiếp tuyến (x, y), phát sáng, nhám. reach: tầm dò AO (stud)"""
     from mathutils.bvhtree import BVHTree
     from mathutils import Vector
-    parts = M.corners(); lay = layout(M, S); tri_id = np.full((S, S), -1); own = [p for p in parts if p['chart'] == p['id']]
+    parts = M.corners(); lay = lay or layout([M], S)[0]; tri_id = np.full((S, S), -1); own = [p for p in parts if p['chart'] == p['id']]
     att = {k: np.zeros((S, S) + ((3,) if k in 'PN' else ())) for k in ('P', 'N', 's', 'c', 't', 'x')}; pid = np.full((S, S), -1)
     for k, p in enumerate(own):
         px = to_px(p, lay); F = p['F']; A = px[F]
@@ -210,17 +213,28 @@ def bake(M, S, reach=1.2, tint=None):
         c = Ctx(); c.P, c.N, c.s, c.c, c.t, c.x, c.ao, c.seed = att['P'][m], N[m], att['s'][m], att['c'][m], att['t'][m], att['x'][m], ao[m], p['seed']; c.w, c.h = p['size']; c.k = p['seed'] * 61.7
         C, h, e, r = p['paint'](c); col[m] = C; H[m] = h; emi[m] = e; rgh[m] = r
     # gộp AO: hốc ngả tím lạnh, chỗ hở ngả sáng; ánh trời nhẹ từ trên
-    k = np.clip(ao, 0, 1) ** 1.25; sky = .84 + .2 * (N[..., 2] * .5 + .5); shade = 1.28 * (.24 + .76 * k)[..., None] * sky[..., None]; cold = np.array([.80, .84, 1.0]); col = col * shade * (cold + (1 - cold) * k[..., None]) * (1 - emi[..., None]) + col * emi[..., None]; col = np.clip(col, 0, 1)
+    k = np.clip(ao, 0, 1) ** 1.25; sky = .84 + .2 * (N[..., 2] * .5 + .5); shade = 1.28 * (.24 + .76 * k)[..., None] * sky[..., None]; cold = np.array([.80, .84, 1.0]); col = col * shade * (cold + (1 - cold) * k[..., None]) * (1 - emi[..., None]) + col * emi[..., None]
+    # đọc được từ xa: chỗ sáng sáng hơn, chỗ tối tối hơn, chân chìm vào đất
+    lum = col @ (.3, .59, .11); z = att['P'][..., 2]; low, top = z[mask].min(), z[mask].max(); lift = (.76 + .42 * step(.12, .62, lum)) * (.74 + .32 * step(0, .55, (z - low) / (top - low))); col = np.clip(col * (lift * (1 - emi) + emi)[..., None], 0, 1)
     spread(mask, [H], 3); d = lay[0]; gy, gx = np.gradient(H); nx, ny = -gx * d, gy * d; ln = np.sqrt(nx ** 2 + ny ** 2 + 1); nx, ny = nx / ln, ny / ln
     nx[~mask] = ny[~mask] = 0; full = spread(mask, [col, nx, ny, emi, rgh], 5); avg = col[mask].mean(0); col[~full] = avg
-    return dict(S=S, lay=lay, col=col, nx=nx, ny=ny, emi=emi, rgh=rgh, density=d, used=mask.mean(), parts=parts)
+    return dict(S=S, lay=lay, col=col, nx=nx, ny=ny, emi=emi, rgh=rgh, density=d, used=mask.mean(), parts=parts, mask=mask, full=full)
+
+def merge(Bs):
+    """gộp ảnh của các con cùng nằm trên một tờ; mép loang không được đè lên ô của con khác"""
+    out = dict(Bs[0]); taken = np.any([B['mask'] for B in Bs], 0)
+    for k in ('col', 'nx', 'ny', 'emi', 'rgh'):
+        a = out[k] = Bs[0][k].copy()
+        for B in Bs[1:]: a[B['full'] & ~taken] = B[k][B['full'] & ~taken]
+        for B in Bs: a[B['mask']] = B[k][B['mask']]
+    return out
 
 def flatten(M, B, colors):
     """gộp mọi khối thành mảng góc: P, N, màu, UV 0..1, trọng số, tam giác. colors: lấy màu đỉnh từ ảnh (bản không dùng ảnh), không thì trắng"""
     S = B['S']; P, N, K, U, W = [], [], [], [], []; blur = B['col']
     for _ in range(3): blur = (blur + np.roll(blur, 1, 0) + np.roll(blur, -1, 0) + np.roll(blur, 1, 1) + np.roll(blur, -1, 1)) / 5
     for p in M.corners():
-        F = p['F'].reshape(-1); px = to_px(p, B['lay']); P.append(p['V'][F]); N.append(p['CN'].reshape(-1, 3)); U.append(px[F] / S); W.append(p['W'][F])
+        F = p['F'].reshape(-1); px = to_px(p, B['lay']); P.append(p['V'][F] * M.scale); N.append(p['CN'].reshape(-1, 3)); U.append(px[F] / S); W.append(p['W'][F])
         q = np.clip(px[F], 1, S - 2).astype(int); K.append(blur[q[:, 1], q[:, 0]] if colors else np.ones((len(F), 3)))
     P, N, K, U, W = map(np.vstack, (P, N, K, U, W)); o = np.argsort(-W, 1)[:, 4:]; np.put_along_axis(W, o, 0, 1); W[W < .012] = 0; W /= np.maximum(W.sum(1, keepdims=True), 1e-9)
     return P, N, K, U, W
