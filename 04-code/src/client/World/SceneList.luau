@@ -19,7 +19,7 @@ export type Item = {
 	range: number, -- xa hơn thì ẩn (math.huge = luôn hiện)
 	fade: number?, -- độ trong suốt cho núi xa: càng xa càng nhạt, tan vào sương
 	minRange: number?, -- gần hơn thì ẩn: dùng cho bản "Far" nhẹ, nhường chỗ cho mesh chi tiết khi lại gần
-	motion: string?, -- Boat, Lantern, Flame, Shaft: xem Ambience
+	motion: string?, -- Boat, Lantern, Flame, Shaft, Ring: xem Ambience
 	light: boolean?, -- false: mức Nhẹ bỏ qua
 	nest: number?, -- thuộc chuồng số mấy, chỉ hiện khi cấp chuồng trong [lo, hi] (YardDress, NestDress)
 	lo: number?,
@@ -89,10 +89,10 @@ function SceneList.build(): { Item }
 	add("WorldBanyan", CFrame.new(Plaza.Banyan.x, APRON + 1, Plaza.Banyan.z), 420, 1, { shadow = true })
 	for i = 1, 7 do
 		local a = i / 7 * math.pi * 2 + 0.55
-		add("WorldLotus", shrine * CFrame.new(math.sin(a) * 9.6, 1.4, math.cos(a) * 9.6) * CFrame.Angles(0, a * 2, 0), 230, 1.05)
+		add("WorldLotus", shrine * CFrame.new(math.sin(a) * 9.6, 1.4, math.cos(a) * 9.6) * CFrame.Angles(0, a * 2, 0), 90, 1.05)
 	end
 	for i, p in Plaza.Ponds do
-		add("WorldLotus", CFrame.new(p.x, APRON + 0.9, p.z) * CFrame.Angles(0, i * 2, 0), 200, p.radius / 5.2)
+		add("WorldLotus", CFrame.new(p.x, APRON + 0.9, p.z) * CFrame.Angles(0, i * 2, 0), 130, p.radius / 5.2)
 	end
 	for i, p in Plaza.Braziers do
 		add("WorldBrazier", CFrame.new(p.x, APRON, p.z), 220, 1)
@@ -113,8 +113,8 @@ function SceneList.build(): { Item }
 	for i, r in rings do
 		local a, b = rings[math.max(1, i - 1)], rings[math.min(#rings, i + 1)]
 		local at = CFrame.new(r.x, r.y, r.z) * CFrame.Angles(0, math.atan2(b.x - a.x, b.z - a.z), 0)
-		add("YardRing", at, 220, 1, { light = false }) -- máy yếu còn sợi lửa vàng
-		add("YardRingGlow", at, 900, 1, { glow = 0.15 })
+		add("YardRing", at, 220, 1, { light = false, motion = "Ring" }) -- máy yếu còn sợi lửa vàng
+		add("YardRingGlow", at, 900, 1, { glow = 0.15, motion = "Ring" })
 	end
 
 	-- 4. Rồng Mẹ và cửa Động Ngọc: hai hình ảnh lớn nhất vịnh

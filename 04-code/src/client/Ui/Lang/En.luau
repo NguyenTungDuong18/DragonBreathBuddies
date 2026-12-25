@@ -133,6 +133,7 @@ return {
 	MapTitle = "Map",
 	Travel = "Travel",
 	PlazaNote = "Drum Hall: eggs and friends",
+	IsleNote = "Open island for flying",
 	LevelRange = "Level %d-%d",
 	BossHere = "%s is here now!",
 	BossIn = "%s appears in %s",

@@ -60,11 +60,11 @@ end
 
 function SceneDress.add(add: Add)
 	-- 2. Cây bám vách và cây trên đỉnh trụ đá: vị trí dò theo mặt đá thật (CliffSpots, tự sinh), palm trên bãi cát
-	for _, c in CliffSpots.cliff do
+	for _, c in WorldLayout.spots(CliffSpots.cliff) do
 		add("WorldRockCliffTree", CFrame.new(c[1], c[2], c[3]) * CFrame.Angles(0, c[4], 0), 320, c[5], { light = false })
 	end
 	-- mỗi mesh cây là một cụm ba thân nên chỉ dùng một phần ba số chỗ
-	for i, c in CliffSpots.top do
+	for i, c in WorldLayout.spots(CliffSpots.top) do
 		if i % 3 == 1 then
 			add(if c[6] == 0 then "WorldTreeA" else "WorldTreeB", CFrame.new(c[1], c[2], c[3]) * CFrame.Angles(0, c[4], 0), 420, c[5] * 1.15, { light = if c[7] == 1 then false else nil })
 		end
@@ -159,8 +159,13 @@ function SceneDress.add(add: Add)
 			end
 		end)
 	end
-	lands(-1260, 1260, 380, 1400)
-	lands(380, 1100, -1040, -360) -- đảo Núi Thiên
+	local isles: { any } = {}
+	for _, i in WorldLayout.Islands do
+		if i.land then
+			table.insert(isles, i)
+			lands(i.x - i.r, i.x + i.r, i.z - i.r, i.z + i.r)
+		end
+	end
 
 	-- Bụi cây và đèn đá dọc chân tường thành, hai phía: che mảng gạch lớn, tạo lớp cây thấp ở tầm mắt
 	do
@@ -189,7 +194,7 @@ function SceneDress.add(add: Add)
 	end
 
 	-- Khóm cỏ dại trên đồng quanh thành và dọc đường, cho mặt đất gần người chơi bớt phẳng
-	sweep(-420, 420, 470, 900, 30, function(x, z, g, owner, r)
+	sweep(city.x - 360, city.x + 360, city.z - 170, city.z + 260, 30, function(x, z, g, owner, r)
 		local trail = WorldLayout.trailDistance(x, z)
 		if r < 0.55 and trail > 1 and owner.kind == "Plain" and not crowded(x, z) and slopeAt(x, z, g) < 0.5 then
 			add("WorldRice", CFrame.new(x, g + WorldLayout.TerrainBias - 0.3, z) * CFrame.Angles(0, r * 99, 0), 130, 0.7 + r, { light = false })
@@ -197,20 +202,23 @@ function SceneDress.add(add: Add)
 	end)
 
 	-- Đá tảng nằm rải rác theo cụm 2-4 hòn
-	sweep(-1200, 1200, 400, 1380, 110, function(x, z, g, owner, r)
-		if r < 0.55 and not crowded(x, z) and WorldLayout.trailDistance(x, z) > 8 and slopeAt(x, z, g) < 0.8 and owner.kind ~= "Terrace" then
-			for _ = 1, 2 + floor(rand() * 3) do
-				local rx, rz = x + (rand() - 0.5) * 22, z + (rand() - 0.5) * 22
-				local rg = WorldLayout.landHeight(rx, rz)
-				add("WorldNestRock", CFrame.new(rx, rg - 0.6, rz) * CFrame.Angles(0, rand() * 6.28, 0), 260, Vector3.new(0.25 + rand() * 0.5, 0.2 + rand() * 0.4, 0.25 + rand() * 0.5), { light = false })
+	for _, i in isles do
+		sweep(i.x - i.r, i.x + i.r, i.z - i.r, i.z + i.r, 110, function(x, z, g, owner, r)
+			if r < 0.55 and not crowded(x, z) and WorldLayout.trailDistance(x, z) > 8 and slopeAt(x, z, g) < 0.8 and owner.kind ~= "Terrace" then
+				for _ = 1, 2 + floor(rand() * 3) do
+					local rx, rz = x + (rand() - 0.5) * 22, z + (rand() - 0.5) * 22
+					local rg = WorldLayout.landHeight(rx, rz)
+					add("WorldNestRock", CFrame.new(rx, rg - 0.6, rz) * CFrame.Angles(0, rand() * 6.28, 0), 260, Vector3.new(0.25 + rand() * 0.5, 0.2 + rand() * 0.4, 0.25 + rand() * 0.5), { light = false })
+				end
 			end
-		end
-	end)
+		end)
+	end
 	-- Cây đa đầu làng
 	for _, b in { { 40, 470 }, { -420, 640 }, { 500, 690 }, { 120, 900 }, { -250, 560 }, { 760, 720 } } do
-		local g, owner = WorldLayout.landHeight(b[1], b[2])
-		if owner and g > SEA + 2 and not crowded(b[1], b[2]) then
-			add("WorldBanyan", CFrame.new(b[1], g, b[2]) * CFrame.Angles(0, b[1], 0), 520, 1, { shadow = false })
+		local x, z = WorldLayout.move(b[1], b[2])
+		local g, owner = WorldLayout.landHeight(x, z)
+		if owner and g > SEA + 2 and not crowded(x, z) then
+			add("WorldBanyan", CFrame.new(x, g, z) * CFrame.Angles(0, b[1], 0), 520, 1, { shadow = false })
 		end
 	end
 
