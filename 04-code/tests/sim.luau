@@ -1291,8 +1291,38 @@ check("thôi đánh thì trả quyền xoay cho Roblox", humanoid.AutoRotate, "c
 -- Chiêu 1
 debugAction("God")
 debugAction("Mana")
+-- Quái đang trồi lên, hoặc máy chưa dựng xong hình: không được khóa, không được mất máu
+local temp = clientModule("Combat/MobTemp")
+local newTemp = temp.new
+temp.new = function(...)
+	task.wait(2) -- máy yếu: nặn mesh lâu
+	return newTemp(...)
+end
+key("E", true)
 debugAction("Mobs")
-advance(1)
+local early, unseen, lockedAfter = nil, nil, false
+advance(5, function()
+	local id = Combat.target()
+	local config = id and mobs:FindFirstChild(id)
+	if config and config:GetAttribute("State") == "Spawn" then
+		early = id
+	end
+	if id and not MobView.get(id).shown then
+		unseen = id
+	end
+	lockedAfter = lockedAfter or id ~= nil
+	for _, mob in mobs:GetChildren() do
+		if mob:GetAttribute("State") == "Spawn" and mob:GetAttribute("Hp") < mob:GetAttribute("HpMax") then
+			early = mob.Name
+		end
+	end
+end)
+key("E", false)
+temp.new = newTemp
+check("quái đang trồi từ đất thì chưa bị khóa, chưa mất máu", early == nil, early)
+check("chỉ khóa con đã hiện hình, hiện rồi thì khóa được", unseen == nil and lockedAfter, unseen or "không khóa con nào")
+debugAction("Mobs")
+advance(2)
 target = nearestMob()
 face(target, 10)
 advance(0.2)
@@ -1541,6 +1571,39 @@ for _ = 1, 200 do
 	advance(1 / 30)
 end
 advance(0.5)
+-- Còn dưới đất mà bấm phun: tự nhảy lên rồng rồi phun ngay
+check("rồng lớn mà đứng dưới đất: báo cần lên rồng", Combat.view().needMount == true, "không báo")
+camera.CFrame = CFrame.lookAt(myRoot.CFrame.Position + Vector3.new(0, 6, 12), myRoot.CFrame.Position)
+local boardAt, boardedIn = clock, nil
+key("E", true)
+advance(1.5, function()
+	if not boardedIn and Combat.isHolding() then
+		boardedIn = clock - boardAt
+	end
+end, 60)
+check("bấm phun dưới đất: lên rồng và phun trong 0,7 giây", boardedIn ~= nil and boardedIn < 0.7 and me:GetAttribute("Mounted") == true, boardedIn or "không phun")
+print(string.format("       từ lúc bấm tới lúc phun %.2f giây", boardedIn or -1))
+key("E", false)
+advance(1)
+ride(false)
+advance(2)
+local cast = #seenEvents.SkillFired
+debugAction("Mana")
+key("R", true)
+key("R", false)
+advance(1.2, nil, 60)
+check("bấm chiêu dưới đất: lên rồng rồi chiêu vẫn ra", #seenEvents.SkillFired == cast + 1 and me:GetAttribute("Mounted") == true, #seenEvents.SkillFired - cast)
+-- Lơ lửng tại chỗ, ngắm ra sau lưng: cả thân xoay cho miệng với tới
+local back = -flat(myRoot.CFrame.LookVector).Unit
+key("E", true)
+advance(1.5, function()
+	camera.CFrame = CFrame.lookAt(myRoot.CFrame.Position - back * 12 + Vector3.new(0, 6, 0), myRoot.CFrame.Position + back * 12)
+end, 60)
+check("đang cưỡi mà ngắm ra sau: rồng quay lại phun đúng hướng", flat(myRoot.CFrame.LookVector).Unit:Dot(back) > 0.8, flat(myRoot.CFrame.LookVector).Unit:Dot(back))
+key("E", false)
+advance(2)
+ride(false)
+advance(2)
 ride(true)
 advance(4, nil, 60)
 check("lên rồng: server ghi nhận, ngồi đúng độ cao", me:GetAttribute("Mounted") and math.abs(myRoot.CFrame.Y - 4.5) < 0.7, myRoot.CFrame.Y)
@@ -1801,6 +1864,35 @@ else
 	check("thiếu module thì cảnh báo rồi vẫn chạy", #warnings >= (if useReal then 2 else 4), #warnings)
 end
 check("không có lỗi chạy nào", #errors == 0, errors[1])
+-- Hợp Hơi lúc cưỡi: rồng thật bay theo phần dời, nhân vật vật lý đứng yên; quên trả thì tự về
+ride(true)
+advance(4, nil, 60)
+do
+	local Dragons = clientModule("DragonController")
+	local key = "p" .. me.UserId
+	local mouth, stay = Dragons.getMouth(key).Position.Y, myRoot.CFrame.Position
+	advance(1, function()
+		Dragons.setStage(key, CFrame.new(0, 8, 0))
+	end, 60)
+	check("Hợp Hơi khi cưỡi: dời hình rồng lên, không dời nhân vật", Dragons.getMouth(key).Position.Y - mouth > 6 and (myRoot.CFrame.Position - stay).Magnitude < 1, Dragons.getMouth(key).Position.Y - mouth)
+	check("Hợp Hơi khi cưỡi: chỗ gốc của rồng không tính phần dời", Dragons.standPose(key) ~= nil and Dragons.standPose(key).Position.Y < 2, tostring(Dragons.standPose(key)))
+	advance(1.5, nil, 60)
+	check("màn diễn hỏng giữa chừng thì rồng tự về chỗ", math.abs(Dragons.getMouth(key).Position.Y - mouth) < 1.5, Dragons.getMouth(key).Position.Y - mouth)
+end
+-- Bị hạ khi đang bay: rơi khỏi rồng xuống nằm, không nhảy lộn
+key("Space", true)
+advance(1, nil, 60)
+key("Space", false)
+local fellFrom = myRoot.CFrame.Y
+me:SetAttribute("DownUntil", clock + 3)
+local rose = 0
+advance(2.5, function()
+	rose = math.max(rose, myRoot.CFrame.Y - fellFrom)
+end, 60)
+check("bị hạ khi đang cưỡi: rơi khỏi rồng, nằm dưới đất", fellFrom > 8 and rose < 1 and myRoot.CFrame.Y < fellFrom - 5 and humanoid.PlatformStand and myRoot:FindFirstChildOfClass("LinearVelocity") == nil, myRoot.CFrame.Y)
+remote("Mount"):FireServer(false)
+me:SetAttribute("DownUntil", nil)
+advance(1)
 -- ===== Mốc 3 và 4: bộ sưu tập, Sổ Tay, tổ, lưu hồ sơ =====
 ride(false)
 key("E", false)

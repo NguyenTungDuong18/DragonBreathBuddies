@@ -58,7 +58,8 @@ function Aim.step(dt: number, root: BasePart?, riding: boolean)
 		refreshParams()
 	end
 	local rootPos = root.Position
-	local reach = if riding then Config.Ride.MouthReach[(Players.LocalPlayer:GetAttribute("Stage") :: string?) or ""] or 0 else 0
+	local stage = Players.LocalPlayer:GetAttribute("Stage")
+	local reach = if riding and type(stage) == "string" then Config.Ride.MouthReach[stage] else 0
 	local assist = Net.setting("autoAim", true) == true
 	local pointer = UserInputService.PreferredInput == Enum.PreferredInput.KeyboardAndMouse
 	local picked: string? = nil
@@ -83,7 +84,7 @@ function Aim.step(dt: number, root: BasePart?, riding: boolean)
 		fallback = rootPos + forward * 40 + Vector3.new(0, HEIGHT, 0)
 	end
 	current = picked
-	local info = if picked then MobView.get(picked) else nil
+	local info = if picked then MobView.get(picked :: string) else nil
 	if info then
 		point, focus, hasFocus = info.position, info.ground, true
 	else

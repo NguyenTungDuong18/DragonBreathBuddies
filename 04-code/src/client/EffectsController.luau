@@ -20,6 +20,7 @@ type Playing = { handle: any, stopped: boolean, seen: number, mine: boolean }
 local playing: { [string]: Playing } = {}
 local boostUntil: { [string]: number } = {} -- Hợp Hơi cùng hệ (Cộng Hưởng): hơi thở to hơn tới lúc này
 local BOOST = { scale = 1.7, delay = 1.6, seconds = 6 }
+local BREATH_SIZE = { Baby = 0.7, Youth = 1, Adult = 1.5 } :: { [string]: number } -- đầu rồng to thì luồng hơi to theo
 local heavy: { number } = {} -- hạn dùng của các hiệu ứng đầy đủ của người khác (chiêu, Hợp Hơi)
 local mods: { breath: any, skills: any, fusion: any, telegraph: any } = { breath = nil, skills = nil, fusion = nil, telegraph = nil }
 
@@ -160,7 +161,7 @@ function EffectsController.startBreath(key: string, element: string, getPoint: (
 		local handle: any = nil
 		if mods.breath then
 			local ok, result = pcall(mods.breath.start, element, getMouth, getTarget, quality, reduced, function(): number
-				return if (boostUntil[key] or 0) > os.clock() then BOOST.scale else 1
+				return BREATH_SIZE[DragonController.lookOf(key)] * (if (boostUntil[key] or 0) > os.clock() then BOOST.scale else 1)
 			end)
 			if ok then
 				handle = result

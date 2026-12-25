@@ -318,4 +318,96 @@ test("độ hiếm xếp đúng thứ tự: mạnh hơn thì nhanh hơn", functi
 	end
 end)
 
+-- ===== Né bằng chân: thấy vệt đỏ, 0,3 giây sau mới chạy, chạy thẳng một hướng. Phải thoát được ở mọi chỗ đứng.
+local MobBrain = require("../src/server/Rules/MobBrain")
+local BambooLayout = require("../src/shared/BambooLayout")
+local REACT, WALK, RIDE, BODY = 0.3, 16, Config.Ride.GroundSpeed, 1.5
+local BOSS = Config.Boss.MocTinh
+
+-- Có hướng nào thoát không: người ở (x, z), còn `seconds` giây; quái ở gốc tọa độ, không chạy xuyên qua thân (bán kính body)
+local function canRun(x: number, z: number, seconds: number, speed: number, body: number, hit: (number, number) -> boolean): boolean
+	local far = speed * math.max(0, seconds - REACT)
+	for degrees = 0, 355, 5 do
+		local dx, dz = math.sin(math.rad(degrees)), math.cos(math.rad(degrees))
+		local along = math.clamp(-(x * dx + z * dz), 0, far) -- chỗ trên đường chạy gần tâm quái nhất
+		local free = (x + dx * along) ^ 2 + (z + dz * along) ^ 2 >= body * body - 1e-3
+		if free and not hit(x + dx * far, z + dz * far) then
+			return true
+		end
+	end
+	return false
+end
+local function mobEscape(def: any, attack: any, speed: number, low: number, high: number): string?
+	for d = low, high, 0.25 do
+		local ok = canRun(0, -d, attack.windup, speed, math.min(def.radius, d), function(px, pz)
+			if attack.shape == "Circle" then
+				return CombatRules.circleHit(0, if attack.onSelf then 0 else -d, attack.radius, px, pz, BODY)
+			elseif attack.shape == "Cone" then
+				return CombatRules.coneHit(0, 0, 0, -1, attack.range, attack.angle / 2, px, pz, BODY)
+			end
+			return CombatRules.lineHit(0, 0, 0, -1, attack.range, attack.width, px, pz, BODY)
+		end)
+		if not ok then
+			return `đứng cách {d} stud, chạy {speed}`
+		end
+	end
+	return nil
+end
+test("đòn của mọi quái thường, tinh anh, và đòn bắn trả: đi bộ ra kịp ở mọi khoảng cách, cưỡi cũng vậy", function()
+	for kind, def in Config.Mobs do
+		if def.attack then
+			for _, speed in { WALK, RIDE } do
+				local bad = mobEscape(def, def.attack, speed, def.radius + BODY, def.attack.range)
+					or mobEscape(def, MobBrain.RANGED, speed, def.radius + BODY, MobBrain.RANGED.range)
+				assert(not bad, `{kind}: {bad}`)
+			end
+		end
+	end
+end)
+test("Quật Cành (cả lúc nổi giận): đi bộ ra kịp dù boss dừng ở đâu", function()
+	for _, factor in { 1, BOSS.swing.fastFactor } do
+		local attack = { windup = BOSS.swing.windup * factor, shape = "Cone", range = BOSS.swing.range, angle = BOSS.swing.angle }
+		local bad = mobEscape(Config.Mobs.MocTinh, attack, WALK, Config.Mobs.MocTinh.radius + BODY, BOSS.swing.range)
+		assert(not bad, `x{factor}: {bad}`)
+	end
+end)
+test("Rễ Trói: chạy thoát cả cụm rễ quanh mình và rễ đuổi", function()
+	local r = BOSS.roots
+	for _, count in { r.count, r.countRage } do
+		for spin = 0, 6.2, 0.2 do
+			local ok = canRun(0, 0, r.windup, WALK, 0, function(px, pz)
+				for k = 1, count do
+					local angle, spread = spin + k * 2.4, if k == 1 then 0 else r.spread
+					if CombatRules.circleHit(math.cos(angle) * spread, math.sin(angle) * spread, r.radius, px, pz, BODY) then
+						return true
+					end
+				end
+				return false
+			end)
+			assert(ok, `{count} rễ, xoay {spin}`)
+		end
+	end
+	assert(canRun(0, 0, r.chaseWindup, WALK, 0, function(px, pz)
+		return CombatRules.circleHit(0, 0, r.radius, px, pz, BODY)
+	end), "rễ đuổi")
+end)
+test("Vòng gai: đứng xa khe nhất cũng đi bộ vòng tới khe kịp, ở mọi bán kính trong sân", function()
+	local ring = BOSS.rage.ring
+	local gaps = {}
+	for k = 1, ring.gaps do
+		table.insert(gaps, { angle = (k - 1) * 360 / ring.gaps, width = ring.gapWidth })
+	end
+	for radius = Config.Mobs.MocTinh.radius + BODY, BambooLayout.Arena.radius do
+		local angle = 180 / ring.gaps -- chính giữa hai khe
+		for t = 0, (radius + ring.width + 3) / ring.speed, 0.05 do
+			if t > REACT then
+				angle = math.max(0, angle - math.deg(WALK * 0.05 / radius))
+			end
+			local a = math.rad(angle)
+			-- ringHit đo góc từ hướng nhìn (yaw 0 là -Z)
+			assert(not CombatRules.ringHit(0, 0, 0, t * ring.speed, ring.width, gaps, math.sin(a) * radius, -math.cos(a) * radius, BODY), `bán kính {radius}, giây {t}`)
+		end
+	end
+end)
+
 kit.finish("balance")

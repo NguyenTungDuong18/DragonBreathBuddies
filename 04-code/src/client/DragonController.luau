@@ -1005,6 +1005,12 @@ function DragonController.sizeOf(key: string): number
 	return if slot and (slot.shownLook or slot.look) == "Adult" then 1.8 else 1
 end
 
+-- Hình dáng đang hiện: "Baby" | "Youth" | "Adult"
+function DragonController.lookOf(key: string): string
+	local slot = slots[key]
+	return if slot then slot.shownLook or slot.look else "Baby"
+end
+
 -- Màn leo lên của chính mình: nhân vật vật lý cần lướt tới đâu. nil = người chơi tự lái
 function DragonController.mountPath(key: string): (CFrame?, Vector3)
 	local slot = slots[key]
