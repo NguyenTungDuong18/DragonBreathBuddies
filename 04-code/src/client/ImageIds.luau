@@ -18,4 +18,10 @@ return {
 	VfxDrum = "", -- drum: mặt trống đồng bằng ánh sáng
 	VfxScorch = "", -- scorch: vết cháy nứt đỏ
 	VfxFrost = "", -- frost: mặt băng nứt
+	-- Rừng tre: art/bamboo/tex/<tên>.png, vẽ bằng art/bamboo/paint_tex.py
+	BambooLeaf = "", -- atlas 4 ô: cành lá, chùm lá rủ, dương xỉ, lá khô (dự phòng: MeshData/TexLeaf)
+	BambooBark = "", -- vỏ tre, lặp khít (dự phòng: MeshData/TexBark)
+	BambooBarkN = "", -- pháp tuyến của vỏ tre
+	LightShaft = "", -- vệt nắng, cho Beam (dự phòng: ảnh khói có sẵn)
+	LeafFall = "", -- 2x2 khung lá rơi, cho ParticleEmitter (thiếu thì không có lá rơi)
 } :: { [string]: string }

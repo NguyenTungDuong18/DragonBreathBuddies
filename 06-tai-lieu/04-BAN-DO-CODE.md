@@ -118,7 +118,8 @@ Bấm R -> CombatInput -> Combat.press("Skill1") -> Aim chọn hướng, hút nh
 | Vị trí mọi thứ | `src/shared/WorldLayout.luau`; rừng tre `BambooLayout`; sảnh và cầu `YardLayout` (số thuần) |
 | Địa hình, khối va chạm | `src/server/World/{KarstShape,WorldBuilder,StructureKit,StructureBoxes}.luau` |
 | Sảnh Trống Đồng, 16 chuồng 5 cấp | `src/server/World/{YardBuilder,NestKit}.luau`, `src/client/World/{YardDress,NestDress}.luau`, mesh `art/yard/build_yard.py` |
-| Rừng tre, sân Mộc Tinh | `src/client/World/{BambooDress,BamGate}.luau`, mesh `art/bamboo/build_bamboo.py` |
+| Rừng tre, sân Mộc Tinh | `src/client/World/{BambooDress,BamGate}.luau`, mesh `art/bamboo/{build_bamboo,soft,geo}.py`, ảnh `art/bamboo/paint_tex.py`, khoác ảnh `src/client/World/LeafSkin.luau`, đếm vật `art/bamboo/dem.luau` |
+| Ánh sáng, sương, hậu kỳ cả game | số ở `src/shared/LightRig.luau`, chạy ở `src/client/World/LightRig.luau` |
 | Đặt nhà, cây, đá, núi xa | `src/client/World/{SceneList,SceneDress,Scenery,TerraceDress}.luau` |
 | Mẫu công trình | `art/world/*.py`, bảng cỡ `art/world/CONG-TRINH.md` |
 | Mesh quái, boss, hiệu ứng | `art/mobs`, `art/boss`, `art/vfx/{build_vfx,aura_meshes,spell_meshes}.py` |

@@ -338,8 +338,16 @@ method("Humanoid", "GetState", function(humanoid)
 end)
 method("Terrain", "SetMaterialColor", function() end)
 method("Terrain", "FillBlock", function() end)
+method("Terrain", "SetMaterialSlot", function() end)
 method("Terrain", "ReadVoxelChannels", function()
-	return { LiquidOccupancy = {} }
+	local function grid(depth)
+		return setmetatable({}, { __index = function(t, k)
+			local v = if depth > 1 then grid(depth - 1) else nil
+			rawset(t, k, v)
+			return v
+		end })
+	end
+	return { LiquidOccupancy = {}, SolidMaterialIndex = grid(3), SolidOccupancy = {} }
 end)
 method("Terrain", "WriteVoxelChannels", function() end)
 method("Instance", "WaitForChild", function(instance, name, timeout)

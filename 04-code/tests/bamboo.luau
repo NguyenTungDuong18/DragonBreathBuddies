@@ -335,6 +335,14 @@ for _, p in B.props() do
 end
 check("không cây hay đá nào đứng trong nước", bad == nil, bad)
 check("đủ tre cao ở Rừng Sâu (Old), măng Bìa Rừng (Shoot), đá rêu, hai mốc nhìn xa, rào bản làng", (kindCount.Old or 0) >= 40 and (kindCount.Shoot or 0) >= 60 and (kindCount.Rock or 0) >= 30 and (kindCount.TotemWarm or 0) + (kindCount.TotemPurple or 0) == 2 and (kindCount.Fence or 0) >= 6, "thiếu")
+local narrow
+for _, p in B.props() do -- rồng cưỡi rộng 12 stud: tim đường tới thân cây ít nhất 6, tới bụi (rộng 5) ít nhất 11
+	local d = L.trailDistance(p.x, p.z) + 3 - (if p.kind == "Bush" then 5 else p.solid or 0)
+	if (p.solid or p.kind == "Bush") and p.kind ~= "Banyan" and d < 6 then
+		narrow = `{p.kind} ({p.x // 1},{p.z // 1}) còn {d}`
+	end
+end
+check("đường mòn thông thoáng 12 stud cho rồng cưỡi, bụi cây không khép lối", narrow == nil, narrow)
 print(string.format("       %d vật rải: %s", #B.props(), (function()
 	local out = {}
 	for k, v in kindCount do
@@ -343,6 +351,42 @@ print(string.format("       %d vật rải: %s", #B.props(), (function()
 	table.sort(out)
 	return table.concat(out, ", ")
 end)()))
+
+print("Ánh sáng")
+do
+	local R = require("../src/shared/LightRig")
+	local function at(x, z, cave, bless)
+		return R.at(x, z, B.Clearings, B.Arena, cave or 0, bless or 0)
+	end
+	local function same(a, b)
+		return math.abs(a.density - b.density) < 1e-6 and math.abs(a.air[1] - b.air[1]) < 1e-6 and math.abs(a.brightness - b.brightness) < 1e-6
+	end
+	local c = B.Clearings
+	check("mỗi nơi đúng sắc: sảnh, tâm Rừng Sâu, sân Mộc Tinh, động; thanh tẩy chỉ đổi trong rừng", same(at(0, 0), R.Looks.Sanh) and same(at(c[12].x, c[12].z), R.Looks.RungSau) and same(at(B.Arena.x, B.Arena.z), R.Looks.SanMocTinh) and same(at(0, -400, 1), R.Looks.Dong) and same(at(0, 0, 0, 1), R.Looks.Sanh) and same(at(c[1].x, c[1].z, 0, 1), R.Looks.ThanhTay), "sai sắc")
+	local jump, dark = 0, nil
+	local last
+	for _, tr in L.Trails do -- đi dọc mọi đường mòn, mỗi bước 1 stud
+		last = nil
+		for i = 1, #tr.pts - 1 do
+			local a, b = tr.pts[i], tr.pts[i + 1]
+			local n = math.ceil(dist(a[1], a[2], b[1], b[2]))
+			for k = 0, n do
+				local look = at(a[1] + (b[1] - a[1]) * k / n, a[2] + (b[2] - a[2]) * k / n)
+				if last then
+					jump = math.max(jump, math.abs(look.air[1] - last.air[1]), math.abs(look.outdoor[1] - last.outdoor[1]))
+				end
+				last = look
+			end
+		end
+	end
+	for id, look in R.Looks do
+		if math.min(look.ambient[1], look.ambient[2], look.ambient[3]) < 60 then
+			dark = id
+		end
+	end
+	check("đi dọc đường mòn sắc chuyển êm (mỗi stud đổi không quá 5/255)", jump <= 5, jump)
+	check("chỗ khuất nắng vẫn thấy quái (Ambient từ 60 trở lên)", dark == nil, dark)
+end
 
 print(string.format("\nKết quả: %d đạt, %d lỗi", passed, failed))
 if failed > 0 then

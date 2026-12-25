@@ -182,6 +182,41 @@ for _, s in WorldLayout.Structures do
 	end
 end
 
+-- Cảnh nhớ đời của từng khu: công trình lớn đặt cố định. solids: vòng chặn { ngang, dọc, bán kính } theo hướng của vật
+export type Landmark = { mesh: string, leaf: string?, x: number, z: number, yaw: number, s: number, solids: { { number } } }
+local function ahead(g: Gate, along: number, side: number): (number, number)
+	return g.x + math.sin(g.yaw) * along + math.cos(g.yaw) * side, g.z + math.cos(g.yaw) * along - math.sin(g.yaw) * side
+end
+BambooLayout.Landmarks = {} :: { Landmark }
+do
+	local bia, sau = BambooLayout.Gates.BiaRung, BambooLayout.Gates.RungSau
+	local x, z = ahead(bia, 34, 0)
+	table.insert(BambooLayout.Landmarks, { mesh = "BamGreatGate", leaf = "BamGreatGateLeaf", x = x, z = z, yaw = bia.yaw, s = 1, solids = { { -20, 0, 6 }, { 20, 0, 6 }, { -25, 1, 4.5 }, { 25, 1, 4.5 } } })
+	for _, side in { -22, 22 } do -- đôi nghê đá chầu lối vào Rừng Sâu, nhìn về người vừa tới
+		x, z = ahead(sau, 26, side)
+		table.insert(BambooLayout.Landmarks, { mesh = "BamGuardian", x = x, z = z, yaw = sau.yaw + side * 0.012, s = 1, solids = { { 0, 0, 5.5 } } })
+	end
+	-- miếu cổ bên trảng sâu nhất, cửa nhìn ra trảng
+	table.insert(BambooLayout.Landmarks, { mesh = "BamShrine", x = 671, z = 1007, yaw = atan2(671 - 705, 1007 - 1020), s = 1, solids = { { 0, 0, 9.5 } } })
+	-- vách đá đầu suối, thác đổ qua khe giữa (nước ở WorldLayout.Waterfalls)
+	for _, r in { { 819, 738, 2.1, 0.4 }, { 852, 736, 2.3, 2.6 }, { 835, 727, 2.5, 1.5 }, { 806, 748, 1.2, 4 }, { 866, 750, 1.3, 5.2 }, { 826, 757, 0.55, 1 }, { 846, 760, 0.6, 3 } } do
+		table.insert(BambooLayout.Landmarks, { mesh = "BamBoulder", x = r[1], z = r[2], yaw = r[4], s = r[3], solids = { { 0, 0, 8 * r[3] } } })
+	end
+	-- tám thân cổ thụ chết khổng lồ vây sân Mộc Tinh, chừa lối vào
+	for k = 1, 8 do
+		local a = math.atan2(BambooLayout.ArenaEntrance.dx, BambooLayout.ArenaEntrance.dz) + (k - 0.5) / 8 * 2 * math.pi
+		table.insert(BambooLayout.Landmarks, { mesh = "BamPillar", x = arena.x + math.sin(a) * 104, z = arena.z + math.cos(a) * 104, yaw = a, s = 0.95 + 0.06 * (k % 3), solids = { { 0, 0, 13 } } })
+	end
+	-- thân tre đổ bắc qua suối phía hạ lưu cầu tre
+	table.insert(BambooLayout.Landmarks, { mesh = "BamLog", x = 844, z = 918, yaw = 0.35, s = 1, solids = {} })
+end
+for _, m in BambooLayout.Landmarks do
+	local c, sn = math.cos(m.yaw), math.sin(m.yaw)
+	for _, k in m.solids do
+		BambooLayout.addSolid(m.x + k[1] * c + k[2] * sn, m.z - k[1] * sn + k[2] * c, k[3])
+	end
+end
+
 -- ===== Cây, đá, rào, biển, đèn: danh sách cố định (cùng một hạt giống cho server và client) =====
 export type Prop = { kind: string, x: number, z: number, yaw: number, s: number, area: string?, solid: number? }
 local WATER = WorldLayout.SeaLevel + 0.8 -- mặt đất thật thấp hơn mức này là nước hoặc bờ nước
@@ -240,6 +275,13 @@ local function generate(): { Prop }
 		if trailDistance(x, z) < trailGap then
 			return false
 		end
+		for _, m in BambooLayout.Landmarks do
+			for _, k in m.solids do
+				if (x - m.x - k[1] * math.cos(m.yaw)) ^ 2 + (z - m.z + k[1] * math.sin(m.yaw)) ^ 2 < (k[3] + 3) ^ 2 then
+					return false
+				end
+			end
+		end
 		return slopeAt(x, z) < 0.5
 	end
 	local function add(kind: string, x: number, z: number, s: number, solid: number?, area: string?, yaw: number?)
@@ -253,40 +295,55 @@ local function generate(): { Prop }
 			fn(c.x + math.sin(a) * d, c.z + math.cos(a) * d, k)
 		end
 	end
-	-- 1. Vách tre quanh mỗi trảng: mảnh vách rộng 9 stud xếp vòng, hở đúng chỗ đường mòn đi qua; vòng ngoài so le, cao hơn
+	-- Vật cao: Wall là khóm năm thân 38-86 stud, Tall và Old là tre khổng lồ 112 và 134 stud. Ngọn ngả về hướng -Z của vật.
+	local TRUNK = { Wall = 2.8, Tall = 2.2, Old = 2.8, Broken = 2.4 } :: { [string]: number }
+	local brook = BAM.brooks[1]
+	local function tree(kind: string, x: number, z: number, s: number, area: string, yaw: number)
+		for i = 1, 2 do -- đoạn suối từ cầu tre lên thác để trống cho thấy thác
+			local p0, p1 = brook[i], brook[i + 1]
+			local dx, dz = p1[1] - p0[1], p1[2] - p0[2]
+			local u = math.clamp(((x - p0[1]) * dx + (z - p0[2]) * dz) / (dx * dx + dz * dz), 0, 1)
+			if (x - p0[1] - dx * u) ^ 2 + (z - p0[2] - dz * u) ^ 2 < 18 * 18 then
+				return
+			end
+		end
+		add(kind, x, z, s, TRUNK[kind] * s, area, yaw)
+	end
+	-- 1. Vách tre quanh mỗi trảng: vòng trong khóm vừa xen tre khổng lồ, vòng ngoài toàn cây lớn; ngọn ngả vào trảng thành vòm
 	for _, c in clearings do
 		local deep = c.area == "RungSau"
-		for lap, spec in { { 6, 7.4, 0.8 }, { 14, 8.6, 1.05 } } do
+		for lap, spec in { { 7, 8.4 }, { 17, 10.5 }, { 28, 14 } } do
 			local r = c.r + spec[1]
 			local n = floor(2 * math.pi * r / spec[2])
 			for k = 1, n do
-				local a = (k + lap * 0.5 + (rand() - 0.5) * 0.3) / n * 2 * math.pi
-				local d = r + (rand() - 0.5) * 2.5
+				local a = (k + lap * 0.5 + (rand() - 0.5) * 0.4) / n * 2 * math.pi
+				local d = r + (rand() - 0.5) * 3
 				local x, z = c.x + math.sin(a) * d, c.z + math.cos(a) * d
-				if free(x, z, 5, 5) then
-					if deep and k % (if lap == 1 then 6 else 2) == 0 then
-						add(if lap == 1 then "Broken" else "Old", x, z, 0.85 + rand() * 0.35, nil, c.area)
-						continue
+				local pick, turn = rand(), a + (rand() - 0.5) * 0.6
+				if free(x, z, 5.5, 6.6) then
+					local kind = if lap == 1 then (if pick < 0.62 then "Wall" elseif pick < 0.9 then "Tall" else "Old") elseif pick < 0.3 then "Wall" elseif pick < 0.62 then "Tall" else "Old"
+					if deep and pick > 0.42 and pick < 0.5 then
+						kind = "Broken"
 					end
-					add("Wall", x, z, (spec[3] + rand() * 0.25) * (if deep then 1.25 else 1), nil, c.area, a + (rand() - 0.5) * 0.4)
+					tree(kind, x, z, 0.85 + rand() * 0.3, c.area, turn)
 				end
 			end
 		end
 	end
 	-- Rừng khép quanh sân Mộc Tinh, phía sau viền rễ
-	for lap, spec in { { 100, 8.6 }, { 111, 10 } } do
+	for lap, spec in { { 101, 9.5 }, { 113, 11 }, { 126, 15 } } do
 		local n = floor(2 * math.pi * spec[1] / spec[2])
 		for k = 1, n do
 			local a = (k + lap * 0.5 + (rand() - 0.5) * 0.3) / n * 2 * math.pi
-			local d = spec[1] + (rand() - 0.5) * 3
+			local d = spec[1] + (rand() - 0.5) * 4
 			local x, z = arena.x + math.sin(a) * d, arena.z + math.cos(a) * d
 			if free(x, z, 14, 6) then
-				add(if (k + lap) % 3 == 0 then "Old" else "Wall", x, z, 1.15 + rand() * 0.3, nil, "RungSau", a)
+				tree(if (k + lap) % 3 == 0 then "Tall" elseif (k + lap) % 4 == 0 then "Wall" else "Old", x, z, 1 + rand() * 0.25, "RungSau", a)
 			end
 		end
 	end
-	-- 2. Rừng nền giữa các trảng: lưới 17 stud lệch ngẫu nhiên, đậm dần theo khu; Rừng Sâu có tre già cao vút và tre gãy
-	local density = { BiaRung = 0.55, SuoiDomDom = 0.6, RungSau = 0.75 }
+	-- 2. Rừng nền giữa các trảng: lưới 17 stud lệch ngẫu nhiên, đậm dần theo khu
+	local density = { BiaRung = 0.6, SuoiDomDom = 0.62, RungSau = 0.8 }
 	for gx = 440, 1010, 17 do
 		for gz = 720, 1235, 17 do
 			local x, z = gx + (rand() - 0.5) * 12, gz + (rand() - 0.5) * 12
@@ -295,19 +352,26 @@ local function generate(): { Prop }
 			for _, c in clearings do
 				near = math.min(near, sqrt((x - c.x) ^ 2 + (z - c.z) ^ 2) - c.r)
 			end
-			if near < 70 and free(x, z, 20, 7) and rand() < (density[area or ""] or 0.4) then
-				local a = area or "BiaRung"
-				if a == "RungSau" then
-					local r = rand()
-					add(if r < 0.15 then "Broken" elseif r < 0.7 then "Old" else "Wall", x, z, 0.95 + rand() * 0.4, nil, a)
-				else
-					add("Wall", x, z, 1 + rand() * 0.4, nil, a)
-				end
+			if near < 80 and free(x, z, 34, 8) and rand() < (density[area or ""] or 0.45) then
+				local pick = rand()
+				tree(if pick < 0.12 and area == "RungSau" then "Broken" elseif pick < 0.34 then "Wall" elseif pick < 0.66 then "Tall" else "Old", x, z, 0.95 + rand() * 0.3, area or "BiaRung", rand() * 6.283)
 			end
 		end
 	end
+	-- Tre cổ thụ cao trên 200 stud vây bản nhà sàn: nhà thành nhỏ xíu dưới gốc
+	for k = 1, 60 do
+		local a, d = rand() * 6.283, 48 + rand() * 62
+		local x, z = BAM.village.x + math.sin(a) * d, BAM.village.z + math.cos(a) * d
+		local clear = free(x, z, 12, 9)
+		for _, p in list do
+			clear = clear and (p.x - x) ^ 2 + (p.z - z) ^ 2 > 12 * 12
+		end
+		if clear then
+			tree("Old", x, z, 1.35 + rand() * 0.3, "BiaRung", rand() * 6.283)
+		end
+	end
 	-- 3. Đá rêu (đặc), măng non dọc đường mòn, gai ác mộng ở Rừng Sâu
-	local plan: { { any } } = { { "BiaRung", "Rock", 8 }, { "SuoiDomDom", "Rock", 16 }, { "RungSau", "Rock", 30 }, { "BiaRung", "Shoot", 70 }, { "SuoiDomDom", "Shoot", 30 }, { "RungSau", "Thorn", 22 } }
+	local plan: { { any } } = { { "BiaRung", "Rock", 8 }, { "SuoiDomDom", "Rock", 16 }, { "RungSau", "Rock", 30 }, { "BiaRung", "Shoot", 46 }, { "SuoiDomDom", "Shoot", 22 }, { "RungSau", "Thorn", 26 } }
 	for _, p in plan do
 		local made, tries = 0, 0
 		local cs: { Clearing } = {}
@@ -329,6 +393,51 @@ local function generate(): { Prop }
 				else
 					add(p[2], x, z, 0.8 + rand() * 0.5, nil, p[1])
 				end
+			end
+		end
+	end
+	-- Tầng thấp chỉ để nhìn: bụi tre lùn, dương xỉ, cỏ, lá khô, rễ nổi. Không chặn đường, không lấn vào trảng.
+	for _, c in clearings do
+		for _, row: any in { { "RootLow", 3.2, 2.5, 19 }, { "Bush", 5, 10, 9 }, { "Fern", 1.2, 9, 4.6 }, { "Grass", 0.8, 7, 4 }, { "Litter", 1, 14, 9 }, { "Fern", 11, 14, 8 } } :: { { any } } do
+			ring(c, row[2], row[3], row[4], function(x, z, k)
+				if free(x, z, 0.5, if row[1] == "Bush" then 9.5 elseif row[1] == "RootLow" then 5 else 1) then
+					add(row[1], x, z, 0.75 + rand() * 0.55, nil, c.area, if row[1] == "RootLow" then math.atan2(x - c.x, z - c.z) else nil)
+				end
+			end)
+		end
+	end
+	for _, tr in WorldLayout.Trails do -- hai bên đường mòn trong rừng
+		if tr.pts[1][1] >= 540 and tr.pts[1][2] >= 700 then
+			for i = 1, #tr.pts - 1 do
+				local p0, p1 = tr.pts[i], tr.pts[i + 1]
+				local dx, dz = p1[1] - p0[1], p1[2] - p0[2]
+				local len = sqrt(dx * dx + dz * dz)
+				for t = 2, len, 3.4 do
+					local side = if rand() < 0.5 then -1 else 1
+					local off = side * (tr.width / 2 + 1.5 + rand() * 6)
+					local x, z = p0[1] + dx * t / len - dz / len * off, p0[2] + dz * t / len + dx / len * off
+					if free(x, z, 0.5, 1) and BambooLayout.areaAt(x, z) then
+						local pick = rand()
+						add(if pick < 0.36 then "Fern" elseif pick < 0.78 then "Grass" else "Litter", x, z, 0.6 + rand() * 0.45)
+					end
+				end
+			end
+		end
+	end
+	-- Đá tảng lớn phủ rêu nằm sâu trong rừng
+	for k = 1, 140 do
+		local x, z = 540 + rand() * 440, 740 + rand() * 420
+		if free(x, z, 15, 13) and rand() < 0.3 then
+			local s = 0.6 + rand() * 0.6
+			local clear = true
+			for _, p in list do
+				if (p.solid or 0) > 2 and (p.x - x) ^ 2 + (p.z - z) ^ 2 < (9 * s + 3) ^ 2 then
+					clear = false
+					break
+				end
+			end
+			if clear then
+				add("Boulder", x, z, s, 8.5 * s, nil)
 			end
 		end
 	end
@@ -395,9 +504,8 @@ function BambooLayout.props(): { Prop }
 	if not props then
 		props = ready
 		for _, p in ready do
-			local r = p.solid or (if p.kind == "Wall" or p.kind == "Old" then 1.1 * p.s else nil)
-			if r then
-				BambooLayout.addSolid(p.x, p.z, r)
+			if p.solid then
+				BambooLayout.addSolid(p.x, p.z, p.solid)
 			end
 		end
 	end
