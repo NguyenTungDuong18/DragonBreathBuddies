@@ -44,12 +44,12 @@ class G:
             P = np.array([m.V[i] for i in f]) * k @ R.T + np.asarray(t, float); s.add(P, [(0, i, i + 1) for i in range(1, len(f) - 1)], C3(c), N=np.tile(np.cross(P[1] - P[0], P[2] - P[0]), (len(f), 1)))
         return s
     def tube(s, P, R, n, col, uv=None, cap=False, bump=None):
-        """ống mềm dọc P. R: dãy bán kính; col(i, j, điểm) -> màu 0..1; uv = (số nửa vòng gương, dãy v, ô atlas); bump(điểm) cộng vào bán kính"""
-        P = np.asarray(P, float); m = len(P); R = np.full(m, R) if np.isscalar(R) else np.asarray(R, float); V = []; C = []; U = []; last = None
+        """ống mềm dọc P. R: dãy bán kính; col(i, j, điểm) -> màu 0..1; uv = (số nửa vòng gương, dãy v, ô atlas hoặc mỗi vòng một ô); bump(điểm) cộng vào bán kính"""
+        P = np.asarray(P, float); m = len(P); R = np.full(m, R) if np.isscalar(R) else np.asarray(R, float); V = []; C = []; U = []; last = None; cells = uv[2] if uv and isinstance(uv[2], list) else [uv and uv[2]] * m
         for i in range(m):
             t = unit(P[min(i + 1, m - 1)] - P[max(i - 1, 0)]); sd = np.cross(t, V3(0, 0, 1) if abs(t[2]) < .9 else V3(1, 0, 0)) if last is None else last - t * np.dot(last, t); sd = unit(sd); last = sd; uu = np.cross(sd, t)
             for j in range(n + 1):
-                a = j / n * 2 * math.pi; d = uu * math.cos(a) + sd * math.sin(a); r = R[i] + (bump(i / (m - 1), j % n / n, P[i] + d * R[i]) if bump else 0); V.append(P[i] + d * r); C.append(col(i, j % n, V[-1])); U.append((lerp(uv[2][0], uv[2][2], tri(j / n * uv[0])), uv[1][i]) if uv else (.27, .27))
+                a = j / n * 2 * math.pi; d = uu * math.cos(a) + sd * math.sin(a); r = R[i] + (bump(i / (m - 1), j % n / n, P[i] + d * R[i]) if bump else 0); V.append(P[i] + d * r); C.append(col(i, j % n, V[-1])); U.append((lerp(cells[i][0], cells[i][2], tri(j / n * uv[0])), uv[1][i]) if uv else (.27, .27))
         w = n + 1; T = []
         for i in range(m - 1):
             for j in range(n): a, b, c, d = i * w + j, i * w + j + 1, (i + 1) * w + j + 1, (i + 1) * w + j; T += [(a, b, c), (a, c, d)]

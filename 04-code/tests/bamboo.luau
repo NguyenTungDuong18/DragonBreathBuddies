@@ -411,6 +411,19 @@ do
 			end
 		end
 	end
+	-- dải bụi viền trảng không có vòng chặn nên không được làm mờ: phải thấp hơn tầm mắt người đi bộ
+	local tallSkirt = nil
+	for i = 1, 3 do
+		local text = fs.readFile(`src/shared/MeshData/BamSkirt{i}.luau`)
+		local scale, pos = tonumber(text:match("scale=([%d%.e-]+)")), bytes(text:match('pos="([^"]*)"'))
+		for k = 0, tonumber(text:match("vertices=(%d+)")) - 1 do
+			local y = buffer.readi16(pos, k * 6 + 2) * scale
+			if y > 6 then
+				tallSkirt = `BamSkirt{i} cao {y}`
+			end
+		end
+	end
+	check("dải bụi viền trảng thấp hơn 6 stud", tallSkirt == nil, tallSkirt)
 	check("cụm rừng: lá thấp không vươn quá 4 stud ngoài vòng thân", out == nil, out)
 	-- 2. chỗ đặt: vòng thân nới 4 stud (vùng có lá thấp) cách mép trảng 12, cách tim đường 12, ngoài sân boss
 	local zones, near = {}, nil
@@ -459,18 +472,38 @@ print("Ngân sách (chạy BambooDress thật, mức Cao đứng ở cổng khu)
 do
 	local fs = require("@lune/fs")
 	local none = { Connect = function() end }
+	local worn = {}
 	local scene = require("../art/world/tools/scene")({
 		env = { TweenInfo = { new = function() end } },
 		services = { TweenService = { Create = function()
 			return { Play = function() end }
 		end } },
-		modules = { Remotes = { get = function()
-			return { OnClientEvent = none }
-		end } },
+		modules = {
+			Remotes = { get = function()
+				return { OnClientEvent = none }
+			end },
+			LeafSkin = {
+				load = function()
+					return true
+				end,
+				put = function(_, name)
+					worn[name] = true
+					return true
+				end,
+			},
+		},
 	})
 	local V = require("@lune/roblox").Vector3
 	local D = scene.require(scene.client.World.BambooDress)
 	D.build("High")
+	local naked = nil
+	for name in fs.readFile("src/client/World/BambooDress.luau"):gmatch('"(World%w+)"') do
+		local skin = fs.readFile(`src/shared/MeshData/{name}.luau`):match('skin="(%w+)"')
+		if skin and not worn[skin] then
+			naked = `{name} cần ảnh {skin}`
+		end
+	end
+	check("mesh cảnh chung khai ảnh (skin) thì được khoác ảnh, không trắng như giấy", naked == nil, naked)
 	local folder = scene.Workspace.DBBBamboo
 	local function blocks()
 		local n = 0
