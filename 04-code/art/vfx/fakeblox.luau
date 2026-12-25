@@ -119,6 +119,13 @@ end
 function methods.Emit(self, n)
 	rawset(self, "emitted", (rawget(self, "emitted") or 0) + n)
 	fake.emitted += n
+	assert(n == math.floor(n) and n > 0, "số hạt lẻ " .. tostring(n))
+	local at = self.Parent and self.Parent.WorldCFrame
+	if rawget(self, "lastFrame") == fake.clock and rawget(self, "lastAt") ~= at then
+		error("một vòi bắn hai chỗ trong cùng một khung: engine chỉ lấy chỗ cuối")
+	end
+	rawset(self, "lastFrame", fake.clock)
+	rawset(self, "lastAt", at)
 	if fake.onEmit then
 		fake.onEmit(self, n)
 	end
@@ -345,6 +352,15 @@ function fake.has(name)
 end
 fake.folder = function() return Workspace:FindFirstChild("DBB_Vfx") end
 fake.roblox = roblox
+-- dải sáng và đèn của Soft đang bật
+function fake.glowing()
+	local beams, lights = 0, 0
+	local host = Workspace:FindFirstChild("HatMem")
+	for _, item in if host then host:GetDescendants() else {} do
+		if item.ClassName == "Beam" and item.Enabled then beams += 1 elseif item.ClassName == "PointLight" and item.Enabled then lights += 1 end
+	end
+	return beams, lights
+end
 -- mọi mảnh đang hiện
 function fake.visible()
 	local list = {}
