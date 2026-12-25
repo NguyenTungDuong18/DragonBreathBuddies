@@ -132,8 +132,8 @@ class M:
 COUNT = {}
 def export(m, name, outline=0.0, ink=None, bones=None, smooth=False):
     """bones: [(tên, cha, (x, y, z))]; m.W mỗi đỉnh là {tên: trọng số}. Viền mực đã bỏ (Mốc 7B): outline, ink chỉ còn để công thức cũ gọi được."""
-    import meshpack, weather
-    r = weather.bake(m, name, bones, smooth); body, nv, nt = meshpack._pack(*r, bool(bones)); parts = ['mesh=' + body] + (['skin="SceneTrim"'] if r[-1] else []); order = [b[0] for b in bones or []]
+    import meshpack, meshzip, weather
+    r = weather.bake(m, name, bones, smooth); body, nv, nt = meshpack._pack(*r, bool(bones)); parts = ['mesh=' + meshzip.squeeze(body)] + (['skin="SceneTrim"'] if r[-1] else []); order = [b[0] for b in bones or []]
     if bones: parts.append('bones={' + ','.join(f'{{name="{n}",parent={order.index(p) + 1 if p else 0},pos={{{h[0]:.5f},{h[1]:.5f},{h[2]:.5f}}}}}' for n, p, h in bones) + '}')
     path = os.path.join(OUT, name + '.luau'); open(path, 'w', encoding='utf-8', newline='\n').write('-- Tự sinh bởi art/lib/meshpack.py, đừng sửa tay\nreturn {' + ',\n'.join(parts) + '}\n')
     print(name, 'tam giác', m.tris(), '->', nt, 'KB', os.path.getsize(path) // 1024, flush=True); COUNT[name] = nt

@@ -44,14 +44,14 @@ local RANGE: { [string]: number } = {
 }
 -- Bản "Far" nhẹ (đội mesh giao kèm): hiện khi ở xa hơn tầm của mesh chi tiết, tới tận chân trời với chòi lớn
 local FAR: { [string]: { number } } = { -- { tầm mesh chi tiết, tầm bản Far }
-	WorldPagodaTower = { 700, 3400 },
-	WorldTemple = { 700, 3400 },
-	WorldLighthouse = { 700, 3400 },
-	WorldGateGrand = { 600, 1500 },
+	WorldPagodaTower = { 480, 3400 },
+	WorldTemple = { 480, 3400 },
+	WorldLighthouse = { 480, 3400 },
+	WorldGateGrand = { 380, 1500 },
 	WorldWallTower = { 500, 1300 },
 	WorldCommunalHouse = { 450, 1100 },
 	WorldStoneBridge = { 300, 1300 },
-	WorldChamTower = { 600, 2000 },
+	WorldChamTower = { 420, 2000 },
 	WorldDragonStatue = { 400, 2000 },
 	WorldDrumMonument = { 320, 1000 },
 	WorldWaterPavilion = { 450, 1000 },
@@ -232,6 +232,14 @@ function SceneDress.add(add: Add)
 		along(c.x + c.hx, c.z - c.hz, c.x + c.hx, c.z + c.hz, 1, 0)
 	end
 
+	-- Khóm cỏ dại trên đồng quanh thành và dọc đường, cho mặt đất gần người chơi bớt phẳng
+	sweep(-420, 420, 470, 900, 30, function(x, z, g, owner, r)
+		local trail = WorldLayout.trailDistance(x, z)
+		if r < 0.55 and trail > 1 and owner.kind == "Plain" and not crowded(x, z) and slopeAt(x, z, g) < 0.5 then
+			add("WorldRice", CFrame.new(x, g + WorldLayout.TerrainBias - 0.3, z) * CFrame.Angles(0, r * 99, 0), 130, 0.7 + r, { light = false })
+		end
+	end)
+
 	-- Đá tảng nằm rải rác theo cụm 2-4 hòn
 	sweep(-1200, 1200, 400, 1380, 110, function(x, z, g, owner, r)
 		if r < 0.55 and not crowded(x, z) and WorldLayout.trailDistance(x, z) > 8 and slopeAt(x, z, g) < 0.8 and owner.kind ~= "Terrace" then
@@ -355,7 +363,7 @@ function SceneDress.add(add: Add)
 
 	-- 6. Núi xa: ba lớp màu ĐẶC, càng xa càng nhạt về màu trời; nhiều dáng (cột, đồi lệch đỉnh, khối, đá nhọn), cỡ và góc khác nhau;
 	-- chân chìm dưới biển, màu nhạt dần về chân (đã nướng trong mesh) như tan vào sương
-	local TINT = { Color3.fromRGB(205, 222, 242), Color3.fromRGB(226, 238, 250), Color3.fromRGB(255, 255, 255) }
+	local TINT = { Color3.fromRGB(196, 206, 214), Color3.fromRGB(222, 230, 236), Color3.fromRGB(246, 250, 255) }
 	local SHAPES = { "WorldFarA", "WorldFarB", "WorldFarC", "WorldFarD" }
 	local farRand = rng(777)
 	for layer, spec in { { 12, 1560, 1700, 1.0, 1.8, 18 }, { 14, 1820, 2050, 1.8, 3, 40 }, { 12, 2200, 2500, 2.8, 4.4, 70 } } do
@@ -367,7 +375,7 @@ function SceneDress.add(add: Add)
 			local r = r0 + farRand() * (r1 - r0)
 			local s = s0 + farRand() * (s1 - s0)
 			local shape = SHAPES[1 + floor(farRand() * #SHAPES)]
-			local stretch = Vector3.new(s * (0.7 + farRand() * 1.1), s * (0.6 + farRand() * 1), s * (0.7 + farRand() * 1.1))
+			local stretch = Vector3.new(s * (0.9 + farRand() * 1.1), s * (0.6 + farRand() * 0.6), s * (0.9 + farRand() * 1.1))
 			add(shape, CFrame.new(cos(a) * r, SEA - sink * (0.3 + farRand() * 0.6), sin(a) * r) * CFrame.Angles(0, farRand() * 6.28, 0), math.huge, stretch, { tint = TINT[layer], light = false })
 		end
 	end

@@ -1,5 +1,6 @@
 """Dựng lại cảnh thật (mesh đã đóng gói, khối và Terrain do dump.luau xuất) trong Blender để chụp ảnh duyệt."""
-import bpy, re, base64, math, os, numpy as np
+import bpy, re, math, os, sys, numpy as np
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'lib')); import meshzip
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..'))
 C2B = np.array([[-1, 0, 0], [0, 0, 1], [0, 1, 0]], float)      # roblox -> blender
 _cache = {}
@@ -9,9 +10,9 @@ def load(name):
         for part in ('mesh', 'outline'):
             i = s.find(part + '={')
             if i < 0: continue
-            b = s[i:s.find('}', i)]; g = lambda k, t: np.frombuffer(base64.b64decode(re.search(r'\b' + k + '="([^"]*)"', b).group(1)), t)
+            b = s[i:s.find('}', i)]; g = lambda k, t: meshzip.read(b, k, t)
             out[part] = (g('pos', '<i2').reshape(-1, 3) * float(re.search('scale=([^,]*)', b).group(1)), g('col', 'u1').reshape(-1, 4)[:, :3] / 255., g('tri', '<u2').reshape(-1, 3).astype(int), g('nrm', 'i1').reshape(-1, 3) / 127.)
-        b = s[s.find('mesh={'):s.find('}', s.find('mesh={'))]; q = re.search(r'\buv="([^"]*)"', b); k = re.search(r'skin="(\w+)"', s); out['skin'] = (k.group(1), np.frombuffer(base64.b64decode(q.group(1)), '<f4').reshape(-1, 2)) if q and k else None
+        b = s[s.find('mesh={'):s.find('}', s.find('mesh={'))]; k = re.search(r'skin="(\w+)"', s); out['skin'] = (k.group(1), meshzip.read(b, 'uv', '<f4').reshape(-1, 2)) if k else None
         _cache[name] = out
     return _cache[name]
 def lin(c): c = np.asarray(c, float); return np.where(c <= .04045, c / 12.92, ((c + .055) / 1.055) ** 2.4)

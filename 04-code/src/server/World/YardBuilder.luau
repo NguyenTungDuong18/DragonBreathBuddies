@@ -364,7 +364,7 @@ function YardBuilder.build(): (Model, SpawnLocation)
 	floor(yard)
 	local spawnLocation = Instance.new("SpawnLocation")
 	spawnLocation.Name = "Spawn"
-	disc(yard, "SanXuatPhat", 4.5, 0.66, 0.4, C.Jade, Vector3.new(Plaza.Spawn.x, 0, Plaza.Spawn.z))
+	disc(yard, "SanXuatPhat", 4.5, 0.66, 0.4, C.BronzeDark, Vector3.new(Plaza.Spawn.x, 0, Plaza.Spawn.z))
 	spawnLocation.Size = Vector3.new(6, 0.2, 6)
 	spawnLocation.CFrame = CFrame.new(Plaza.Spawn.x, Plaza.Spawn.y, Plaza.Spawn.z) -- nhìn về -Z (giữa sân, cổng, Động Ngọc)
 	spawnLocation.Transparency = 1

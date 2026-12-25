@@ -61,7 +61,7 @@ def palm():
 def cliff_tree():
     global rng; rng = np.random.default_rng(9); g = G()
     for i, (x, y, z, r) in enumerate(((0, 1.6, -.6, 3.4), (-3, 1.1, 0, 2.2), (3, 1.0, 0, 2.4))):
-        t = G(); t.rock((x, y, z), (r, r * .75, r * .62), 30 + i, ((205, 242, 255), (112, 140, 160)), (92, 116, 60), 2); q = t.P[0]; t.U[0] = np.stack([BARK[0] + np.abs((q[:, 1] * .12) % 2 - 1) * .49, BARK[1] + np.abs((q[:, 0] * .16 + q[:, 2] * .1) % 2 - 1) * .08], 1); g.join(t)
+        t = G(); t.rock((x, y, z), (r, r * .75, r * .62), 30 + i, ((205, 242, 255), (112, 140, 160)), (92, 116, 60), 1); q = t.P[0]; t.U[0] = np.stack([BARK[0] + np.abs((q[:, 1] * .12) % 2 - 1) * .49, BARK[1] + np.abs((q[:, 0] * .16 + q[:, 2] * .1) % 2 - 1) * .08], 1); g.join(t)
     for i, (x, h, ln) in enumerate(((-2.4, 6.2, -1.6), (.4, 8.0, 1.0), (3.0, 5.2, 1.8))):
         P = curve([V3(x, 1.2, 0), V3(x + ln * .2, h * .5, .5), V3(x + ln, h, .3)], 4); limb(g, P, [.4, .3, .2, .1], 5); leaves(g, P[-1], (1.7, .9, 1.4), 8, 2.9, tone=.9, tint=(.92, 1, .86))
     return g
@@ -95,30 +95,31 @@ def karst(m, cx, cz, r, h, seed, n, k, base=-8, col=(186, 196, 200), squash=1.0)
     """trụ đá vôi: vách dựng, rãnh mưa dọc, gờ lớp đá, chân thót, đỉnh gồ ghề lệch tâm"""
     y = np.linspace(0, 1, k + 1); V = []
     for i, t in enumerate(y):
-        prof = (1 - t ** 5) ** .5 * (.92 + .16 * math.sin(t * 3)) * (1 - .24 * math.exp(-((t * h - 1.5) / max(1.2, h * .035)) ** 2))
+        prof = (1 - .82 * t ** 6) ** .5 * (1 if i < k else .55) * (.92 + .16 * math.sin(t * 3)) * (1 - .24 * math.exp(-((t * h - 1.5) / max(1.2, h * .035)) ** 2))
         for j in range(n):
             a = j / n * 6.283; d = np.array([math.cos(a), 0, math.sin(a)]); q = np.array([d * 1.4 + [seed * 3, t * .9, 0]]); f = 1 + .85 * fbm(q, seed)[0] + .42 * rough(np.array([d * 4.6 + [0, t * 1.1 + seed, 0]]), seed)[0] + .2 * rough(np.array([[seed, t * 9, math.cos(a) * .8]]), seed)[0]
-            V.append((cx + d[0] * r * prof * f + r * .2 * t * math.sin(seed), base + (h - base) * t * (1 - .22 * t * rough(np.array([d * 1.6 + seed]), 7)[0]), cz + d[2] * r * prof * f * squash))
+            V.append((cx + d[0] * r * prof * f + r * .2 * t * math.sin(seed), base + (h - base) * t * (1 - .16 * t * rough(np.array([d * 1.6 + seed]), 7)[0]), cz + d[2] * r * prof * f * squash))
     T = []
     for i in range(k):
         for j in range(n): a, b, c, d = i * n + j, i * n + (j + 1) % n, (i + 1) * n + (j + 1) % n, (i + 1) * n + j; T += [(a, c, b), (a, d, c)]
+    V.append(tuple(np.mean(V[-n:], 0) + [0, h * .02, 0])); T += [(k * n + (j + 1) % n, k * n + j, len(V) - 1) for j in range(n)]
     return solid(m, V, T, col)
 def far(spec):
     """núi xa: dãy trụ đá vôi nhiều lớp cao thấp. Màu xanh xám, chân nhạt dần vào sương, mảng cây sẫm trên đỉnh"""
     m = M()
-    for i, (x, z, r, h) in enumerate(spec): karst(m, x, z, r, h, i * 1.7 + r, 11, 9)
+    for i, (x, z, r, h) in enumerate(spec): karst(m, x, z, r, h, i * 1.7 + r, 9, 7)
     V = np.array(m.V); C = []; hi = V[:, 1].max()
     for f in m.F:
-        p = V[list(f)]; c = p.mean(0); n = unit(np.cross(p[1] - p[0], p[2] - p[0])); g = fbm(c[None] * .05, 3)[0]; t = np.clip(c[1] / hi, 0, 1); rock = np.array([124, 142, 154.]) * (.9 + .25 * g); tree = np.array([84, 112, 106.]); k = np.clip((n[1] * 1.6 + g * .9 - .15) * 2, 0, 1); q = rock * (1 - k) + tree * k; q = q + (np.array([186, 204, 214]) - q) * (1 - t) ** 1.6 * .8; C.append(tuple(int(v) for v in q))
+        p = V[list(f)]; c = p.mean(0); n = unit(np.cross(p[1] - p[0], p[2] - p[0])); g = fbm(c[None] * .05, 3)[0]; t = np.clip(c[1] / hi, 0, 1); rock = np.array([112, 128, 138.]) * (.9 + .25 * g); tree = np.array([70, 92, 86.]); k = np.clip((n[1] * 1.6 + g * .9 - .15) * 2, 0, 1); q = rock * (1 - k) + tree * k; q = q + (np.array([176, 190, 198]) - q) * (1 - t) ** 1.8 * .7; C.append(tuple(int(v) for v in q))
     m.C = C; return m
 FARS = {'WorldFarA': [(-52, 0, 20, 84), (-22, 8, 17, 121), (8, -10, 22, 98), (40, 6, 18, 74), (68, -4, 16, 52)], 'WorldFarB': [(-56, 4, 16, 58), (-28, -8, 20, 96), (4, 6, 18, 114), (34, -6, 22, 80), (62, 4, 15, 46)],
         'WorldFarC': [(-30, 6, 15, 142), (4, -8, 19, 175), (36, 8, 14, 108), (-8, 14, 11, 76)], 'WorldFarD': [(-56, 0, 26, 44), (-22, -6, 24, 66), (16, 4, 26, 118), (52, -4, 24, 58), (80, 8, 16, 34)]}
 JOBS = {'WorldTreeA': tree_a, 'WorldTreeB': tree_b, 'WorldBanyan': banyan, 'WorldPineTree': pine, 'WorldPalm': palm, 'WorldRockCliffTree': cliff_tree, 'WorldRice': grass, 'WorldRiceField': lambda: paddy(False), 'WorldRiceGold': lambda: paddy(True)}
 ROCKS = {'WorldNestRock': nest_rock, 'WorldStack': stack, **{k: (lambda v=v: far(v)) for k, v in FARS.items()}}
 def export_leaf(g, name):
-    import kit, meshpack
+    import kit, meshpack, meshzip
     P, N, C, U, T = g.arrays(); n = len(P); K = np.ones((n, 4), np.float32); K[:, :3] = C.clip(0, 1); Z = np.zeros((n, 4), np.uint8); body, nv, nt = meshpack._pack(P.astype(np.float32), N.astype(np.float32), K, U.astype(np.float32), Z, Z.astype(np.float32), T.astype(np.int32).reshape(-1), True, False)
-    p = os.path.join(kit.OUT, name + '.luau'); open(p, 'w', newline='\n', encoding='utf8').write('-- Tự sinh bởi art/world/nature.py, đừng sửa tay\nreturn {mesh=' + body + ',\nskin="TreeLeaf"}\n'); print(name, 'tam giác', nt, 'KB', os.path.getsize(p) // 1024, P.min(0).round(1), P.max(0).round(1), flush=True)
+    p = os.path.join(kit.OUT, name + '.luau'); open(p, 'w', newline='\n', encoding='utf8').write('-- Tự sinh bởi art/world/nature.py, đừng sửa tay\nreturn {mesh=' + meshzip.squeeze(body) + ',\nskin="TreeLeaf"}\n'); print(name, 'tam giác', nt, 'KB', os.path.getsize(p) // 1024, P.min(0).round(1), P.max(0).round(1), flush=True)
 if __name__ == '__main__':
     import kit; want = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
     for n, f in JOBS.items():
