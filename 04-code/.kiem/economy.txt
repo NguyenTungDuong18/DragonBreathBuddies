@@ -1,0 +1,5 @@
+Trung vị: trứng thứ hai phút 2.2, Huyền thoại đầu tiên phút 22, cấp 20 phút 53, 207 trứng sau 120 phút
+  OK   trứng thứ hai trong 2-4 phút
+  OK   Huyền thoại đầu tiên trong 20-50 phút
+
+Kết quả economy: 2 đạt, 0 lỗi

@@ -1,0 +1,28 @@
+Bố trí
+  OK   16 chuồng không chồng nhau, không đè đảo, thuyền, công trình, Rồng Mẹ, cầu Nam
+  OK   cầu không cắt chuồng khác, đảo, thuyền, đèn, ao
+  OK   vòng bay thấp không nằm trong chuồng nào
+Bố cục trong chuồng
+  OK   bệ khoe không đè nhau, nhà, hồ, tượng, lò, vườn, tường
+  OK   rồng Trưởng thành (dài 33, cuộn thế Nghỉ đường kính 20) nằm vừa trên bệ
+Dựng thật
+       sảnh 196 khối, 16 chuồng cấp 1 462 khối, cấp 5 702 khối
+  OK   khối server của sảnh và 16 chuồng cấp 5 dưới 1.400
+  OK   đủ 5 cấp, mỗi cấp thêm ổ hoặc bệ hoặc khu, getSpots khớp
+  OK   cấp ngoài 1..5 được ghim về biên
+  OK   đổi cấp 20 lượt không rò khối
+  OK   vòng ổ ấp mang màu hệ của chủ, đổi cấp vẫn giữ
+  OK   rồng Trưởng thành lọt cổng chuồng (ô 13 x 12), kể cả cấp 5
+  OK   rồng Trưởng thành bay lọt giữa đôi cột đình (18 x 18)
+  OK   bốn hướng Bắc, Nam, Đông, Tây nhìn từ mặt trống trống trải ít nhất 50 độ
+  OK   chủ chuồng đứng cách ổ số 1 đúng 6 stud
+       ghép khối trong Studio bớt được 471, sảnh và 16 chuồng cấp 1 còn 187
+  OK   sảnh dưới 90 khối và 16 chuồng dưới 200 khối sau khi ghép
+  OK   skin SceneTrim không có ảnh màu (giữ màu đỉnh)
+Failed to get property 'Position' - missing default value
+[Stack Begin]
+    Script '[C]'
+    Script '__mlua_index', Line 31
+    Script 'C:\Users\Admin\AppData\Local\Temp\claude\s\555904467826\scratchpad\w7\canh2\04-code\tests/yard', Line 276
+[Stack End]
+

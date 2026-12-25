@@ -8,17 +8,17 @@ Lưu ý MeshLoader đặt gốc MeshPart ở TÂM hộp bao, không phải ở c
 
 | Tên | Cỡ bao thật (R x C x S) | Tâm hộp bao y | Tam giác | Mesh xa (tam giác) | Bán kính nhìn đề xuất | Chuyển sang bản xa |
 |---|---|---|---|---|---|---|
-| WorldPagodaTower | 54.0 x 110.0 x 54.0 | 55.0 | 16370 | 308 | 1400 | 466 |
+| WorldPagodaTower | 54.0 x 110.0 x 54.0 | 55.0 | 16786 | 308 | 1400 | 466 |
 | WorldGateGrand | 90.0 x 60.0 x 26.9 | 30.0 | 7548 | 192 | 1400 | 466 |
 | WorldWallSeg | 60.0 x 22.0 x 9.0 | 11.0 | 2938 | - | 600 | - |
 | WorldWallTower | 16.0 x 34.0 x 16.0 | 17.0 | 2246 | 56 | 700 | 233 |
 | WorldCommunalHouse | 60.0 x 34.0 x 34.0 | 17.0 | 4504 | 58 | 800 | 266 |
 | WorldTemple | 50.0 x 46.0 x 50.0 | 23.0 | 6252 | 238 | 1000 | 333 |
 | WorldStoneBridge | 60.0 x 16.9 x 14.0 | 8.4 | 2612 | 48 | 700 | 233 |
-| WorldStiltHouse | 24.0 x 20.0 x 18.0 | 10.0 | 1662 | - | 450 | - |
+| WorldStiltHouse | 24.0 x 20.0 x 18.0 | 10.0 | 1750 | - | 450 | - |
 | WorldChamTower | 20.0 x 58.0 x 20.0 | 29.0 | 3392 | 116 | 1000 | 333 |
-| WorldChamGreat | 43.6 x 112.0 x 52.8 | 56.0 | 14312 | 497 | 1500 | 500 |
-| WorldLighthouse | 34.7 x 140.0 x 45.9 | 70.0 | 7597 | 498 | 1500 | 500 |
+| WorldChamGreat | 43.6 x 112.0 x 52.8 | 56.0 | 13828 | 497 | 1500 | 500 |
+| WorldLighthouse | 34.7 x 140.0 x 45.9 | 70.0 | 7405 | 498 | 1500 | 500 |
 | WorldDragonStatue | 24.0 x 60.0 x 24.0 | 30.0 | 4194 | 156 | 900 | 300 |
 | WorldDrumMonument | 46.0 x 38.2 x 46.0 | 19.1 | 3746 | 262 | 800 | 266 |
 | WorldWaterPavilion | 26.0 x 26.0 x 26.0 | 13.0 | 3220 | 90 | 700 | 233 |

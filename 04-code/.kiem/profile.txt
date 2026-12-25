@@ -1,0 +1,23 @@
+ProfileSchema
+  OK   bản 0 (một con rồng) lên bản mới không mất gì
+  OK   hồ sơ mới, hồ sơ của bản game mới hơn, dữ liệu rác
+  OK   bản 1 lên 2: giai đoạn theo cấp cũ, cài đặt cũ đổi sang khóa mới, giữ nguyên rồng và tiền
+  OK   hồ sơ hỏng kiểu gì cũng không nổ, và ra hồ sơ lưu lại được
+  OK   nâng cấp hai lần vẫn ra cùng kết quả
+Lưu hồ sơ
+  OK   20 lần vào ra, đổi server liên tục, không mất gì
+  OK   vào lại cùng server khi lần lưu cũ chưa xong
+  OK   hai server tranh khóa: server sau phải chờ server trước lưu xong
+  OK   server bị cướp khóa thì ngừng ghi, không đè dữ liệu mới
+  OK   đọc lỗi: chơi bằng hồ sơ tạm và không bao giờ ghi đè dữ liệu tốt
+  OK   hồ sơ của bản game mới hơn: không đọc bừa, không ghi
+  OK   lỗi thoáng qua khi đọc thì tự thử lại
+  OK   lỗi giữa lúc lưu (đã ghi mà vẫn báo lỗi) không mất, không cảnh báo nhầm
+  OK   server sập: mất tối đa một nhịp tự lưu, server sau vẫn vào được
+  OK   khóa quá hạn thì vào ngay, không phải chờ
+  OK   rời đi giữa lúc đang đọc thì trả khóa lại ngay
+  OK   server tắt: 16 người được lưu song song trong 30 giây, kể cả khi kho chậm
+  OK   chưa bật quyền DataStore trong Studio: không chờ thử lại, chơi được ngay
+  OK   việc quan trọng được lưu sớm nhưng không dồn dập
+
+Kết quả hồ sơ: 19 đạt, 0 lỗi
