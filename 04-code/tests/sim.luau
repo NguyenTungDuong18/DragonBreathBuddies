@@ -933,7 +933,8 @@ if soak then
 		-- Destroy trong Roblox tự ngắt kết nối, nên chỉ đếm signal của Instance còn nằm trong game
 		for _, signal in signals do
 			local ok, live = pcall(function()
-				return signal.owner and signal.owner:IsDescendantOf(game)
+				-- Thẻ rồng trong bảng Rồng: mỗi vòng ấp thêm một con thì thêm một thẻ là đúng, giống phần đếm Instance bên dưới
+				return signal.owner and signal.owner:IsDescendantOf(game) and not signal.owner:IsDescendantOf(gui.BangRong)
 			end)
 			if ok and live then
 				local name = "kết nối của " .. signal.owner.ClassName .. ":" .. signal.owner.Name
