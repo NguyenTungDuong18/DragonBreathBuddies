@@ -673,6 +673,108 @@ test("quái sinh đủ theo BambooLayout, chết thì sinh lại, đi xa chỗ t
 	end
 	finish(s)
 end)
+-- Trảng thứ hai của Bìa Rừng: hạ hết quái của một hàng, gọi watch(quái mới, giây) mỗi lần có con mọc lại
+local function respawnScene(place: (any) -> { any }, watch: ((any, number) -> ())?)
+	local s = lib.start()
+	local mobs = s.services.mobs
+	local index, row = nil, nil
+	for i, r in mobs.rows do
+		if r.kind == "MangTinh" and r.radius > 30 then
+			index, row = i, r
+			break
+		end
+	end
+	for i, spot in place(row) do
+		s.join(i, "Fire", Vector3.new(spot[1], s.layout.groundAt(spot[1], spot[2]) + 3, spot[2]), 5)
+		s.services.combat:SetImmune(i, 1e4, s.clock)
+	end
+	local old
+	for _, entry in mobs:List() do
+		if entry.slot == index then
+			old = entry
+		end
+	end
+	old.brain.state = "Idle"
+	mobs:Damage(old.id, 1e9, nil, "Skill")
+	local from, born = s.clock, nil
+	s.run(30, function()
+		for _, entry in mobs:List() do
+			if not born and entry.slot == index and entry ~= old then
+				born = { x = entry.brain.homeX, z = entry.brain.homeZ, after = s.clock - from }
+			end
+		end
+	end)
+	finish(s)
+	return born, row
+end
+test("mọc lại: sau 12-18 giây, cách người chơi từ 25 stud, vẫn trong trảng", function()
+	for _ = 1, 12 do
+		local spot
+		local born, row = respawnScene(function(r)
+			spot = { r.x + 15, r.z }
+			return { spot }
+		end)
+		assert(born, "không mọc lại")
+		assert(born.after >= 12 and born.after <= 18 + 8 + 0.3, `mọc sau {born.after} giây`)
+		local d = math.sqrt((born.x - spot[1]) ^ 2 + (born.z - spot[2]) ^ 2)
+		assert(d >= 25, `mọc cách người {d} stud`)
+		assert(math.sqrt((born.x - row.x) ^ 2 + (born.z - row.z) ^ 2) <= row.radius + 0.01, "ra ngoài trảng")
+	end
+end)
+test("mọc lại: người đứng kín trảng thì đợi thêm 8 giây rồi vẫn mọc, ở chỗ xa người", function()
+	local total = 0
+	for _ = 1, 8 do
+		local spots
+		local born = respawnScene(function(r)
+			spots = { { r.x, r.z } }
+			for i = 0, 5 do
+				table.insert(spots, { r.x + math.cos(i * math.pi / 3) * 28, r.z + math.sin(i * math.pi / 3) * 28 })
+			end
+			return spots
+		end)
+		assert(born, "khu bị thiếu quái")
+		assert(born.after >= 12 + 8 and born.after <= 18 + 8 + 0.3, `mọc sau {born.after} giây`)
+		local best = math.huge
+		for _, p in spots do
+			best = math.min(best, math.sqrt((born.x - p[1]) ^ 2 + (born.z - p[2]) ^ 2))
+		end
+		total += best
+	end
+	assert(total / 8 > 13, `trung bình chỉ cách người {total / 8} stud: không chọn chỗ xa nhất`)
+end)
+test("hạ sạch mọi khu rồi chờ: đủ lại đúng số từng loại", function()
+	local s = lib.start()
+	local mobs = s.services.mobs
+	local c = s.layout.Clearings[3]
+	s.join(1, "Fire", Vector3.new(c.x, c.y + 3, c.z), 5)
+	s.services.combat:SetImmune(1, 1e4, s.clock)
+	local function census(): { [string]: number }
+		local n = {}
+		for _, entry in mobs:List() do
+			if not entry.dead then
+				n[entry.kind] = (n[entry.kind] or 0) + 1
+			end
+		end
+		return n
+	end
+	local before = census()
+	for _, entry in mobs:List() do
+		entry.brain.state = "Idle"
+		mobs:Damage(entry.id, 1e9, nil, "Skill")
+	end
+	s.run(11)
+	eq(next(census()), nil, "mọc lại sớm hơn 12 giây")
+	s.run(18 + 8 - 11 + 1)
+	local mid = census()
+	eq(mid.MangTinh, before.MangTinh)
+	eq(mid.CuMoc, before.CuMoc)
+	eq(mid.TreGay, before.TreGay)
+	eq(mid.TreTramDot, nil, "tinh anh mọc lại sớm hơn 60 giây")
+	s.run(75)
+	eq(census().TreTramDot, before.TreTramDot)
+	eq(mobs.count, before.MangTinh + before.CuMoc + before.TreGay + before.TreTramDot)
+	finish(s)
+end)
 test("hạ quái giữa vòng lặp mà có người nghe sinh thêm quái thì không lỗi", function()
 	local s, _, _, spot, mobs = world("Fire", 20)
 	mobs:OnDown(function(entry: any)
@@ -864,7 +966,7 @@ test(if soak then "30 phút, 16 người đánh và ra vào: bộ nhớ không t
 		local c = s.layout.Clearings[minute % 15 + 1]
 		table.insert(list, (s.join(nextId, "Fire", Vector3.new(c.x, c.y + 3, c.z), 12, 2)))
 		if soak and (minute == 6 or minute == 30) then
-			s.run(60) -- nghỉ tay cho quái sinh lại đủ, không thì số mục đổi theo số quái còn sống
+			s.run(100) -- nghỉ tay cho quái sinh lại đủ (tinh anh 60-90 giây), không thì số mục đổi theo số quái còn sống
 			marks[minute] = weigh(s.services)
 		end
 	end
