@@ -24,6 +24,7 @@ Game Roblox nhập vai hành động nuôi rồng Việt, nhiều người, th�
 | `04-BAN-DO-CODE.md` | Khi cần biết sửa X thì mở file nào |
 | `05-BAI-HOC-KY-THUAT.md` | Trước khi đụng mesh, hiệu ứng, camera, âm thanh |
 | `07-LAM-NHIEU-DOI.md` | Khi giao việc cho nhiều đội chạy song song |
+| `08-HOP-DONG-MOC-6-7.md` | Khi cần tra tên remote, thuộc tính, giao diện module của phần chiến đấu |
 | `AUDIO-HUONG-DAN.md` | Khi đổi nhạc, tiếng động |
 | `02-CATALOG-THIET-KE.md` | Bản gốc 23/12, **phần lớn đã bị `06` thay**. Chỉ còn dùng phần phong cách, tên 20 loài, luật Roblox |
 
@@ -34,7 +35,13 @@ Hai file nói khác nhau thì tin: `01` > `06` > `03` > `02`.
 - Kho mã: GitHub riêng tư `NguyenTungDuong18/DragonBreathBuddies`, gốc kho là cả thư mục này. `gh` đã đăng nhập.
 - Công cụ nằm sẵn trong `04-code/tools/` (không đưa lên git): `rojo.exe`, `lune.exe` 0.11.2, `luau-lsp.exe` 1.71.0. **Phải dùng đúng các bản này**; lune cài sẵn trên máy là 0.11.1, chạy `sim` sẽ hỏng.
 - Blender: `C:\Program Files\Blender Foundation\Blender 5.3\blender.exe -b --python file.py -- tham-số`.
-- Studio: mở file `.rbxlx`, điều khiển qua công cụ Roblox Studio (MCP). Cửa sổ phải ở trên cùng thì khung 3D mới hiện và game mới có tiếng.
+- Studio: **luôn mở ngầm**, không bao giờ đưa lên trước vì Dương đang dùng máy. Dựng ra file tên `xem-<gì đó>.rbxlx`, rồi trong `04-code`:
+  - `python tools-py/chupnen.py mo xem-abc.rbxlx`: mở lặng lẽ, in mã tiến trình (PID).
+  - `python tools-py/chupnen.py duoi <PID>`: đẩy xuống dưới cùng. Lỡ bị thu nhỏ thì cũng mở lại, không lấy tiêu điểm.
+  - `python tools-py/chupnen.py chup <PID> anh.png`: chụp cửa sổ dù đang bị che.
+  - Chạy, dừng, bấm phím, đọc Output, chụp khung game: công cụ Roblox Studio (MCP), chọn đúng cửa sổ theo tên file.
+  - Thử xong đóng đúng PID đó, xóa file `xem-*`. Mỗi cửa sổ tốn khoảng 3 GB RAM và 2-3 GB ổ C.
+  - Cần nghe tiếng thì để Dương nghe: game tự tắt tiếng khi cửa sổ mất tiêu điểm.
 
 Chạy trong `04-code`:
 
@@ -45,7 +52,16 @@ tools/rojo.exe sourcemap default.project.json -o sourcemap.json --include-non-sc
 tools/luau-lsp.exe analyze --defs=tools/globalTypes.d.luau --sourcemap=sourcemap.json --ignore="**/MeshData/**" src
 ```
 
-Bài ngắn: `run adult species ride vfx3 world congtrinh kit audio economy profile`. Bài dài, chạy nền: `sim fakes`, `sim real` (mỗi bài khoảng 6-8 phút), `sim soak` (khoảng 5 phút). `kit`, `adult`, `economy` không in dòng tổng, xem mã thoát 0.
+| Nhóm | Bài | Thời gian |
+| --- | --- | --- |
+| Luật, server | `run balance economy profile story combat boss` | mỗi bài dưới 20 giây |
+| Chiến đấu, giao diện phía client | `clientcombat mobs bossview ui quality` | dưới 40 giây |
+| Hình, tiếng | `skillfx vfx3 perf_fx adult species ride audio` | 2-70 giây |
+| Bản đồ | `yard bamboo congtrinh` | dưới 40 giây |
+| Bản đồ, bài dài | `world` | khoảng 130 giây, chạy nền |
+| Cả game | `sim`, `sim real`, `sim soak` | SIMTIME |
+
+Chạy song song 6 bài một lúc thì cả nhóm ngắn xong trong khoảng 1,5 phút. **Tin mã thoát, đừng tin dòng cuối**: `quality` và `adult` không in dòng tổng có số, và các bài khác nhau in dòng tổng khác nhau. `kit`, `server_lib`, `storyfake`, `boss_env`, `ride_lib`, `ride_scene`, `ride_trace` là đồ dùng chung, không phải bài kiểm.
 
 Thiếu công cụ thì tải lại từ GitHub của rojo, lune-org/lune (v0.11.2), JohnnyMorganz/luau-lsp (1.71.0).
 

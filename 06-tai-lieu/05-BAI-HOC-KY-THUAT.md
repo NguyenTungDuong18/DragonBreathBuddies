@@ -23,7 +23,7 @@
 | Camera nhảy khi lên rồng | Đặt `CameraMinZoomDistance` một phát, xoay một lượng cố định mỗi khung | Tăng dần theo giây, đi theo quỹ đạo quanh điểm ngắm |
 | Tấm đá phẳng treo giữa trời | Gộp nhiều cột đá, giá trị "trên đỉnh cột" bị cộng dồn | Bỏ qua cột mà điểm nằm trên đỉnh. Canh: `world.luau` |
 | Mặt trống bị sọc và chớp | Các lớp cách nhau dưới 0,06 stud | Mỗi lớp cách 0,1. Đổi độ cao phải đổi cùng lúc YardBuilder, SceneList, chỗ xuất phát |
-| Khung 3D trắng xóa, tưởng rồng biến mất | Cửa sổ Studio bị che hoặc mất tiêu điểm | Đưa cửa sổ lên trước. Game cũng tự tắt tiếng khi mất tiêu điểm |
+| Khung 3D trắng xóa, tưởng rồng biến mất | Cửa sổ Studio bị THU NHỎ. Chỉ bị che thì vẫn vẽ 60 khung/giây | Để Studio nằm dưới cùng, không thu nhỏ, không đưa lên trước: `tools-py/chupnen.py`. Game tự tắt tiếng khi mất tiêu điểm |
 | `sim` hỏng trên máy này | Lune 0.11.1 không gán được `nil` cho thuộc tính Instance | Dùng đúng `04-code/tools/lune.exe` 0.11.2 |
 | File ogg chỉ dài 4 KB | libsndfile trên Windows tràn ngăn xếp khi ghi cả bài một lần | Ghi từng khối 8.192 mẫu |
 | Sân nhìn từ dưới đất đầy mảng trắng nhọn | Phù điêu mặt trống màu kem quá tương phản với nền đồng khi nhìn xiên | Nhuộm phù điêu màu đồng (`tint` ở SceneList). Xem tay |
@@ -31,14 +31,24 @@
 | Boss, Tre Trăm Đốt bít kín màn hình | Quái to chen giữa camera và người, hoặc camera lọt vào thân | `Mobs/Veil`: thân trong 75%, viền và lớp phụ dời ra sau camera. Canh: `bossview` mục 7, `mobs` |
 | Rồng mới nở vừa chọn làm chính đã cấp 10 | Luật cũ: lần đầu làm chính thì được nửa cấp con cũ | Dương bỏ luật này 25/12/2026: rồng mới luôn từ cấp 1. Canh: `combat` "đổi rồng chính" |
 | Bước học "Dùng Hợp Hơi một lần" bấm không ra | Máy người chơi tự khóa vì chưa có rồng phụ, dù server cho mượn | `Predict.borrowing`. Canh: `sim` "mượn rồng phụ" |
+| `Remotes.get("BreathAim")` báo remote không tồn tại | `Remotes.get` chỉ trả RemoteEvent; bốn kênh không tin cậy có danh sách riêng | Dùng `Remotes.unreliable(tên)` cho `BreathAim, BreathAims, Hits, MobMove` |
+| Tiếng trúng đòn trễ 90-170 ms so với hình | Roblox đọc dần file dài: nhảy tới giữa gói 199 giây mất khoảng 120 ms, file 10 giây chỉ khoảng 25 ms | Tiếng phải kêu tức thì để ở file dưới 10 giây (`goi-nhanh-N.ogg`), nạp trước. Canh: `audio.luau` |
+| Khung trên HUD bị phóng sai cỡ | Một khung chỉ ăn MỘT `UIScale`; cái thứ hai bị bỏ qua hoặc đè cái đầu | Mỗi khung một `UIScale`, hiệu ứng nảy đổi trên chính cái đó. Canh: `ui.luau` |
+| Nút, thanh máu nằm dưới thanh Roblox hoặc tai thỏ | Tính bố cục theo cả màn hình | HUD tính theo vùng còn lại sau thanh Roblox (`Ui/Screen`, `Ui/Layout`). Canh: `ui.luau` 5 cỡ máy |
+| `Stats.InstanceCount` báo dư 57 nghìn vật | Số đó đếm cả đồ của Studio và lõi Roblox | Đếm vật trong cảnh của mình (`Perf`), so trước và sau ở cùng một chỗ |
+| Vừa vào game đã bị tự hạ mức đồ họa | `Quality/Auto` đo đúng lúc đang tải cảnh | Chờ `Scenery.settled()` rồi mới đo. Canh: `quality.luau` |
+| Bài kiểm có lỗi mà vẫn báo đạt | Bài in LỖI nhưng thoát mã 0 | Bài kiểm phải `error` khi có lỗi; điều phối xem mã thoát và dòng LỖI |
+| Chuột chưa chỉ vào quái nào thì chiêu bay ra khoảng không | Ngắm theo con trỏ tuyệt đối | Con trỏ không gần con nào thì khóa con gần nhất trước mặt (`Combat/Aim`). Canh: `clientcombat` |
+| Hào quang hoặc hiệu ứng trung tâm che mất quái | Quá nhiều lớp, sáng phẳng | Mỗi hiệu ứng một ý chính, vào nhanh tan nhanh, đèn dịu. Tâm sáng dừng ở ngưỡng còn thấy mặt quái |
+| Dựng lại mesh trên Windows thì git báo đổi hàng loạt | `meshpack.py` ghi CRLF, kho dùng LF | So bằng `git diff --ignore-space-at-eol`; đổi thật mới giữ, đưa về LF trước khi commit |
+| Chạy lại `art/world/tools/bake.luau` ra chỗ rải khác | Bản đồ đã đổi sau lần nướng cuối | `WorldScatter` là bản chốt, chỉ còn đồ trong Động Ngọc. Chạy lại thì phải xem lại hang trong Studio |
 
-## Chạy thử trong Studio bằng computer use
-- Mở file: `Ctrl+O`, bấm vào ô tên file, `Ctrl+A`, gõ đường dẫn đầy đủ, `Enter`. Làm từng bước, chụp màn hình giữa các bước.
-- `F5` chạy, `Shift+F5` dừng. Giữ phím thì mỗi lệnh `hold_key` chỉ một phím.
-- Đôi khi phải gọi mở Roblox Studio lần nữa để cửa sổ lên trước.
-- **Bấm chuột từ xa đôi khi không tới được game** (con trỏ trong game đứng yên dù chuột đã đi). Trước khi kết luận nút hỏng, bấm thử một nút đối chứng, rồi thử bằng phím: N về tổ, B Sổ Tay.
+## Chạy thử trong Studio
+- Mở, chụp, đóng ngầm: `00-BAT-DAU-TAI-DAY.md` mục Môi trường. Cấm chuột và phím thật của Windows, cấm đưa Studio lên trước.
+- Bấm phím trong game bằng `user_keyboard_input` của MCP. Đi nhanh tới chỗ cần thử bằng phím thử (bảng ở `README.md`).
+- Trước khi kết luận nút hỏng, thử một nút đối chứng, rồi thử bằng phím: N về tổ, B Sổ Tay.
+- So trước và sau: cùng chỗ đứng, cùng góc, đếm vật từng thư mục trong Workspace.
 - Dán lệnh vào Command bar thì Studio hỏi "I trust this code": bấm hủy, đừng tự vượt qua.
-- Phím thử chỉ có trong Studio: xem dòng nhắc cuối màn hình.
 - File chép về máy Dương tối đa 25 MB mỗi file.
 
 ## Trước khi phát hành

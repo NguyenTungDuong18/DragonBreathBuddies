@@ -4,32 +4,45 @@ Game Roblox nhập vai hành động nuôi rồng Việt, nhiều người, th�
 
 **Cửa sổ Claude mới: đọc `06-tai-lieu/00-BAT-DAU-TAI-DAY.md` trước.** Cơ chế game: `06-tai-lieu/06-CO-CHE-GAME-V2.md`.
 
-## Chơi thử (Mốc 5)
-Mở `01-game/Moc5-DragonBreathBuddies.rbxlx` bằng Roblox Studio, bấm F5. Bấm vào cửa sổ game để có tiếng.
+## Chơi thử (Mốc 7)
+Mở `01-game/Moc7-DragonBreathBuddies.rbxlx` bằng Roblox Studio, bấm F5. Bấm vào cửa sổ game để có tiếng.
 
 | Phím | Việc |
 | --- | --- |
-| Giữ E hoặc chuột trái | Phun hơi |
-| F | Lên, xuống rồng |
-| Space / C / WASD | Bay lên, hạ xuống, bay theo hướng nhìn |
-| N / B | Về tổ, mở Sổ Tay Rồng |
-| G | *(thử)* Rồng lớn thêm một bậc |
-| H | *(thử)* Thêm 5.000 Vảy Vàng |
-| J / K | *(thử)* Trứng Huyền thoại, Thần thoại |
-| T / Y / U | *(thử)* Lốc Lửa, gọi Bé Khói, vào Động Ngọc |
+| Giữ chuột trái hoặc E | Phun hơi |
+| R hoặc 1 | Chiêu 1 |
+| V hoặc 2 | Chiêu 2 (rồng Thiếu niên trở lên) |
+| X hoặc 4 | Hợp Hơi với rồng phụ |
+| Q hoặc Shift trái | Lướt né |
+| F | Lên, xuống rồng (rồng Thiếu niên trở lên) |
+| WASD, Space, C | Bay theo hướng nhìn, bay lên, hạ xuống |
+| M / N / B | Bản đồ, về tổ, Sổ Tay Rồng |
 
-Phím thử chỉ chạy trong Studio. Bản này vẫn theo cơ chế cũ; máu, mana, chiêu, quái bắt đầu ở Mốc 6.
+Tay cầm: R2 phun, X và Y là hai chiêu, R1 Hợp Hơi, B hoặc L1 lướt, L3 lên xuống rồng. Đổi phím trong Cài đặt.
+
+Phím thử, chỉ chạy trong Studio:
+
+| Phím | Việc |
+| --- | --- |
+| G | Rồng lên 5 cấp |
+| L | Tiến hóa rồng chính (đủ cấp là được, khỏi cần nguyên liệu) |
+| H | Thêm 5.000 Vảy Vàng |
+| J / K | Trứng Huyền thoại, Thần thoại |
+| U | Tới Bìa Rừng |
+| P | Gọi bốn loại quái quanh mình |
+| T / Y | Bất tử 10 phút, đầy mana |
+
+Gọi boss, thêm nguyên liệu, tới từng khu: nút bình thí nghiệm ở góc phải trên (bảng admin).
 
 ## Thư mục
 - `01-game`: file mở bằng Roblox Studio, mỗi mốc một file
-- `02-model-rong`, `03-vfx`: bản xuất cũ để xem. Bản gốc nằm ở `04-code/art`
-- `04-code`: mã Luau (`src`), script dựng hình và âm thanh (`art`), bài kiểm tra (`tests`)
-- `05-hinh-duyet`: ảnh, video để duyệt. Mới nhất ở `moc5`
+- `04-code`: mã Luau (`src`), script dựng hình và âm thanh (`art`), bài kiểm tra (`tests`), công cụ Python (`tools-py`)
+- `05-hinh-duyet`: ảnh, video để duyệt, chia theo mốc. Mới nhất ở `moc7`
 - `06-tai-lieu`: tài liệu
-- `07-am-thanh`: nhạc, tiếng động. Bản đang dùng ở `nang-cap`
+- `07-am-thanh/nang-cap`: nhạc, tiếng động đang dùng
 
 ## Đọc mã theo thứ tự (so với ASP.NET Core)
-`src/server/RemoteHandlers.luau` ~ Controller · `src/server/Services/` ~ Service · `src/server/Rules/` ~ luật thuần, có kiểm tra · `src/shared/Config.luau` ~ appsettings.json
+`src/server/RemoteHandlers.luau`, `StoryHandlers.luau` ~ Controller · `src/server/Services/`, `src/server/Story/` ~ Service · `src/server/Rules/` ~ luật thuần, có kiểm tra · `src/shared/Config.luau`, `src/shared/Balance/` ~ appsettings.json
 
 ## Trước khi phát hành
 Bật "Allow Mesh / Image APIs" trong Experience Settings > Security, vì mesh được dựng bằng mã.

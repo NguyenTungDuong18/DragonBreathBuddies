@@ -1,48 +1,73 @@
 # Đưa âm thanh lên Roblox
 
-**Cần tải 14 file** (trong giới hạn 20 file). Có sẵn khóa trống trong `src/client/Audio/AudioIds.luau`. Chưa tải thì game vẫn chạy, chỉ dùng tiếng có sẵn của Roblox và một giai điệu ping rất thưa.
+**Cả 26 file đã tải xong 25/12/2026**, mã nằm trong `src/client/Audio/AudioIds.luau`. File gốc: `07-am-thanh/nang-cap`. Đường dẫn khác trong file này tính từ `04-code/`.
+Chỉ đọc phần "Tải" khi thêm hoặc đổi file. Khóa nào để trống thì game dùng tiếng có sẵn của Roblox, không báo lỗi.
 
-Nghe thử trước: `art/audio/out/nghe-thu-nhac.mp3` và `nghe-thu-tieng-dong.mp3` (mục lục mốc thời gian nằm cạnh, đuôi `.txt`). Danh sách để tải kèm tên hiển thị và mô tả tiếng Anh: `art/audio/out/DANH-SACH-TAI.json`.
+Nghe thử một trận đánh đã trộn đủ nhạc và tiếng: `07-am-thanh/nang-cap/nghe-thu-mang-tinh.ogg`, `nghe-thu-moc-tinh.ogg`. Nghe từng tiếng: chạy `nghe_thu.py`, ra `art/audio/out/nghe-thu-*.mp3` (mục lục mốc thời gian đuôi `.txt`). Danh sách kèm tên hiển thị và mô tả tiếng Anh: ba file `07-am-thanh/nang-cap/DANH-SACH-TAI*.json`.
 
 Lưu ý: người làm bản nhạc chỉ kiểm bằng số đo (độ to, đỉnh, phổ, chỗ nối), **chưa ai nghe bằng tai**. Cần Dương nghe nhất: sáo và nhị có tự nhiên không, tiếng gầm đủ oai chưa, cân bằng giữa nhạc và tiếng động.
 
-## Bước 1. Tải 14 file
-Thư mục chứa file: `art/audio/out/` (chép sang `07-am-thanh` trên máy).
+## Các file và mã đã tải
 
-| Khóa trong AudioIds | File | Dài (giây) | Là gì |
-| --- | --- | --- | --- |
-| `SfxPack` | `goi-tieng-dong.ogg` | 198.0 | SFX Pack |
-| `LoopPack` | `goi-vong-lap.ogg` | 60.7 | Loop Pack |
-| `MusicBayNen` | `nhac-bay-nen.ogg` | 115.6 | Bay Theme - Bed |
-| `MusicBayGiaiDieu` | `nhac-bay-giai-dieu.ogg` | 115.6 | Bay Theme - Melody |
-| `MusicBayTrong` | `nhac-bay-trong.ogg` | 115.6 | Bay Theme - Drums |
-| `MusicFlightNen` | `nhac-cuoi-may-nen.ogg` | 115.6 | Flight Theme - Bed |
-| `MusicFlightGiaiDieu` | `nhac-cuoi-may-giai-dieu.ogg` | 115.6 | Flight Theme - Melody |
-| `MusicFlightTrong` | `nhac-cuoi-may-trong.ogg` | 115.6 | Flight Theme - Drums |
-| `MusicPlazaNen` | `nhac-quang-truong-nen.ogg` | 105.6 | Plaza Theme - Bed |
-| `MusicPlazaGiaiDieu` | `nhac-quang-truong-giai-dieu.ogg` | 105.6 | Plaza Theme - Melody |
-| `MusicPlazaTrong` | `nhac-quang-truong-trong.ogg` | 105.6 | Plaza Theme - Drums |
-| `MusicCave` | `nhac-dong-ngoc.ogg` | 120.0 | Cave Theme |
-| `MusicHatch` | `nhac-trung-no.ogg` | 10.0 | Hatch Build-up |
-| `MusicNight` | `nhac-dem-em.ogg` | 96.0 | Calm Night Theme |
+| Khóa trong AudioIds | File | Dài (giây) | Là gì | Mã |
+| --- | --- | --- | --- | --- |
+| `SfxPack` | `goi-tieng-dong.ogg` | 198.0 | SFX Pack | 81026044317277 |
+| `LoopPack` | `goi-vong-lap.ogg` | 60.7 | Loop Pack | 98135012337264 |
+| `MusicBayNen` | `nhac-bay-nen.ogg` | 115.6 | Bay Theme - Bed | 138327910618164 |
+| `MusicBayGiaiDieu` | `nhac-bay-giai-dieu.ogg` | 115.6 | Bay Theme - Melody | 109855534886167 |
+| `MusicBayTrong` | `nhac-bay-trong.ogg` | 115.6 | Bay Theme - Drums | 91047526503020 |
+| `MusicFlightNen` | `nhac-cuoi-may-nen.ogg` | 115.6 | Flight Theme - Bed | 90363914717390 |
+| `MusicFlightGiaiDieu` | `nhac-cuoi-may-giai-dieu.ogg` | 115.6 | Flight Theme - Melody | 119046880875146 |
+| `MusicFlightTrong` | `nhac-cuoi-may-trong.ogg` | 115.6 | Flight Theme - Drums | 102872204641672 |
+| `MusicPlazaNen` | `nhac-quang-truong-nen.ogg` | 105.6 | Plaza Theme - Bed | 134475039856483 |
+| `MusicPlazaGiaiDieu` | `nhac-quang-truong-giai-dieu.ogg` | 105.6 | Plaza Theme - Melody | 131829404888274 |
+| `MusicPlazaTrong` | `nhac-quang-truong-trong.ogg` | 105.6 | Plaza Theme - Drums | 93105367753029 |
+| `MusicCave` | `nhac-dong-ngoc.ogg` | 120.0 | Cave Theme | 100106159153406 |
+| `MusicHatch` | `nhac-trung-no.ogg` | 10.0 | Hatch Build-up | 137689840425878 |
+| `MusicNight` | `nhac-dem-em.ogg` | 96.0 | Calm Night Theme | 98331845010315 |
+| `FightPack` | `goi-chien-dau.ogg` | 199.0 | Combat SFX Pack: 161 tiếng chiến đấu | 71454096902715 |
+| `Fast1Pack` | `goi-nhanh-1.ogg` | 9.7 | Combat Quick SFX 1: tiếng cần kêu ngay | 79442225424739 |
+| `Fast2Pack` | `goi-nhanh-2.ogg` | 9.9 | Combat Quick SFX 2: tiếng cần kêu ngay | 108722421104140 |
+| `Fast3Pack` | `goi-nhanh-3.ogg` | 9.6 | Combat Quick SFX 3: tiếng cần kêu ngay | 140702000496509 |
+| `Fast4Pack` | `goi-nhanh-4.ogg` | 9.8 | Combat Quick SFX 4: tiếng cần kêu ngay | 120350410871861 |
+| `Fast5Pack` | `goi-nhanh-5.ogg` | 4.2 | Combat Quick SFX 5: tiếng cần kêu ngay | 114786002858837 |
+| `Fast6Pack` | `goi-nhanh-6.ogg` | 8.7 | Combat Quick SFX 6: tiếng cần kêu ngay | 136783639952632 |
+| `MusicBambooNen` | `nhac-rung-tre-nen.ogg` | 60.0 | Bamboo Forest - Bed | 98589708282516 |
+| `MusicBambooGiaiDieu` | `nhac-rung-tre-giai-dieu.ogg` | 60.0 | Bamboo Forest - Melody | 118240530514708 |
+| `MusicBambooTrong` | `nhac-rung-tre-trong.ogg` | 60.0 | Bamboo Forest - Combat Drums | 75359874373986 |
+| `MusicBoss1` | `nhac-moc-tinh-1.ogg` | 68.6 | Mộc Tinh, giai đoạn 1 | 133140244381247 |
+| `MusicBoss2` | `nhac-moc-tinh-2.ogg` | 61.0 | Mộc Tinh, giai đoạn 2 | 94013083195677 |
+
+## Tải file mới hoặc file thay
 
 Cách A, trong Studio (nhiều file một lúc): mở **Asset Manager**, bấm **Import**, chọn các file, xác nhận. Bấm chuột phải từng file, chọn Copy ID.
 Cách B, trên web: Creator Dashboard > Development Items > Audio > **Upload Asset**, làm từng file.
 File phải qua kiểm duyệt rồi mới kêu, nên có thể im lặng một lúc sau khi tải.
 
-## Bước 2. Dán mã
+### Dán mã
 1. Mở `src/client/Audio/AudioIds.luau` (trong Studio: `StarterPlayer > StarterPlayerScripts > DBB > Audio > AudioIds`).
 2. Dán mỗi mã vào giữa hai dấu ngoặc kép, ví dụ `SfxPack = "1234567890",`. Dán mỗi con số cũng được.
 3. Gửi lại các mã cho Claude để ghi vào mã nguồn. Không ghi thì lần đóng gói sau sẽ mất.
-4. `SfxPack`, `LoopPack` đi thành cặp với `AudioPack.luau` (vị trí từng tiếng trong gói). Đổi file gói thì phải đổi cả file kia.
+4. Mỗi gói đi thành cặp với một bảng vị trí từng tiếng: `SfxPack`, `LoopPack` với `AudioPack.luau`; `FightPack` với `AudioPackFight.luau`; `Fast1Pack`-`Fast6Pack` với `AudioPackFast.luau`. Đổi file gói thì phải đổi cả bảng.
+
+Claude tải được bằng Open Cloud khi đang mở một game đã đăng, phải hỏi Dương trước. Mở Studio ngầm: `python tools-py/chupnen.py mo` (không kèm file).
+
+## Tiếng chiến đấu và gói nhanh
+
+- `FightPack` chứa đủ 161 tiếng: trúng đòn 4 hệ, 8 chiêu, lướt, quái, Mộc Tinh, Hợp Hơi, người chơi. Danh mục: `src/client/Audio/SoundBook.luau`.
+- 75 tiếng trong đó phải kêu đúng lúc bấm hoặc trúng nên có thêm bản ở sáu gói nhanh dưới 10 giây. Roblox đọc dần file dài: gói 199 giây trễ khoảng 120 ms, file 10 giây khoảng 25 ms.
+- Thứ tự tìm tiếng: mã riêng, gói thường, gói nhanh, gói chiến đấu, tiếng có sẵn.
+- Tiếng mới cần tức thì: thêm vào `chien_dau.py`, rồi vào danh sách của `dong_goi_nhanh.py`.
 
 ## Nhạc phối lớp thật
-Plaza, Bay và Flight mỗi bài có 3 file **cùng độ dài từng mẫu**, game phát cùng lúc và chỉnh to nhỏ từng lớp:
+Plaza, Bay, Flight và Rừng tre (Bamboo) mỗi bài có 3 file **cùng độ dài từng mẫu**, game phát cùng lúc và chỉnh to nhỏ từng lớp:
 - `Nen`: dây nền và đàn trầm. `GiaiDieu`: sáo, đàn tranh, đàn bầu, đàn nhị, tù và. `Trong`: bộ gõ.
 - Đi bộ: nền và giai điệu nhẹ (Plaza thêm chút trống). Đứng yên quá 4 giây: giai điệu rút còn nửa, hết trống.
 - Cưỡi hoặc bay chậm: thêm trống. Bay nhanh: sang bài Flight đủ ba lớp. Phun hơi, Hợp Hơi: trống và nền bùng 2,5 đến 3 giây.
 - Đổi lớp chỉ bắt đầu ở phách kế tiếp rồi trượt trong 2-3 phách. Lệch quá 30 ms giữa các lớp thì tự kéo về.
 - Bay và Flight cùng nhịp 108, cùng 52 ô nhịp, cùng hòa thanh nên chuyển qua lại không lệch.
+- Rừng tre nhịp 96: lớp `Trong` là bộ gõ chiến đấu, chỉ vào khi đang đánh, ngừng đánh thì ra êm.
+- Mộc Tinh hai file, giai đoạn 1 nhịp 112, giai đoạn 2 nhịp 126; đổi khi boss đổi giai đoạn. Thiếu file thì lùi về nhạc Rừng tre.
 - Cave và Night chỉ một file. Hatch là nền 10 giây cho cảnh trứng nở, phát một lần, tự tàn khi lộ diện.
 - Chủ đề của game (động cơ Rê-Mi-Sol rồi câu hỏi-đáp) có mặt ở mọi bài: sáo nêu ở Bay, t'rưng nêu ở Plaza, đàn bầu vọng ở Cave, ru chậm ở Night.
 
@@ -59,7 +84,8 @@ Cần Python 3.12 với `numpy scipy numba matplotlib soundfile` (không cần f
 2. `python ra_tieng.py` dựng 120 tiếng ra `out/tmp/*.wav` (chạy song song, khoảng 3 phút). Chỉ dựng lại một tiếng: `python ra_tieng.py AdultRoar1`.
 3. `python dong_goi.py` gộp thành 2 gói, ghi `AudioPack.luau`, `AudioIds.luau`, `DANH-SACH-TAI.json`.
 4. `python kiem_tra.py` đo từng file bằng số, in ĐẠT hoặc LỖI, ghi `out/bao-cao-kiem-tra.txt` (thoát mã 1 nếu có lỗi).
-5. `python nghe_thu.py` làm hai file nghe thử; `python anh_pho.py <thư mục>` vẽ ảnh phổ trước và sau.
+5. Tiếng và nhạc Mốc 6-7: `python chien_dau.py`, `python nhac_chien.py tre|boss1|boss2`, `python dong_goi_chien.py`, `python dong_goi_nhanh.py`, đo bằng `python kiem_tra_chien.py`, nghe thử cả trận bằng `python tron_thu.py`.
+6. `python nghe_thu.py` làm hai file nghe thử.
 Trong game: `tools/lune.exe run tests/audio.luau`.
 
 ## Giới hạn của Roblox
@@ -71,7 +97,7 @@ File lớn nhất ở đây khoảng 3,2 MB, dài nhất 198 giây, 44,1 kHz.
 ## Muốn thay riêng một tiếng
 Tải file lẻ rồi thêm một dòng vào `AudioIds`, ví dụ `AdultRoar1 = "1234567890",`. Mã riêng luôn được ưu tiên hơn gói. Tên là tên trong bảng dưới. Muốn có file lẻ: dùng bản gốc không nén ở `art/audio/out/tmp/<tên>.wav` (Roblox nhận cả wav).
 
-## Danh mục tiếng động
+## Danh mục tiếng động (gói Sfx và Loop)
 Số trong ngoặc là số biến thể (Tên1, Tên2...). Game chọn ngẫu nhiên, không lặp lại bản vừa kêu, cao độ lệch nhẹ mỗi lần.
 
 | Tên | Dùng khi | Dài (giây) | Gói |

@@ -63,4 +63,4 @@
 - Lệnh thử chỉ chạy trong Studio hoặc server thử.
 
 ## Thư mục
-`01-game` file .rbxlx · `02-model-rong`, `03-vfx` bản xuất cũ để xem, **bản gốc là `04-code/art`** · `04-code` mã, script dựng hình, bài kiểm tra · `05-hinh-duyet` ảnh, video · `06-tai-lieu` · `07-am-thanh` (`nang-cap` là bản đang dùng) · `_to_delete` file thừa
+`01-game` file .rbxlx · `04-code` mã, script dựng hình (`art`, **bản gốc của mọi model**), bài kiểm tra · `05-hinh-duyet` ảnh, video · `06-tai-lieu` · `07-am-thanh` (`nang-cap` là bản đang dùng) · `_to_delete` file thừa

@@ -2031,10 +2031,9 @@ advance(1.7)
 local mythic = view.dragons[#view.dragons]
 check("ra Thần thoại thì tự khóa, bảo hiểm về 0", mythic.species == "StormMythic" and mythic.locked and view.pity == 0, mythic.species)
 eggRoll = 0
-local mainLevel = me:GetAttribute("Level")
 remote("SelectDragon"):FireServer(mythic.id)
 advance(0.3)
-check("đổi rồng chính: attribute mới, bắt đầu nửa cấp", me:GetAttribute("Species") == "StormMythic" and me:GetAttribute("Rarity") == "Mythic" and me:GetAttribute("Level") == math.max(1, mainLevel // 2), me:GetAttribute("Level"))
+check("đổi rồng chính: attribute mới, rồng mới vẫn cấp 1", me:GetAttribute("Species") == "StormMythic" and me:GetAttribute("Rarity") == "Mythic" and me:GetAttribute("Level") == 1, me:GetAttribute("Level"))
 remote("NameDragon"):FireServer(mythic.id, "Chửi bậy")
 remote("NameDragon"):FireServer(mythic.id, "Sam")
 advance(1.2)

@@ -1,81 +1,141 @@
 # Bản đồ code
 
-> Đường dẫn `src/`, `art/`, `tests/` tính từ `04-code/`. Bản đồ này mô tả mã hiện có (Mốc 5). Mốc 6 sẽ đổi: cấp và tiến hóa, Hợp Hơi, đập ngọc.
+> Đường dẫn `src/`, `art/`, `tests/` tính từ `04-code/`. Mô tả mã Mốc 7. Tên remote, thuộc tính đầy đủ: `08-HOP-DONG-MOC-6-7.md`.
 
 ## Bức tranh chung (giống ASP.NET 3 lớp)
 
 ```text
  MÁY NGƯỜI CHƠI (src/client)                      SERVER (src/server)
- BreathInput, RideController, ElementPicker  -->  RemoteHandlers      (Controller: kiểm tra đầu vào)
-        | RemoteEvent: chỉ gửi ý định                   |
+ Combat/CombatInput, RideController, Ui/*    -->  RemoteHandlers, StoryHandlers  (Controller: tần suất, kiểu dữ liệu)
+        | remote: chỉ gửi ý định, điểm ngắm             |
         v                                               v
- Main.client: 1 vòng lặp mỗi khung hình           Services/*          (Service: luật chơi, giữ số)
-   nhập liệu -> cưỡi -> rồng -> hiệu ứng -> HUD         |
-        ^                                         Rules/*             (hàm thuần, có test)
-        | RemoteEvent + attribute của Player            |
-        +-----------------------------------------------+
- src/shared: Config, FusionRules, GrowthRules, ZoneRules, MeshLoader, MeshData
+ Main.client: 1 vòng lặp mỗi khung hình           Services/*   chiến đấu, quái, rồng, trứng, tổ
+   đánh -> cưỡi -> rồng -> hiệu ứng ->            Story/*      boss, Ấn, tiến hóa, rồng phụ, nhiệm vụ, còi, admin
+   bảng -> âm thanh -> cảnh -> HUD                      |
+        ^                                         Rules/*      hàm thuần, có bài kiểm
+        | remote + attribute của Player                 |
+        | + ReplicatedStorage.DBBMobs (quái)            v
+        +------------------------------------------ Repositories  (hồ sơ, DataStore)
+ src/shared: Config + Balance/* (mọi con số), CombatRules, StatRules, GrowthRules, MobCodec, Types, Remotes, MeshData
 ```
 
-Attribute trên Player là "sự thật" mà mọi client đọc: `Element, Stage, Level, Xp, Mounted, HelperElement, Idle, Zone_<id>`.
+Attribute trên Player là "sự thật" mà mọi client đọc: `Element, Stage, Level, Hp, HpMax, Mana, Mounted, Area, Skill1ReadyAt...`
+Quái: server chỉ giữ số và vị trí, không tạo khối nào. Client dựng hình và nội suy.
+
+## Đường đi của một đòn đánh
+
+```text
+Bấm R -> CombatInput -> Combat.press("Skill1") -> Aim chọn hướng, hút nhẹ vào quái
+      -> Predict: kiểm mana, hồi chiêu tại máy mình, diễn chiêu và tiếng NGAY
+      -> Remote SkillCast(1, aim, targetId)
+      -> RemoteHandlers (12 lần/giây) -> SkillService: kiểm lại mana, hồi chiêu, tầm, giai đoạn, ngất
+           sai  -> SkillDenied -> Predict tắt chiêu êm, trả lại hồi chiêu
+           đúng -> SkillFired cho mọi người -> máy khác diễn bằng EffectsController.playSkill
+      -> lúc đạn tới nơi: CombatRules.damage (cấp, hệ khắc) -> MobService.Damage (trừ máu, nhớ ai góp bao nhiêu)
+      -> Hits gộp mỗi 0,1 giây -> Feedback: số, khựng, rung, chớp, tiếng trúng
+      -> quái hết máu: MobDown -> RewardService: ai đủ ngưỡng nhận TRỌN vàng, XP, vật phẩm -> GrowthService
+```
+
+- Phun hơi: `BreathStart`, `BreathAim` (không tin cậy, 10 lần/giây), `BreathStop` -> `BreathService`, mỗi 0,2 giây một nhịp.
+- Hợp Hơi: `FusionCast` -> `StoryHandlers` -> `Story` -> `FusionService`; hình ở `Vfx/FusionScene`, `Vfx/Skill/Fusion`. Không có con nào trong tầm thì không tung.
+- Quái đánh người: `MobBrain` gồng -> remote `MobAct` -> client vẽ vệt đỏ (`Vfx/Telegraph`) và động tác -> tới giờ trúng thì server xét vị trí, ai đang lướt thì thoát -> `CombatService.DamagePlayer` -> `PlayerHit`.
 
 ## Muốn sửa gì thì mở file nào
 
+### Luật và con số
+
 | Muốn sửa | File |
 | --- | --- |
-| Con số cân bằng (máu ngọc, vàng, XP, tốc độ bay) | `src/shared/Config.luau` |
-| Chữ trên màn hình | `src/client/Strings.luau` |
-| Công thức Hợp Hơi | `src/shared/FusionRules.luau`, `src/server/Services/FusionService.luau` |
-| Dáng rồng bé | `art/dragon/build_dragon.py` |
-| Dáng rồng Thiếu niên | `art/youth/build_youth.py` (thân), `youth_elements.py` (từng hệ) |
-| Chuyển động rồng | `src/client/DragonAnimator.luau` (bé), `YouthAnimator.luau` (Thiếu niên) |
-| Rồng đi theo, tiến hóa, người ngồi yên | `src/client/DragonController.luau` |
-| Cưỡi, bay, camera | `RideController.luau`, `FlightModel.luau`, `RideCamera.luau`, `CinemaCamera.luau` |
-| Lốc Lửa, hơi thở | `src/client/Vfx/{FireTornado,Choreo,Breath,Common}.luau`, mesh ở `art/vfx/build_vfx.py` |
-| Đảo, biển, thuyền, vòng sáng | `src/server/World/{WorldBuilder,KarstShape,YardBuilder}.luau` |
-| Giao diện | `src/client/{Hud,UiKit,MenuBar,PanelKit,SettingsPanel,ElementPicker}.luau` |
-| Dáng rồng Trưởng thành | `art/adult/{adult_core,adult_elements,build_adult}.py`; chuyển động `src/client/AdultAnimator.luau` |
-| Hào quang, cảnh tiến hóa cấp 25 | `src/client/Vfx/{Aura,AuraChoreo,Ascend}.luau` |
-| Leo lên rồng, dáng cưỡi | `src/client/Rider/{MountChoreo,RiderPose,RideStyle}.luau`; góc quay `RideCamera.frameMount` |
+| Máu, sát thương, tầm của quái | `src/shared/Balance/Mobs.luau` |
+| Số của 8 chiêu, phun hơi, Hợp Hơi | `src/shared/Balance/Skills.luau` |
+| Boss, vật phẩm và Ấn, nhiệm vụ, điều kiện tiến hóa | `src/shared/Balance/{Boss,Items,Quests,Evolution}.luau` |
+| Đường cong cấp, chỉ số, lướt, hồi máu, cưỡi bay, giá trứng | `src/shared/Config.luau` |
+| Công thức sát thương, ngưỡng thưởng, hình học trúng đòn | `src/shared/CombatRules.luau` |
+| Máu, mana, sức từ điểm chỉ số | `src/shared/StatRules.luau` |
+| Lên cấp, tiến hóa | `src/shared/GrowthRules.luau`, `src/server/Services/GrowthService.luau` |
+
+### Server
+
+| Muốn sửa | File |
+| --- | --- |
+| Máu, ngất, lướt, miễn thương, trói của người chơi | `Rules/Fighter`, `Services/CombatService` |
+| Quái đi, đuổi, ra đòn; sinh lại | `Rules/MobBrain`, `Services/MobService`; chỗ sinh ở `src/shared/BambooLayout` |
+| Trận Mộc Tinh | `Story/BossService` |
+| Ấn, rồng phụ và tiến hóa, nhiệm vụ, Còi Rồng Cổ, vùng sáng, bảng admin | `Story/{SealService,CompanionService,QuestService,WhistleService,BlessService,AdminService}` |
+| Nối `Story` với phần còn lại | `Story/Host` (bản thật), `tests/storyfake.luau` (bản giả) |
+| Lưu hồ sơ, nâng phiên bản hồ sơ | `Rules/ProfileSchema`, `Repositories/ProfileRepository`, `Services/ProfileService` |
+| Trứng, bộ sưu tập rồng, đặt tên | `Services/{EggService,DragonService}` |
+| Lệnh phím thử | `RemoteHandlers.debugAction`, chỉ chạy trong Studio |
+
+### Đánh và cảm giác (client)
+
+| Muốn sửa | File (trong `src/client`) |
+| --- | --- |
+| Phím, tay cầm | `Combat/CombatInput`; đổi phím ở `SettingsPanel` |
+| Ngắm, hút mục tiêu | `Combat/{Aim,Rules}` |
+| Diễn trước, server từ chối thì trả lại | `Combat/Predict` |
+| Số sát thương, khựng, rung, chớp | `Combat/Feedback`, hình ở `Vfx/HitFx` |
+| Quái hiện, thanh máu, nội suy | `Combat/MobView`; mờ đi khi che camera `Mobs/Veil` |
+| Chuyển động quái, boss, đồ của boss | `Mobs/{MobAnimator,BossAnimator,BossProps}` |
+| Chiêu | `Vfx/Skill/{Fire,Ice,Storm,Wind,Fusion}`, khung chung `Vfx/Skill/Kit` |
+| Phun hơi, vệt báo đòn | `Vfx/{Breath,Telegraph}` |
+
+### Giao diện và cài đặt (client)
+
+| Muốn sửa | File (trong `src/client`) |
+| --- | --- |
+| Chữ trên màn hình | `Ui/Lang/{Vi,En}` (khóa phải có ở cả hai), bảng Cài đặt `Quality/Text`, nhiệm vụ `src/shared/QuestText` |
+| HUD lúc đánh, bố cục mọi cỡ máy | `Ui/{CombatHud,Layout,Screen}` |
+| Bảng Rồng, tiến hóa, Ấn, bản đồ, admin | `Ui/{StatPanel,EvolvePanel,SealPanel,MapPanel,AdminPanel}` |
+| Thanh boss, nhiệm vụ, băng rôn, mũi tên hướng dẫn, màn bị hạ | `Ui/{BossBar,QuestTracker,Notices,Guide,DownScreen}` |
+| Khung bảng, hàng nút, Sổ Tay, trứng | `PanelKit`, `MenuBar`, `BookPanel`, `EggPanel`, `ElementPicker` |
+| Khóa cài đặt, bốn mức đồ họa | `Quality/Spec`; áp vào cảnh `Quality/Applier`; tự hạ mức `Quality/Auto` |
+| Đo khung hình | `Perf` (dòng chữ nhỏ góc trái dưới, chỉ trong Studio) |
+
+### Rồng, cưỡi, trứng
+
+| Muốn sửa | File |
+| --- | --- |
+| Dáng rồng bé, Thiếu niên, Trưởng thành | `art/{dragon,youth,adult}/build_*.py`, phần từng hệ `*_elements.py` |
+| Chuyển động rồng | `src/client/{DragonAnimator,YouthAnimator,AdultAnimator}.luau` |
+| Rồng đi theo, tiến hóa | `src/client/DragonController.luau` |
+| Cưỡi, bay, camera | `RideController`, `FlightModel`, `RideCamera`, `CinemaCamera` |
+| Leo lên rồng, dáng cưỡi | `src/client/Rider/{MountChoreo,RiderPose,RideStyle}.luau` |
+| Hào quang, cảnh tiến hóa | `src/client/Vfx/{Aura,AuraChoreo,Ascend}.luau` |
 | 20 loài: màu, phụ kiện | `src/shared/Species.luau`, `src/client/Species/*`, `art/species/*` |
-| Trứng, cảnh nở, bảng Trứng | `EggService` (server), `HatchScene`, `CinemaCamera`, `EggPanel`, `Species/EggView`, `Vfx/{HatchFx,MomentChoreo}` (client) |
-| Sổ Tay, danh sách rồng, đặt tên | `BookPanel`, `DragonsPanel`, `NamePicker`; server `DragonService` |
-| Lưu hồ sơ | `ProfileRepository`, `ProfileService` (server) |
-| Vị trí mọi thứ trên bản đồ | `src/shared/WorldLayout.luau` (số thuần, 11 vùng, 26 vòng sáng) |
+| Cảnh nở trứng | `HatchScene`, `Species/EggView`, `Vfx/{HatchFx,MomentChoreo}` |
+
+### Bản đồ, hình, tiếng
+
+| Muốn sửa | File |
+| --- | --- |
+| Vị trí mọi thứ | `src/shared/WorldLayout.luau`; rừng tre `BambooLayout`; sảnh và cầu `YardLayout` (số thuần) |
 | Địa hình, khối va chạm | `src/server/World/{KarstShape,WorldBuilder,StructureKit,StructureBoxes}.luau` |
-| Sảnh Trống Đồng, cột đình | `src/server/World/YardBuilder.luau`; hoa văn mặt trống `art/world/drum.py` |
-| Chuồng (16 tổ) | `src/server/World/NestKit.luau`, `NestService`, client `World/NestDress.luau`, vị trí ở `WorldLayout.Nests` |
-| Đặt nhà, cây, đá, núi xa | `src/client/World/{SceneList,SceneDress,Scenery}.luau` |
-| Mẫu công trình | `art/world/{arch,towers,halls,lesser,field,far}.py`, bảng cỡ `art/world/CONG-TRINH.md` |
-| Nhạc, tiếng động | `src/client/Audio/*` (`Music` phối 3 lớp, `SoundBook` danh mục), `AudioIds.luau`, `art/audio/*`. Gọi tiếng: `AudioBridge.cue(tên, cframe)` |
-| Cài đặt người chơi | `SettingsPanel`, `Settings` (client), `DragonService.SaveSettings` (server) |
-| Lệnh thử | `RemoteHandlers.debugAction`, chỉ chạy trong Studio |
-| Đo lag trong Studio | `src/client/Perf.luau` (dòng chữ nhỏ góc trái dưới) |
+| Sảnh Trống Đồng, 16 chuồng 5 cấp | `src/server/World/{YardBuilder,NestKit}.luau`, `src/client/World/{YardDress,NestDress}.luau`, mesh `art/yard/build_yard.py` |
+| Rừng tre, sân Mộc Tinh | `src/client/World/{BambooDress,BamGate}.luau`, mesh `art/bamboo/build_bamboo.py` |
+| Đặt nhà, cây, đá, núi xa | `src/client/World/{SceneList,SceneDress,Scenery,TerraceDress}.luau` |
+| Mẫu công trình | `art/world/*.py`, bảng cỡ `art/world/CONG-TRINH.md` |
+| Mesh quái, boss, hiệu ứng | `art/mobs`, `art/boss`, `art/vfx/{build_vfx,aura_meshes,spell_meshes}.py` |
+| Nhạc, tiếng động | `src/client/Audio/*` (`Music` phối lớp, `SoundBook` danh mục), `art/audio/*`. Gọi tiếng: `AudioBridge.cue(tên, cframe)`. Xem `AUDIO-HUONG-DAN.md` |
 
 Bản đồ thế giới: `05-hinh-duyet/moc5/ban-do.png`.
 
-## Đường đi của một lần Hợp Hơi
+## Module dự phòng (đừng tưởng là mã chết)
+
+`Placeholders`, `Combat/MobTemp`, `Rider/ScaledDragon`, `Audio/Fallback` chỉ chạy khi module hoặc mesh thật hỏng trên máy người chơi. `OptionalModules` nạp chúng. `sim` không tham số cũng dùng chúng cho nhanh.
+
+## Quy trình ra một model
 
 ```text
-Bấm X -> CombatInput -> Combat.press("Fusion") -> Rules.fusionTarget chọn con (đang nhắm, hoặc gần nhất trong 45 stud)
-      -> Predict.castFusion diễn ngay -> Remote FusionCast(aim, targetId)
-      -> StoryHandlers -> FusionService.Cast (chọn lại con trên server, không có ai: SkillDenied NoTarget)
-      -> Remote FusionStarted -> EffectsController.playFusion -> Vfx/FusionScene.play
-      -> FusionService.Step trừ máu từ giây 1,6 -> RewardService -> GrowthService
-```
-
-## Quy trình ra một model rồng
-
-```text
-build_*.py (Blender bpy) -> *_blend.py xuất FBX + .blend
-   -> meshpack.py đóng gói -> src/shared/MeshData/Dragon*.luau
+build_*.py (Blender chạy ngầm) -> art/lib/meshpack.py đóng gói -> src/shared/MeshData/<Tên>.luau
    -> MeshLoader dựng trong game -> *Animator.luau điều khiển xương
-render_*.py -> ảnh duyệt trong renders/
+render_*.py -> ảnh duyệt trong renders/ (không lên git)
 ```
+
+Tên mesh hay được ghép chuỗi (`"Mob" .. kind`, `"WorldEmblem" .. element`, `mesh .. "Far"`). Trước khi gỡ một mesh, tìm cả cách ghép.
 
 ## Bài kiểm tra
-- `tests/run.luau`: luật thuần.
-- `tests/sim.luau`: chạy cả server lẫn client trong Roblox giả. Thêm `fakes` (module giả) hoặc `real` (animator thật).
-- `tests/sim.luau soak`: chơi dài 10 vòng, canh vật thể, kết nối, đồng hồ không tăng dần và không mesh nào đổi cỡ liên tục.
-- `tests/{adult,species,ride,vfx3,world,congtrinh,kit,audio,economy,profile}.luau`: từng phần.
-- `art/youth/test_youth.luau`, `art/vfx/test.luau`: kiểm tra riêng chuyển động và hiệu ứng.
+Danh sách và thời gian chạy ở `00-BAT-DAU-TAI-DAY.md`.
+- `sim` chạy cả server lẫn client trong Roblox giả: không tham số (dùng module dự phòng), `real` (module hình thật), `soak` (chơi dài, canh vật thể và kết nối không tăng dần).
+- `combat`, `story` chạy server thật với remote giả; `boss` chạy trọn trận Mộc Tinh; `balance` mô phỏng cân bằng.
+- `art/vfx/test.luau`: in độ giật của biên đạo hiệu ứng, dùng khi chỉnh `Choreo`.

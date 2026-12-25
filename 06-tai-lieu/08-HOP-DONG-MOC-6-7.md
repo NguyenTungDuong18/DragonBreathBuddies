@@ -1,4 +1,6 @@
-# Hợp đồng Mốc 6 + 7 (đọc trước khi viết mã)
+# Hợp đồng Mốc 6 + 7
+
+> **Đã làm xong 25/12/2026.** Giữ để tra tên remote, thuộc tính, giao diện module. Mã khác file này thì tin mã (`src/shared/{Remotes,Types,Config}.luau`). Bảng chia đội ở mục 2 chỉ còn là lịch sử; vài file trong đó đã gỡ.
 
 Lập 25/12/2026. Dương yêu cầu làm Mốc 6 và 7 cùng lúc, **chú trọng combat**. File này chốt tên, dữ liệu và chủ của từng file để các đội chạy song song.
 Luật chơi ở `06-CO-CHE-GAME-V2.md`. Hai file lệch nhau về **tên và giao diện mã** thì tin file này.
