@@ -30,7 +30,8 @@ local fov, bank, bankRate = BASE_FOV, 0, 0
 local kick, wasFast = 0, false -- cú giật góc nhìn khi vọt nhanh
 local pull, lift, dodge = 0, 0, 0 -- lùi, nâng, tránh thân rồng (stud)
 local foePoint: Vector3? = nil -- quái đang đánh: lùi đủ thấy cả rồng lẫn nó
-local foeTilt = 0 -- phần ngẩng thêm khi đánh boss khổng lồ (radian)
+local foeWide = 0 -- góc nhìn mở thêm khi đánh boss khổng lồ (độ)
+local foeTilt, foeLow = 0, 0 -- khi đánh boss khổng lồ: phần ngẩng thêm (radian); 1 = lùi ngang chứ không lùi lên cao
 local steering = false -- màn leo lên đang xoay camera
 local lastLook: Vector3? = nil
 local stageMove = Vector3.zero
@@ -167,7 +168,7 @@ local function frameDragon(camera: Camera, dt: number, info: { velocity: Vector3
 		-- quái càng gần rồng càng phải lùi: nó nằm sát chân thì thân rồng che mất
 		local gap = (foePoint - camera.Focus.Position).Magnitude
 		wantPull += math.clamp(9 - gap * 0.2, 2, 7)
-		wantLift += 2.5
+		wantLift += if foeEyes then 0 else 2.5
 		if foeEyes then
 			local flat = (foeEyes - camera.Focus.Position) * Vector3.new(1, 0, 1)
 			wantPull = math.min(wantPull + math.clamp(26 - flat.Magnitude * 0.5, 0, 16), math.max(wantPull, arenaRoom(camera.CFrame)))
@@ -175,13 +176,14 @@ local function frameDragon(camera: Camera, dt: number, info: { velocity: Vector3
 	end
 	pull, lift = approach(pull, wantPull, 2.6, dt), approach(lift, wantLift, 2.2, dt)
 	if not info and pull < 0.05 and math.abs(lift) < 0.05 then
-		dodge, dragonWall, stageMove, foeTilt = 0, 1, Vector3.zero, 0
+		dodge, dragonWall, stageMove, foeTilt, foeLow, foeWide = 0, 1, Vector3.zero, 0, 0, 0
 		return
 	end
 	local base = camera.CFrame
 	clean = base
 	local aim = camera.Focus.Position + stageMove
-	local offset = -base.LookVector * pull + Vector3.yAxis * (lift + dodge)
+	foeLow = approach(foeLow, if foeEyes then 1 else 0, 2.6, dt)
+	local offset = -(base.LookVector * Vector3.new(1, 1 - foeLow, 1)) * pull + Vector3.yAxis * (lift + dodge)
 	-- có vách đá phía sau thì chỉ lùi tới sát vách
 	local length = offset.Magnitude
 	local free = 1
@@ -228,12 +230,14 @@ local function frameDragon(camera: Camera, dt: number, info: { velocity: Vector3
 	local function pitch(v: Vector3): number
 		return math.asin(math.clamp(v.Unit.Y, -1, 1))
 	end
-	local up = 0
+	local up, wide = 0, 0
 	if foeEyes then
-		-- mắt boss ở dưới thanh máu của nó, nhưng người cưỡi vẫn phải ở trên hàng nút
-		local center = math.min(pitch(foeEyes - position) - math.rad(24), pitch(aim - position) + math.rad(20))
-		up = math.max(center - pitch(camera.CFrame.LookVector), 0)
+		-- mắt boss ở dưới thanh máu của nó, nhưng người cưỡi vẫn phải ở trên hàng nút; hai thứ cách nhau quá xa thì mở rộng góc nhìn
+		local eyes, rider, half = pitch(foeEyes - position), pitch(aim - position), math.tan(math.rad(camera.FieldOfView) / 2)
+		up = math.max(math.min(eyes - math.atan(0.66 * half), rider + math.atan(0.46 * half)) - pitch(camera.CFrame.LookVector), 0)
+		wide = math.clamp(math.deg(eyes - rider) - 42, 0, EXTRA_FOV)
 	end
+	foeWide = approach(foeWide, wide, 2.6, dt)
 	foeTilt = approach(foeTilt, up, 3, dt)
 	camera.CFrame *= CFrame.Angles(foeTilt, 0, 0)
 end
@@ -367,7 +371,7 @@ local function apply(dt: number)
 	kick = approach(kick, 0, 2.2, dt)
 	if info and not reduced then
 		local ratio = math.clamp(info.velocity.Magnitude / Config.Ride.FlySpeed, 0, 1.1)
-		wantFov += EXTRA_FOV * ratio ^ 1.6 + kick
+		wantFov += math.max(EXTRA_FOV * ratio ^ 1.6, foeWide) + kick
 		wantBank = math.clamp(info.yawRate * 0.13, -1, 1) * MAX_BANK * 0.8 * math.min(1, ratio * 1.4)
 	end
 	fov += (wantFov - fov) * (1 - math.exp(-3.5 * dt))
