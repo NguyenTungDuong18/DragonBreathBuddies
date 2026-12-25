@@ -12,7 +12,7 @@ local function count(name)
 end
 for _, q in { { "High", 1, true }, { "Medium", 0.8, true }, { "Light", 0.6, false }, { "Potato", 0.32, false } } do
 	D.setQuality({ decor = q[3], view = q[2], level = q[1] })
-	for _, p in { { "cổng Bìa Rừng", 566, 776 }, { "giữa Bìa Rừng", 640, 835 }, { "cổng Suối", 723, 829 }, { "suối", 830, 880 }, { "cổng Rừng Sâu", 789, 970 }, { "Rừng Sâu", 765, 1060 }, { "cửa sân boss", 709, 1125 } } do
+	for _, p in { { "cổng Bìa Rừng", 566, 776 }, { "giữa Bìa Rừng", 640, 835 }, { "cổng Suối", 768, 862 }, { "cầu suối", 830, 880 }, { "cổng Rừng Sâu", 780, 1032 }, { "Rừng Sâu", 762, 1208 }, { "cửa sân boss", 582, 1200 } } do
 		for _ = 1, 250 do D.step(0.3, V.new(p[2], 20, p[3])) end
 		local n, t, all, cast, blocks = 0, 0, 0, 0, 0
 		for _, item in scene.Workspace.DBBBamboo:GetDescendants() do

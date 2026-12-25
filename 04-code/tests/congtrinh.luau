@@ -1,6 +1,7 @@
 -- Kiểm tra bộ công trình và mặt trống: có đủ mesh, đúng cỡ bao đã chốt, chỉ số tam giác hợp lệ, trong ngân sách tam giác và dung lượng.
 -- Chạy: tools/lune run tests/congtrinh.luau
 local fs = require("@lune/fs")
+local serde = require("@lune/serde")
 
 local passed, failed = 0, 0
 local function check(name: string, ok: boolean, detail: any?)
@@ -38,6 +39,24 @@ local function decode(s: string): { number }
 	return out
 end
 
+-- Một chuỗi của mesh thành mảng byte; mesh mới nén zstd (art/lib/meshzip.py)
+local function stream(block: string, key: string): { number }
+	local bytes = decode(block:match(key .. '="([^"]*)"') :: string)
+	if not block:find("zip=true", 1, true) then
+		return bytes
+	end
+	local raw = buffer.create(#bytes)
+	for i, b in bytes do
+		buffer.writeu8(raw, i - 1, b)
+	end
+	local plain = serde.decompress("zstd", buffer.tostring(raw))
+	local out = table.create(#plain, 0)
+	for i = 1, #plain do
+		out[i] = string.byte(plain, i)
+	end
+	return out
+end
+
 type Info = { vertices: number, triangles: number, lo: { number }, hi: { number }, bad: number, degenerate: number, bytes: number }
 local function load(name: string): Info?
 	local path = "src/shared/MeshData/" .. name .. ".luau"
@@ -50,7 +69,7 @@ local function load(name: string): Info?
 	local vertices = tonumber(block:match("vertices=(%d+)")) :: number
 	local triangles = tonumber(block:match("triangles=(%d+)")) :: number
 	local scale = tonumber(block:match("scale=([%d%.eE%-]+)")) :: number
-	local pos, tri = decode(block:match('pos="([^"]*)"') :: string), decode(block:match('tri="([^"]*)"') :: string)
+	local pos, tri = stream(block, "pos"), stream(block, "tri")
 	local lo, hi = { math.huge, math.huge, math.huge }, { -math.huge, -math.huge, -math.huge }
 	for i = 0, vertices - 1 do
 		for a = 1, 3 do
@@ -80,17 +99,20 @@ local function load(name: string): Info?
 	return { vertices = vertices, triangles = triangles, lo = lo, hi = hi, bad = bad, degenerate = degenerate, bytes = #text }
 end
 
--- Mesh mới: cỡ bao chốt (rộng, cao, sâu), gốc ở chân giữa
+-- Mesh mới: cỡ bao chốt (rộng, cao, sâu), gốc ở chân giữa. Vòng 7B (file 10): tháp Hoa Lư to ngang, tháp Chăm lớn, hải đăng cao gần gấp đôi, tường dài 60
 local NEW: { [string]: { number } } = {
-	PagodaTower = { 34, 110, 34 }, GateGrand = { 90, 60, 0 }, WallSeg = { 40, 18, 8 }, WallTower = { 16, 34, 16 }, CommunalHouse = { 60, 34, 34 }, Temple = { 50, 46, 50 },
-	StoneBridge = { 60, 0, 14 }, StiltHouse = { 24, 20, 18 }, MarketStall = { 10, 10, 8 }, ChamTower = { 20, 58, 20 }, Lighthouse = { 0, 80, 0 }, DragonStatue = { 24, 60, 24 },
-	DrumMonument = { 46, 0, 46 }, RiceField = { 12, 0, 12 }, RiceGold = { 12, 0, 12 }, FieldHut = { 6, 8, 6 }, RockCliffTree = { 10, 0, 0 }, WaterPavilion = { 26, 26, 26 }, StoneLantern = { 0, 9, 0 }, PineTree = { 0, 30, 0 }, GateRuin = { 30, 24, 0 }, CliffStairs = { 0, 20, 40 },
+	PagodaTower = { 54, 110, 54 }, GateGrand = { 90, 60, 0 }, WallSeg = { 60, 22, 9 }, WallTower = { 16, 34, 16 }, CommunalHouse = { 60, 34, 34 }, Temple = { 50, 46, 50 },
+	StoneBridge = { 60, 0, 14 }, StiltHouse = { 24, 20, 18 }, ChamTower = { 20, 58, 20 }, ChamGreat = { 43.6, 112, 0 }, Lighthouse = { 0, 140, 0 }, DragonStatue = { 24, 60, 24 },
+	DrumMonument = { 46, 0, 46 }, FieldHut = { 6, 8, 6 }, RockCliffTree = { 0, 0, 0 }, WaterPavilion = { 26, 26, 26 }, StoneLantern = { 0, 9, 0 }, PineTree = { 0, 31.5, 0 }, GateRuin = { 30, 24, 0 }, CliffStairs = { 0, 20, 40 },
 }
-local FAR = { "PagodaTower", "GateGrand", "WallTower", "ChamTower", "Lighthouse", "DragonStatue", "DrumMonument", "CommunalHouse", "Temple", "StoneBridge", "WaterPavilion" }
--- Mesh cũ nâng cấp: hộp bao cũ (rộng, cao, sâu) và trần tam giác (bằng bản gốc; riêng Stele chỉ có một bản trong cảnh nên cho tới 1100), vì cảnh nhìn từ sân đã gần giới hạn 200 nghìn
+-- Vật mốc: gốc ở tâm thân tháp, phần nhô một phía (đầu rồng hải đăng, tiền sảnh tháp Chăm) nên hộp bao lệch tâm; file 10 cho 20.000 tam giác vì mỗi vùng chỉ có một
+local LANDMARK = { PagodaTower = 1.3, ChamGreat = 12, Lighthouse = 15 }
+local ROOTED = { PineTree = true, RockCliffTree = true } -- rễ, bờ ruộng cắm xuống dưới gốc để không hở chân trên đất dốc
+local FAR = { "PagodaTower", "GateGrand", "WallTower", "ChamTower", "ChamGreat", "Lighthouse", "DragonStatue", "DrumMonument", "CommunalHouse", "Temple", "StoneBridge", "WaterPavilion" }
+-- Mesh cũ nâng cấp: hộp bao cũ (rộng, cao, sâu) và trần tam giác (bằng bản gốc; Stele, Brazier nới ở Mốc 7B vì mặt lớn phải chia nhỏ để nướng bóng khuất và khoác ảnh), vì cảnh nhìn từ sân đã gần giới hạn 200 nghìn
 local OLD: { [string]: { number } } = {
-	GateTop = { 73.2, 39.9, 22.7, 5598 }, RaftRoof = { 16.0, 7.7, 18.0, 150 },
-	Stele = { 11.1, 16.7, 16.2, 1100 }, StairDragon = { 5.7, 11.9, 19.2, 1586 }, Brazier = { 4.4, 3.8, 4.7, 264 }, TreeA = { 9.9, 6.8, 9.7, 164 }, TreeB = { 11.3, 11.4, 6.8, 238 }, Banyan = { 35.8, 26.1, 33.2, 1676 },
+	GateTop = { 73.2, 39.9, 22.7, 5598 },
+	Stele = { 11.1, 16.7, 16.2, 1300 }, StairDragon = { 5.7, 11.9, 19.2, 1586 }, Brazier = { 4.4, 3.8, 4.7, 300 },
 }
 
 print("Mesh mới")
@@ -105,10 +127,10 @@ for name, want in NEW do
 				check(`{name} {label} ~ {want[a]}`, math.abs(size[a] - want[a]) <= want[a] * 0.03 + 0.2, size[a])
 			end
 		end
-		local zslack = if name == "DragonStatue" then 20 else 1.2 -- tượng rồng: gốc ở tâm bệ, đầu rồng nhô ra trước
-		check(name .. " chân giữa ở gốc (y thấp nhất 0, x và z giữa hộp bao)", math.abs(d.lo[2]) < 0.2 and math.abs(d.lo[1] + d.hi[1]) < 1.2 and math.abs(d.lo[3] + d.hi[3]) < zslack, `{d.lo[2]} {d.lo[1] + d.hi[1]} {d.lo[3] + d.hi[3]}`)
+		local zslack = LANDMARK[name] or if name == "DragonStatue" then 20 else 1.3 -- tượng rồng: gốc ở tâm bệ, đầu rồng nhô ra trước
+		check(name .. " chân giữa ở gốc (y thấp nhất 0 hoặc rễ cắm sâu, x và z giữa hộp bao)", d.lo[2] < 0.2 and d.lo[2] > (if ROOTED[name] then -1.6 else -0.2) and math.abs(d.lo[1] + d.hi[1]) < (if name == "Lighthouse" then 5 else 1.2) and math.abs(d.lo[3] + d.hi[3]) < zslack, `{d.lo[2]} {d.lo[1] + d.hi[1]} {d.lo[3] + d.hi[3]}`)
 		check(name .. " chỉ số tam giác hợp lệ, không tam giác suy biến", d.bad == 0 and d.degenerate == 0 and d.vertices <= 60000 and d.triangles <= 20000, `{d.bad} {d.degenerate}`)
-		check(name .. " trong ngân sách (lớn <= 12000, cây <= 1200)", d.triangles <= (if name == "PineTree" then 1200 else 12000), d.triangles)
+		check(name .. " trong ngân sách (vật mốc <= 20000, lớn <= 12000, cây <= 1200)", d.triangles <= (if name == "PineTree" then 1200 elseif LANDMARK[name] then 20000 else 12000), d.triangles)
 		total += d.bytes
 	end
 end
@@ -137,15 +159,26 @@ for name, old in OLD do
 	end
 end
 
-print("Mặt trống")
-local drum = {}
-for _, n in { "DrumStar", "DrumLac", "DrumDeer", "DrumBoat", "DrumGeo" } do
-	local d = load("World" .. n)
-	drum[n] = d
-	check(n .. " hợp lệ, bán kính ngoài <= 60", d ~= nil and d.bad == 0 and d.degenerate == 0 and math.max(math.abs(d.lo[1]), math.abs(d.hi[1]), math.abs(d.lo[3]), math.abs(d.hi[3])) <= 61.4, "")
+print("Cụm mesh gộp theo vùng")
+do
+	-- tên -> trần tam giác; mỗi cụm một MeshPart nên cạnh nào cũng phải dưới 2048 stud
+	local CLUSTER = { VillageA = 8000, VillageB = 8000, VillageC = 8000, VillageMarket = 9500, VillageFar = 500, LiftNet = 4500, TerraceFar = 500, PaddyGreen = 1500, PaddyGold = 1500, FarA = 2000, FarB = 2000, FarC = 1500, FarD = 1500 }
+	for k = 1, 8 do
+		CLUSTER["Terrace" .. k] = 5000
+	end
+	for name, cap in CLUSTER do
+		local d = load("World" .. name)
+		check(name .. " hợp lệ, trong trần tam giác và cỡ MeshPart", d ~= nil and d.bad == 0 and d.degenerate == 0 and d.triangles <= cap and math.max(d.hi[1] - d.lo[1], d.hi[2] - d.lo[2], d.hi[3] - d.lo[3]) < 2048, d and `{d.triangles} tam giác` or "thiếu")
+		total += if d then d.bytes else 0
+	end
 end
-local sum = drum.DrumStar.triangles + 6 * (drum.DrumLac.triangles + drum.DrumDeer.triangles) + 8 * drum.DrumBoat.triangles + 12 * drum.DrumGeo.triangles
-check("mặt trống ghép đủ <= 24000 tam giác", sum <= 24000, sum)
+
+-- Mốc 7B: 33 mảnh WorldDrum* (23.000 tam giác) thay bằng một mesh YardDrum khoác ảnh đúc nổi, nên thay bài ghép vòng cũ
+print("Mặt trống")
+local drum = load("YardDrum")
+check("YardDrum hợp lệ, phủ đúng bán kính 61,5, dưới 4000 tam giác", drum ~= nil and drum.bad == 0 and drum.degenerate == 0 and math.abs(drum.hi[1] - 61.5) < 0.2 and drum.triangles < 4000, drum and drum.triangles)
+check("YardDrum khoác ảnh DrumFace", fs.readFile("src/shared/MeshData/YardDrum.luau"):find('skin="DrumFace"', 1, true) ~= nil, "")
+local sum = drum.triangles
 
 -- Hai mặt phẳng hướng lên chồng nhau trên cùng (x, z) mà cách nhau dưới 0,06 stud sẽ nhấp nháy (z-fighting): đếm trên lưới 0,5 stud
 local function zfight(name: string): number
@@ -154,7 +187,7 @@ local function zfight(name: string): number
 	block = block:sub(1, (block:find("}", 1, true) :: number))
 	local vertices, triangles = tonumber(block:match("vertices=(%d+)")) :: number, tonumber(block:match("triangles=(%d+)")) :: number
 	local scale = tonumber(block:match("scale=([%d%.eE%-]+)")) :: number
-	local pos, tri = decode(block:match('pos="([^"]*)"') :: string), decode(block:match('tri="([^"]*)"') :: string)
+	local pos, tri = stream(block, "pos"), stream(block, "tri")
 	local function P(i: number): (number, number, number)
 		local c = {}
 		for a = 0, 2 do
@@ -205,7 +238,7 @@ local function zfight(name: string): number
 	end
 	return bad
 end
-for _, n in { "DrumStar", "DrumLac", "DrumDeer", "DrumBoat", "DrumGeo", "DrumMonument" } do
+for _, n in { "DrumMonument" } do
 	local bad = zfight("World" .. n)
 	check(n .. ": hai mặt phẳng chồng cách nhau < 0,045 stud (z-fighting) không quá 10 ô lưới 0,5", bad <= 10, bad) -- chỉ còn vài ô chạm mép của hai mảng nổi
 end

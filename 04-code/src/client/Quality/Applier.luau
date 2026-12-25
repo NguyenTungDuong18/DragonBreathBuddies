@@ -115,8 +115,8 @@ function Applier.apply()
 		applied[key] = value
 	end
 	local decor, view = applied.decor, applied.viewDistance
-	if diff.viewDistance or diff.decor or diff.outlines then
-		Scenery.configure({ view = Spec.viewScale(view), small = Spec.smallScale(view), decor = decor, outlines = applied.outlines })
+	if diff.viewDistance or diff.decor then
+		Scenery.configure({ view = Spec.viewScale(view), small = Spec.smallScale(view), decor = decor })
 	end
 	if diff.decor then
 		setDecorTag(decor)
