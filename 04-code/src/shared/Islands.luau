@@ -30,8 +30,8 @@ Islands.LIST = {
 	isle("HoaLu", "Cố đô Hoa Lư", "Hoa Lu Ancient Capital", 0, 640, 0, 1460, 380, true),
 	isle("LangHoa", "Làng Hoa", "Flower Village", 0, 1110, 900, 2232, 300, true),
 	isle("RuongBacThang", "Ruộng bậc thang", "Rice Terraces", -660, 880, -1240, 720, 420, true),
-	isle("ThapCham", "Tháp Chăm", "Cham Towers", 950, 590, 1952, -392, 300, true),
-	isle("HaiDang", "Hải đăng Mũi Rồng", "Dragon Cape", -1050, 450, -1852, -152, 250, true),
+	isle("ThapCham", "Tháp Chăm", "Cham Towers", 950, 590, 1952, -392, 340, true),
+	isle("HaiDang", "Hải đăng Mũi Rồng", "Dragon Cape", -1050, 450, -1852, -152, 300, true),
 	isle("DenThien", "Đền Núi Thiên", "Heaven Peak", 760, -700, 940, -1200, 380, true),
 	isle("VinhRongHa", "Vịnh Rồng Hạ", "Dragon Descending Bay", -560, -60, -1040, -1440, 500, false),
 } :: { Island }
@@ -199,7 +199,7 @@ function Islands.apply(source: any): any
 	end
 
 	-- Danh sách: mỗi phần tử về đảo của nó (vòng bay Rings nằm trọn quanh Sảnh nên không dời)
-	for _, key in { "Comps", "Regions", "Viewpoints", "Waterfalls", "Junks", "Sampans", "Places", "Forests", "Meadows", "Lakes" } do
+	for _, key in { "Comps", "Regions", "Viewpoints", "Waterfalls", "Junks", "Sampans", "Places", "Forests", "Meadows", "Lakes", "Fields" } do
 		world[key] = {}
 		for k, v in source[key] do
 			world[key][k] = moved(v, of(v.x, v.z))
@@ -222,7 +222,7 @@ function Islands.apply(source: any): any
 	end
 	-- Chỗ đặt chân khi tới một đảo (dịch chuyển, được vớt từ biển): { x, z } gốc, nhìn về { x, z } gốc. yaw là góc của hướng (sin, cos), như BambooLayout.Gates
 	world.Arrivals = {}
-	for id, p in {
+	local landing: { [string]: { number } } = {
 		HoaLu = { 0, 455, 0, 640 },
 		LangHoa = { -10, 1060, -60, 1185 },
 		RuongBacThang = { -420, 850, -500, 880 },
@@ -230,7 +230,8 @@ function Islands.apply(source: any): any
 		HaiDang = { -1058, 456, -1100, 418 },
 		DenThien = { 760, -664, 760, -700 },
 		VinhRongHa = { -560, 330, -480, 240 }, -- giữa bè chợ nổi
-	} do
+	}
+	for id, p in landing do
 		local i = byId[id]
 		local x, z = p[1] + i.x - i.ox, p[2] + i.z - i.oz
 		world.Arrivals[id] = { x = x, y = if i.land then (world.landHeight(x, z)) + source.TerrainBias else SEA + 2, z = z, yaw = math.atan2(p[3] - p[1], p[4] - p[2]) }
