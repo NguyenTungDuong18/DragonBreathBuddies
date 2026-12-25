@@ -12,24 +12,24 @@ local sin, cos, pi, tau, min, max = math.sin, math.cos, math.pi, math.pi * 2, ma
 
 local Fire = {}
 local FLAT_A, FLAT_B = Vector3.xAxis, -Vector3.zAxis -- mặt phẳng nằm trên đất (pháp tuyến lên)
-local TONGUES = { [0] = 0, 4, 7, 11 }
-local LICKS = { [0] = 0, 2, 3, 4 }
+local TONGUES = { [0] = 3, 5, 6, 8 }
+local LICKS = { [0] = 0, 2, 4, 5 }
 local TAILS = { [0] = 0, 1, 2, 2 }
 
--- một lưỡi lửa nhọn mọc từ gốc theo hướng d (nằm ngang), dài len, ngóc lên theo độ cao h
-local function lick(scene: Kit.Scene, slot: string, base: Vector3, d: Vector3, len: number, h: number, size: number, tr: number)
+-- đốm lửa thấp cháy lại trên đất: gốc đứng yên, ngọn cao h và ngả theo lean
+local function lick(scene: Kit.Scene, slot: string, base: Vector3, lean: Vector3, h: number, tr: number)
 	for j = 1, 5 do
 		local f = 1 - (j - 1) / 4 -- xương 1 là đầu nhọn
-		PX[j], PY[j], PZ[j] = base.X + d.X * len * f, base.Y + h * f ^ 1.6, base.Z + d.Z * len * f
-		NX[j], NY[j], NZ[j] = -d.Z * 0.8, 0.6, d.X * 0.8
+		PX[j], PY[j], PZ[j] = base.X + lean.X * f * f, base.Y - 0.2 + h * f, base.Z + lean.Z * f * f
+		NX[j], NY[j], NZ[j] = 0.7, 0, 0.7
 	end
 	AuraChoreo.strandBones(5)
-	scene.skin(slot, "VfxAuTongue", PX[3], PY[3], PZ[3], size, tr, 1, 1, 1, 5)
+	scene.skin(slot, "VfxFlameHorn", PX[3], PY[3], PZ[3], 0.55, tr, 1, 1, 1, 5)
 end
 
 Fire.FireBall = {
 	element = "Fire",
-	meshes = { "VfxAuFlameS", "VfxAuSigilFire", "VfxAuTongue", "VfxDrumCore", "VfxDrumDots", "VfxHit" },
+	meshes = { "VfxAuFlameS", "VfxAuSigilFire", "VfxAuTongue", "VfxDrumCore", "VfxDrumDots", "VfxFlameHorn", "VfxFireBurst" },
 	start = function(scene: Kit.Scene, P: { [string]: number })
 		local ctx = scene.ctx
 		local origin = ctx.origin
@@ -42,6 +42,7 @@ Fire.FireBall = {
 		local sun = P.radius / 8 -- hai mặt trống tự nhiên đúng 16 stud = bán kính nổ 8
 		local detail, seed = scene.detail, scene.seed
 		local blasted = false
+		local flashOk: boolean? = nil
 		local tEnd = tBlast + 0.12 + P.burnTime + 0.35
 
 		return function(t: number): boolean
@@ -100,7 +101,7 @@ Fire.FireBall = {
 				return true
 			end
 
-			-- 2. nổ: mặt trời trống đồng trải trên đất, giọt lửa nhọn bắn tỏa
+			-- 2. nổ: lõi trắng vàng bung, lưỡi lửa bật lên, mặt trời trống đồng trải trên đất
 			local u = (t - tBlast) / 0.7
 			if not blasted then
 				blasted = true
@@ -115,26 +116,30 @@ Fire.FireBall = {
 				local fade = 1 - span(u, 0.4, 1)
 				scene.put("sunC", "VfxDrumCore", 0, ground.X, ground.Y, ground.Z, 0, 0, u * 2.6, sun, sun, sun, 1 - smooth(u, 0, 0.05) * fade, 1, 1, 1)
 				scene.put("sunD", "VfxDrumDots", 0, ground.X, ground.Y + 0.03, ground.Z, 0, 0, -u * 1.9, sun, sun, sun, 1 - smooth(u, 0.04, 0.12) * fade, 1, 1, 1)
-				if u < 0.14 and scene.flash() then
-					scene.put("flash", "VfxHit", 1, ground.X, ground.Y + 1.5, ground.Z, 0, 0.4, 0, 0.5, 0.5, 0.5, 0, 1, 1, 1)
+				-- lõi sáng: hai nấc cỡ cố định thay nhau trong 0,06 giây rồi tắt. Không được chớp thì chỉ có nấc nhỏ
+				local s = t - tBlast
+				if s < 0.13 then
+					flashOk = if flashOk == nil then scene.flash() else flashOk
+					local big = flashOk and s >= 0.03
+					scene.put(if big then "coreB" else "coreA", "VfxFireBurst", 1, ground.X, ground.Y + 2.8, ground.Z, 0, seed, 0, if big then 1 else 0.62, if big then 1 else 0.62, 1, smooth(s, 0.07, 0.13), 1, 1, 1)
 				end
-				-- lưỡi lửa mảnh quét xoáy sát đất từ tâm ra đúng mép nổ, ngọn cong lên, tan trong 0,32 giây
-				local w = (t - tBlast) / 0.32
+				-- lưỡi lửa bật từ tâm lên cao rồi ngả ra ngoài; gốc đuổi theo ngọn nên giữa vùng nổ trống ngay
+				local w = s / 0.35
 				if w < 1 then
-					local head, tail = outCubic(min(1, w * 1.4)), smooth(w, 0.25, 1)
+					local head, tail = outCubic(min(1, w * 3)), 0.86 * smooth(w, 0.22, 1)
 					for i = 1, TONGUES[detail] do
 						local a0 = i / TONGUES[detail] * tau + seed
-						local reach = P.radius * (0.82 + 0.18 * hash(i, seed))
-						local lift = 1.6 + 1.6 * hash(i, 4)
+						local reach = P.radius * (0.74 + 0.2 * hash(i, seed))
+						local height = 5.4 + 1.6 * hash(i, 4)
 						for j = 1, 5 do
-							local f = 1 - (j - 1) / 4 -- xương 1 là đầu nhọn
-							local r = 0.6 + (reach - 0.6) * (tail + (head - tail) * f)
-							local a = a0 + 0.09 * r
-							PX[j], PY[j], PZ[j] = ground.X + cos(a) * r, ground.Y + 0.4 + lift * sin(pi * min(1, r / reach)) * (0.4 + 0.6 * f), ground.Z + sin(a) * r
-							NX[j], NY[j], NZ[j] = -sin(a) * 0.5, 0.86, cos(a) * 0.5
+							local f = tail + (head - tail) * (1 - (j - 1) / 4) -- xương 1 là đầu nhọn
+							local r = 0.7 + (reach - 0.7) * f ^ 1.5
+							local a = a0 + 0.55 * f * f
+							PX[j], PY[j], PZ[j] = ground.X + cos(a) * r, ground.Y - 0.3 + height * sin(pi * 0.56 * f), ground.Z + sin(a) * r
+							NX[j], NY[j], NZ[j] = -sin(a), 0, cos(a)
 						end
 						AuraChoreo.strandBones(5)
-						scene.skin("t" .. i, "VfxAuTongue", PX[3], PY[3], PZ[3], 1.25, 0.05 + 0.95 * smooth(w, 0.55, 1), 1, 1, 1, 5)
+						scene.skin("t" .. i, "VfxFlameHorn", PX[3], PY[3], PZ[3], 1.25, smooth(w, 0.72, 1), 1, 1, 1, 5)
 					end
 				end
 				scene.glow(ground + Vector3.new(0, 3, 0), 1 - u)
@@ -146,10 +151,10 @@ Fire.FireBall = {
 				local alive = smooth(b, 0, 0.3) * (1 - smooth(b, P.burnTime, P.burnTime + 0.35))
 				scene.disc("burn", "VfxAuSigilFire", ground, FLAT_A, FLAT_B, P.burnRadius, -t * 0.5, 1 - 0.7 * alive * (0.9 + 0.1 * sin(8 * t)))
 				for i = 1, LICKS[detail] do
-					local a = i / LICKS[detail] * tau + t * 0.6 + seed
+					local a = i / LICKS[detail] * tau + seed
 					local d = Vector3.new(cos(a), 0, sin(a))
-					local flick = 1.8 + 0.9 * sin(9 * t + i * 2.1)
-					lick(scene, "f" .. i, ground + d * (P.burnRadius * 0.55), d * 0.2, 1, flick * alive, 1.3, 1 - alive)
+					local flick = 1.5 + 0.45 * sin(9 * t + i * 2.1)
+					lick(scene, "f" .. i, ground + d * (P.burnRadius * (0.62 + 0.3 * hash(i, 8))), Vector3.new(0.5 * sin(6 * t + i), 0, 0.5 * cos(5 * t + i * 2)), flick * alive, 1 - min(1, alive * 2))
 				end
 				if alive > 0.3 then
 					local a = scene.rng:NextNumber() * tau
