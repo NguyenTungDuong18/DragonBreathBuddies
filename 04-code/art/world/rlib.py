@@ -10,7 +10,7 @@ def load(name):
             i = s.find(part + '={')
             if i < 0: continue
             b = s[i:s.find('}', i)]; g = lambda k, t: np.frombuffer(base64.b64decode(re.search(r'\b' + k + '="([^"]*)"', b).group(1)), t)
-            out[part] = (g('pos', '<i2').reshape(-1, 3) * float(re.search('scale=([^,]*)', b).group(1)), g('col', 'u1').reshape(-1, 4)[:, :3] / 255., g('tri', '<u2').reshape(-1, 3).astype(int))
+            out[part] = (g('pos', '<i2').reshape(-1, 3) * float(re.search('scale=([^,]*)', b).group(1)), g('col', 'u1').reshape(-1, 4)[:, :3] / 255., g('tri', '<u2').reshape(-1, 3).astype(int), g('nrm', 'i1').reshape(-1, 3) / 127.)
         _cache[name] = out
     return _cache[name]
 def lin(c): c = np.asarray(c, float); return np.where(c <= .04045, c / 12.92, ((c + .055) / 1.055) ** 2.4)
@@ -31,11 +31,12 @@ def material(name, kind='flat', alpha=1.0, fog=None):
     if alpha < 1: mx.inputs[0].default_value = 1 - alpha
     else: geo = N.new('ShaderNodeNewGeometry'); L.new(geo.outputs['Backfacing'], mx.inputs[0])
     L.new(s, mx.inputs[1]); L.new(tr.outputs[0], mx.inputs[2]); L.new(mx.outputs[0], o.inputs[0]); return mt
-def obj(name, V, T, C, mat, smooth=False):
+def obj(name, V, T, C, mat, smooth=False, N=None):
     """V Roblox (n,3); T tam giác; C màu sRGB mỗi đỉnh hoặc một màu"""
     me = bpy.data.meshes.new(name); V = np.asarray(V, float) @ C2B.T; me.vertices.add(len(V)); me.vertices.foreach_set('co', V.reshape(-1).astype(np.float32)); T = np.asarray(T, np.int32); me.loops.add(len(T) * 3); me.loops.foreach_set('vertex_index', T.reshape(-1)); me.polygons.add(len(T)); me.polygons.foreach_set('loop_start', np.arange(len(T), dtype=np.int32) * 3); me.update(calc_edges=True)
     a = me.color_attributes.new('Col', 'FLOAT_COLOR', 'POINT'); C = lin(C); c = np.ones((len(V), 4), np.float32); c[:, :3] = C; a.data.foreach_set('color', c.reshape(-1))
     if smooth: me.polygons.foreach_set('use_smooth', [True] * len(T))
+    if N is not None: me.polygons.foreach_set('use_smooth', [True] * len(T)); me.normals_split_custom_set_from_vertices((np.asarray(N, float) @ C2B.T).tolist())
     me.materials.append(mat); ob = bpy.data.objects.new(name, me); bpy.context.scene.collection.objects.link(ob)
     if name.endswith('_vien'): ob.visible_shadow = ob.visible_diffuse = ob.visible_glossy = False
     return ob

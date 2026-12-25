@@ -130,26 +130,10 @@ class M:
     def warp(s, fn): s.V = [np.asarray(fn(v), float) for v in s.V]; return s
 
 COUNT = {}
-def export(m, name, outline=0.0, ink=(.16, .1, .14), bones=None, smooth=False):
-    """bones: [(tên, cha, (x, y, z))]; m.W mỗi đỉnh là {tên: trọng số}"""
-    import bpy, meshpack
-    V = [(-v[0], v[2], v[1]) for v in m.V]; me = bpy.data.meshes.new(name); me.from_pydata(V, [], m.F); me.update()
-    ob = bpy.data.objects.new(name, me); bpy.context.scene.collection.objects.link(ob)
-    a = me.color_attributes.new('Col', 'FLOAT_COLOR', 'CORNER'); col = np.ones((len(me.loops), 4), np.float32); k = 0
-    lin = {}
-    for f, c in zip(m.F, m.C):
-        if c not in lin: x = np.array(c[:3]) / 255; lin[c] = np.where(x <= .04045, x / 12.92, ((x + .055) / 1.055) ** 2.4)
-        col[k:k + len(f), :3] = lin[c]; k += len(f)
-    a.data.foreach_set('color', col.reshape(-1)); arm = None
-    if smooth: me.polygons.foreach_set('use_smooth', [True] * len(me.polygons))
-    if bones:
-        ad = bpy.data.armatures.new(name); arm = bpy.data.objects.new(name + 'Arm', ad); bpy.context.scene.collection.objects.link(arm)
-        bpy.context.view_layer.objects.active = arm; bpy.ops.object.mode_set(mode='EDIT')
-        for n, p, h in bones:
-            b = ad.edit_bones.new(n); b.head = (-h[0], h[2], h[1]); b.tail = (-h[0], h[2], h[1] + 1)
-            if p: b.parent = ad.edit_bones[p]
-        bpy.ops.object.mode_set(mode='OBJECT')
-        for n, _, _ in bones: ob.vertex_groups.new(name=n)
-        for i, w in enumerate(m.W):
-            for n, x in (w or {bones[0][0]: 1.0}).items(): ob.vertex_groups[n].add([i], x, 'ADD')
-    meshpack.export([ob], name, OUT, arm, outline, ink); COUNT[name] = m.tris()
+def export(m, name, outline=0.0, ink=None, bones=None, smooth=False):
+    """bones: [(tên, cha, (x, y, z))]; m.W mỗi đỉnh là {tên: trọng số}. Viền mực đã bỏ (Mốc 7B): outline, ink chỉ còn để công thức cũ gọi được."""
+    import meshpack, weather
+    body, nv, nt = meshpack._pack(*weather.bake(m, name, bones, smooth), bool(bones)); parts = ['mesh=' + body]; order = [b[0] for b in bones or []]
+    if bones: parts.append('bones={' + ','.join(f'{{name="{n}",parent={order.index(p) + 1 if p else 0},pos={{{h[0]:.5f},{h[1]:.5f},{h[2]:.5f}}}}}' for n, p, h in bones) + '}')
+    path = os.path.join(OUT, name + '.luau'); open(path, 'w', encoding='utf-8', newline='\n').write('-- Tự sinh bởi art/lib/meshpack.py, đừng sửa tay\nreturn {' + ',\n'.join(parts) + '}\n')
+    print(name, 'tam giác', m.tris(), '->', nt, 'KB', os.path.getsize(path) // 1024, flush=True); COUNT[name] = nt

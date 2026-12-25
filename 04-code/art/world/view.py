@@ -26,15 +26,15 @@ def human(x, y, z):
     parts = [(box((x - .55, y, z - .3), (x + .55, y + 2.2, z + .3)), (60, 70, 120)), (box((x - .7, y + 2.2, z - .35), (x + .7, y + 3.9, z + .35)), (238, 116, 52)), (ball((x, y + 4.45, z), .55), (246, 206, 170))]
     return parts
 def one(name, tag, eye_dir, mt):
-    d = load(name); V, C, T = d['mesh']; lo, hi = V.min(0), V.max(0); c = (lo + hi) / 2; r = np.linalg.norm(hi - lo) / 2; reset(); mat = material('m')
-    obj(name, V, T, C, mat)
-    if 'outline' in d: V2, C2, T2 = d['outline']; obj(name + '_vien', V2, T2, C2, mat)
+    d = load(name); V, C, T, N = d['mesh']; lo, hi = V.min(0), V.max(0); c = (lo + hi) / 2; r = np.linalg.norm(hi - lo) / 2; reset(); mat = material('m')
+    obj(name, V, T, C, mat, N=N)
+    if 'outline' in d: V2, C2, T2, _ = d['outline']; obj(name + '_vien', V2, T2, C2, mat)
     g = max(hi[0] - lo[0], hi[2] - lo[2]) * 3 + 200; y0 = min(lo[1], 0) if lo[1] > -3 else lo[1]
-    obj('dat', [(-g, y0 - .02, -g), (g, y0 - .02, -g), (g, y0 - .02, g), (-g, y0 - .02, g)], [(0, 2, 1), (0, 3, 2)], [np.array((150, 178, 122)) / 255.] * 4, mat)
+    obj('dat', [(-g, y0 - .02, -g), (g, y0 - .02, -g), (g, y0 - .02, g), (-g, y0 - .02, g)], [(0, 2, 1), (0, 3, 2)], [np.array((104, 112, 74)) / 255.] * 4, mat)
     hx = c[0] + (hi[0] - lo[0]) * .36; hz = hi[2] + 3.2 if eye_dir[2] > 0 else lo[2] - 3.2
     for k, ((hv, ht), col) in enumerate(human(hx, y0, hz)): obj(f'ng{k}', hv, ht, np.array(col) / 255., mat)
     e = np.array(eye_dir, float); e /= np.linalg.norm(e); fov = 36; dist = r / math.sin(math.radians(fov / 2)) * 1.0
-    render(f'{OUT}/{name[5:] if name.startswith("World") else name}_{tag}.png', c + e * dist, c + np.array([0, -r * .04, 0]), fov, (W, int(W * .7)), SPP, 12, sun=(-.45, 1, .75), sun_e=3.2, amb=1.0)
+    render(f'{OUT}/{name[5:] if name.startswith("World") else name}_{tag}.png', c + e * dist, c + np.array([0, -r * .04, 0]), fov, (W, int(W * .7)), SPP, 12, sun=(.63, .57, .52), sun_e=2.9, amb=.75)
 for n in names:
     n = n if n.startswith('World') else 'World' + n
-    one(n, 'a', (.62, .30, 1), 0); one(n, 'b', (-1, .62, -.75), 0); print('xong', n)
+    one(n, 'a', (.35, .16, 1), 0); one(n, 'b', (1, .5, -.6), 0); print('xong', n)

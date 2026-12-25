@@ -49,7 +49,7 @@ for p in S['meshes']:
     if p['mesh'].startswith('Egg'): continue
     d = load(p['mesh']);
     if p['part'] not in d: continue
-    V, C, T = d[p['part']]; o, R = cfm(p['c']); glow = p['m'] == 'Neon'; rim = p['part'] == 'outline'; V = (V * np.array(p['s'])) @ R.T + o
+    V, C, T, _ = d[p['part']]; o, R = cfm(p['c']); glow = p['m'] == 'Neon'; rim = p['part'] == 'outline'; V = (V * np.array(p['s'])) @ R.T + o
     if cave and np.linalg.norm(o - np.array(eye)) > 420: continue
     a_ = max(.05, 1 - p['t']); k = np.minimum(C * np.array(p['k']) * (1.55 if glow else 1), 1); key = 'vien' if rim else 'glow' if glow else 'flat'; push((key, a_), V, T, k)
 for ((kind, a), sm), b in B.items(): obj(f'{kind}{a}' + ('_vien' if kind == 'vien' else ''), np.concatenate(b[0]), np.concatenate(b[1]), np.concatenate(b[2]), mat('flat' if kind == 'vien' else kind, a), sm)
