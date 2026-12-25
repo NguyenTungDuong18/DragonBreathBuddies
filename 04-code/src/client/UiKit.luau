@@ -48,7 +48,8 @@ local function fitText(label: TextLabel | TextButton)
 	local base = label:GetAttribute(BASE_SIZE) :: number
 	local want = math.round(base * (Prefs.get("textScale") :: number))
 	label.TextSize = want
-	while want > base and not label.TextFits do
+	local edge = if label:IsA("TextButton") then 12 else 0 -- nút có viền: chữ to không được chạm viền
+	while want > base and (not label.TextFits or label.TextBounds.X > label.AbsoluteSize.X - edge) do
 		want -= 1
 		label.TextSize = want
 	end

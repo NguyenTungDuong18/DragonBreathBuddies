@@ -1,6 +1,6 @@
 --!strict
 -- Telegraph: vệt báo đòn của quái. Vẽ bằng Beam trải trên đất, không Part nào ngoài một chỗ bám.
---   Telegraph.show(act: MobAct, { strong, reduced, safe }) -> { Stop }. safe: chế độ mù màu, xanh đậm và vàng thay đỏ cam, có gạch chéo
+--   Telegraph.show(act: MobAct, { strong, reduced, safe }) -> { Stop }. safe: chế độ mù màu, xanh đậm và vàng thay đỏ cam, luôn đậm và có gạch chéo
 -- Phần tô chạy từ tâm ra và chạm mép đúng lúc act.hitAt (giờ server). Hình khớp hàm trúng ở CombatRules:
 --   Circle: bán kính range.  Cone: range, góc cả nón angle (độ), hướng yaw.  Line: dài range, rộng radius, hướng yaw.
 --   Ring: vòng dày radius lan đều từ tâm tới bán kính ngoài range; points = khe an toàn { angle, width } (độ, so với yaw).
@@ -72,7 +72,7 @@ local flat = NumberSequence.new
 function Telegraph.show(act: Act, opts: { strong: boolean, reduced: boolean, safe: boolean? }): Handle
 	local colors = if opts.safe then SAFE else NORMAL
 	local BASE, FILL, EDGE = colors.base, colors.fill, colors.edge
-	local strong = opts.strong == true
+	local strong = opts.strong or opts.safe == true
 	local origin = act.origin
 	local R: number = max(0.5, act.range)
 	local shape = act.shape
@@ -211,7 +211,7 @@ function Telegraph.show(act: Act, opts: { strong: boolean, reduced: boolean, saf
 	end
 
 	-- gạch chéo cho người mù màu: đường 45 độ, chỉ giữ đoạn nằm trong hình
-	if strong or opts.safe then
+	if strong then
 		local reach = if shape == "Line" then R / 2 else R
 		local cx, cz = 0, 0
 		if shape == "Line" then

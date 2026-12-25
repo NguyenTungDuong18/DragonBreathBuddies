@@ -70,7 +70,7 @@ function DragonCard.face(parent: Instance, element: string, rarity: string, know
 			UiKit.bar(box, 0.5 + side * 0.07, 0.7, 0.04, 0.05, colors.ink)
 		end
 		if Palette.safe() then -- khuôn mặt chỉ khác nhau ở màu: đeo thêm biểu tượng hệ
-			local badge = UiKit.frame(box, UDim2.fromScale(0.44, 0.44), UDim2.fromScale(0.8, 0.84), Palette.Cream, -1)
+			local badge = UiKit.frame(box, UDim2.fromScale(0.44, 0.44), UDim2.fromScale(0.2, 0.84), Palette.Cream, -1)
 			badge.Name = "He"
 			badge.AnchorPoint = Vector2.new(0.5, 0.5)
 			UiKit.stroke(badge, Palette.Brown, 1.5)

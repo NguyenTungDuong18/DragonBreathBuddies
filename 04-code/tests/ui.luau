@@ -204,6 +204,7 @@ for _, size in SIZES do
 		check("nằm trong màn hình: " .. label, #off == 0, table.concat(off, ","))
 	end
 end
+check("màn hình dọc, hẹp: tính bố cục không lỗi", pcall(Layout.compute, { w = 375, h = 609, input = "Touch", band = 58, bandLeft = 215 }))
 -- Cỡ nút nhỏ nhất vẫn >= 48 và cụm nút dời được
 do
 	local tiny = Layout.compute({ w = 667, h = 317, input = "Touch", touchScale = 0.7, band = 58 })
@@ -393,6 +394,8 @@ end
 valueProperty("GuiBase2d", "AbsoluteSize", Vector2.new(844, 390))
 valueProperty("TextLabel", "TextFits", true) -- Roblox giả không đo chữ: coi như vừa, bài cỡ chữ tự đặt nhãn nào chật
 valueProperty("TextButton", "TextFits", true)
+valueProperty("TextLabel", "TextBounds", Vector2.zero)
+valueProperty("TextButton", "TextBounds", Vector2.zero)
 valueProperty("GuiBase2d", "AbsolutePosition", Vector2.new(0, 0))
 valueProperty("UserInputService", "PreferredInput", roblox.Enum.PreferredInput.Touch)
 valueProperty("GuiService", "ReducedMotionEnabled", false)
@@ -720,6 +723,15 @@ do
 		profile.quests = { active = { m06_level5 = 0 }, done = {}, tracked = "m06_level5" }
 		remotes.ProfileSync.OnClientEvent:Fire(profile)
 		check("hết hướng dẫn thì nút biến mất", not skip.Visible and quest.Visible, tostring(skip.Visible))
+		-- Đổi phím Cưỡi: chữ trên nút đổi theo
+		local input = game:GetService("UserInputService")
+		input.PreferredInput = roblox.Enum.PreferredInput.KeyboardAndMouse
+		propertySignal(input, "PreferredInput"):Fire()
+		local chip = gui.NutCuoi:FindFirstChildOfClass("TextLabel")
+		local first = chip.Text
+		runModule(root.Settings).set("keys", { Ride = "Z" })
+		check("đổi phím Cưỡi thì chữ trên nút đổi theo", first == "F" and chip.Text == "Z", `{first} {chip.Text}`)
+		runModule(root.Settings).set("keys", {})
 		-- Cỡ chữ: lớn tới khi đầy chỗ rồi thôi, chữ đã chật thì giữ cỡ gốc, về 1 là như cũ
 		local Settings, UiKit = runModule(root.Settings), runModule(root.UiKit)
 		local short = UiKit.label(gui, "abc", 16, Color3.new(), UDim2.fromOffset(100, 22), UDim2.new())

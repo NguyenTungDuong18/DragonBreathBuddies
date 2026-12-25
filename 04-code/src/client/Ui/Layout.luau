@@ -93,7 +93,7 @@ function Layout.compute(o: Options): { [string]: Item }
 		out.boss = rect(math.clamp(w / 2 - bossW / 2, gapLeft, w - R - bossW), out.wallet.y + out.wallet.h + 4, bossW, 52)
 	end
 	-- Băng rôn: dưới thanh boss, lệch khỏi khối nhiệm vụ
-	local bannerW = math.clamp(w - 2 * (gapLeft + 4), 240, 420)
+	local bannerW = math.min(math.clamp(w - 2 * (gapLeft + 4), 240, 420), w - gapLeft - R)
 	out.banner = rect(math.clamp(w / 2 - bannerW / 2, gapLeft, w - R - bannerW), math.max(out.boss.y + out.boss.h, out.wallet.y + out.wallet.h) + 8, bannerW, 56)
 
 	-- Dưới: thanh kinh nghiệm chạy hết chiều ngang
