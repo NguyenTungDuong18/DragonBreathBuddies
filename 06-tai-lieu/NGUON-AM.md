@@ -19,7 +19,7 @@ Mỗi lớp: bản thu (thay phiên) và cách xử lý. `at` trễ, `pitch` t�
 |  |  | 3 | MetalWhomp1, MetalWhomp2, MetalWhomp3 | pitch = 0.75, volume = 0.4 |
 |  |  | 4 | FlameLick1, FlameLick2 | at = 0.1, pitch = 0.85, volume = 0.45, fade = 0.3 |
 | Hit | HitIceHeavy | 1 | SharpPunch1, SharpPunch2, SharpPunch3 | pitch = 0.9, eq = { 0, 3, -4 |
-|  |  | 2 | IceShatter2, IceShatter3, IceShatter6 | pitch = 0.82, eq = { 0, 0, -5 }, cut = 1 |
+|  |  | 2 | IceShatter2, IceShatter3, IceShatter6 | pitch = 0.82, volume = 0.75, eq = { 0, 0, -5 }, cut = 1 |
 |  |  | 3 | MetalWhomp1, MetalWhomp2, MetalWhomp3 | pitch = 0.85, volume = 0.4 |
 |  |  | 4 | IceBits1, IceBits2 | at = 0.12, pitch = 0.8, volume = 0.3, eq = { 0, 0, -9 }, cut = 0.9, fade = 0.4 |
 | Hit | HitStormHeavy | 1 | SharpPunch1, SharpPunch2, SharpPunch3 | pitch = 0.9, eq = { 0, 3, -4 |
@@ -239,9 +239,9 @@ Mỗi lớp: bản thu (thay phiên) và cách xử lý. `at` trễ, `pitch` t�
 |  |  | 2 | WoodBeam2, WoodBeam4, WoodBeam5 | pitch = 0.6, volume = 0.9, eq = { -4, 5, 0 |
 |  |  | 3 | QuakeDebris2, QuakeDebris3 | at = 0.05, volume = 0.6, eq = { -3, 3, 0 }, cut = 1.1, fade = 0.5 |
 | Boss | BossSlam | 1 | FastPass1, FastPass2 | volume = 0.9, vary = 0 |
-|  |  | 2 | DirtBoom2, DirtBoom3, DirtBoom4 | at = 0.18, pitch = 0.7, eq = { 0, 3, -3 }, cut = 1.3, fade = 0.5 |
+|  |  | 2 | DirtBoom2, DirtBoom3, DirtBoom4 | at = 0.18, pitch = 0.7, volume = 0.85, eq = { 0, 3, -3 }, cut = 1.3, fade = 0.5 |
 |  |  | 3 | SonicBoom1, SonicBoom2 | at = 0.18, pitch = 0.85, volume = 0.65, fade = 0.7 |
-|  |  | 4 | AxeWood1, AxeWood2, AxeWood3 | at = 0.18, pitch = 0.65, volume = 0.8, eq = { -2, 3, 0 |
+|  |  | 4 | AxeWood1, AxeWood2, AxeWood3 | at = 0.18, pitch = 0.65, volume = 0.6, eq = { -2, 3, 0 |
 |  |  | 5 | RockTumble3 | at = 0.4, volume = 0.35, fade = 0.8 |
 | Boss | BossRoots | 1 | QuakeCrack1, QuakeCrack2 | volume = 0.7, vary = 0, cut = 1.3, fade = 0.4 |
 |  |  | 2 | DirtBoom2, DirtBoom3, DirtBoom4 | at = 0.9, pitch = 0.75, eq = { 2, 0, -4 }, cut = 1.2, fade = 0.5 |
@@ -303,7 +303,7 @@ Mỗi lớp: bản thu (thay phiên) và cách xử lý. `at` trễ, `pitch` t�
 |  |  | 2 | AiryPass1, AiryPass2, AiryPass4 | pitch = 0.9, volume = 0.6 |
 |  |  | 3 | Chimes3, Chimes4 | at = 0.08, pitch = 0.95, volume = 0.4, eq = { 0, 0, -7 }, cut = 1.8, fade = 0.9 |
 |  |  | 4 | Foliage3, Foliage4 | at = 0.05, pitch = 0.85, volume = 0.25, eq = { 0, 0, -9 }, fade = 0.4 |
-| Hợp Hơi | FusionScene | 1 | Suction1 | vary = 0, eq = { 2, 0, -5 }, cut = 1.75, fade = 0.15 |
+| Hợp Hơi | FusionScene | 1 | Suction1 | volume = 0.8, vary = 0, eq = { 2, 0, -5 }, cut = 1.75, fade = 0.15 |
 |  |  | 2 | CymbalSwell1 | at = 0.4, volume = 0.65, vary = 0, eq = { 0, 0, -6 }, fade = 0.12 |
 |  |  | 3 | LionLunge2 | pitch = 0.6, volume = 0.5, eq = { 3, 0, -9 }, cut = 1.1, fade = 0.5 |
 |  |  | 4 | ElephantRoar5 | at = 0.45, pitch = 0.75, volume = 0.4, eq = { 3, 0, -12 }, cut = 1.1, fade = 0.5 |
@@ -334,7 +334,7 @@ Mỗi lớp: bản thu (thay phiên) và cách xử lý. `at` trễ, `pitch` t�
 |  |  | 4 | Shimmer4 | at = 0.1, pitch = 0.75, volume = 0.25, eq = { 0, 3, -12 }, cut = 3, fade = 1.2 |
 |  |  | 5 | Chimes3 | at = 0.3, pitch = 0.85, volume = 0.25, eq = { 0, 0, -8 }, cut = 3, fade = 1.2 |
 | Hợp Hơi | FusionPair_ThunderSpout | 1 | Thunder2 | pitch = 0.88, eq = { 3, 0, -4 }, cut = 3.6, fade = 1.4 |
-|  |  | 2 | SonicBoom2 | pitch = 0.85, volume = 0.85, fade = 0.5 |
+|  |  | 2 | SonicBoom2 | pitch = 0.85, volume = 0.6, fade = 0.5 |
 |  |  | 3 | HowlWind1 | pitch = 0.85, volume = 0.6, cut = 3, fade = 1.2 |
 |  |  | 4 | StormHiss1 | pitch = 0.55, volume = 0.3, eq = { 0, 3, -12 }, fade = 0.4 |
 |  |  | 5 | WaterBoom4 | at = 0.1, pitch = 0.8, volume = 0.45, eq = { 2, 0, -9 }, fade = 0.8 |

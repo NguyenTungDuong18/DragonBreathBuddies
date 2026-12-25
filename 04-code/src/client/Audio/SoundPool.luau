@@ -142,7 +142,7 @@ function SoundPool.init()
 		table.insert(reverbs, room)
 		local glue = Instance.new("CompressorSoundEffect")
 		glue.Name = "DBB_Nen"
-		glue.Threshold, glue.Ratio, glue.Attack, glue.Release, glue.GainMakeup = -14, 3, 0.1, 0.25, 2
+		glue.Threshold, glue.Ratio, glue.Attack, glue.Release, glue.GainMakeup = -14, 3, 0.1, 0.25, 0
 		glue.Priority = 1
 		glue.Parent = SoundPool.groups[name]
 	end

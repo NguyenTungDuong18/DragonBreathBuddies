@@ -48,7 +48,7 @@ Recipes.SAMPLE = { -- tiếng nghe thử khi đổi phương án
 } :: { [string]: string }
 local choice: { [string]: Choice } = {}
 -- Nhân thêm cho cả nhóm để tiếng mới to ngang tiếng cũ (đo bằng art/audio/do_tron.luau). Nén của Roblox vào chậm 0,1 giây nên đỉnh cả tiếng phải giữ quanh 1,2
-local BOOST: { [string]: number } = { Roar = 1.35, Egg = 1.5, Moment = 1.5, Breath = 1.15, Skill = 1.15, ["Hợp Hơi"] = 1.35, Mob = 1.35, Boss = 1.3, Ui = 1.4, ["Bước chân"] = 2 }
+local BOOST: { [string]: number } = { Roar = 1.35, Egg = 1.5, Moment = 1.5, Breath = 1.15, Skill = 1.15, ["Hợp Hơi"] = 1.35, Mob = 1.35, Boss = 1.3, Ui = 1.4, ["Bước chân"] = 1.6 }
 
 local group = ""
 local function add(name: string, ...: Layer)
@@ -74,7 +74,7 @@ add("HitFireHeavy",
 	layer("FlameLick1 FlameLick2", { at = 0.1, pitch = 0.85, volume = 0.45, fade = 0.3 }))
 add("HitIceHeavy",
 	layer("SharpPunch1 SharpPunch2 SharpPunch3", { pitch = 0.9, eq = { 0, 3, -4 } }),
-	layer("IceShatter2 IceShatter3 IceShatter6", { pitch = 0.82, eq = { 0, 0, -5 }, cut = 1 }),
+	layer("IceShatter2 IceShatter3 IceShatter6", { pitch = 0.82, volume = 0.75, eq = { 0, 0, -5 }, cut = 1 }),
 	layer("MetalWhomp1 MetalWhomp2 MetalWhomp3", { pitch = 0.85, volume = 0.4 }),
 	layer("IceBits1 IceBits2", { at = 0.12, pitch = 0.8, volume = 0.3, eq = { 0, 0, -9 }, cut = 0.9, fade = 0.4 }))
 add("HitStormHeavy",
@@ -345,9 +345,9 @@ add("BossStep",
 -- Vút 0,18 giây rồi nện (AudioController gọi sớm đúng 0,18)
 add("BossSlam",
 	layer("FastPass1 FastPass2", { volume = 0.9, vary = 0 }),
-	layer("DirtBoom2 DirtBoom3 DirtBoom4", { at = 0.18, pitch = 0.7, eq = { 0, 3, -3 }, cut = 1.3, fade = 0.5 }),
+	layer("DirtBoom2 DirtBoom3 DirtBoom4", { at = 0.18, pitch = 0.7, volume = 0.85, eq = { 0, 3, -3 }, cut = 1.3, fade = 0.5 }),
 	layer("SonicBoom1 SonicBoom2", { at = 0.18, pitch = 0.85, volume = 0.65, fade = 0.7 }),
-	layer("AxeWood1 AxeWood2 AxeWood3", { at = 0.18, pitch = 0.65, volume = 0.8, eq = { -2, 3, 0 } }),
+	layer("AxeWood1 AxeWood2 AxeWood3", { at = 0.18, pitch = 0.65, volume = 0.6, eq = { -2, 3, 0 } }),
 	layer("RockTumble3", { at = 0.4, volume = 0.35, fade = 0.8 }))
 -- Ì ầm 0,9 giây dưới đất rồi trồi (AudioController gọi sớm đúng 0,9)
 add("BossRoots",
@@ -417,7 +417,7 @@ add("MobPurify",
 ---------------------------------------------------------------- Hợp Hơi: cảnh gom 1,6 giây rồi cặp hệ nổ
 group = "Hợp Hơi"
 add("FusionScene",
-	layer("Suction1", { vary = 0, eq = { 2, 0, -5 }, cut = 1.75, fade = 0.15 }), -- đỉnh ở giây 1,64
+	layer("Suction1", { volume = 0.8, vary = 0, eq = { 2, 0, -5 }, cut = 1.75, fade = 0.15 }), -- đỉnh ở giây 1,64
 	layer("CymbalSwell1", { at = 0.4, volume = 0.65, vary = 0, eq = { 0, 0, -6 }, fade = 0.12 }), -- đỉnh ở giây 1,6
 	layer("LionLunge2", { pitch = 0.6, volume = 0.5, eq = { 3, 0, -9 }, cut = 1.1, fade = 0.5 }),
 	layer("ElephantRoar5", { at = 0.45, pitch = 0.75, volume = 0.4, eq = { 3, 0, -12 }, cut = 1.1, fade = 0.5 }),
@@ -454,7 +454,7 @@ add("FusionPair_AuroraSnow",
 	layer("Chimes3", { at = 0.3, pitch = 0.85, volume = 0.25, eq = { 0, 0, -8 }, cut = 3, fade = 1.2 }))
 add("FusionPair_ThunderSpout",
 	layer("Thunder2", { pitch = 0.88, eq = { 3, 0, -4 }, cut = 3.6, fade = 1.4 }),
-	layer("SonicBoom2", { pitch = 0.85, volume = 0.85, fade = 0.5 }),
+	layer("SonicBoom2", { pitch = 0.85, volume = 0.6, fade = 0.5 }),
 	layer("HowlWind1", { pitch = 0.85, volume = 0.6, cut = 3, fade = 1.2 }),
 	layer("StormHiss1", { pitch = 0.55, volume = 0.3, eq = { 0, 3, -12 }, fade = 0.4 }),
 	layer("WaterBoom4", { at = 0.1, pitch = 0.8, volume = 0.45, eq = { 2, 0, -9 }, fade = 0.8 }))
