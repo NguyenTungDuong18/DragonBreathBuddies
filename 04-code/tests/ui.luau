@@ -737,6 +737,14 @@ do
 		end
 		check("thanh boss hiện phần mình góp", gui.HudDanh.ThanhBoss.Visible and mine == "✓ 4.0%/3%", mine)
 		check("không lỗi ngầm sau khi dùng mọi bảng", #errors == 0, errors[1])
+		local same = nil
+		for _, item in gui:GetDescendants() do
+			if item:IsA("TextLabel") then
+				local low, high = item.Text:match("(%d+)%-(%d+)")
+				same = same or (low ~= nil and low == high and item.Text)
+			end
+		end
+		check("khoảng cấp hai đầu bằng nhau thì ghi một số", not same, same)
 	end
 end
 
@@ -757,6 +765,11 @@ for _, path in clientFiles do
 end
 table.sort(unknownRemotes)
 check("remote giao diện dùng đều có trong Remotes.luau", #unknownRemotes == 0, table.concat(unknownRemotes, ","))
+
+for _, name in { "SaveSetting", "UnlockZone", "FusionFired" } do
+	check("remote cũ đã gỡ: " .. name, not remoteNames[name])
+end
+check("nút admin không trùng hình với nút Cài đặt", not sourceOf("src/client/Ui/AdminPanel.luau"):find('UiKit%.icon%(pill, "Gear"'))
 
 print(`ui: {passed} đạt, {failed} lỗi`)
 if failed > 0 then

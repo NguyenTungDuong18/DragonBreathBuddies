@@ -66,6 +66,7 @@ return {
 	Release_locked = "Mở khóa con rồng này trước nhé",
 	Release_companion = "Rồng này đang làm rồng phụ",
 	BoundHint = "Bị trói! Nhờ bạn phun vào rễ",
+	FusionNoTarget = "Chưa có quái nào ở gần để Hợp Hơi",
 	PerfectDodge = "Né đẹp!",
 	BookTitle = "Sổ Tay Rồng",
 	BookProgress = "Đã gặp %d trên %d loài",

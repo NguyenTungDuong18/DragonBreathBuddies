@@ -209,7 +209,48 @@ do
 	check("step tự dọn hết", #stage:GetChildren() == 0, #stage:GetChildren())
 end
 
--- 7. Tạo hủy không rò, không đổi Size, chi phí mỗi khung
+-- 7. Boss che camera: mờ trong 0,15 giây, viền và lớp phụ dời đi, hết che thì hiện lại, không nhấp nháy
+do
+	local root = { Position = V3.new(0, 3, 40) }
+	E.players.LocalPlayer = { Character = { FindFirstChild = function() return root end } }
+	local camera = E.fake.camera
+	local kept = camera.CFrame
+	local m = boss()
+	local parts = {}
+	for _, item in m.parts do parts[item.name] = item.part end
+	local function look(eye, at) camera.CFrame = CF.lookAt(eye, at) root.Position = at end
+	local function run(seconds)
+		for _ = 1, math.ceil(seconds / H) do m:Update(H) end
+		return parts.mesh.Transparency
+	end
+	look(V3.new(0, 9, 52), V3.new(0, 3, 40))
+	check("người đứng xa boss, camera sau lưng: boss đặc", run(1) == 0, parts.mesh.Transparency)
+	look(V3.new(0, 9, -45), V3.new(0, 3, -32))
+	check("boss ở sau lưng camera hay trước mặt người đều đặc", run(1) == 0)
+	look(V3.new(0, 9, 22), V3.new(0, 3, -16))
+	check("boss chen giữa: mờ trong 0,3 giây (kiểm tra mỗi 0,1 giây, chuyển 0,15 giây)", math.abs(run(0.3) - 0.75) < 0.01, parts.mesh.Transparency)
+	local far = true
+	for _, name in { "outline", "dark", "bloom" } do far = far and (parts[name].CFrame.Position - camera.CFrame.Position):Dot(camera.CFrame.LookVector) < -50 end
+	check("viền mực và lớp phụ nằm sau lưng camera", far)
+	look(V3.new(0, 9, 52), V3.new(0, 3, 40))
+	run(1.5)
+	check("hết che: đặc lại, viền về chỗ", parts.mesh.Transparency == 0 and parts.outline.CFrame.Position.Magnitude < 1)
+	look(V3.new(3, 6, 6), V3.new(3, 3, -8))
+	check("camera lọt giữa sáu chân: mờ", math.abs(run(0.3) - 0.75) < 0.01)
+	local touched = 0
+	local last = parts.mesh.Transparency
+	for i = 1, 40 do -- lắc qua lại mép mỗi 0,2 giây
+		if i % 2 == 0 then look(V3.new(0, 9, 22), V3.new(0, 3, -16)) else look(V3.new(0, 9, 52), V3.new(0, 3, 40)) end
+		run(0.2)
+		if (last == 0) ~= (parts.mesh.Transparency == 0) then touched += 1 end
+		last = parts.mesh.Transparency
+	end
+	check("lắc camera ở mép: không bật tắt liên tục", touched == 0, touched)
+	m:Destroy()
+	E.players.LocalPlayer, camera.CFrame = nil, kept
+end
+
+-- 8. Tạo hủy không rò, không đổi Size, chi phí mỗi khung
 do
 	for _, kind in { "MocTinh", "GocTreMa", "ReTroi" } do
 		for _ = 1, 5 do local m = boss(kind) m:Destroy() end

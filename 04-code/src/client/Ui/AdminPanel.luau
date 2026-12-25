@@ -120,7 +120,7 @@ local function sync()
 		build()
 		local pill = UiKit.button(gui, "", 16, UDim2.fromOffset(48, 48), UDim2.new(), Palette.Elements.Storm.light, Palette.Brown)
 		pill.Name = "NutAdmin"
-		UiKit.icon(pill, "Gear", 28, UDim2.fromScale(0.5, 0.5), Vector2.new(0.5, 0.5))
+		UiKit.icon(pill, "Flask", 28, UDim2.fromScale(0.5, 0.5), Vector2.new(0.5, 0.5))
 		pill.Activated:Connect(AdminPanel.toggle)
 		Screen.onChanged(function()
 			local item = Screen.item("admin")

@@ -7,6 +7,7 @@ local Bursts = require(script.Parent.Parent.Bursts)
 local DragonController = require(script.Parent.Parent.DragonController)
 local EffectsController = require(script.Parent.Parent.EffectsController)
 local Palette = require(script.Parent.Parent.Palette)
+local RideCamera = require(script.Parent.Parent.RideCamera)
 local RideController = require(script.Parent.Parent.RideController)
 local Aim = require(script.Parent.Aim)
 local CombatInput = require(script.Parent.CombatInput)
@@ -37,6 +38,7 @@ local foughtAt = -10 -- lần cuối mình ra đòn
 local lastDenyCue = -10
 local boundSaved: { speed: number, jump: number }? = nil
 local noticeBound = -10
+local faceId: string?, faceUntil = nil, -10 -- vừa Hợp Hơi: quay mặt về con này
 
 local function playerOfKey(key: string): Player?
 	return Players:GetPlayerByUserId(tonumber(string.sub(key, 2)) or -1)
@@ -67,7 +69,23 @@ local function tryFire(action: string)
 	end
 	local ready, reason = Predict.ready(action)
 	if Rules.bufferStep(pending, action, os.clock(), ready) then
-		Predict.fire(action, Aim.point(), Aim.target())
+		local point, target = Aim.point(), Aim.target()
+		if action == "Fusion" then -- chiêu hồi 45 giây: luôn rơi vào một con, không bao giờ vào khoảng không
+			local character = player.Character
+			local root = character and character:FindFirstChild("HumanoidRootPart")
+			target = if root and root:IsA("BasePart") then Rules.fusionTarget(MobView.list() :: any, root.Position, Predict.fusionLock(), target) else nil
+			local info = if target then MobView.get(target) else nil
+			if not info then
+				deny("NoTarget", SLOT_OF[action])
+				return
+			end
+			point = info.position
+			faceId, faceUntil = target, os.clock() + 1.8 -- người quay theo mục tiêu tới lúc chiêu giáng
+			RideCamera.turnTo(function(): Vector3?
+				return MobView.positionOf(info.id)
+			end, 1.5)
+		end
+		Predict.fire(action, point, target)
 		foughtAt = os.clock()
 	elseif not ready and (reason == "Locked" or reason == "Mana") then
 		pending[action] = nil
@@ -180,7 +198,7 @@ end
 ---------------------------------------------------------------- mỗi khung
 -- Đi bộ: người xoay mượt về hướng đánh khi phun hoặc vừa ra chiêu, thôi đánh thì trả cho Roblox tự xoay
 local turning = false
-local function faceAim(dt: number, root: BasePart?, fighting: boolean)
+local function faceAim(dt: number, root: BasePart?, fighting: boolean, toward: Vector3?)
 	local humanoid = root and root.Parent and root.Parent:FindFirstChildOfClass("Humanoid")
 	if not root or not humanoid then
 		turning = false
@@ -195,11 +213,22 @@ local function faceAim(dt: number, root: BasePart?, fighting: boolean)
 	end
 	turning = true
 	humanoid.AutoRotate = false
-	local to = Aim.point() - root.Position
+	local to = (toward or Aim.point()) - root.Position
 	if to.X * to.X + to.Z * to.Z > 1 then
 		local _, yaw = root.CFrame:ToOrientation()
 		local turn = (math.atan2(-to.X, -to.Z) - yaw + math.pi) % (2 * math.pi) - math.pi
 		root.CFrame = CFrame.new(root.Position) * CFrame.Angles(0, yaw + turn * (1 - math.exp(-14 * dt)), 0)
+	end
+end
+
+local function stepOutOfBoss(dt: number, root: BasePart)
+	for _, info in MobView.list() do
+		if info.boss and info.alive and root.Position.Y - info.ground.Y < 14 then
+			local x, z = Rules.pushOut(root.Position.X, root.Position.Z, info.ground.X, info.ground.Z, info.radius, dt)
+			if x ~= 0 or z ~= 0 then
+				root.CFrame += Vector3.new(x, 0, z)
+			end
+		end
 	end
 end
 
@@ -244,7 +273,11 @@ function Combat.step(dt: number, root: BasePart?, riding: boolean, active: boole
 		foughtAt = os.clock()
 	end
 	Predict.step(dt)
-	faceAim(dt, root, not riding and (Predict.breathing() or os.clock() - foughtAt < 0.6) and not Predict.dashing())
+	local toward = if faceId and os.clock() < faceUntil then MobView.positionOf(faceId) else nil
+	faceAim(dt, root, not riding and (toward ~= nil or Predict.breathing() or os.clock() - foughtAt < 0.6) and not Predict.dashing(), toward)
+	if root and not riding and not Predict.dashing() then
+		stepOutOfBoss(dt, root)
+	end
 end
 
 function Combat.mouth(): Vector3?

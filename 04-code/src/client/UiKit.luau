@@ -11,7 +11,7 @@ UiKit.MIN_BUTTON = 48
 local FONT = Font.fromEnum(Enum.Font.Nunito) -- Nunito có đủ dấu tiếng Việt
 FONT.Weight = Enum.FontWeight.ExtraBold
 
-export type Icon = "Fire" | "Ice" | "Storm" | "Wind" | "Gold" | "Heart" | "Egg" | "Dragon" | "Book" | "Nest" | "Gear" | "Lock" | "Map" | "Shield" | "Check"
+export type Icon = "Fire" | "Ice" | "Storm" | "Wind" | "Gold" | "Heart" | "Egg" | "Dragon" | "Book" | "Nest" | "Gear" | "Lock" | "Map" | "Shield" | "Check" | "Flask"
 
 function UiKit.corner(parent: Instance, radius: number)
 	local corner = Instance.new("UICorner")
@@ -290,6 +290,13 @@ function UiKit.icon(parent: Instance, name: Icon, pixels: number, position: UDim
 		bar(box, 0.69, 0.36, 0.56, 0.16, fire.dark, 34)
 		UiKit.frame(box, UDim2.fromScale(0.56, 0.4), UDim2.fromScale(0.22, 0.46), Palette.Sand, 4)
 		UiKit.frame(box, UDim2.fromScale(0.2, 0.28), UDim2.fromScale(0.4, 0.58), Palette.Brown, 3)
+	elseif name == "Flask" then
+		-- Bình thử nghiệm: cổ, thân tròn, nước tím
+		bar(box, 0.5, 0.12, 0.46, 0.12, Palette.Brown)
+		bar(box, 0.5, 0.3, 0.26, 0.36, Palette.Brown)
+		bar(box, 0.5, 0.66, 0.66, 0.6, Palette.Brown)
+		bar(box, 0.5, 0.72, 0.46, 0.34, Palette.Elements.Storm.mid)
+		bar(box, 0.4, 0.66, 0.12, 0.12, Palette.Cream)
 	elseif name == "Gear" then
 		for i = 0, 3 do
 			bar(box, 0.5, 0.5, 0.9, 0.2, Palette.Brown, i * 45)

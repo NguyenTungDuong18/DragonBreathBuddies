@@ -13,6 +13,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("DBB")
 local MeshLoader = require(Shared:WaitForChild("MeshLoader") :: any) :: any
+local Veil = require(script.Parent.Veil)
 
 local sin, cos, exp, abs, sqrt, atan2, acos, clamp, max, min, pi, floor = math.sin, math.cos, math.exp, math.abs, math.sqrt, math.atan2, math.acos, math.clamp, math.max, math.min, math.pi, math.floor
 local V3, CF, ANG = Vector3.new, CFrame.new, CFrame.Angles
@@ -1140,6 +1141,36 @@ function BossAnimator.new(kind: string, parent: Instance, quality: string): Mob
 	return self
 end
 
+-- Khối che đường nhìn (Veil) theo dáng thật: gầm bụng giữa sáu chân, thân tới đầu, hai tay. Vị trí thế giới.
+local BELLY_R, BELLY_Y = 12.5, 14
+local VEIL_BONES = { { "Root", "Head", 6.5 }, { "Head", "ManeC1", 9 }, { "ArmL1", "ArmL2", 3 }, { "ArmL2", "FingerL2", 3 }, { "ArmR1", "ArmR2", 3 }, { "ArmR2", "FingerR2", 3 } }
+
+function Mob.Covers(self: any, eye: Vector3, head: Vector3): boolean
+	local a, b = self.worldCF:PointToObjectSpace(eye), self.worldCF:PointToObjectSpace(head)
+	if max(min(abs(a.X), abs(b.X)), min(abs(a.Z), abs(b.Z))) > 60 then
+		return false
+	end
+	local bars = {}
+	for i, bar in VEIL_BONES do
+		bars[i] = { from = worldOf(self, self.index[bar[1]]).Position, to = worldOf(self, self.index[bar[2]]).Position, r = bar[3] }
+	end
+	local count = max(2, floor((b - a).Magnitude / 1.5))
+	for i = 0, count do
+		local p = a:Lerp(b, i / count)
+		if p.Y < BELLY_Y and p.X * p.X + p.Z * p.Z < BELLY_R * BELLY_R then
+			return true
+		end
+		for _, bar in bars do
+			local d = bar.to - bar.from
+			local u = clamp((p - bar.from):Dot(d) / max(d:Dot(d), 1e-6), 0, 1)
+			if (p - bar.from - d * u).Magnitude < bar.r then
+				return true
+			end
+		end
+	end
+	return false
+end
+
 function Mob.Update(self: any, dt: number)
 	if #self.parts == 0 or dt ~= dt then
 		return
@@ -1165,9 +1196,22 @@ function Mob.Update(self: any, dt: number)
 		h.Enabled = false
 	end
 	local dark, bloom = self.darkA, self.bloomA
+	local clear, parked = 0, nil :: CFrame?
+	if self.kind == "MocTinh" then
+		clear, parked = Veil.step(self, camera, dt, function(eye, head)
+			return self:Covers(eye, head)
+		end)
+	end
 	for _, item in self.parts do
 		local part: MeshPart = item.part
+		if parked and item.name ~= "mesh" then
+			part:PivotTo(parked)
+			continue
+		end
 		part:PivotTo(pivot)
+		if item.name == "mesh" and part.Transparency ~= clear then
+			part.Transparency = clear
+		end
 		local visible = true
 		if item.name == "dark" then
 			part.Transparency = 1 - clamp(dark, 0, 1)
@@ -1186,7 +1230,7 @@ function Mob.Update(self: any, dt: number)
 	if e.core then
 		local core, light = e.core, e.coreLight
 		local pulse = 0.75 + 0.25 * sin(self.time * 5)
-		core.CFrame = self:GetAnchor("Core")
+		core.CFrame = parked or self:GetAnchor("Core")
 		local a = clamp(self.coreA, 0, 1) * pulse
 		core.Transparency = 1 - clamp(a, 0, 1)
 		light.Brightness = a * 0.8

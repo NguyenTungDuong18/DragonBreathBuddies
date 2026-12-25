@@ -69,6 +69,39 @@ function Rules.pickFront(cands: { Cand }, origin: Vector3, look: Vector3, range:
 	return best
 end
 
+-- Mục tiêu của Hợp Hơi: con đang nhắm nếu trong tầm, không thì con gần nhất ở MỌI hướng (tính tới mép thân). nil = đừng tung.
+export type Foe = { id: string, kind: string, alive: boolean, ground: Vector3, radius: number }
+function Rules.fusionTarget(list: { Foe }, origin: Vector3, range: number, current: string?): string?
+	local best: string? = nil
+	local bestD = range
+	for _, foe in list do
+		if foe.alive and foe.kind ~= "ReTroi" then -- rễ đang trói người: phun hơi là đủ
+			local dx, dz = foe.ground.X - origin.X, foe.ground.Z - origin.Z
+			local d = math.sqrt(dx * dx + dz * dz) - foe.radius
+			if d <= range and foe.id == current then
+				return current
+			elseif d <= bestD then
+				best, bestD = foe.id, d
+			end
+		end
+	end
+	return best
+end
+
+-- Đẩy nhẹ người ra khỏi tâm thân boss để không đứng lọt giữa sáu chân. Trả về quãng dời (x, z) của khung này;
+-- mép thì gần 0, giữa tâm thì mạnh gần bằng tốc độ đi bộ nên vẫn chen ngang qua được.
+function Rules.pushOut(x: number, z: number, cx: number, cz: number, radius: number, dt: number): (number, number)
+	local dx, dz = x - cx, z - cz
+	local d = math.sqrt(dx * dx + dz * dz)
+	if d >= radius then
+		return 0, 0
+	elseif d < 1e-3 then
+		dx, dz, d = 0, 1, 1
+	end
+	local step = math.min(radius - d, 14 * dt * math.min(1, (radius - d) / 3))
+	return dx / d * step, dz / d * step
+end
+
 -- Đệm phím: bấm chiêu khi còn chút hồi thì giữ lại, tới lúc sẵn sàng thì ra ngay
 function Rules.bufferPress(pending: { [string]: number }, action: string, now: number)
 	pending[action] = now + Rules.BUFFER
