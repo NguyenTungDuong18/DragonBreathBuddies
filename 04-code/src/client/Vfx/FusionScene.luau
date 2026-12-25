@@ -287,24 +287,15 @@ function FusionScene.play(ctx: Ctx): Handle
 			local home = last.Position -- tâm thân rồng chính lúc đứng trên đất
 			local before: Vector3? = nil
 			local turnSign = 1
-			-- phía nào còn nằm trong khung hình thì rồng phụ hiện ở phía đó, ưu tiên phía xa người chơi
+			-- vòng xoắn hướng về nơi ngắm, nằm ở phía gần giữa màn hình để camera thường thấy cả hai con
 			local function chooseSide()
 				chosen = true
-				ahead = look()
+				local toAim = Vector3.new(ctx.aim.X - home.X, 0, ctx.aim.Z - home.Z)
+				ahead = if toAim.Magnitude > 1 then toAim.Unit else look()
 				toward = ahead:Cross(UP)
 				local camera = Workspace.CurrentCamera
-				if camera then
-					local view = camera.CFrame
-					local side = view.RightVector
-					local gap = home - view.Position
-					local across = gap:Dot(side)
-					if toward:Dot(side) * across < 0 then
-						toward = -toward
-					end
-					local spot = gap + toward * (2 * R)
-					if math.abs(spot:Dot(side)) > 0.95 * max(1, spot:Dot(view.LookVector)) then
-						toward = -toward
-					end
+				if camera and (home - camera.CFrame.Position):Dot(camera.CFrame.RightVector) * toward:Dot(camera.CFrame.RightVector) > 0 then
+					toward = -toward
 				end
 				turnSign = if toward:Dot(ahead:Cross(UP)) > 0 then 1 else -1
 			end
@@ -315,11 +306,13 @@ function FusionScene.play(ctx: Ctx): Handle
 				local a = tau * k ^ 1.2
 				local radial = (toward * cos(a) - ahead * sin(a)) * side
 				local open = R * (1 - smooth(k, 0.78, 1))
-				local up = UP * (lift * smooth(k, 0, 0.95))
+				-- rồng phụ hiện ra trên cao để người chơi đứng giữa không che mất
+				local up = UP * (lift * smooth(k, 0, 0.7) + (if side > 0 then 0.55 * lift * (1 - smooth(k, 0, 0.7)) else 0))
 				if acting then
-					return home + toward * open + radial * open + up, radial
+					-- cả vòng lướt ra xa người chơi ở giữa đường, không lướt sát ống kính
+					return home + toward * open + radial * open + ahead * (0.7 * R * sin(pi * k)) + up, radial
 				end
-				return home + radial * (2 * open) + UP * (lift * 0.8 * sin(pi * k)), radial
+				return home + radial * (2 * open) + UP * (lift * (0.8 * sin(pi * k) + 0.55 * (1 - smooth(k, 0, 0.7)))), radial
 			end
 			-- hướng bay trên vòng xoắn: tiếp tuyến, ngóc lên giữa đường
 			local function heading(k: number, side: number): Vector3
@@ -347,13 +340,12 @@ function FusionScene.play(ctx: Ctx): Handle
 						return
 					end
 					acting = true
-					chooseSide()
 					pcall(ctx.hideMain :: (boolean) -> (), true)
 					local model = factory.modelOf(dr)
 					if model then
 						model.Parent = Common.getFolder()
 						local light = Instance.new("Highlight")
-						light.FillColor, light.OutlineColor = Kit.PALETTE[companion][2], Kit.PALETTE[main][1]
+						light.FillColor, light.OutlineColor = Kit.PALETTE[main][2], Kit.PALETTE[companion][3]
 						light.FillTransparency, light.OutlineTransparency = 1, 1
 						light.DepthMode = Enum.HighlightDepthMode.Occluded
 						light.Parent = model
@@ -363,7 +355,7 @@ function FusionScene.play(ctx: Ctx): Handle
 					dress = factory.dress(dr, d.look, d.species)
 				end
 				local at: Vector3
-				local dir = ahead
+				local dir = pose.LookVector
 				if t < MERGE then
 					local k = span(t, TWIST, MERGE)
 					at = helix(k, -1)
@@ -382,7 +374,7 @@ function FusionScene.play(ctx: Ctx): Handle
 				local flying = t > TWIST and t < LAND - 0.18
 				local twisting = t > TWIST and t < MERGE
 				if twisting then
-					dir = heading(span(t, TWIST, MERGE), -1)
+					dir = pose.LookVector:Lerp(heading(span(t, TWIST, MERGE), -1), smooth(t, TWIST, TWIST + 0.12))
 				end
 				dir = if dir.Magnitude > 0.05 then dir.Unit else ahead
 				dr:SetState(if twisting then "FlyFast" elseif flying then "Hover" else "Idle")
@@ -397,7 +389,7 @@ function FusionScene.play(ctx: Ctx): Handle
 				if glow then
 					-- nhập xong thì cả thân bừng hai màu rồi dịu dần, không che vảy
 					local lit = smooth(t, MERGE - 0.08, MERGE) * (1 - smooth(t, DESCEND, LAND))
-					glow.FillTransparency = 1 - lit * (0.25 + 0.5 * (1 - smooth(t, CAST, CAST + 0.35)))
+					glow.FillTransparency = 1 - lit * (0.1 + 0.5 * (1 - smooth(t, MERGE, CAST + 0.25)))
 					glow.OutlineTransparency = 1 - lit
 				end
 			end
@@ -420,7 +412,7 @@ function FusionScene.play(ctx: Ctx): Handle
 				else
 					home = chest
 				end
-				if not chosen and t > SHOW then
+				if not chosen and t > SHOW then -- chốt một lần, trước khi rồng phụ hiện
 					chooseSide()
 				end
 				local base = Vector3.new(home.X, if pose then pose.Position.Y + 0.12 else floorY, home.Z)
@@ -540,7 +532,7 @@ function FusionScene.play(ctx: Ctx): Handle
 				if not cast and not stopped and t >= CAST - (if tornado then 0.3 else 0) then
 					cast = true
 					if tornado then
-						FireTornado.play(ground, { quality = ctx.quality, reduced = ctx.reduced == true, from = { here.Position, chest + right * R }, scale = size })
+						FireTornado.play(ground, { quality = ctx.quality, reduced = ctx.reduced == true, from = { here.Position, chest + UP * 2 }, scale = size })
 					else
 						castHandle = Kit.run(kitCtx(if pair == Fusion.Resonance then main else companion), {
 							meshes = pair.meshes,

@@ -99,7 +99,7 @@ Ice.IceLance = {
 }
 
 -- Hoa băng VfxIceBloom: 5 cánh, mỗi cánh một xương ở gốc. Cánh 1 đứng giữa, bốn cánh sau xòe quanh.
-local PETAL_TILT = { 0.1, 0.62, 0.7, 0.95, 1.05 }
+local PETAL_TILT = { 0.08, 0.46, 0.55, 0.78, 0.86 }
 local PETAL_TURN = { 0, 0.3, 3.5, 1.9, 5.1 }
 local PETAL_LONG = { 4.4, 3.3, 2.9, 2.3, 2.0 }
 -- grow: 0 còn dưới đất, 1 đã nở. shatter: số giây kể từ lúc vỡ (0 = chưa)
@@ -112,7 +112,7 @@ local function bloom(scene: Kit.Scene, slot: string, base: Vector3, turn: number
 		local tilt = PETAL_TILT[i] * min(1.1, grow) + shatter * (3 + i) -- nụ khép, vừa trồi vừa xòe
 		local up = Vector3.yAxis * cos(tilt) + out * sin(tilt)
 		local back = side:Cross(up)
-		local at = base + up * (PETAL_LONG[i] * size * (grow - 1)) + out * (0.35 * size * grow + shatter * (5 + i)) + Vector3.yAxis * (shatter * 7 - 34 * shatter * shatter)
+		local at = base + up * (PETAL_LONG[i] * size * (grow - 1)) + out * (0.22 * size * grow + shatter * (5 + i)) + Vector3.yAxis * (shatter * 7 - 34 * shatter * shatter)
 		local o = (i - 1) * 12
 		B[o + 1], B[o + 2], B[o + 3] = at.X, at.Y, at.Z
 		B[o + 4], B[o + 5], B[o + 6] = side.X, up.X, back.X
@@ -150,8 +150,10 @@ Ice.IceGarden = {
 				local r = bed[1] * R * (0.92 + 0.16 * hash(i, ring + 5))
 				local spot = center + Vector3.new(cos(a) * r, 0, sin(a) * r)
 				local y = Kit.ground(spot + Vector3.new(0, 2, 0), 2)
+				local camera = workspace.CurrentCamera
+				local near = camera ~= nil and (camera.CFrame.Position - spot).Magnitude < 15 -- cụm sát ống kính thì nhỏ lại, không choán màn hình
 				-- sóng chạy từ tâm ra, cụm ngoài cùng nở xong đúng lúc đóng băng
-				table.insert(buds, { at = Vector3.new(spot.X, y - 0.25, spot.Z), turn = a, size = bed[3] * (if i % 2 == 0 then 0.8 else 1), from = r / R * (delay - 0.13) })
+				table.insert(buds, { at = Vector3.new(spot.X, y - 0.25, spot.Z), turn = a, size = bed[3] * (if near then 0.5 elseif i % 2 == 0 then 0.85 else 1.1), from = r / R * (delay - 0.13) })
 			end
 		end
 		local feet: { Vector3 } = {}

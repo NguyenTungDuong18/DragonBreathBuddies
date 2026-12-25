@@ -16,15 +16,19 @@ local TONGUES = { [0] = 3, 5, 6, 8 }
 local LICKS = { [0] = 0, 2, 4, 5 }
 local TAILS = { [0] = 0, 1, 2, 2 }
 
--- đốm lửa thấp cháy lại trên đất: gốc đứng yên, ngọn cao h và ngả theo lean
+-- đốm lửa thấp cháy lại trên đất: gốc đứng yên, ngọn cao h và ngả theo lean, bản rộng luôn quay về camera
 local function lick(scene: Kit.Scene, slot: string, base: Vector3, lean: Vector3, h: number, tr: number)
+	local camera = workspace.CurrentCamera
+	local eye = if camera then camera.CFrame.Position - base else Vector3.zAxis
+	local nx, nz = eye.X, eye.Z
+	local far = math.max(0.1, math.sqrt(nx * nx + nz * nz))
 	for j = 1, 5 do
 		local f = 1 - (j - 1) / 4 -- xương 1 là đầu nhọn
 		PX[j], PY[j], PZ[j] = base.X + lean.X * f * f, base.Y - 0.2 + h * f, base.Z + lean.Z * f * f
-		NX[j], NY[j], NZ[j] = 0.7, 0, 0.7
+		NX[j], NY[j], NZ[j] = nx / far, 0, nz / far
 	end
 	AuraChoreo.strandBones(5)
-	scene.skin(slot, "VfxFlameHorn", PX[3], PY[3], PZ[3], 0.55, tr, 1, 1, 1, 5)
+	scene.skin(slot, "VfxFlameHorn", PX[3], PY[3], PZ[3], 0.38, tr, 1, 1, 1, 5)
 end
 
 Fire.FireBall = {
@@ -126,7 +130,8 @@ Fire.FireBall = {
 				-- lưỡi lửa bật từ tâm lên cao rồi ngả ra ngoài; gốc đuổi theo ngọn nên giữa vùng nổ trống ngay
 				local w = s / 0.35
 				if w < 1 then
-					local head, tail = outCubic(min(1, w * 3)), 0.86 * smooth(w, 0.22, 1)
+					local soft = w > 0.6 -- mesh có viền mực mờ đi thì đen: nửa cuối đổi sang lưỡi không viền rồi mới tan
+					local head, tail = outCubic(min(1, w * 3.4)), 0.42 * smooth(w, 0.1, 0.62) -- không dồn ngắn hơn: viền mực sẽ chồng thành cục đen
 					for i = 1, TONGUES[detail] do
 						local a0 = i / TONGUES[detail] * tau + seed
 						local reach = P.radius * (0.74 + 0.2 * hash(i, seed))
@@ -139,7 +144,7 @@ Fire.FireBall = {
 							NX[j], NY[j], NZ[j] = -sin(a), 0, cos(a)
 						end
 						AuraChoreo.strandBones(5)
-						scene.skin("t" .. i, "VfxFlameHorn", PX[3], PY[3], PZ[3], 1.25, smooth(w, 0.72, 1), 1, 1, 1, 5)
+						scene.skin("t" .. i, if soft then "VfxAuTongue" else "VfxFlameHorn", PX[3], PY[3], PZ[3], if soft then 1.35 else 1.05, if soft then smooth(w, 0.55, 1) else 0, 1, 1, 1, 5)
 					end
 				end
 				scene.glow(ground + Vector3.new(0, 3, 0), 1 - u)
@@ -153,7 +158,7 @@ Fire.FireBall = {
 				for i = 1, LICKS[detail] do
 					local a = i / LICKS[detail] * tau + seed
 					local d = Vector3.new(cos(a), 0, sin(a))
-					local flick = 1.5 + 0.45 * sin(9 * t + i * 2.1)
+					local flick = 1.9 + 0.35 * sin(9 * t + i * 2.1)
 					lick(scene, "f" .. i, ground + d * (P.burnRadius * (0.62 + 0.3 * hash(i, 8))), Vector3.new(0.5 * sin(6 * t + i), 0, 0.5 * cos(5 * t + i * 2)), flick * alive, 1 - min(1, alive * 2))
 				end
 				if alive > 0.3 then
