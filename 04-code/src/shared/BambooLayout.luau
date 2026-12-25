@@ -183,7 +183,7 @@ for _, s in WorldLayout.Structures do
 end
 
 -- Cảnh nhớ đời của từng khu: công trình lớn đặt cố định. solids: vòng chặn { ngang, dọc, bán kính } theo hướng của vật
-export type Landmark = { mesh: string, leaf: string?, x: number, z: number, yaw: number, s: number, solids: { { number } } }
+export type Landmark = { mesh: string, x: number, z: number, yaw: number, s: number, solids: { { number } } }
 local function ahead(g: Gate, along: number, side: number): (number, number)
 	return g.x + math.sin(g.yaw) * along + math.cos(g.yaw) * side, g.z + math.cos(g.yaw) * along - math.sin(g.yaw) * side
 end
@@ -191,7 +191,7 @@ BambooLayout.Landmarks = {} :: { Landmark }
 do
 	local bia, sau = BambooLayout.Gates.BiaRung, BambooLayout.Gates.RungSau
 	local x, z = ahead(bia, 34, 0)
-	table.insert(BambooLayout.Landmarks, { mesh = "BamGreatGate", leaf = "BamGreatGateLeaf", x = x, z = z, yaw = bia.yaw, s = 1, solids = { { -20, 0, 6 }, { 20, 0, 6 }, { -25, 1, 4.5 }, { 25, 1, 4.5 } } })
+	table.insert(BambooLayout.Landmarks, { mesh = "BamGreatGate", x = x, z = z, yaw = bia.yaw, s = 1, solids = { { -20, 0, 6 }, { 20, 0, 6 }, { -25, 1, 4.5 }, { 25, 1, 4.5 } } })
 	for _, side in { -22, 22 } do -- đôi nghê đá chầu lối vào Rừng Sâu, nhìn về người vừa tới
 		x, z = ahead(sau, 26, side)
 		table.insert(BambooLayout.Landmarks, { mesh = "BamGuardian", x = x, z = z, yaw = sau.yaw + side * 0.012, s = 1, solids = { { 0, 0, 5.5 } } })
@@ -208,12 +208,36 @@ do
 		table.insert(BambooLayout.Landmarks, { mesh = "BamPillar", x = arena.x + math.sin(a) * 104, z = arena.z + math.cos(a) * 104, yaw = a, s = 0.95 + 0.06 * (k % 3), solids = { { 0, 0, 13 } } })
 	end
 	-- thân tre đổ bắc qua suối phía hạ lưu cầu tre
-	table.insert(BambooLayout.Landmarks, { mesh = "BamLog", x = 844, z = 918, yaw = 0.35, s = 1, solids = {} })
+	table.insert(BambooLayout.Landmarks, { mesh = "BamLog", x = 844, z = 918, yaw = 0.35, s = 1, solids = {} :: { { number } } })
 end
+-- Cụm rừng: mỗi loại là MỘT mesh (BamClump<tên>), gồm thân tre, tán, bụi, dương xỉ, đá. Số là các vòng chặn { ngang, dọc, bán kính };
+-- art/bamboo/soft.py đọc chính bảng này và mọc thân tre bên trong từng vòng. Mặt trước (ngọn ngả ra) là -Z.
+BambooLayout.Clumps = {
+	Vach1 = { { -11.5, -1.6, 4 }, { -3.8, 1, 4.4 }, { 4.4, 0.6, 4 }, { 11.8, -1.8, 3.8 } }, -- tường rừng cong ôm trảng
+	Vach2 = { { -10, 0, 4.4 }, { -1.4, 1.6, 4 }, { 8, -0.6, 4.6 } }, -- tường rừng có đá và rễ
+	Day = { { -7.5, -3.5, 4.4 }, { 6, -4.5, 4.2 }, { 0, 4.5, 4.6 }, { 9.8, 4.6, 3.8 }, { -10, 5.4, 3.8 } }, -- cụm dày
+	Thua = { { -6.5, 0.5, 4.2 }, { 7, 2.4, 3.8 } }, -- cụm thưa, nhiều dương xỉ
+	Gay = { { -6, 0, 4.2 }, { 5, 3, 4 }, { 13, -2, 3.4 } }, -- tre khổng lồ gãy gục
+	Da = { { 0, 0, 7.6 }, { 9.4, 2.2, 4.4 }, { -8.8, 3, 3.8 } }, -- bãi đá tảng rêu, tre mọc chen
+	Hep = { { 0, 0, 4.2 } }, -- khóm hẹp, lấp chỗ chật giữa hai trảng
+} :: { [string]: { { number } } }
+
+-- Các vòng chặn { x, z, bán kính } của một cụm rừng, cây hoặc cảnh lớn, theo tọa độ thế giới
+function BambooLayout.solidsOf(p: any): { { number } }
+	local out: { { number } } = {}
+	local c, sn = math.cos(p.yaw), math.sin(p.yaw)
+	for _, k in p.solids or BambooLayout.Clumps[p.kind] or {} do
+		table.insert(out, { p.x + (k[1] * c + k[2] * sn) * p.s, p.z + (k[2] * c - k[1] * sn) * p.s, k[3] * p.s })
+	end
+	if p.solid then
+		table.insert(out, { p.x, p.z, p.solid })
+	end
+	return out
+end
+
 for _, m in BambooLayout.Landmarks do
-	local c, sn = math.cos(m.yaw), math.sin(m.yaw)
-	for _, k in m.solids do
-		BambooLayout.addSolid(m.x + k[1] * c + k[2] * sn, m.z - k[1] * sn + k[2] * c, k[3])
+	for _, k in BambooLayout.solidsOf(m) do
+		BambooLayout.addSolid(k[1], k[2], k[3])
 	end
 end
 
@@ -295,149 +319,188 @@ local function generate(): { Prop }
 			fn(c.x + math.sin(a) * d, c.z + math.cos(a) * d, k)
 		end
 	end
-	-- Vật cao: Wall là khóm năm thân 38-86 stud, Tall và Old là tre khổng lồ 112 và 134 stud. Ngọn ngả về hướng -Z của vật.
-	local TRUNK = { Wall = 2.8, Tall = 2.2, Old = 2.8, Broken = 2.4 } :: { [string]: number }
+	-- 1. Cụm rừng (Clumps). Đặt được khi mọi vòng chặn của cụm nằm chỗ trống, không lấn vòng khác, nền dưới cụm gần phẳng.
 	local brook = BAM.brooks[1]
-	local function tree(kind: string, x: number, z: number, s: number, area: string, yaw: number)
-		for i = 1, 2 do -- đoạn suối từ cầu tre lên thác để trống cho thấy thác
-			local p0, p1 = brook[i], brook[i + 1]
-			local dx, dz = p1[1] - p0[1], p1[2] - p0[2]
-			local u = math.clamp(((x - p0[1]) * dx + (z - p0[2]) * dz) / (dx * dx + dz * dz), 0, 1)
-			if (x - p0[1] - dx * u) ^ 2 + (z - p0[2] - dz * u) ^ 2 < 18 * 18 then
-				return
+	local taken: { { number } } = {}
+	local function fits(kind: string, x: number, z: number, yaw: number, s: number): boolean
+		local c, sn = math.cos(yaw), math.sin(yaw)
+		local low: number, high: number = 1e9, -1e9
+		for _, k in BambooLayout.Clumps[kind] do
+			local px, pz, r = x + (k[1] * c + k[2] * sn) * s, z + (k[2] * c - k[1] * sn) * s, k[3] * s
+			if not free(px, pz, r + 1.6, r + 3.8) then
+				return false
+			end
+			for i = 1, 2 do -- đoạn suối từ cầu tre lên thác để trống cho thấy thác
+				local p0, p1 = brook[i], brook[i + 1]
+				local dx, dz = p1[1] - p0[1], p1[2] - p0[2]
+				local u = math.clamp(((px - p0[1]) * dx + (pz - p0[2]) * dz) / (dx * dx + dz * dz), 0, 1)
+				if (px - p0[1] - dx * u) ^ 2 + (pz - p0[2] - dz * u) ^ 2 < 18 * 18 then
+					return false
+				end
+			end
+			for _, t in taken do
+				if (px - t[1]) ^ 2 + (pz - t[2]) ^ 2 < (r + t[3] + 1) ^ 2 then
+					return false
+				end
+			end
+			local y: number = BambooLayout.groundAt(px, pz)
+			low = math.min(low, y)
+			high = math.max(high, y)
+		end
+		return high - low < 2.4
+	end
+	local SIZES = { 0.92, 1, 1.08 } -- vài cỡ cố định để máy dùng lại mesh
+	local function clump(kinds: { string }, x: number, z: number, yaw: number, area: string?): boolean
+		local s = SIZES[1 + floor(rand() * 3)]
+		local first = floor(rand() * #kinds)
+		for i = 1, #kinds do
+			local kind = kinds[1 + (first + i) % #kinds]
+			if fits(kind, x, z, yaw, s) then
+				local c, sn = math.cos(yaw), math.sin(yaw)
+				for _, k in BambooLayout.Clumps[kind] do
+					table.insert(taken, { x + (k[1] * c + k[2] * sn) * s, z + (k[2] * c - k[1] * sn) * s, k[3] * s })
+				end
+				add(kind, x, z, s, nil, area, yaw)
+				return true
 			end
 		end
-		add(kind, x, z, s, TRUNK[kind] * s, area, yaw)
+		return false
 	end
-	-- 1. Vách tre quanh mỗi trảng: vòng trong khóm vừa xen tre khổng lồ, vòng ngoài toàn cây lớn; ngọn ngả vào trảng thành vòm
+	-- Cây tre thần đứng riêng làm mốc đường: mỗi khu vài cây, nhìn thấy từ trảng bên
+	for _, spot in { { 596, 853 }, { 660, 850 }, { 641, 800 }, { 741, 878 }, { 802, 880 }, { 915, 888 }, { 866, 893 }, { 729, 1040 }, { 784, 1042 }, { 790, 1090 }, { 742, 1080 } } do
+		for try = 0, 40 do -- xê dịch theo đường xoắn ốc tới chỗ trống gần nhất
+			local x, z = spot[1] + math.sin(try * 2.4) * try * 0.6, spot[2] + math.cos(try * 2.4) * try * 0.6
+			if free(x, z, 8, 9.5) then
+				table.insert(taken, { x, z, 6.4 })
+				add("Lone", x, z, 1, 6.4)
+				break
+			end
+		end
+	end
+	-- Tường rừng quanh mỗi trảng, ba lớp: ngọn ngả vào trảng thành vòm
 	for _, c in clearings do
-		local deep = c.area == "RungSau"
-		for lap, spec in { { 7, 8.4 }, { 17, 10.5 }, { 28, 14 } } do
+		for lap, spec: any in { { 9, { "Vach1", "Vach2", "Gay", "Da" } }, { 9, { "Thua", "Hep" } }, { 23, { "Day", "Vach1", "Da", "Gay" } }, { 21, { "Hep" } }, { 39, { "Day", "Vach2", "Thua", "Day", "Vach2" } } } :: { { any } } do
 			local r = c.r + spec[1]
-			local n = floor(2 * math.pi * r / spec[2])
+			local n = floor(2 * math.pi * r / 5)
+			local from = rand()
 			for k = 1, n do
-				local a = (k + lap * 0.5 + (rand() - 0.5) * 0.4) / n * 2 * math.pi
-				local d = r + (rand() - 0.5) * 3
-				local x, z = c.x + math.sin(a) * d, c.z + math.cos(a) * d
-				local pick, turn = rand(), a + (rand() - 0.5) * 0.6
-				if free(x, z, 5.5, 6.6) then
-					local kind = if lap == 1 then (if pick < 0.62 then "Wall" elseif pick < 0.9 then "Tall" else "Old") elseif pick < 0.3 then "Wall" elseif pick < 0.62 then "Tall" else "Old"
-					if deep and pick > 0.42 and pick < 0.5 then
-						kind = "Broken"
-					end
-					tree(kind, x, z, 0.85 + rand() * 0.3, c.area, turn)
-				end
+				local a = (k + from) / n * 2 * math.pi
+				local tight = spec[1] <= 9 and lap == 2
+				clump(spec[2], c.x + math.sin(a) * (r - (if tight then 1.5 else 0)), c.z + math.cos(a) * (r - (if tight then 1.5 else 0)), a, c.area)
 			end
 		end
 	end
 	-- Rừng khép quanh sân Mộc Tinh, phía sau viền rễ
-	for lap, spec in { { 101, 9.5 }, { 113, 11 }, { 126, 15 } } do
-		local n = floor(2 * math.pi * spec[1] / spec[2])
+	for _, r in { 106, 124 } do
+		local n = floor(2 * math.pi * r / 6)
 		for k = 1, n do
-			local a = (k + lap * 0.5 + (rand() - 0.5) * 0.3) / n * 2 * math.pi
-			local d = spec[1] + (rand() - 0.5) * 4
-			local x, z = arena.x + math.sin(a) * d, arena.z + math.cos(a) * d
-			if free(x, z, 14, 6) then
-				tree(if (k + lap) % 3 == 0 then "Tall" elseif (k + lap) % 4 == 0 then "Wall" else "Old", x, z, 1 + rand() * 0.25, "RungSau", a)
+			local a = k / n * 2 * math.pi
+			clump(if r == 106 then { "Vach1", "Vach2" } else { "Day", "Vach1" }, arena.x + math.sin(a) * r, arena.z + math.cos(a) * r, a, "RungSau")
+		end
+	end
+	-- 2. Dải rừng gộp phía ngoài: bít khoảng trời giữa các thân
+	local bands: { { number } } = {}
+	for step = 0, 2 do
+		for gx = 440, 1020, 20 do
+			for gz = 700, 1260, 20 do
+				local x, z = gx + step * 6, gz + step * 6
+				local near, face = 1e9, 0
+				local function look(cx: number, cz: number, r: number)
+					local d = sqrt((x - cx) ^ 2 + (z - cz) ^ 2) - r
+					if d < near then
+						near, face = d, math.atan2(x - cx, z - cz)
+					end
+				end
+				for _, c in clearings do
+					look(c.x, c.z, c.r)
+				end
+				look(arena.x, arena.z, arena.radius + 34)
+				local open = near > 62 and near < 84
+				for _, b in bands do
+					open = open and (x - b[1]) ^ 2 + (z - b[2]) ^ 2 > 74 * 74
+				end
+				for t = -60, 60, 12 do -- không cắt ngang đường mòn, trảng, nhà, sân
+					local px, pz = x + math.cos(face) * t, z - math.sin(face) * t
+					local dx, dz = brook[3][1] - brook[1][1], brook[3][2] - brook[1][2] -- chừa khe thác
+				local u = math.clamp(((px - brook[1][1]) * dx + (pz - brook[1][2]) * dz) / (dx * dx + dz * dz), 0, 1)
+				open = open and (px - brook[1][1] - dx * u) ^ 2 + (pz - brook[1][2] - dz * u) ^ 2 > 34 * 34
+				open = open and trailDistance(px, pz) > 14 and not nearGate(px, pz) and BambooLayout.groundAt(px, pz) > WATER - 3
+					for _, h in houses do
+						open = open and (px - h[1]) ^ 2 + (pz - h[2]) ^ 2 > 34 * 34
+					end
+					for _, c in clearings do
+						open = open and (px - c.x) ^ 2 + (pz - c.z) ^ 2 > (c.r + 30) ^ 2
+					end
+					open = open and (px - arena.x) ^ 2 + (pz - arena.z) ^ 2 > (arena.radius + 50) ^ 2
+				end
+				if open then
+					table.insert(bands, { x, z })
+					table.insert(list, { kind = "Band", x = x, z = z, yaw = face, s = 1, area = BambooLayout.areaAt(x, z) or "BiaRung" })
+				end
 			end
 		end
 	end
-	-- 2. Rừng nền giữa các trảng: lưới 17 stud lệch ngẫu nhiên, đậm dần theo khu
-	local density = { BiaRung = 0.6, SuoiDomDom = 0.62, RungSau = 0.8 }
-	for gx = 440, 1010, 17 do
-		for gz = 720, 1235, 17 do
-			local x, z = gx + (rand() - 0.5) * 12, gz + (rand() - 0.5) * 12
-			local area = BambooLayout.areaAt(x, z)
-			local near = 1e9
-			for _, c in clearings do
-				near = math.min(near, sqrt((x - c.x) ^ 2 + (z - c.z) ^ 2) - c.r)
-			end
-			if near < 80 and free(x, z, 34, 8) and rand() < (density[area or ""] or 0.45) then
-				local pick = rand()
-				tree(if pick < 0.12 and area == "RungSau" then "Broken" elseif pick < 0.34 then "Wall" elseif pick < 0.66 then "Tall" else "Old", x, z, 0.95 + rand() * 0.3, area or "BiaRung", rand() * 6.283)
-			end
-		end
-	end
-	-- Tre cổ thụ cao trên 200 stud vây bản nhà sàn: nhà thành nhỏ xíu dưới gốc
-	for k = 1, 60 do
-		local a, d = rand() * 6.283, 48 + rand() * 62
-		local x, z = BAM.village.x + math.sin(a) * d, BAM.village.z + math.cos(a) * d
-		local clear = free(x, z, 12, 9)
+	-- 3. Tầng thấp chỉ để nhìn: dải bụi viền trảng và hai bên đường mòn, chỗ chưa có cụm rừng. Không chặn đường.
+	local function skirt(x: number, z: number, yaw: number, area: string?)
 		for _, p in list do
-			clear = clear and (p.x - x) ^ 2 + (p.z - z) ^ 2 > 12 * 12
+			if (p.kind == "Skirt1" or p.kind == "Skirt2" or p.kind == "Skirt3") and (p.x - x) ^ 2 + (p.z - z) ^ 2 < 13 * 13 then
+				return
+			end
 		end
-		if clear then
-			tree("Old", x, z, 1.35 + rand() * 0.3, "BiaRung", rand() * 6.283)
+		for _, t in { -6, 0, 6 } do
+			if not free(x + math.cos(yaw) * t, z - math.sin(yaw) * t, 1.5, 3) then
+				return
+			end
+		end
+		add("Skirt" .. (1 + floor(rand() * 3)), x, z, SIZES[1 + floor(rand() * 3)], nil, area, yaw)
+	end
+	for _, c in clearings do
+		local n = floor(2 * math.pi * (c.r + 4) / 8)
+		for k = 1, n do
+			local a = k / n * 2 * math.pi
+			skirt(c.x + math.sin(a) * (c.r + 4), c.z + math.cos(a) * (c.r + 4), a, c.area)
 		end
 	end
-	-- 3. Đá rêu (đặc), măng non dọc đường mòn, gai ác mộng ở Rừng Sâu
-	local plan: { { any } } = { { "BiaRung", "Rock", 8 }, { "SuoiDomDom", "Rock", 16 }, { "RungSau", "Rock", 30 }, { "BiaRung", "Shoot", 46 }, { "SuoiDomDom", "Shoot", 22 }, { "RungSau", "Thorn", 26 } }
-	for _, p in plan do
-		local made, tries = 0, 0
+	for _, tr in WorldLayout.Trails do
+		if tr.pts[1][1] >= 540 and tr.pts[1][2] >= 700 then
+			for i = 1, #tr.pts - 1 do
+				local p0, p1 = tr.pts[i], tr.pts[i + 1]
+				local dx, dz = p1[1] - p0[1], p1[2] - p0[2]
+				local len = sqrt(dx * dx + dz * dz)
+				for t = 7, len, 9 do
+					for _, side in { -1, 1 } do
+						local off = side * (tr.width / 2 + 4)
+						local x, z = p0[1] + dx * t / len - dz / len * off, p0[2] + dz * t / len + dx / len * off
+						if BambooLayout.areaAt(x, z) then
+							skirt(x, z, math.atan2(-dz * side, dx * side))
+						end
+					end
+				end
+			end
+		end
+	end
+	-- Măng khổng lồ ở Bìa Rừng, gai ác mộng ở Rừng Sâu
+	for _, p: any in { { "BiaRung", "Shoot", 16 }, { "SuoiDomDom", "Shoot", 8 }, { "RungSau", "Thorn", 14 } } :: { { any } } do
 		local cs: { Clearing } = {}
 		for _, c in clearings do
 			if c.area == p[1] then
 				table.insert(cs, c)
 			end
 		end
-		while made < p[3] and tries < p[3] * 60 do
-			tries += 1
-			local c = cs[1 + floor(rand() * #cs)]
-			local a, d = rand() * 6.283, c.r + 6 + rand() * 24
-			local x, z = c.x + math.sin(a) * d, c.z + math.cos(a) * d
-			if free(x, z, 5, if p[2] == "Shoot" then 3 else 6) then
-				made += 1
-				if p[2] == "Rock" then
-					local s = 0.7 + rand() * 0.8
-					add("Rock", x, z, s, 3.2 * s, p[1])
-				else
-					add(p[2], x, z, 0.8 + rand() * 0.5, nil, p[1])
+		for k = 1, p[3] do
+			for _ = 1, 60 do
+				local c = cs[1 + k % #cs]
+				local a, d = rand() * 6.283, c.r + 5.5 + rand() * 14
+				local x, z = c.x + math.sin(a) * d, c.z + math.cos(a) * d
+				local clear = free(x, z, 5, 4)
+				for _, t in taken do
+					clear = clear and (x - t[1]) ^ 2 + (z - t[2]) ^ 2 > (t[3] + 2.4) ^ 2
 				end
-			end
-		end
-	end
-	-- Tầng thấp chỉ để nhìn: bụi tre lùn, dương xỉ, cỏ, lá khô, rễ nổi. Không chặn đường, không lấn vào trảng.
-	for _, c in clearings do
-		for _, row: any in { { "RootLow", 3.2, 2.5, 19 }, { "Bush", 5, 10, 9 }, { "Fern", 1.2, 9, 4.6 }, { "Grass", 0.8, 7, 4 }, { "Litter", 1, 14, 9 }, { "Fern", 11, 14, 8 } } :: { { any } } do
-			ring(c, row[2], row[3], row[4], function(x, z, k)
-				if free(x, z, 0.5, if row[1] == "Bush" then 9.5 elseif row[1] == "RootLow" then 5 else 1) then
-					add(row[1], x, z, 0.75 + rand() * 0.55, nil, c.area, if row[1] == "RootLow" then math.atan2(x - c.x, z - c.z) else nil)
-				end
-			end)
-		end
-	end
-	for _, tr in WorldLayout.Trails do -- hai bên đường mòn trong rừng
-		if tr.pts[1][1] >= 540 and tr.pts[1][2] >= 700 then
-			for i = 1, #tr.pts - 1 do
-				local p0, p1 = tr.pts[i], tr.pts[i + 1]
-				local dx, dz = p1[1] - p0[1], p1[2] - p0[2]
-				local len = sqrt(dx * dx + dz * dz)
-				for t = 2, len, 3.4 do
-					local side = if rand() < 0.5 then -1 else 1
-					local off = side * (tr.width / 2 + 1.5 + rand() * 6)
-					local x, z = p0[1] + dx * t / len - dz / len * off, p0[2] + dz * t / len + dx / len * off
-					if free(x, z, 0.5, 1) and BambooLayout.areaAt(x, z) then
-						local pick = rand()
-						add(if pick < 0.36 then "Fern" elseif pick < 0.78 then "Grass" else "Litter", x, z, 0.6 + rand() * 0.45)
-					end
-				end
-			end
-		end
-	end
-	-- Đá tảng lớn phủ rêu nằm sâu trong rừng
-	for k = 1, 140 do
-		local x, z = 540 + rand() * 440, 740 + rand() * 420
-		if free(x, z, 15, 13) and rand() < 0.3 then
-			local s = 0.6 + rand() * 0.6
-			local clear = true
-			for _, p in list do
-				if (p.solid or 0) > 2 and (p.x - x) ^ 2 + (p.z - z) ^ 2 < (9 * s + 3) ^ 2 then
-					clear = false
+				if clear then
+					table.insert(taken, { x, z, 2.5 })
+					add(p[2], x, z, 0.9 + rand() * 0.5, nil, p[1])
 					break
 				end
-			end
-			if clear then
-				add("Boulder", x, z, s, 8.5 * s, nil)
 			end
 		end
 	end
@@ -489,9 +552,9 @@ local function generate(): { Prop }
 	end
 	-- 7. Hoa nở khi vùng được thanh tẩy: quanh rìa trảng
 	for _, c in clearings do
-		ring(c, 0.5, 8, 2.6, function(x, z, k)
-			if free(x, z, 0.5, 2) and rand() < 0.7 then
-				add("Flower", x, z, 1.1 + rand() * 0.8, nil, c.area)
+		ring(c, 0.5, 6, 7, function(x, z, k)
+			if free(x, z, 0.5, 2) and rand() < 0.8 then
+				add("Flower", x, z, 1.4 + rand() * 1, nil, c.area)
 			end
 		end)
 	end
@@ -504,8 +567,8 @@ function BambooLayout.props(): { Prop }
 	if not props then
 		props = ready
 		for _, p in ready do
-			if p.solid then
-				BambooLayout.addSolid(p.x, p.z, p.solid)
+			for _, k in BambooLayout.solidsOf(p) do
+				BambooLayout.addSolid(k[1], k[2], k[3])
 			end
 		end
 	end

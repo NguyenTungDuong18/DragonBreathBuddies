@@ -5,7 +5,11 @@ import numpy as np
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'world'))
 from kit import *
 UP = V3(0, 1, 0)
-SPRAY, HANG, FERN, LITTER = (0, 0, .5, .5), (.5, 0, 1, .5), (0, .5, .5, 1), (.5, .5, 1, 1)      # bốn ô của atlas BambooLeaf
+BOX = lambda x0, y0, x1, y1: ((x0 + 4) / 1024, (y0 + 4) / 1024, (x1 - 4) / 1024, (y1 - 4) / 1024)
+SUN, DIM, FOOT = BOX(0, 0, 128, 1024), BOX(128, 0, 256, 1024), BOX(256, 0, 352, 1024)                                        # vỏ tre: lặp theo v
+STONE, MOSSED, HUSK = BOX(352, 0, 512, 512), BOX(352, 512, 512, 1024), BOX(896, 576, 1024, 1024)
+SPRAY, SHADY, HANG, FERN = BOX(512, 0, 1024, 288), BOX(512, 288, 1024, 576), BOX(512, 576, 704, 1024), BOX(704, 576, 896, 1024)  # các ô của BambooAtlas
+def tri(x): return 1 - abs(x % 2 - 1)                                                                                         # sóng tam giác: lặp gương nên không lộ mối nối
 
 def rough(p, seed=0):
     """nhiễu mềm -1..1 theo điểm (n, 3)"""
@@ -40,12 +44,12 @@ class G:
             P = np.array([m.V[i] for i in f]) * k @ R.T + np.asarray(t, float); s.add(P, [(0, i, i + 1) for i in range(1, len(f) - 1)], C3(c), N=np.tile(np.cross(P[1] - P[0], P[2] - P[0]), (len(f), 1)))
         return s
     def tube(s, P, R, n, col, uv=None, cap=False, bump=None):
-        """ống mềm dọc P. R: dãy bán kính; col(i, j, điểm) -> màu 0..1; uv = (số vòng u, dãy v); bump(điểm) cộng vào bán kính"""
+        """ống mềm dọc P. R: dãy bán kính; col(i, j, điểm) -> màu 0..1; uv = (số nửa vòng gương, dãy v, ô atlas); bump(điểm) cộng vào bán kính"""
         P = np.asarray(P, float); m = len(P); R = np.full(m, R) if np.isscalar(R) else np.asarray(R, float); V = []; C = []; U = []; last = None
         for i in range(m):
             t = unit(P[min(i + 1, m - 1)] - P[max(i - 1, 0)]); sd = np.cross(t, V3(0, 0, 1) if abs(t[2]) < .9 else V3(1, 0, 0)) if last is None else last - t * np.dot(last, t); sd = unit(sd); last = sd; uu = np.cross(sd, t)
             for j in range(n + 1):
-                a = j / n * 2 * math.pi; d = uu * math.cos(a) + sd * math.sin(a); r = R[i] + (bump(i / (m - 1), j % n / n, P[i] + d * R[i]) if bump else 0); V.append(P[i] + d * r); C.append(col(i, j % n, V[-1])); U.append((j / n * (uv[0] if uv else 1), uv[1][i] if uv else i / m))
+                a = j / n * 2 * math.pi; d = uu * math.cos(a) + sd * math.sin(a); r = R[i] + (bump(i / (m - 1), j % n / n, P[i] + d * R[i]) if bump else 0); V.append(P[i] + d * r); C.append(col(i, j % n, V[-1])); U.append((lerp(uv[2][0], uv[2][2], tri(j / n * uv[0])), uv[1][i]) if uv else (.27, .27))
         w = n + 1; T = []
         for i in range(m - 1):
             for j in range(n): a, b, c, d = i * w + j, i * w + j + 1, (i + 1) * w + j + 1, (i + 1) * w + j; T += [(a, b, c), (a, c, d)]
@@ -58,18 +62,18 @@ class G:
             for i, sg in ((0, -1), (m - 1, 1)):
                 q = V[i * w:i * w + n]; d = unit(P[-1] - P[-2]) if sg > 0 else unit(P[0] - P[1]); o = [(k, (k + 1) % n, n) for k in range(n)]; X = np.vstack([q, P[i][None]])
                 if np.dot(np.cross(X[1] - X[0], X[n] - X[0]), d) < 0: o = [(b, a, c) for a, b, c in o]
-                s.add(X, o, cap if not isinstance(cap, bool) else C[i * w], N=np.tile(d, (n + 1, 1)))
+                s.add(X, o, cap if not isinstance(cap, bool) else C[i * w], np.tile([.94, .8], (n + 1, 1)) if uv else None, np.tile(d, (n + 1, 1)))
         return s
     def card(s, o, x, y, uv, col=(1, 1, 1), soft=None, bend=0.0):
         """thẻ ảnh: o giữa cạnh đáy ảnh (hoặc giữa mép trên nếu y hướng xuống), x nửa bề ngang, y chiều cao; bend gập võng ở giữa"""
         o, x, y = (np.asarray(q, float) for q in (o, x, y)); u0, v0, u1, v1 = uv; n = np.cross(x, y); n = unit(n); b = n * bend
         P = [o - x, o + x, o - x + y * .5 + b, o + x + y * .5 + b, o - x + y, o + x + y]; vm = (v0 + v1) / 2; U = [(u0, v1), (u1, v1), (u0, vm), (u1, vm), (u0, v0), (u1, v0)]
         soft = unit(n * .3 + UP * 1.0) if soft is None else unit(soft); s.add(P, [(0, 1, 3), (0, 3, 2), (2, 3, 5), (2, 5, 4)], col, U, np.tile(soft, (6, 1))); return s
-    def side(s, o, d, up, L, H, uv, col=(1, 1, 1), soft=None):
-        """thẻ cành vươn ngang: gốc ở giữa mép trái ảnh, đi theo d dài L, cao H"""
+    def side(s, o, d, up, L, H, uv, soft=None, flat=False):
+        """thẻ cành vươn ngang: gốc ở giữa mép trái ảnh, đi theo d dài L, cao H; flat: hai tam giác cho bản xa"""
         o, d, up = np.asarray(o, float), unit(d), unit(up); u0, v0, u1, v1 = uv; a = up * H * .42; b = up * -H * .58; m = d * L * .5; e = d * L - UP * L * .12
         P = [o + b, o + a, o + m + b, o + m + a, o + e + b, o + e + a]; um = (u0 + u1) / 2; U = [(u0, v1), (u0, v0), (um, v1), (um, v0), (u1, v1), (u1, v0)]
-        soft = unit(UP * .9 + d * .5) if soft is None else unit(soft); s.add(P, [(0, 2, 3), (0, 3, 1), (2, 4, 5), (2, 5, 3)], col, U, np.tile(soft, (6, 1))); return s
+        soft = unit(UP * .9 + d * .5) if soft is None else unit(soft); s.add(P, [(0, 4, 5), (0, 5, 1)] if flat else [(0, 2, 3), (0, 3, 1), (2, 4, 5), (2, 5, 3)], (1, 1, 1), U, np.tile(soft, (6, 1))); return s
     def rock(s, c, r, seed, cols, moss, detail=2, amp=.3, up=.45, floor=None):
         """tảng đá: cầu 20 mặt chia nhỏ, đẽo thành mặt vát rồi làm sần; rêu bám phía trên. cols = (sáng, tối)"""
         P, T = ico(detail); c = np.asarray(c, float); r = np.asarray(r if np.iterable(r) else (r, r, r), float); rng = np.random.default_rng(seed); k = np.ones(len(P))

@@ -52,9 +52,10 @@ end
 
 -- Đất rừng tre: vật liệu Terrain tùy biến, mỗi loại một slot riêng (23-27) nên không đổi màu nơi khác.
 -- variant: tên MaterialVariant trong MaterialService (ảnh ForestFloor); chưa có thì dùng vật liệu gốc nhuốm màu.
+-- Không dùng LeafyGrass: ảnh gốc của nó có sẵn cánh hoa hồng, nhuốm nâu vẫn ra đốm tím hồng.
 local FOREST: { [string]: { slot: number, base: Enum.Material, color: Color3, variant: string? } } = {
-	ForestLitter = { slot = 23, base = Enum.Material.LeafyGrass, color = Color3.fromRGB(112, 92, 62), variant = "RungLaMuc" },
-	ForestMoss = { slot = 24, base = Enum.Material.LeafyGrass, color = Color3.fromRGB(74, 96, 48) },
+	ForestLitter = { slot = 23, base = Enum.Material.Ground, color = Color3.fromRGB(96, 84, 58), variant = "RungLaMuc" },
+	ForestMoss = { slot = 24, base = Enum.Material.Grass, color = Color3.fromRGB(70, 88, 44) },
 	ForestMud = { slot = 25, base = Enum.Material.Mud, color = Color3.fromRGB(84, 68, 52) },
 	ForestPath = { slot = 26, base = Enum.Material.Cobblestone, color = Color3.fromRGB(132, 128, 112) },
 	ForestStone = { slot = 27, base = Enum.Material.Cobblestone, color = Color3.fromRGB(112, 114, 108) },
@@ -89,8 +90,8 @@ end
 
 local MATERIAL: { [string]: Enum.Material } = {
 	-- WriteVoxels chỉ nhận vật liệu gốc; slot rừng được tô đè ngay sau đó (paintForest)
-	ForestLitter = Enum.Material.LeafyGrass,
-	ForestMoss = Enum.Material.LeafyGrass,
+	ForestLitter = Enum.Material.Ground,
+	ForestMoss = Enum.Material.Grass,
 	ForestMud = Enum.Material.Mud,
 	ForestPath = Enum.Material.Cobblestone,
 	ForestStone = Enum.Material.Cobblestone,

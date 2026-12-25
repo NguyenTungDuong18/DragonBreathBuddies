@@ -75,8 +75,8 @@ function BamGate.new(placeId: string, cf: CFrame, parent: Instance, options: Opt
 		body.CanQuery = false
 		body.CanTouch = false
 		body.CastShadow = true
-		if not opts.mesh and LeafSkin.load("BambooBark") then
-			LeafSkin.put(body, "BambooBark", Color3.fromRGB(206, 222, 170))
+		if not opts.mesh and LeafSkin.load("BambooAtlas") then
+			LeafSkin.put(body, "BambooAtlas", Color3.fromRGB(255, 250, 225))
 		end
 		body:PivotTo(cf)
 		body.Parent = model
