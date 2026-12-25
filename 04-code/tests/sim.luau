@@ -1188,6 +1188,9 @@ local Combat, MobView = clientModule("Combat/Combat"), clientModule("Combat/MobV
 local seenEvents = { Hits = {}, MobDown = {}, Reward = {}, SkillFired = {}, SkillDenied = {}, MobAct = {}, PlayerHit = {}, PlayerDown = {}, PlayerUp = {}, LevelUp = {}, BreathBegan = {}, BreathEnded = {} }
 for name, list in seenEvents do
 	remote(name).OnClientEvent:Connect(function(payload)
+		if name:find("^Player[DU]") and payload.userId ~= me.UserId then
+			return -- bạn cùng đánh cũng có thể ngất, ở đây chỉ xét mình
+		end
 		table.insert(list, payload)
 	end)
 end
