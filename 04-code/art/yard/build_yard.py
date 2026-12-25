@@ -259,7 +259,7 @@ def far(n):
     m.join(g, t=(0, 0, 33)); return m
 
 # ================= ĐỒ TRONG SÂN =================
-ROCK = [(176, 180, 172), (138, 146, 146), (98, 108, 114)]           # đá vôi quanh đảo, trầm hơn STONE
+ROCK = [(134, 136, 128), (108, 112, 110), (78, 84, 88)]           # đá vôi quanh đảo, trầm hơn STONE
 def isle():
     """Mép đảo: vành đá vôi lớn, khóm cây tụ hai bên sau nhà, hai cột cờ; chừa lối cổng"""
     m = M()

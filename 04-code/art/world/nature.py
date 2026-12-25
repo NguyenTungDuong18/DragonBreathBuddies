@@ -1,4 +1,4 @@
-"""Cây cối ngoài rừng tre: thân ống mềm và thẻ lá dùng ảnh TreeLeaf (art/world/paint_scene.py). Đá tảng, đá biển, núi xa: khối đẽo, đưa qua weather.
+"""Cây cối ngoài rừng tre: thân ống mềm và thẻ lá dùng ảnh TreeLeaf (art/world/paint_scene.py). Đá tảng, đá biển: khối đẽo, đưa qua weather.
 Giữ tên, gốc và cỡ gần như bản cũ để SceneDress, CliffSpots đặt như trước. JOBS: mesh khoác TreeLeaf; ROCKS: mesh qua kit.export."""
 import os, sys, math
 import numpy as np
@@ -74,15 +74,6 @@ def grass(n=9, w=3.0, h=2.3, seed=3, tint=(.62, .7, .46)):
     global rng; rng = np.random.default_rng(seed); g = G()
     for i in range(n): a = i * 2.4; r = math.sqrt(i / n) * 1.5; k = u(.75, 1.05); g.card(V3(math.cos(a) * r, -.15, math.sin(a) * r * 2), V3(math.cos(a * 1.7), 0, math.sin(a * 1.7)) * w / 2, V3(u(-.3, .3), h * u(.75, 1.1), u(-.3, .3)), TUFT, np.array(tint) * k, UP, bend=.12)
     return g
-def paddy(gold):
-    """thửa lúa 12x12: bờ đất, luống lúa dày"""
-    global rng; rng = np.random.default_rng(5); g = G(); tint = np.array((.98, .8, .42) if gold else (.56, .72, .36)); w = 11.2
-    for a, b in (((-5.7, -5.9), (-5.7, 5.9)), ((5.7, -5.9), (5.7, 5.9)), ((-5.9, -5.7), (5.9, -5.7)), ((-5.9, 5.7), (5.9, 5.7))): limb(g, [V3(a[0], .3, a[1]), V3((a[0] + b[0]) / 2, .38, (a[1] + b[1]) / 2), V3(b[0], .3, b[1])], .55, 5, .72, .1)
-    c = (np.array(BARK[:2]) + BARK[2:]) / 2; g.add([(-5.6, .3, -5.6), (-5.6, .3, 5.6), (5.6, .3, 5.6), (5.6, .3, -5.6)], [(0, 1, 2), (0, 2, 3)], (.42, .4, .3) if gold else (.36, .44, .4), np.tile(c, (4, 1)))
-    for ax in (0, 1):
-        for i in range(6):
-            for j in range(4): p = -4.7 + i * 1.88 + u(-.2, .2); q = -4.2 + j * 2.8; o = V3(q, .2, p) if ax else V3(p, .2, q); x = V3(1.7, 0, u(-.25, .25)); x = x if ax else x[[2, 1, 0]]; g.card(o, x, V3(u(-.25, .25), u(1.9, 2.5), u(-.25, .25)), TUFT, tint * u(.78, 1.02), UP, bend=.15)
-    return g
 
 # ---------- đá: khối đẽo -> kit.M, màu theo bảng STONE ----------
 def solid(m, P, T, col):
@@ -109,18 +100,8 @@ def karst(m, cx, cz, r, h, seed, n, k, base=-8, col=(186, 196, 200), squash=1.0)
         for j in range(n): a, b, c, d = i * n + j, i * n + (j + 1) % n, (i + 1) * n + (j + 1) % n, (i + 1) * n + j; T += [(a, c, b), (a, d, c)]
     V.append(tuple(np.mean(V[-n:], 0) + [0, h * .02, 0])); T += [(k * n + (j + 1) % n, k * n + j, len(V) - 1) for j in range(n)]
     return solid(m, V, T, col)
-def far(spec):
-    """núi xa: dãy trụ đá vôi nhiều lớp cao thấp. Màu xanh xám, chân nhạt dần vào sương, mảng cây sẫm trên đỉnh"""
-    m = M()
-    for i, (x, z, r, h) in enumerate(spec): karst(m, x, z, r, h, i * 1.7 + r, 9, 7)
-    V = np.array(m.V); C = []; hi = V[:, 1].max()
-    for f in m.F:
-        p = V[list(f)]; c = p.mean(0); n = unit(np.cross(p[1] - p[0], p[2] - p[0])); g = fbm(c[None] * .05, 3)[0]; t = np.clip(c[1] / hi, 0, 1); rock = np.array([112, 128, 138.]) * (.9 + .25 * g); tree = np.array([70, 92, 86.]); k = np.clip((n[1] * 1.6 + g * .9 - .15) * 2, 0, 1); q = rock * (1 - k) + tree * k; q = q + (np.array([176, 190, 198]) - q) * (1 - t) ** 1.8 * .7; C.append(tuple(int(v) for v in q))
-    m.C = C; return m
-FARS = {'WorldFarA': [(-52, 0, 20, 84), (-22, 8, 17, 121), (8, -10, 22, 98), (40, 6, 18, 74), (68, -4, 16, 52)], 'WorldFarB': [(-56, 4, 16, 58), (-28, -8, 20, 96), (4, 6, 18, 114), (34, -6, 22, 80), (62, 4, 15, 46)],
-        'WorldFarC': [(-30, 6, 15, 142), (4, -8, 19, 175), (36, 8, 14, 108), (-8, 14, 11, 76)], 'WorldFarD': [(-56, 0, 26, 44), (-22, -6, 24, 66), (16, 4, 26, 118), (52, -4, 24, 58), (80, 8, 16, 34)]}
-JOBS = {'WorldTreeA': tree_a, 'WorldTreeB': tree_b, 'WorldBanyan': banyan, 'WorldPineTree': pine, 'WorldPalm': palm, 'WorldRockCliffTree': cliff_tree, 'WorldRice': grass, 'WorldRiceField': lambda: paddy(False), 'WorldRiceGold': lambda: paddy(True)}
-ROCKS = {'WorldNestRock': nest_rock, 'WorldStack': stack, **{k: (lambda v=v: far(v)) for k, v in FARS.items()}}
+JOBS = {'WorldTreeA': tree_a, 'WorldTreeB': tree_b, 'WorldBanyan': banyan, 'WorldPineTree': pine, 'WorldPalm': palm, 'WorldRockCliffTree': cliff_tree, 'WorldRice': grass}
+ROCKS = {'WorldNestRock': nest_rock, 'WorldStack': stack}
 def export_leaf(g, name):
     import kit, meshpack, meshzip
     P, N, C, U, T = g.arrays(); n = len(P); K = np.ones((n, 4), np.float32); K[:, :3] = C.clip(0, 1); Z = np.zeros((n, 4), np.uint8); body, nv, nt = meshpack._pack(P.astype(np.float32), N.astype(np.float32), K, U.astype(np.float32), Z, Z.astype(np.float32), T.astype(np.int32).reshape(-1), True, False)
@@ -130,4 +111,4 @@ if __name__ == '__main__':
     for n, f in JOBS.items():
         if not want or n in want: export_leaf(f(), n)
     for n, f in ROCKS.items():
-        if not want or n in want: kit.export(f(), n, smooth=n.startswith('WorldFar'))
+        if not want or n in want: kit.export(f(), n)

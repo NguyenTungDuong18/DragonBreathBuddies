@@ -486,6 +486,7 @@ local function world(clock)
 	m.Applier.init(m.Bamboo)
 	m.Scenery.build()
 	m.Ambience.build()
+	m.scene.require(c.World.NestDress).build() -- như trong game: mỗi chuồng chỉ hiện mesh đúng cấp, không phải cả 5 cấp chồng nhau
 	m.Bamboo.build(m.S.level())
 	function m.settle(eye)
 		m.Applier.step()
@@ -538,12 +539,25 @@ for place, eye in PLACES do
 		end
 		print("       " .. place .. ": " .. table.concat(line, " · "))
 		local high, low = base.High, base.Potato
-		-- 212 = 40% của bản Cao cũ (530 mesh): Mốc 7B gom cụm nên bản Cao tự nhẹ đi, trần của Máy yếu vẫn giữ nguyên số tuyệt đối
-		assert(low[1] <= math.max(high[1] * 0.4, 212), `mesh còn quá nhiều: {low[1]}`)
-		assert(low[2] <= high[2] * 0.5, "Instance còn quá nhiều")
+		assert(low[1] <= high[1] * 0.4, `mesh còn quá nhiều: {low[1]}`)
+		assert(low[2] <= high[2] * 0.5, `Instance còn quá nhiều: {low[2]}`)
 		m.S.set("quality", "High")
 		m.settle(eye)
 		local after = m.snapshot()
+		if #after ~= #before then -- nêu tên vật thừa, thiếu cho dễ lần
+			local left = {}
+			for _, text in before do
+				left[text] = (left[text] or 0) + 1
+			end
+			for _, text in after do
+				left[text] = (left[text] or 0) - 1
+			end
+			for text, n in left do
+				if n ~= 0 then
+					print(`       lệch {-n}: {text:sub(1, 160)}`)
+				end
+			end
+		end
 		eq(#after, #before, "số vật")
 		for i, text in before do
 			eq(after[i], text)

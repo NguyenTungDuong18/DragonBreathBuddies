@@ -273,7 +273,7 @@ do
 	local bad, discs = nil, {}
 	for _, p in yard:GetChildren() do
 		if p.Name:match("^Vanh%d") then
-			table.insert(discs, { p.Size.Y / 2, p.Position.Y + p.Size.X / 2 })
+			table.insert(discs, { p.Size.Y / 2, p.CFrame.Y + p.Size.X / 2 })
 		end
 	end
 	for _, t in tiers do

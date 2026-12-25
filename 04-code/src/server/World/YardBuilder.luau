@@ -26,7 +26,7 @@ local function floor(yard: Instance)
 	end
 	disc(yard, "SanDa", Plaza.Radius, APRON, 12, C.Stone)
 	-- Mặt trống: năm tầng, thấp hơn mesh 0,07 (bảng TIER trong art/yard/build_yard.py)
-	for i, tier in { { Plaza.DrumRadius + 1.4, 0 }, { 53.2, 3 }, { 43.2, 5 }, { 34.2, 7 }, { 19.6, 9 } } do
+	for i, tier in { { Plaza.DrumRadius, 1 }, { 53.2, 3 }, { 43.2, 5 }, { 34.2, 7 }, { 19.6, 9 } } do
 		disc(yard, "Vanh" .. i, tier[1], Plaza.DrumTop0 + tier[2] * Plaza.DrumStep, if i == 1 then 10 else 0.6, if i % 2 == 0 then C.Bronze else C.BronzeDark)
 	end
 end

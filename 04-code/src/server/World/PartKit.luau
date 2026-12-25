@@ -58,6 +58,7 @@ function PartKit.disc(parent: Instance, name: string, radius: number, topY: numb
 	local cf = CFrame.new(c.X, topY - height / 2, c.Z) * CFrame.Angles(0, 0, math.pi / 2)
 	local p = PartKit.part(parent, name, Vector3.new(height, radius * 2, radius * 2), cf, color) :: Part
 	p.Shape = Enum.PartType.Cylinder
+	p.CastShadow = false -- đĩa nằm sát đất, đổ bóng chỉ tốn lệnh vẽ
 	return p
 end
 

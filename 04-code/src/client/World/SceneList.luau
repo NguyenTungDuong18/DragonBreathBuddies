@@ -73,10 +73,10 @@ function SceneList.build(): { Item }
 	local gate = CFrame.new(g.x, g.base, g.z)
 	local k = g.scale
 	add("WorldGateTop", gate, math.huge, k, { shadow = true })
-	add("YardTamQuan", gate, math.huge, k, { shadow = true })
+	add("YardTamQuan", gate, math.huge, k) -- bóng đổ chỉ lấy từ khối mái
 	for _, x in { -14.7, 14.7 } do
 		for _, z in { -4.4, 4.4 } do
-			add("YardDragonPillar", gate * CFrame.new(x * k, 0, z * k) * CFrame.Angles(0, if z > 0 then 0 else math.pi, 0), 700, k, { shadow = true })
+			add("YardDragonPillar", gate * CFrame.new(x * k, 0, z * k) * CFrame.Angles(0, if z > 0 then 0 else math.pi, 0), 700, k)
 		end
 		add("WorldStairDragon", gate * CFrame.new(x * 1.48, -4.5, 8.2 * k), 260, 1.1)
 	end
@@ -112,7 +112,7 @@ function SceneList.build(): { Item }
 	for i, r in rings do
 		local a, b = rings[math.max(1, i - 1)], rings[math.min(#rings, i + 1)]
 		local at = CFrame.new(r.x, r.y, r.z) * CFrame.Angles(0, math.atan2(b.x - a.x, b.z - a.z), 0)
-		add("YardRing", at, 260, 1, { light = false }) -- máy yếu còn sợi lửa vàng
+		add("YardRing", at, 220, 1, { light = false }) -- máy yếu còn sợi lửa vàng
 		add("YardRingGlow", at, 900, 1, { glow = 0.15 })
 	end
 

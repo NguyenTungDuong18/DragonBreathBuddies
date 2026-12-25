@@ -44,7 +44,7 @@ function YardDress.nests(add: Add)
 		end
 		for level = 1, 5 do
 			put("YardHouse" .. level, CFrame.identity, DETAIL, level, level, { shadow = true })
-			put("YardGate" .. level, CFrame.identity, DETAIL, level, level, { shadow = true })
+			put("YardGate" .. level, CFrame.identity, DETAIL, level, level)
 			put("YardFar" .. level, CFrame.identity, FAR, level, level, { minRange = DETAIL })
 			for i = (if level == 1 then 0 else Plan.Levels[level - 1].pedestals) + 1, Plan.Levels[level].pedestals do
 				local a = math.rad(Plan.PedestalAngles[i])
