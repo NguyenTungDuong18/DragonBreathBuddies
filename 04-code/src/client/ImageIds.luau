@@ -1,0 +1,21 @@
+--!strict
+-- ImageIds: mã ảnh nền trong tự vẽ, đã tải lên Roblox. Để "" thì nơi dùng tự lấy bản dự phòng.
+-- Ảnh gốc: art/vfx/tex/<tên>.png, vẽ bằng art/vfx/ve_hat.py. Số trong ngoặc = lưới khung (Flipbook).
+return {
+	VfxSmoke = "", -- smoke (4x4): cụm khói cuộn rồi thủng dần
+	VfxFire = "", -- fire (4x4): cụm lửa cuộn rồi nguội
+	VfxFlame = "", -- flame (4x4, lặp): lưỡi lửa bốc lên
+	VfxMist = "", -- mist (2x2): mảng sương
+	VfxGust = "", -- gust (2x2): vệt gió cong
+	VfxArc = "", -- arc (4x4): tia điện ngắn
+	VfxShard = "", -- shard (4x4): mảnh băng vỡ
+	VfxLeaf = "", -- leaf (4x4): lá tre
+	VfxFlash = "", -- flash (2x2): lóe va chạm
+	VfxBolt = "", -- bolt: dải sét lặp ngang, cho Beam
+	VfxStream = "", -- stream: dải khí chảy lặp ngang, cho Beam
+	VfxRing = "", -- ring: vòng xung kích
+	VfxSwirl = "", -- swirl: bụi xoáy nhìn từ trên
+	VfxDrum = "", -- drum: mặt trống đồng bằng ánh sáng
+	VfxScorch = "", -- scorch: vết cháy nứt đỏ
+	VfxFrost = "", -- frost: mặt băng nứt
+} :: { [string]: string }
