@@ -50,14 +50,14 @@ BOUGH = {1: [(2.4, 3.0, 19.0), (5.4, 4.8, 23.8), (9.0, 4.6, 27.8), (12.6, 3.2, 3
          -1: [(-2.4, 3.0, 19.0), (-5.0, 4.4, 23.4), (-7.2, 3.8, 26.2), (-9.2, 4.6, 30.0), (-9.8, 3.6, 33.6)]}
 CRACKS = [('Trunk', [(1.9, -4.6, 17.4), (2.7, -4.7, 18.9), (2.2, -4.8, 20.2), (3.4, -4.4, 21.6)]), ('Trunk', [(-1.8, -4.7, 17.6), (-2.9, -4.6, 18.6), (-3.1, -4.4, 20.4)]), ('Trunk', [(-2.0, -4.4, 12.0), (-3.0, -3.8, 10.6), (-2.6, -4.2, 9.0)]),
           ('Trunk', [(2.0, -4.3, 11.8), (2.6, -4.2, 10.2), (3.6, -3.4, 8.8)]), ('Trunk', [(4.2, -1.2, 16.6), (4.4, .6, 15.0), (3.8, 1.8, 13.2)]), ('Trunk', [(-4.4, -.6, 16.8), (-4.2, 1.2, 15.2), (-4.0, .4, 13.0)]), ('Trunk', [(.6, 4.2, 20.0), (-.6, 4.4, 17.0), (.8, 4.2, 14.0)]),
-          ('Head', [(2.9, -6.6, 27.8), (3.4, -6.0, 29.4), (2.6, -5.4, 30.6)]), ('Head', [(-3.7, -6.0, 25.2), (-4.6, -4.9, 24.0), (-4.4, -4.6, 22.6)]), ('Head', [(3.9, -5.6, 25.4), (4.6, -4.8, 24.6), (4.3, -4.7, 23.0)])]
+          ('Head', [(2.9, -6.6, 27.8), (3.4, -6.0, 29.4), (2.6, -5.4, 30.6)]), ('Head', [(-3.7, -6.0, 25.2), (-4.6, -4.9, 24.0), (-4.4, -4.6, 22.6)]), ('Head', [(-1.2, -7.1, 28.4), (-2.0, -7.6, 27.8), (-3.2, -7.0, 28.6), (-3.8, -5.8, 29.8)]), ('Head', [(1.6, -7.2, 24.6), (2.6, -6.9, 24.2), (3.2, -6.6, 23.2)]), ('Head', [(3.9, -5.6, 25.4), (4.6, -4.8, 24.6), (4.3, -4.7, 23.0)])]
 
 DRUM = np.array([.15, -6.75, 30.0]); DRUM_R = rot(68, 0, 0)@rot(0, 0, 9)                                            # trống đồng vỡ trên trán
 
 class Boss:
     """nặn một lần, xuất nhiều mức"""
     def __init__(s, quick=1.):
-        s.b = bones(); s.H = {n: np.array(h) for n, _, h in s.b}; s.q = quick; s.g = Bones(s.b)
+        s.b = bones(); s.H = {n: np.array(h) for n, _, h in s.b}; s.q = quick; s.g = Bones(s.b); s.ribs = []
         s.trunkW = s.C(['Root', 'Trunk1', 'Trunk2', 'Trunk3'], (0, -1.6, 23.6), 2.0); s.armW = {n: s.C([f'Arm{n}1', f'Arm{n}2', f'Arm{n}3'], s.H[f'Arm{n}3']+[0, -2.6, -2], 1.7) for _, n in SIDES}
         s.chunks = dict(trunk=s.trunk(), head=s.head(), jaw=s.jaw(), **{f'arm{n}': s.arm(x, n) for x, n in SIDES}, **{f'leg{k}{n}': s.leg(k, x, n) for k in 'FMB' for x, n in SIDES}, horns=s.horns(), beard=s.beard())
         s.field = coarse(s.chunks.values(), (-19, -20, -1), (19, 11, 42))
@@ -77,6 +77,8 @@ class Boss:
             c.tube([d*k+[0, .5, 9.0], d*(k*1.12)+[0, .5, 6.9], d*(k*.95)+[w, .5+w*.6, 6.6-ln*.45], d*(k*1.1)+[-w*.6, .5, 6.9-ln]], [1.0, .72, .36, .05], 'Root', 'root' if i % 3 else 'dark', bark=.13, seed=i, k=.3)
         for i in range(16):                                                      # vành hốc ngực: thớ gỗ rách, bị xé từ trong ra
             a = 2*np.pi*i/16; d = np.array([np.cos(a), 0, np.sin(a)]); p = CAV+d*[2.15, 0, 3.0]; out = .75+.5*np.sin(i*2.7); c.tube([p+d*.9+[0, .8, 0], p+d*.35+[0, -.35, 0], p+d*(.2-.25*np.sin(i*1.9))+[0, -.6-out, 0]], [.62, .46, .07], 'Trunk2', 'dark', bark=.08, seed=50+i, k=.3)
+        for x, n in SIDES:                                                       # nan sườn gãy khép hờ trước lõi; choáng thì bật ra (DoorL, DoorR)
+            for dz, ln in ((1.7, 1.5), (.35, 1.05), (-1.0, 1.35)): s.ribs.append((n, [(2.5*x, -4.7, CAV[2]+dz), (1.75*x, -6.2, CAV[2]+dz*.95+.2), ((2.2-ln)*x, -6.35, CAV[2]+dz*.8)]))
         c.hole(CAV+[0, .1, 0], (1.95, 2.5, 2.8)); c.hole((-3.9, 1.2, 10.8), (1.0, 1.1, 1.3)); c.hole((3.3, 3.4, 18.4), (1.1, 1.4, 1.5)); c.hole((-4.7, -1.6, 15.2), (.9, .8, 1.2))
         for w, p in CRACKS:
             if w == 'Trunk': c.crack(p, [.1, .3, .26, .06], W)
@@ -104,12 +106,13 @@ class Boss:
         for x, a in ((1, 25), (-1, -20), (1, 118), (-1, -125)):                  # rễ kẹp vành trống đồng
             d = np.array([np.sin(np.radians(a)), 0, np.cos(np.radians(a))]); q = DRUM+DRUM_R@[d[0], d[2], 0]*2.3; c.tube([q+[0, 1.2, 0], q+DRUM_R@[0, 0, .1], DRUM+DRUM_R@[d[0]*1.3, d[2]*1.3, .32]], (.5, .4, .1), H, 'root', bark=.08, seed=130+abs(a), k=.2)
         for w, p in CRACKS:
-            if w == 'Head': c.crack(p, [.08, .24, .2, .05], H)
+            if w == 'Head': c.crack(p, [.08, .3, .26, .05], H)
         return c
     def jaw(s):
         c = Chunk(.115*s.q); J = 'Jaw'
         c.tube([(4.4, -1.6, 23.0), (4.2, -4.4, 21.6), (2.9, -6.5, 20.7), (0, -7.4, 20.3), (-2.9, -6.5, 20.7), (-4.2, -4.4, 21.6), (-4.4, -1.6, 23.0)], (.7, .95, 1.05, 1.2, 1.05, .95, .7), J, seed=101, bark=.2, k=.3); c.ball((0, -4.2, 19.9), (3.2, 2.9, 1.1), J, 'dark', seed=103, bark=.14)
         for x, l in ((-.9, 2.2), (.25, 3.2), (1.2, 1.8)): c.tube([(x, -6.9, 20.4), (x*1.1, -8.0, 19.3), (x*1.2, -8.2, 19.2-l)], (.8, .7, .06), J, seed=105+int(x*9), bark=.16, k=.25)      # cằm: ba rễ nhọn chìa ra
+        c.crack([(1.3, -7.9, 21.2), (1.9, -8.0, 20.3), (1.4, -8.2, 19.5), (2.0, -7.6, 18.6)], [.06, .26, .22, .04], J)
         for i, x in enumerate((-3.4, -2.2, -1.2, 1.3, 2.3, 3.5)): c.tube([(x, -6.4+abs(x)*.35, 21.0), (x*1.02, -7.0+abs(x)*.36, 19.9), (x*.92, -6.4+abs(x)*.3, 18.4)], (.35, .6, .25), J, seed=107+i, bark=.12, k=.25)
         return c
     def beard(s):
@@ -135,12 +138,14 @@ class Boss:
             p = sh*(1-u)+el*u; d = unit(np.array(d)*[x, 1, 1]); c.tube([p+d*.8, p+d*ln*.6+[0, 0, .2], p+d*ln+[0, 0, .7]], (r, r*.7, .06), W, bark=.12, seed=sd+40+int(u*9))
         for u, d, ln in ((.05, (.5, 1., .3), 4.2), (.3, (.9, .5, .1), 2.6), (.6, (.8, .1, -.7), 2.2)):
             p = el*(1-u)+wr*u; d = unit(np.array(d)*[x, 1, 1]); c.tube([p+d*.8, p+d*ln*.6, p+d*ln+[0, 0, .5]], (.62, .42, .05), W, bark=.12, seed=sd+50+int(u*9))
+        c.crack([el+[.4*x, -.6, 1.5], el*.65+wr*.35+[.9*x, -.3, 2.0], el*.3+wr*.7+[.2*x, -.2, 1.9], wr+[.3*x, -.8, 1.0]], [.06, .28, .22, .05], W)
         for u, ln in ((.12, 3.4), (.3, 2.2), (.5, 4.0), (.72, 2.6)): p = el*(1-u)+wr*u+[.3*x*np.sin(u*20), 0, -1.2]; c.tube([p+[0, 0, .4], p+[.2, 0, -ln*.5], p+[-.1, .2, -ln]], (.3, .16, .03), W, 'root', bark=.05, k=.2, seed=3)
         return c
     def leg(s, k, x, n):
         c = Chunk(.15*s.q); h, kn, an = (s.H[f'Leg{k}{n}{i}'] for i in (1, 2, 3)); W = s.C([f'Leg{k}{n}{i}' for i in (1, 2, 3)], an+unit(an-kn)*2.2, 1.6); out = unit([h[0], h[1]-.3, 0]); sd = 200+ord(k)*3+(x < 0); side = np.array([-out[1], out[0], 0])
         braid(c, [h-out*1.4+[0, 0, -.4], h*.55+kn*.45+[0, 0, .7], kn+[0, 0, .1], (kn+an)/2+out*.7, an+[0, 0, .3]], (1.9, 1.8, 1.65, 1.35, 1.15), W, 4, .7*x, sd, .52, .56, bark=.22, k=.28)
         c.ball(kn+[0, 0, .3], (1.5, 1.5, 1.35), W, bark=.28, seed=sd+4, k=.45, moss=1.5); c.tube([kn+[0, 0, .8], kn+out*1.2+[0, 0, 2.6], kn+out*1.7+[0, 0, 4.0]], (.8, .5, .05), W, bark=.14, seed=sd+6)                    # gai gối
+        mid = (kn+an)/2; c.crack([kn+out*1.3+[0, 0, -.6], mid+out*1.5+side*.5+[0, 0, 1.2], mid+out*1.4-side*.3+[0, 0, -1.2], an+out*1.0+[0, 0, 1.6]], [.06, .26, .2, .04], W)
         for i, (ta, ln) in enumerate(((-105, 2.6), (-58, 3.6), (-16, 4.3), (27, 3.9), (70, 3.3), (125, 2.4))):                                                                             # rễ bám đất
             a = np.radians(ta); d = np.array([out[0]*np.cos(a)-out[1]*np.sin(a), out[0]*np.sin(a)+out[1]*np.cos(a), 0]); sv = np.array([-d[1], d[0], 0])*.5*np.sin(i*2.3)
             c.tube([an+[0, 0, 1.4], an+d*.9+[0, 0, .1], an*[1, 1, 0]+d*ln*.6+sv+[0, 0, .5], an*[1, 1, 0]+d*ln+[0, 0, -.1]], (.6, .66, .48, .1), f'Leg{k}{n}3', bark=.15, seed=sd+10+i, k=.3)
@@ -149,10 +154,11 @@ class Boss:
     # ---------------------------------------------------------------- sừng và cành lưng
     def horns(s):
         c = Chunk(.14*s.q); s.tips = []; H = 'Head'
-        def limb(path, r, W, sd, tw=()):
+        def limb(path, r, W0, sd, tw=()):                                 # nhánh con theo hẳn xương ở gốc của nó, không bị kéo giãn
+            W = W0
             t = c.tube(path, r, W, seed=sd, bark=.2, k=.3); c.tube(bez(path, 9)+np.stack([np.zeros(9), .5*np.sin(np.linspace(0, 7, 9)), .5*np.cos(np.linspace(0, 7, 9))], 1)*np.linspace(1, .3, 9)[:, None], np.array(r)*.55, W, seed=sd+1, bark=.12, k=.25)
             for u, d, ln, rr in tw:
-                p = t.p[int(u*(len(t.p)-1))]; d = unit(d); e = p+d*ln; bnd = np.array([0, 0, .18*ln]); c.tube([p, p+d*ln*.5-bnd*.4, e+bnd], (rr, rr*.62, .06), W, seed=sd+7+int(u*50), bark=.12, k=.3); s.tips.append((e+bnd, d, W)); q = p+d*ln*.55
+                p = t.p[int(u*(len(t.p)-1))]; W = W0 if isinstance(W0, str) else W0(p[None])[0]; d = unit(d); e = p+d*ln; bnd = np.array([0, 0, .18*ln]); c.tube([p, p+d*ln*.5-bnd*.4, e+bnd], (rr, rr*.62, .06), W, seed=sd+7+int(u*50), bark=.12, k=.3); s.tips.append((e+bnd, d, W)); q = p+d*ln*.55
                 e2 = q+unit(d+[.5*np.sin(u*31), .6*np.cos(u*17), .7])*ln*.45; c.tube([q-bnd*.3, e2], (rr*.5, .05), W, seed=3, bark=.06, k=.2); s.tips.append((e2, d, W))
         for x, n in SIDES:
             P = HORNS[x]; snap = s.C(['Head', 'SnapL'], P[-1], .9) if x > 0 else H
@@ -165,7 +171,7 @@ class Boss:
         rad = [0, .3, .52, .95, 1.02, 1.16, 1.3, 1.42, 1.5, 1.72, 1.8, 1.98, 2.05]; a = 2*np.pi*np.arange(n)/n; k = len(rad); V = []; C = []; rng = np.random.default_rng(4); bite = np.interp(np.degrees(a), [0, 28, 40, 62, 84, 96, 200, 212, 226, 360], [9, 9, 1.35, .85, 1.25, 9, 9, 1.62, 9, 9]); big = 1.22
         for i, r in enumerate(rad):
             star = r < 1.0 and r > .2; h = np.where((i in (4, 5, 8, 10, 11)), .2, .1)+(np.where(np.cos(a*12) > (r-.35)*2.4, .14, 0) if star else (.18 if r < .2 else 0)); rr = np.minimum(r, bite+rng.uniform(-.05, .05, n)); V.append(np.stack([np.cos(a)*rr, np.sin(a)*rr, h-.04*rr+.03*np.sin(a*3+r)], 1)); hi = np.clip((h-.1)/.12, 0, 1)
-            C.append(ramp(MAT['bronze'], np.clip(.42+hi*.62+.2*noise3(V[-1]+7, 2.2, 3), 0, 1))*(.75+.6*sstep((noise3(V[-1], 1.4, 8)-.3)/.4))[:, None])
+            C.append(ramp(MAT['bronze'], np.clip(.33+hi*.62+.25*noise3(V[-1]+7, 2.2, 3), 0, 1))*(.75+.6*sstep((noise3(V[-1], 1.4, 8)-.3)/.4))[:, None])
         for h, r in ((-.28, 2.05),): V.append(np.stack([np.cos(a)*np.minimum(r, bite), np.sin(a)*np.minimum(r, bite), np.full(n, h)], 1)); C.append(np.tile(MAT['bronze'][0], (n, 1)))
         V = np.concatenate(V); C = np.concatenate(C); F = []
         for i in range(k):
@@ -176,6 +182,11 @@ class Boss:
         rng = np.random.default_rng(21); cols = [hexc('1A110D'), hexc('6B5338'), hexc('C9B184'), hexc('E6D6AC')]
         for i, x in enumerate(np.linspace(-3.3, 3.3, 12)): ln = rng.uniform(.6, 1.0)*(1.75 if i in (3, 8) else 1.); y = -6.95+abs(x)**1.7*.2; rope(g, [(x, y+.25, 23.15-abs(x)*.22), (x+.1*np.sin(i*3), y-.12, 22.7-abs(x)*.25), (x*1.02+.22*np.sin(i*5), y+.08, 22.75-abs(x)*.3-ln)], (.3, .24, .02), cols, 'Head', 4, 3, sharp=30)
         for i, x in enumerate(np.linspace(-3.0, 3.0, 11)): ln = rng.uniform(.6, 1.0)*(1.8 if i in (2, 8) else 1.); y = -6.6+abs(x)**1.7*.2; rope(g, [(x, y, 20.9+abs(x)*.12), (x-.1*np.sin(i*3), y-.2, 21.4+abs(x)*.12), (x*.98+.22*np.sin(i*4), y+.05, 21.2+abs(x)*.12+ln)], (.32, .24, .02), cols, 'Jaw', 4, 3, sharp=30)
+    def moving(s, g):
+        """nan sườn trước ngực, mí mắt gỗ (nằm khuất dưới mày, trượt xuống khi nhắm)"""
+        cols = [MAT['bark'][1], MAT['bark'][2], MAT['pale'][2]]
+        for n, p in s.ribs: rope(g, p, (.5, .4, .04), cols, f'Door{n}', 6, 6, s.field)
+        for x, n in SIDES: V, F = ellipsoid(EYE*[x, 1, 1]+[0, 1.35, 2.4], (1.75, .75, 1.05), rot(0, -x*24, 0), 6, 10); g.add(V, F, MAT['bark'][1]*(.8+.5*noise3(V, 2., 4))[:, None], f'Lid{n}')
     def leaves(s, g, n, cols, rng, ln=1.8, droop=1.1):
         """cụm lá thưa, rách, rủ xuống ở ngọn cành; cụm nào cũng có khoảng trống"""
         for q, (tip, d, W) in enumerate(s.tips):
@@ -237,10 +248,10 @@ class Boss:
             t = np.linspace(0, 1, 9); a = 2*np.pi*i/7+t*(2.4+1.1*(i % 3))+.5*np.sin(t*9+i*2); r = 1.8*(1-t)**(.6+.25*(i % 2))*(1+.12*np.sin(t*13+i*4)); p = np.stack([np.cos(a)*r, 1.5-1.5*t+.35*np.sin(a*2), np.sin(a)*r*1.42], 1)+CAV; rope(g, p, (.03, .1+.07*(i % 3), .22, .16, .1), [hot[3]*.6, hot[2]*.8, hot[1], hot[0]], 'Core', 4, 11)
         V, F = ellipsoid(CAV+[0, .1, 0], (.42, .35, .6), None, 6, 8); g.add(V, F, np.tile(hot[0], (len(V), 1)), 'Core')
     def cracks(s, g):
-        for c in ('trunk', 'head'):
-            for p, r, W in s.chunks[c].veins: rope(g, p, np.array(r)*.8, [hexc('4A17A8')*.6, hexc('A650FF')*.6, hexc('D9A8FF')*.6, hexc('5A1FC0')*.6], W, 4, 16)
+        for c in s.chunks.values():
+            for p, r, W in c.veins: rope(g, p+c.normal(p)*.12, np.array(r)*.85, [hexc('4A17A8')*.6, hexc('A650FF')*.6, hexc('D9A8FF')*.6, hexc('5A1FC0')*.6], W, 3, 13)
     def bloom(s, g):
-        rng = np.random.default_rng(31); s.leaves(g, 9, [hexc('5E9A3A'), hexc('86BE4E'), hexc('A9D668')], rng, 1.9, .5)
+        rng = np.random.default_rng(31); s.leaves(g, 15, [hexc('4B7A34'), hexc('678F40'), hexc('8DAA55')], rng, 1.9, .5)
         def flower(c, nrm, W, r=.9):
             nrm = unit(nrm); u = unit(np.cross(nrm, [.2, .1, 1.])); v = np.cross(nrm, u)
             for i in range(5): a = 2*np.pi*i/5; d = u*np.cos(a)+v*np.sin(a); frond(g, c+d*.08, c+d*r+nrm*.3*r, r*.75, np.cross(d, nrm), [hexc('F2B8C6'), hexc('FFF2EC'), hexc('FFFFFF')], W)
@@ -250,23 +261,20 @@ class Boss:
         for x, n in SIDES:
             for q in ((.4, -1, 3.0), (1.6, -.4, 2.6), (-.8, -1.4, 2.7)): flower(s.H[f'Arm{n}1']+np.array(q)*[x, 1, 1], (x*.2, -.5, 1), f'Arm{n}1', 1.0)
     # ---------------------------------------------------------------- các mức
-    def layers(s, lv='High'):
-        """số tam giác từng khối theo mức; Light, Potato gộp thành một lưới"""
-        B = dict(High=(6900, 8300, 1900, 3350, 1800, 4300, 2200), Medium=(3300, 4200, 900, 1700, 900, 2300, 1100), Light=(2200, 3000, 550, 900, 520, 1200, 450), Potato=(1100, 1700, 300, 450, 270, 650, 200))[lv]; one = lv in ('Light', 'Potato'); S = lambda: Soup(s.b); rng = np.random.default_rng(9); body, limbs, crown = (S(), S(), S()) if not one else (S(),)*3
-        lk = lambda V: np.clip((V[:, 1]*-1-3.2)/2.5, 0, 1)*.45 if lv in ('High', 'Medium') else None
-        def put(g, name, tris, focus=None):
-            c = s.chunks[name]; V, F = c.mesh(tris, focus) if not hasattr(c, 'full') else c.lod(tris, focus); c.bake(g, V, F, s.field)
-        put(body, 'trunk', B[0], None); put(body, 'head', B[1], None); put(body, 'jaw', B[2]); s.drum(body, dict(High=44, Medium=30).get(lv, 16)); s.teeth(body)
+    def layers(s, lv):
+        """High: ba lưới gỗ; Low (mức Vừa có ảnh, mức Nhẹ dùng màu đỉnh) và Potato: gộp thành một lưới"""
+        B = dict(High=(6900, 8000, 1900, 3350, 1800, 4300, 2200), Low=(2700, 3900, 750, 1250, 680, 1700, 700), Potato=(1100, 1700, 300, 450, 270, 650, 200))[lv]; big = lv == 'High'; S = lambda: Soup(s.b); rng = np.random.default_rng(9); body = S(); limbs, crown = (S(), S()) if big else (body, body)
+        def put(g, name, tris): c = s.chunks[name]; V, F = c.lod(tris) if hasattr(c, 'full') else c.mesh(tris); c.bake(g, V, F, s.field)
+        put(body, 'trunk', B[0]); put(body, 'head', B[1]); put(body, 'jaw', B[2]); s.drum(body, 44 if big else 16); s.teeth(body); s.moving(body)
         for n in 'LR': put(limbs, f'arm{n}', B[3])
         for k in 'FMB':
             for n in 'LR': put(limbs, f'leg{k}{n}', B[4])
-        put(crown, 'horns', B[5]); put(crown, 'beard', B[6]); s.leaves(crown, dict(High=19, Medium=10, Light=6, Potato=3)[lv], [hexc('3F4C22'), hexc('566128'), hexc('6B7038'), hexc('6A5230')], rng, 1.8 if lv == 'High' else 2.3); s.bamboo(crown, one)
-        if lv != 'Potato': s.rags(crown, dict(High=46, Medium=26, Light=14)[lv], rng)
-        if not one: s.fungi(crown); s.vines(crown)
-        out = dict(mesh=body) if one else dict(mesh=body, limbs=limbs, crown=crown)
-        if not one: out['dark'] = S(); s.dark(out['dark'], lv != 'High'); out['cracks'] = S(); s.cracks(out['cracks'])
+        put(crown, 'horns', B[5]); put(crown, 'beard', B[6]); s.leaves(crown, dict(High=19, Low=6, Potato=3)[lv], [hexc('3F4C22'), hexc('566128'), hexc('6B7038'), hexc('6A5230')], rng, 1.8 if big else 2.4); s.bamboo(crown, not big)
+        if lv != 'Potato': s.rags(crown, 46 if big else 14, rng)
+        if big: s.fungi(crown); s.vines(crown)
+        out = dict(mesh=body, limbs=limbs, crown=crown) if big else dict(mesh=body)
         out['eyes'] = S(); s.eyes(out['eyes'])
-        if lv == 'High': out['bloom'] = S(); s.bloom(out['bloom'])
+        if lv != 'Potato': out['dark'], out['cracks'], out['bloom'] = S(), S(), S(); s.dark(out['dark'], not big); s.cracks(out['cracks']); s.bloom(out['bloom'])
         return out
 
 def helix(a, b, radius, turns, n):

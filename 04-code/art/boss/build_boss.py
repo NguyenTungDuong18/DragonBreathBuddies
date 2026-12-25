@@ -1,5 +1,5 @@
 """Nặn, nướng ảnh và xuất mesh boss. Chạy trong Blender:
-  blender -b --python art/boss/build_boss.py -- High|Medium|Light|Potato|root|stump|thorn ... [--nhap thư-mục]   (ghi src/shared/MeshData/Boss*.luau)
+  blender -b --python art/boss/build_boss.py -- High|Low|Potato|root|stump|thorn ... [--nhap thư-mục]   (ghi src/shared/MeshData/Boss*.luau)
   --nhap: lưu thêm bản nháp <tên>.pkl cho render_boss.py xem, khỏi nặn lại
 Mỗi file: bones = cả bộ xương; layers[tên] = { mesh = lưới, bones = phần xương lớp đó cần, skin = ảnh nướng (MobSkin.luau) }.
 Màu đỉnh vẫn là màu thật để máy không dựng được ảnh thì vẫn đẹp; có ảnh thì MobSkin.white thay bằng trắng."""
@@ -8,7 +8,7 @@ HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.abspath(os.pat
 import numpy as np, zstandard, meshpack
 import boss_moc as M, boss_small as Sm, skin as K
 
-SIZE = dict(High=dict(mesh=768, limbs=768, crown=512), Medium=dict(mesh=384, limbs=384, crown=256))
+SIZE = dict(High=dict(mesh=640, limbs=640, crown=384), Low=dict(mesh=512))
 def rbx(P): return np.stack([-P[..., 0], P[..., 2], P[..., 1]], -1).astype(np.float32)
 
 DRAFT = {}
@@ -32,13 +32,13 @@ def write(name, bones, layers, sizes={}, field=None):
     if DRAFT.get('dir'): pickle.dump((bones, draft), open(os.path.join(DRAFT['dir'], name+'.pkl'), 'wb'))
 def main(which):
     t = time.time()
-    if '--nhap' in which: DRAFT['dir'] = which[which.index('--nhap')+1]; lv = [x for x in ('High', 'Medium', 'Light', 'Potato') if x in which]
+    if '--nhap' in which: DRAFT['dir'] = which[which.index('--nhap')+1]; lv = [x for x in ('High', 'Low', 'Potato') if x in which]
     if lv:
         B = M.Boss()
         for x in lv: write('BossMocTinh'+x, B.b, B.layers(x), SIZE.get(x, {}), B.field)
     for key, cls, name in (('root', Sm.Root, 'BossRoot'), ('stump', Sm.Stump, 'BossStump'), ('thorn', Sm.Thorn, 'BossThorn')):
         if key in which:
-            c = cls(); write(name, c.b, c.layers(0), dict(mesh=dict(root=192, stump=384).get(key, 0)), c.field)
+            c = cls(); write(name, c.b, c.layers(0), dict(mesh=dict(root=160, stump=320).get(key, 0)), c.field)
             if key != 'thorn': write(name+'Light', c.b, c.layers(1))
     print('xong', round(time.time()-t))
 if __name__ == '__main__': main(sys.argv[sys.argv.index('--')+1:])

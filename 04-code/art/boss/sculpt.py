@@ -9,7 +9,7 @@ def hexc(h): return np.array([int(h[i:i+2], 16)/255 for i in (0, 2, 4)])
 # (khe sâu, thân, mặt vỏ, cạnh mòn)
 MAT = {k: np.array([hexc(c) for c in v]) for k, v in dict(
     bark=('0B0807', '2F2722', '54473A', '94866E'), dark=('080606', '241C1A', '3D322B', '6E5E4C'), root=('100B09', '3C3128', '66563F', 'A8946F'),
-    pale=('33261A', '8A7350', 'B79C6E', 'DCC596'), bamboo=('17150C', '4A4526', '77703F', 'A79A62'), void=('08050D', '1B1226', '32204A', '5C3C86'),
+    pale=('33261A', '8A7350', 'B79C6E', 'DCC596'), bamboo=('12110B', '38382A', '5E5C40', '938C68'), void=('08050D', '1B1226', '32204A', '5C3C86'),
     bronze=('0B1715', '20423C', '4A7A69', 'B5A468'), shelf=('3A2618', '8B6137', 'BC9156', 'E4CB96')).items()}
 MOSS = np.array([hexc('171D12'), hexc('2F3A20'), hexc('566036')]); LICHEN = hexc('8B9478'); WET = hexc('1D1815')
 
@@ -98,7 +98,7 @@ class Soup:
     def __init__(s, bones): s.names = [b[0] for b in bones]; s.V, s.F, s.N, s.C, s.UV, s.W, s.src, s.v0 = [], [], [], [], [], [], [], []; s.n = 0
     def weights(s, W, V):
         if callable(W): return W(V)
-        if isinstance(W, np.ndarray): return W
+        if isinstance(W, np.ndarray): return np.broadcast_to(W, (len(V), len(s.names)))
         R = np.zeros((len(V), len(s.names)))
         for k, x in ({W: 1.} if isinstance(W, str) else W).items(): R[:, s.names.index(k)] = x
         return R

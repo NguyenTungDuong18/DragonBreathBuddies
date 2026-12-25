@@ -7,7 +7,7 @@ local fake = require("../art/vfx/fakeblox")
 local SRC = process.cwd .. (if process.cwd:sub(-1) == "/" or process.cwd:sub(-1) == "\\" then "" else "/") .. "src/"
 local E = { fake = fake, roblox = roblox, data = {}, live = 0, players = {} }
 
-for _, name in { "BossMocTinhHigh", "BossMocTinhMedium", "BossMocTinhLight", "BossMocTinhPotato", "BossRoot", "BossRootLight", "BossStump", "BossStumpLight", "BossThorn" } do
+for _, name in { "BossMocTinhHigh", "BossMocTinhLow", "BossMocTinhPotato", "BossRoot", "BossRootLight", "BossStump", "BossStumpLight", "BossThorn" } do
 	E.data[name] = luau.load(luau.compile(fs.readFile(SRC .. "shared/MeshData/" .. name .. ".luau")), { debugName = name })()
 end
 local function node(name, value) -- chỗ đứng của ModuleScript

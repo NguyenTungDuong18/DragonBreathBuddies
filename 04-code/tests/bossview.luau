@@ -30,7 +30,7 @@ local function boss(kind)
 end
 
 -- 1. Hạn tam giác từng mức, mỗi lưới dưới 20.000; xương của từng lớp là con của bộ xương chung, đúng chỗ
-for name, lim in { BossMocTinhHigh = 55000, BossMocTinhMedium = 32000, BossMocTinhLight = 16500, BossMocTinhPotato = 9500, BossRoot = 1600, BossRootLight = 450, BossStump = 3600, BossStumpLight = 1500, BossThorn = 420 } do
+for name, lim in { BossMocTinhHigh = 55000, BossMocTinhLow = 24500, BossMocTinhPotato = 9500, BossRoot = 1600, BossRootLight = 450, BossStump = 3600, BossStumpLight = 1500, BossThorn = 420 } do
 	local d = E.data[name]
 	local sum, most, place = 0, 0, {}
 	for _, b in d.bones do place[b.name] = b end
@@ -151,7 +151,7 @@ do
 	check("thanh tẩy: đứng thẳng làm cây, không cúi chào", m:GetAnchor("Head").Position.Y > 24.5, m:GetAnchor("Head").Position.Y)
 	m:SetState("Idle") m:SetState("Spawn")
 	m:Update(H)
-	check("dùng lại từ kho: trồi lên từ đầu", m.act and m.act.name == "Appear" and m.sinkS < -25 and m.darkA == 1)
+	check("dùng lại từ kho: trồi lên từ đầu", m.act and m.act.name == "Appear" and m.sinkS < -25 and m.darkA == 1 and m.anger.x < 0.01 and m.snap.L.x < 0.01)
 	m:Destroy()
 end
 for _, kind in { "GocTreMa", "ReTroi" } do

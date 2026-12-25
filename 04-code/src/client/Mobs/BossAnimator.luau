@@ -347,7 +347,7 @@ function ACTS.Roots(self: any, t: number, T: number): any
 	local L = self.armData.L
 	return {
 		arm = { R = a, L = { th = L.th0 * (1 + 0.8 * wind), r = L.r0 + 3 * wind, y = L.y0 - 1 * wind, hs = 0.8, curl = 0.4 } },
-		tp = 0.4 * smooth((t - tw + 0.1) / 0.2) * (1 - smooth((t - T - 0.3) / 0.6)) - 0.12 * wind * (1 - smooth((t - tw) / 0.15)), dy = -1.5 * hit - 0.4 * wind, hp = 0.35 * hit, jaw = 0.4 * hit, brow = 1, shake = hit * 0.8, glow = 0.6, eye = 1,
+		tp = 0.4 * smooth((t - tw + 0.1) / 0.2) * (1 - smooth((t - T - 0.3) / 0.6)) - 0.12 * wind * (1 - smooth((t - tw) / 0.15)), dy = -1.5 * hit - 0.4 * wind, hp = 0.1 * hit, jaw = 0.4 * hit, brow = 1, shake = hit * 0.8, glow = 0.6, eye = 1,
 	}
 end
 
@@ -370,7 +370,7 @@ function ACTS.Slam(self: any, t: number, T: number): any
 		r.arm[side] = o
 	end
 	local wind = smooth(t / tw) * (1 - smooth((t - T) / 0.9))
-	r.tp, r.dy, r.hp, r.jaw, r.brow, r.shake, r.glow, r.eye = -0.15 * wind * (1 - smooth((t - tw) / 0.2)) + 0.42 * smooth((t - tw + 0.1) / 0.2) * (1 - smooth((t - T - 0.45) / 0.7)), -2.0 * hit - 0.4 * wind, 0.4 * hit, 0.5 * hit, 1, hit * 1.2, 0.7, 1
+	r.tp, r.dy, r.hp, r.jaw, r.brow, r.shake, r.glow, r.eye = -0.15 * wind * (1 - smooth((t - tw) / 0.2)) + 0.42 * smooth((t - tw + 0.1) / 0.2) * (1 - smooth((t - T - 0.45) / 0.7)), -2.0 * hit - 0.4 * wind, 0.12 * hit, 0.5 * hit, 1, hit * 1.2, 0.7, 1
 	return r
 end
 
@@ -446,7 +446,7 @@ function ACTS.Defeat(self: any, t: number, T: number): any
 		tp = 0.26 * fight - 0.07 * tall, hp = lerp(0.34 * fight - 0.2 * tall, 0.06, tree), dy = -1.2 * fight + 0.5 * tall, spread = lerp(0.9 * fight, 0.12, calm), raise = 0.3 * tall, hy = 0 }
 	for _, side in { "L", "R" } do
 		local a, f = self.armData[side], if side == "L" then -1 else 1
-		r.arm[side] = { th = lerp(lerp(a.th0, a.th0 * 0.6, fight), -1.3 * f, tall), r = lerp(lerp(a.r0, 9, fight), 12.5, tall), y = lerp(lerp(a.y0, a.y0 + 5, fight), 27, tall), hs = lerp(1.3, 0.3, tall), curl = lerp(1.2 * fight, 0.05, calm) }
+		r.arm[side] = { th = lerp(lerp(a.th0, a.th0 * 0.6, fight), -1.3 * f, tall), r = lerp(lerp(a.r0, 9, fight), 11, tall), y = lerp(lerp(a.y0, a.y0 + 5, fight), 32, tall), hs = lerp(1.3, 0.3, tall), curl = lerp(1.2 * fight, 0.05, calm) }
 	end
 	return r
 end
@@ -686,12 +686,12 @@ function moc.step(self: any, dt: number)
 	pose[I.Trunk3] = ANG(-lean * 0.3 - gust.d.x * 0.5, ch.ty * 0.45, ch.tr * 0.4)
 	pose[I.Head] = ANG(-ch.hp + gust.d.x, ch.hy, ch.hr)
 	pose[I.Jaw] = ANG(-ch.jaw, 0, 0)
-	local brow = clamp(ch.brow, -1, 1) * 0.35
+	local brow = clamp(ch.brow, -1, 1) * 0.16
 	pose[I.BrowL], pose[I.BrowR] = ANG(0, 0, -brow), ANG(0, 0, brow)
 	local lid = clamp(ch.lid, 0, 1)
-	pose[I.LidL] = CF(0, -2.75 * lid, -1.45 * lid)
+	pose[I.LidL] = CF(0, -2.4 * lid, -1.3 * lid)
 	pose[I.LidR] = pose[I.LidL]
-	local door = clamp(ch.door, 0, 1) * 1.8
+	local door = clamp(ch.door, 0, 1) * 1.5
 	pose[I.DoorL], pose[I.DoorR] = ANG(0, door, 0), ANG(0, -door, 0)
 
 	-- tóc, râu: lò xo bị gia tốc đầu đẩy
@@ -968,8 +968,10 @@ function Mob.SetState(self: any, state: string)
 	if old == "Purify" then -- MobView dùng lại mô hình cho lần sau: trả về như mới
 		self.act, self.purifying, self.appeared, self.hpRatio, self.sinkS = nil, false, false, 1, 0
 		self.prevPos, self.headPrev, self.vel = nil, nil, ZERO
+		self.anger = { x = 0, v = 0 }
 		if self.gait then
 			self.gait.init = false
+			self.snap = { L = { x = 0, v = 0 }, R = { x = 0, v = 0 } }
 		end
 	end
 	if state == "Idle" or state == "Walk" or state == "Stagger" or state == "Purify" then
@@ -1171,7 +1173,7 @@ function BossAnimator.new(kind: string, parent: Instance, quality: string): Mob
 	local cfg = KINDS[kind]
 	assert(cfg, "BossAnimator: không có loại " .. tostring(kind))
 	local low = quality == "Light" or quality == "Potato"
-	local file = if kind == "MocTinh" then cfg.data .. quality elseif low then cfg.data .. "Light" else cfg.data
+	local file = if kind == "MocTinh" then cfg.data .. (if quality == "High" or quality == "Potato" then quality else "Low") elseif low then cfg.data .. "Light" else cfg.data
 	local data = (require :: any)(Shared:WaitForChild("MeshData"):WaitForChild(file))
 	local self = newState(kind, data.bones)
 	self.frame = math.random(0, 1)
@@ -1185,10 +1187,10 @@ function BossAnimator.new(kind: string, parent: Instance, quality: string): Mob
 	makeFx(self)
 	for _, name in LAYERS do
 		local layer = data.layers[name]
-		if not layer then
+		if not layer or (low and name ~= "mesh" and name ~= "eyes") then -- Vừa và Nhẹ chung một file: Nhẹ bỏ ảnh và lớp phụ
 			continue
 		end
-		local surface = if layer.skin and MobSkin then MobSkin.get(layer.skin) else nil
+		local surface = if layer.skin and MobSkin and not low then MobSkin.get(layer.skin) else nil
 		local ok, result = pcall(MeshLoader.create, if surface then MobSkin.white(layer) else layer, "mesh", nil)
 		if ok then
 			local part = result :: MeshPart

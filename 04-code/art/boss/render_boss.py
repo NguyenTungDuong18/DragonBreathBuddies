@@ -6,7 +6,7 @@ HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.abspath(os.pat
 import bpy, numpy as np
 from mathutils import Matrix, Vector
 lin = lambda c: np.where(np.asarray(c) <= .04045, np.asarray(c)/12.92, ((np.clip(c, 0, 1)+.055)/1.055)**2.4)
-VIEWS = dict(truoc=((0, -70, 14), (0, 0, 19), 50), ba=((34, -52, 9), (0, -1, 19), 42), sau=((-40, 48, 18), (0, 0, 19), 42), mat=((9, -30, 21), (0, -4, 26), 50), mat2=((0, -26, 25), (0, -4, 26), 45), ben=((70, -4, 14), (0, 0, 19), 50), nguoi=((6, -44, 8.5), (0, 0, 17), 25.7), xa=((20, -130, 9), (0, 0, 16), 50), nguc=((8, -26, 13), (0, -3, 15), 50), chan=((26, -30, 5), (4, -4, 8), 45), cong=((0, -95, 6), (0, 0, 19), 35))
+VIEWS = dict(truoc=((0, -70, 14), (0, 0, 19), 50), ba=((34, -52, 9), (0, -1, 19), 42), sau=((-40, 48, 18), (0, 0, 19), 42), mat=((9, -30, 21), (0, -4, 26), 50), mat2=((0, -26, 25), (0, -4, 26), 45), ben=((70, -4, 14), (0, 0, 19), 50), nguoi=((6, -44, 8.5), (0, 0, 17), 25.7), xa=((20, -130, 9), (0, 0, 16), 50), nguc=((8, -26, 13), (0, -3, 15), 50), chan=((26, -30, 5), (4, -4, 8), 45), nho=((9, -20, 7), (0, 0, 4.6), 50), nhomat=((3, -11, 6), (0, 0, 5), 50), cong=((0, -95, 6), (0, 0, 19), 35))
 
 def scene(res=(900, 800), samples=24):
     bpy.ops.wm.read_factory_settings(use_empty=True); s = bpy.context.scene; s.render.engine = 'CYCLES'; p = bpy.context.preferences.addons['cycles'].preferences; p.compute_device_type = 'OPTIX'; p.get_devices(); [setattr(d, 'use', d.type == 'OPTIX') for d in p.devices]; s.cycles.device = 'GPU'; s.cycles.samples = samples; s.cycles.use_denoising = True; s.cycles.max_bounces = 2
