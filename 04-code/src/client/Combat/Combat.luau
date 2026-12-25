@@ -1,8 +1,9 @@
 --!strict
 -- Combat: cửa chính của combat phía client. Nối nhập liệu, ngắm, đoán trước, cảm giác trúng đòn và mọi sự kiện mạng.
--- GIAODIEN gọi: Combat.press/release(action), Combat.cooldown(slot), Combat.isHolding(), Combat.target(), Combat.view().
+-- GIAODIEN gọi: Combat.press/release(action), Combat.cooldown(action), Combat.isHolding(), Combat.target(), Combat.view().
 local Players = game:GetService("Players")
 
+local AudioBridge = require(script.Parent.Parent.AudioBridge)
 local Bursts = require(script.Parent.Parent.Bursts)
 local DragonController = require(script.Parent.Parent.DragonController)
 local EffectsController = require(script.Parent.Parent.EffectsController)
@@ -21,19 +22,19 @@ local Combat = {}
 
 local player = Players.LocalPlayer
 local myKey = Net.myKey()
-local ACTIONS_BUFFERED = { "Skill1", "Skill2", "Fusion", "Dash" }
-local SLOT_OF: { [string]: number } = { Skill1 = 1, Skill2 = 2, Fusion = 3, Dash = 4 }
+local ACTIONS_BUFFERED = { "Skill1", "Skill2", "Fusion" }
+local SLOT_OF: { [string]: number } = { Skill1 = 1, Skill2 = 2, Fusion = 3 }
 
 local GUARD_RANGE = 26 -- quái đang nhắm gần hơn chừng này thì rồng vào thế đánh
 
 local pending: { [string]: number } = {}
 local holdBreath = false -- đang giữ nút phun
 local toggledBreath = false -- chế độ "bấm để phun"
+local breathCooling = false -- khung trước còn đang hồi hơi
 local blockedUntil = 0 -- server vừa ngắt hơi thở của mình: chưa phun lại ngay
 local canAct = false
 local wasDown = false
 local aims: { [string]: Vector3 } = {} -- hướng phun của người khác
-local hurtAt = -10 -- lần cuối mình bị trúng
 local foughtAt = -10 -- lần cuối mình ra đòn
 local lastDenyCue = -10
 local boundSaved: { speed: number, jump: number }? = nil
@@ -118,8 +119,8 @@ function Combat.isHolding(): boolean
 	return wantsBreath() and Predict.breathing()
 end
 
--- 1 = sẵn sàng. slot: 1 Chiêu 1, 2 Chiêu 2, 3 Hợp Hơi, 4 Lướt
-function Combat.cooldown(slot: number): number
+-- 1 = sẵn sàng. slot: "Breath", "Skill1", "Skill2", "Fusion" hoặc số ô 1, 2, 3
+function Combat.cooldown(slot: number | string): number
 	return Predict.cooldown(slot)
 end
 
@@ -131,6 +132,11 @@ function Combat.lastDenied(): { slot: number, reason: string, at: number }?
 	return Predict.lastDenied()
 end
 
+-- Rồng từ Thiếu niên: phải ngồi trên lưng mới đánh được
+local function needMount(): boolean
+	return RideController.canRide() and player:GetAttribute("Mounted") ~= true
+end
+
 function Combat.view(): { [string]: any }
 	return {
 		hp = (player:GetAttribute("Hp") :: number?) or 0,
@@ -139,6 +145,8 @@ function Combat.view(): { [string]: any }
 		manaMax = (player:GetAttribute("ManaMax") :: number?) or 1,
 		targetId = Aim.target(),
 		down = Predict.isDown(),
+		breath = Predict.breathState(),
+		needMount = needMount(),
 	}
 end
 
@@ -245,7 +253,7 @@ function Combat.step(dt: number, root: BasePart?, riding: boolean, active: boole
 	end
 	stepBound(now)
 	canAct = active and not down and root ~= nil and ((player:GetAttribute("Stunned") :: number?) or 0) <= now
-	if not canAct then
+	if not canAct or not root then
 		if Predict.breathing() then
 			Predict.breathStop()
 		end
@@ -263,19 +271,27 @@ function Combat.step(dt: number, root: BasePart?, riding: boolean, active: boole
 		tryFire(action)
 	end
 	local want = wantsBreath() and os.clock() >= blockedUntil
-	if want and not Predict.breathing() then
-		Predict.breathStart(Aim.point, Aim.point())
-	elseif not want and Predict.breathing() then
+	local breath = Predict.breathState()
+	if breath.phase == "Firing" and (not want or breath.ratio <= 0) then
+		if want then
+			AudioBridge.cue("BreathEmpty", CFrame.new(Combat.mouth() or root.Position))
+		end
 		Predict.breathStop()
+	elseif breath.phase == "Ready" then
+		if want then
+			Predict.breathStart(Aim.point, Aim.point())
+		elseif breathCooling then
+			AudioBridge.cue("BreathReady", CFrame.new(Combat.mouth() or root.Position))
+		end
 	end
+	breathCooling = breath.phase == "Cooling"
 	if Predict.breathing() then
 		Predict.breathStep(dt, Aim.point(), Aim.target())
 		foughtAt = os.clock()
 	end
-	Predict.step(dt)
 	local toward = if faceId and os.clock() < faceUntil then MobView.positionOf(faceId) else nil
-	faceAim(dt, root, not riding and (toward ~= nil or Predict.breathing() or os.clock() - foughtAt < 0.6) and not Predict.dashing(), toward)
-	if root and not riding and not Predict.dashing() then
+	faceAim(dt, root, not riding and (toward ~= nil or Predict.breathing() or os.clock() - foughtAt < 0.6), toward)
+	if root and not riding then
 		stepOutOfBoss(dt, root)
 	end
 end
@@ -361,14 +377,8 @@ local function connect()
 	Net.on("MobAct", function(act: Net.MobAct)
 		MobView.act(act)
 		EffectsController.telegraph(act)
-		task.delay(act.hitAt - Net.now() + 0.15, function() -- chờ thêm một nhịp mạng xem server có báo trúng không
-			if Predict.dodged(act) and os.clock() - hurtAt > 0.4 then
-				Feedback.perfectDodge()
-			end
-		end)
 	end)
 	Net.on("PlayerHit", function(p: Net.PlayerHit)
-		hurtAt = os.clock()
 		Feedback.onPlayerHit(p)
 	end)
 	Net.on("MobDown", function(p: Net.MobDown)

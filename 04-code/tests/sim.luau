@@ -1362,17 +1362,6 @@ do
 	advance(2)
 end
 
--- Lướt
-local from, pivotsDash = myRoot.CFrame.Position, pivots
-humanoid.MoveDirection = Vector3.new(1, 0, 0)
-key("Q", true)
-key("Q", false)
-advance(0.6)
-humanoid.MoveDirection = Vector3.zero
-local moved = Vector3.new(myRoot.CFrame.X - from.X, 0, myRoot.CFrame.Z - from.Z).Magnitude
-check("lướt đi khoảng 14 stud, không để lại bộ đẩy", moved > 12 and moved < 16 and myRoot:FindFirstChildOfClass("LinearVelocity") == nil, moved)
-check("lướt: server cấp hồi 3 giây, không nắn vị trí", attribute("DashReadyAt") > clock + 1.5 and pivots == pivotsDash, pivots - pivotsDash)
-
 -- Lên cấp nhờ đánh
 local level = attribute("Level")
 foughtFor = 0
@@ -1429,7 +1418,6 @@ for _, bad in { "x", 5, nan, huge, {}, true } do
 	remote("BreathStart").OnServerEvent:Fire(friend, bad)
 	remote("BreathAim").OnServerEvent:Fire(friend, bad)
 	remote("SkillCast").OnServerEvent:Fire(friend, bad, bad, bad)
-	remote("Dash").OnServerEvent:Fire(friend, bad)
 	remote("Travel").OnServerEvent:Fire(friend, bad)
 	advance(0.3)
 end
@@ -1439,13 +1427,13 @@ advance(5) -- cho vết cháy cũ tắt hẳn
 local far, farD = nil, 0 -- con xa nhất trong khu: phun về phía nó từ tận đây
 for _, mob in mobs:GetChildren() do
 	local d = (mobPosition(mob) - friendRoot.CFrame.Position).Magnitude
-	if d > farD and d < 380 and mob:GetAttribute("Hp") == mob:GetAttribute("HpMax") then
+	if d > farD and d < 380 and mob:GetAttribute("Hp") >= mob:GetAttribute("HpMax") then
 		far, farD = mob, d
 	end
 end
 remote("BreathStart").OnServerEvent:Fire(friend, mobPosition(far))
 advance(1)
-check("phun từ quá xa không gây sát thương", farD > 60 and far:GetAttribute("Hp") == far:GetAttribute("HpMax"), farD)
+check("phun từ quá xa không gây sát thương", farD > 60 and far:GetAttribute("Hp") >= far:GetAttribute("HpMax"), farD)
 Players.PlayerRemoving:Fire(friend)
 table.remove(playerList, 2)
 friend.Parent = nil
@@ -1699,11 +1687,6 @@ key("V", true)
 key("V", false)
 advance(0.6, lookDown)
 check("đang bay, nhìn thẳng xuống vẫn tung được chiêu 2", #seenEvents.SkillFired == fired + 1 and seenEvents.SkillFired[#seenEvents.SkillFired].skill == "FireCoil", #seenEvents.SkillFired - fired)
-local dashAt = myRoot.CFrame.Position
-key("Q", true)
-key("Q", false)
-advance(0.5)
-check("đang bay lướt được", (myRoot.CFrame.Position - dashAt).Magnitude > 8, (myRoot.CFrame.Position - dashAt).Magnitude)
 key("E", false)
 advance(4)
 

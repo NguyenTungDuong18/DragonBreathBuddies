@@ -230,20 +230,6 @@ check("ngắm trùng chỗ đứng không ra số hỏng", (function()
 	return true
 end)())
 
-print("== Vùng đòn của quái (né sát) ==")
-local function shape(kind, extra)
-	local act = { shape = kind, origin = Vector3.new(0, 0, 0), yaw = 0, range = 10, radius = 4, angle = 80 }
-	for k, v in extra or {} do
-		act[k] = v
-	end
-	return act
-end
-check("nón: trước mặt trúng, sau lưng không", Rules.inShape(shape("Cone"), Vector3.new(0, 0, -6)) and not Rules.inShape(shape("Cone"), Vector3.new(0, 0, 6)))
-check("nón: lệch quá góc thì không", not Rules.inShape(shape("Cone"), Vector3.new(6, 0, -3)))
-check("vạch: trong bề rộng trúng, ngoài thì không", Rules.inShape(shape("Line"), Vector3.new(2, 0, -8)) and not Rules.inShape(shape("Line"), Vector3.new(5, 0, -8)))
-check("vạch: quay theo yaw", Rules.inShape(shape("Line", { yaw = math.pi / 2 }), Vector3.new(-8, 0, 0)))
-check("tròn: theo bán kính", Rules.inShape(shape("Circle"), Vector3.new(4, 0, 0)) and not Rules.inShape(shape("Circle"), Vector3.new(6, 0, 0)))
-
 print("== Số không đè nhau, quái không dính nhau ==")
 check("cột số: giữa trước, rồi hai bên", Rules.numberLane({}) == 0 and Rules.numberLane({ [0] = true }) == 1 and Rules.numberLane({ [0] = true, [1] = true }) == -1)
 check("số chiêu to gấp rưỡi số phun", Rules.numberSize(false, "Skill", 20) >= 1.35 * Rules.numberSize(false, "Breath", 20))

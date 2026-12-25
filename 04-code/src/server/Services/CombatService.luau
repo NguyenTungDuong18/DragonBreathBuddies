@@ -1,5 +1,5 @@
 --!strict
--- CombatService: máu, mana, ngất, lướt, miễn thương, trói của người chơi. Trạng thái nằm ở Rules/Fighter; file này đẩy ra attribute và remote.
+-- CombatService: máu, mana, ngất, miễn thương, trói của người chơi. Trạng thái nằm ở Rules/Fighter; file này đẩy ra attribute và remote.
 -- Hàm cho đội khác gọi: DamagePlayer, Heal, Stun, Unstun, SetImmune, IsDown, Revive, SetOverride, OnDown.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerScriptService = game:GetService("ServerScriptService")
@@ -20,7 +20,6 @@ export type Deps = {
 	gates: { [string]: Gate }, -- cổng từng vùng; thiếu thì dùng fallback
 	fallback: CFrame, -- chỗ tỉnh lại khi không rõ vùng
 	place: (number, CFrame) -> (), -- MotionService:Place
-	allow: (number, number, number) -> (), -- MotionService:Allow (userId, stud, now)
 	kindOf: (string) -> string, -- id quái ("m12") -> loại, để client hiện tên con đã hạ mình
 	refresh: (number) -> (), -- GrowthService:Refresh: tính lại sức khi đổi cấp ép
 }
@@ -40,7 +39,6 @@ local RULES: Fighter.Rules = {
 	HpRegenOutOfCombat = Config.Combat.HpRegenOutOfCombat,
 	HpRegenIdleAfter = Config.Combat.HpRegenIdleAfter,
 	DownSeconds = Config.Combat.DownSeconds,
-	Dash = Config.Combat.Dash,
 }
 local MANA_PUBLISH = 0.25 -- mana đẩy lên attribute tối đa 4 lần mỗi giây
 
@@ -105,7 +103,6 @@ function CombatService.PublishTimers(self: CombatService, userId: number)
 		player:SetAttribute("Skill1ReadyAt", f.readyAt.skill1)
 		player:SetAttribute("Skill2ReadyAt", f.readyAt.skill2)
 		player:SetAttribute("FusionReadyAt", f.readyAt.fusion)
-		player:SetAttribute("DashReadyAt", f.readyAt.dash)
 		player:SetAttribute("DownUntil", f.downUntil)
 		player:SetAttribute("Stunned", if f.stunUntil > 0 then f.stunUntil else nil)
 	end
@@ -243,20 +240,6 @@ function CombatService.SetImmune(self: CombatService, userId: number, seconds: n
 	if f then
 		Fighter.setImmune(f, seconds, now)
 	end
-end
-
--- Lướt: server chỉ cấp miễn thương, hồi chiêu và nới giới hạn tốc độ; client tự di chuyển
-function CombatService.Dash(self: CombatService, userId: number, direction: Vector3, now: number): boolean
-	local f = self.fighters[userId]
-	local mag = direction.Magnitude
-	if not f or mag ~= mag or mag < 0.1 or mag > 1e4 then
-		return false
-	elseif not Fighter.dash(f, now, RULES) then
-		return false
-	end
-	self.deps.allow(userId, Config.Combat.Dash.distance, now)
-	self:PublishTimers(userId)
-	return true
 end
 
 -- BambooLayout.Gates: yaw là góc của hướng (sin, cos), ngược dấu với Roblox nên cộng nửa vòng

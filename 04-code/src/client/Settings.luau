@@ -65,7 +65,7 @@ function Settings.device(): string
 	return device
 end
 
--- Phím đang dùng cho một hành động (Breath, Skill1, Skill2, Fusion, Dash, Ride, Home, Book)
+-- Phím đang dùng cho một hành động (Breath, Skill1, Skill2, Fusion, Ride, Home, Book)
 function Settings.key(action: string): Enum.KeyCode
 	local keys = values.keys :: { [string]: string }
 	local name = keys[action] or Spec.KEYS[action]

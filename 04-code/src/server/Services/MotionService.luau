@@ -68,10 +68,6 @@ function MotionService.Place(self: MotionService, userId: number, cf: CFrame)
 	self:Reset(userId)
 end
 
-function MotionService.Allow(self: MotionService, userId: number, studs: number, now: number)
-	self.motion:Allow(userId, studs, now)
-end
-
 function MotionService.RemovePlayer(self: MotionService, userId: number)
 	self.motion:Remove(userId)
 	self.rings:Remove(userId)

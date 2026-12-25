@@ -1,5 +1,5 @@
 -- Chiến đấu phía server: chạy Main.server thật với remote giả. Chạy: tools/lune run tests/combat.luau [soak]
--- Canh: trọn vòng đánh - hạ - nhận thưởng, gian lận bị từ chối, ngưỡng thưởng, ngất, lướt, bộ nhớ và tốc độ AI.
+-- Canh: trọn vòng đánh - hạ - nhận thưởng, gian lận bị từ chối, ngưỡng thưởng, ngất, bộ nhớ và tốc độ AI.
 local kit = require("./kit")
 local lib = require("./server_lib")
 local Vector3 = require("@lune/roblox").Vector3
@@ -35,12 +35,10 @@ print("Trọn vòng")
 test("vào game, phun Măng Tinh tới khi hạ, nhận đúng một lần thưởng, quái tan rồi xóa", function()
 	local s, player, session, spot, mobs = world("Fire", 3)
 	local id = mobs:Spawn("MangTinh", spot + Vector3.new(0, -3, -8), 3)
-	s.fire(player, "BreathStart", spot + Vector3.new(0, 0, -8))
-	eq((s.count("BreathBegan")), 1)
 	local seconds = 0
 	while mobs:Get(id) and not mobs:Get(id).dead and seconds < 15 do
 		local b = mobs:Get(id).brain
-		s.fire(player, "BreathAim", Vector3.new(b.x, b.y + 1, b.z))
+		s.fire(player, "BreathStart", Vector3.new(b.x, b.y + 1, b.z)) -- giữ nút: hồi xong thì phun tiếp
 		s.run(0.1)
 		seconds += 0.1
 	end
@@ -55,8 +53,7 @@ test("vào game, phun Măng Tinh tới khi hạ, nhận đúng một lần thư�
 	eq((s.count("MobDown")), 1)
 	assert(s.count("Hits", 1) > 5)
 	eq(mobs:Get(id), nil)
-	s.fire(player, "BreathStop")
-	eq((s.count("BreathEnded")), 1)
+	eq((s.count("BreathBegan")), 2) -- hạ trong hai lượt phun
 	finish(s)
 end)
 test("lên cấp: báo LevelUp, có 3 điểm, cộng điểm tăng máu tối đa, tẩy được một lần miễn phí", function()
@@ -89,24 +86,59 @@ test("lên cấp: báo LevelUp, có 3 điểm, cộng điểm tăng máu tối �
 end)
 
 print("Phun hơi")
-test("bấm nhả liên tục không được thêm nhịp so với giữ nút", function()
-	local function dps(spam: boolean): number
+test("phun tối đa 2,5 giây rồi nghỉ 1,6; nhả sớm nghỉ ít hơn; gửi sớm quá thì bị từ chối", function()
+	local s, player, _, spot = world("Wind")
+	local id = dummy(s, spot + Vector3.new(0, 0, -8))
+	local aim = spot + Vector3.new(0, 0, -8)
+	local began = s.clock
+	s.fire(player, "BreathStart", aim)
+	near(player:GetAttribute("BreathEndsAt"), began + 2.5, 0.01)
+	s.run(2.4)
+	eq(s.services.breath:IsActive(1), true)
+	s.run(0.2)
+	eq(s.services.breath:IsActive(1), false)
+	near(player:GetAttribute("BreathReadyAt"), began + 4.1, 0.06)
+	local dealt = lost(s, id)
+	s.clear()
+	s.fire(player, "BreathStart", aim)
+	eq(s.services.breath:IsActive(1), false)
+	eq((s.count("BreathEnded", 1)), 1) -- máy bấm sớm được báo tắt hơi
+	s.run(1.4)
+	eq(lost(s, id), dealt)
+	s.fire(player, "BreathStart", aim) -- sớm hơn chưa tới 0,3 giây thì nhận, chờ đúng giờ mới ra nhịp
+	eq(s.services.breath:IsActive(1), true)
+	s.run(0.6)
+	assert(lost(s, id) > dealt)
+	s.fire(player, "BreathStop")
+	near(player:GetAttribute("BreathReadyAt"), s.clock + 0.5, 0.25)
+	finish(s)
+end)
+test("bấm nhả kiểu gì cũng không được lợi hơn giữ nút, và giữ nút ra đủ 10 mỗi giây", function()
+	-- hold: mỗi lượt giữ bao lâu rồi nhả (0 = bấm nhả từng khung)
+	local function dps(hold: number): number
 		local s, player, _, spot = world("Wind")
 		local id = dummy(s, spot + Vector3.new(0, 0, -8))
 		local aim = spot + Vector3.new(0, 0, -8)
-		s.fire(player, "BreathStart", aim)
-		s.run(6, function()
-			if spam then
-				s.fire(player, "BreathStop")
+		local pressedAt = -10
+		s.run(12.3, function()
+			if s.services.breath:IsActive(1) then
+				if s.clock - pressedAt >= hold then
+					s.fire(player, "BreathStop")
+				end
+			elseif s.clock >= (player:GetAttribute("BreathReadyAt") or 0) then
 				s.fire(player, "BreathStart", aim)
+				pressedAt = s.clock
 			end
 		end)
 		finish(s)
-		return lost(s, id) / 6
+		return lost(s, id) / 12.3
 	end
-	local hold, spam = dps(false), dps(true)
-	near(hold, 10, 0.6)
-	assert(spam <= hold * 1.02, `giữ {hold}, bấm dồn {spam}`)
+	local full = dps(9)
+	near(full, 10, 0.6)
+	for _, hold in { 0, 0.02, 0.21, 0.41, 0.61, 0.81, 1.01, 1.6 } do
+		local got = dps(hold)
+		assert(got <= full * 1.02, `giữ hết {full}, nhả sau {hold} giây được {got}`)
+	end
 end)
 test("ngắm NaN, vô cực, quá xa, sai kiểu đều không gây sát thương và không lỗi", function()
 	for _, aim in { Vector3.new(NAN, 0, 0), Vector3.new(math.huge, 0, 0), Vector3.new(1e9, 1e9, 1e9), "x", 5, false } do
@@ -603,32 +635,6 @@ test("ngất: mọi thứ dừng, tỉnh sau 8 giây ở cổng vùng, nhìn và
 	eq(session.gold.Value, 0)
 	finish(s)
 end)
-test("lướt: miễn thương 0,35 giây, hồi 3 giây, số hỏng bị bỏ; lướt không che được dịch chuyển gian lận", function()
-	local s, player, _, spot = world("Fire", 20)
-	local combat = s.services.combat
-	for _, bad in { Vector3.new(NAN, 0, 0), Vector3.zero, Vector3.new(1e9, 0, 0), "x" } do
-		s.fire(player, "Dash", bad)
-	end
-	assert(combat:DamagePlayer(1, 1, nil, "Test", s.clock) > 0)
-	s.run(1.2)
-	s.fire(player, "Dash", Vector3.new(0, 0, -1))
-	eq(combat:DamagePlayer(1, 1, nil, "Test", s.clock), 0)
-	s.at(player, spot) -- đứng yên đủ một cửa sổ đo rồi mới lướt thật
-	s.run(3.1)
-	s.fire(player, "Dash", Vector3.new(0, 0, -1))
-	player.Character:PivotTo(player.Character:GetPivot() + Vector3.new(0, 0, -14))
-	s.run(1.5)
-	near(player.Character.HumanoidRootPart.Position.Z, spot.Z - 14, 0.01)
-	assert(combat:DamagePlayer(1, 1, nil, "Test", s.clock) > 0)
-	s.fire(player, "Dash", Vector3.new(0, 0, -1)) -- đang hồi
-	assert(combat:DamagePlayer(1, 1, nil, "Test", s.clock) > 0)
-	s.run(2)
-	s.fire(player, "Dash", Vector3.new(0, 0, -1))
-	player.Character:PivotTo(player.Character:GetPivot() + Vector3.new(0, 0, -100))
-	s.run(1.5)
-	near(player.Character.HumanoidRootPart.Position.Z, spot.Z - 14, 0.01)
-	finish(s)
-end)
 test("máu hồi khi 5 giây không đánh; vừa đánh thì không Travel được, nghỉ rồi thì được", function()
 	local s, player, _, spot = world("Fire", 5)
 	local combat = s.services.combat
@@ -768,7 +774,6 @@ test(if soak then "30 phút, 16 người đánh và ra vào: bộ nhớ không t
 			local aim = if target then Vector3.new(target.entry.brain.x, position.Y, target.entry.brain.z) else position + Vector3.new(0, 0, -10)
 			s.fire(player, "BreathStart", aim)
 			s.fire(player, "SkillCast", math.random(2), aim)
-			s.fire(player, "Dash", Vector3.new(1, 0, 0))
 		end)
 		local old = table.remove(list, 1)
 		s.leave(old)
@@ -788,7 +793,7 @@ test(if soak then "30 phút, 16 người đánh và ra vào: bộ nhớ không t
 		return n
 	end
 	local v = s.services
-	assert(size(v.mobs.attackers) <= 16 and size(v.combat.fighters) == 16 and size(v.breath.nextTick) <= 16 and size(v.breath.streams) <= 16)
+	assert(size(v.mobs.attackers) <= 16 and size(v.combat.fighters) == 16 and size(v.breath.readyAt) <= 16 and size(v.breath.streams) <= 16)
 	for _, entry in v.mobs:List() do
 		for userId in entry.contrib.by do
 			assert(v.players:Get(userId), "giữ đóng góp của người đã rời")

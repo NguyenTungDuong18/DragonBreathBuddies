@@ -7,9 +7,8 @@ export type Rules = {
 	HpRegenOutOfCombat: number,
 	HpRegenIdleAfter: number,
 	DownSeconds: number,
-	Dash: { distance: number, seconds: number, immune: number, cooldown: number },
 }
-export type Slot = "skill1" | "skill2" | "fusion" | "dash"
+export type Slot = "skill1" | "skill2" | "fusion"
 export type Fighter = {
 	hp: number,
 	hpMax: number,
@@ -34,7 +33,7 @@ function Fighter.new(hpMax: number, manaMax: number, now: number): Fighter
 		manaMax = manaMax,
 		immuneUntil = 0,
 		stunUntil = 0,
-		readyAt = { skill1 = 0, skill2 = 0, fusion = 0, dash = 0 },
+		readyAt = { skill1 = 0, skill2 = 0, fusion = 0 },
 		lastCombatAt = now - 100,
 		lastAttackAt = now - 100,
 		graceUntil = 0,
@@ -124,16 +123,6 @@ function Fighter.spend(f: Fighter, slot: Slot, cost: number, cooldown: number, n
 	f.mana -= cost
 	f.readyAt[slot] = now + cooldown
 	Fighter.attacked(f, now)
-end
-
--- Lướt: miễn thương trong rules.Dash.immune giây. Trả về false nếu đang hồi, ngất hoặc bị trói.
-function Fighter.dash(f: Fighter, now: number, rules: Rules): boolean
-	if Fighter.denied(f, "dash", 0, now) then
-		return false
-	end
-	f.readyAt.dash = now + rules.Dash.cooldown
-	f.immuneUntil = math.max(f.immuneUntil, now + rules.Dash.immune)
-	return true
 end
 
 return Fighter

@@ -1,13 +1,13 @@
 --!strict
 -- Mobs: số của từng loại quái. hp, damage, xp là số ở cấp 1; cấp L nhân LevelGrowth^(L-1) (xem CombatRules).
--- hp chọn theo thời gian hạ đúng cấp: thường 3-6 giây, tinh anh 20-30 giây.
+-- hp chọn theo thời gian hạ đúng cấp: thường 3-6 giây (hai lượt phun, có một lần nghỉ hơi), tinh anh 20-30 giây.
 -- Kiểu dữ liệu: Config.MobDef
 
 return {
 	MangTinh = {
 		level = { min = 1, max = 7 },
 		tier = "normal",
-		hp = 40,
+		hp = 46,
 		damage = 6,
 		speed = 8,
 		radius = 1.6,
@@ -26,7 +26,7 @@ return {
 	CuMoc = {
 		level = { min = 7, max = 14 },
 		tier = "normal",
-		hp = 50,
+		hp = 56,
 		damage = 8,
 		speed = 12,
 		radius = 2,
@@ -46,7 +46,7 @@ return {
 	TreGay = {
 		level = { min = 14, max = 20 },
 		tier = "normal",
-		hp = 55,
+		hp = 62,
 		damage = 9,
 		speed = 7,
 		radius = 2,
@@ -65,7 +65,7 @@ return {
 	TreTramDot = {
 		level = { min = 16, max = 20 },
 		tier = "elite",
-		hp = 250,
+		hp = 275,
 		damage = 14,
 		speed = 6,
 		radius = 3.5,

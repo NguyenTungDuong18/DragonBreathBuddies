@@ -423,25 +423,6 @@ function Feedback.onPlayerHit(payload: Net.PlayerHit)
 	cue("PlayerHurt", root.Position, 0.15)
 end
 
--- Né sát thành công: một tiếng riêng, rung nhẹ, rồng khoái chí. Không khựng để người chơi phản công ngay.
-function Feedback.perfectDodge()
-	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
-	if root and root:IsA("BasePart") then
-		cue("DashPerfect", root.Position, 0.5)
-		Feedback.rumble(0.3, 0.1)
-		DragonController.cheer(myKey, 0.8)
-		popText(root.Position + Vector3.new(0, 3, 0), Net.text("PerfectDodge", "Né đẹp!"), 26, Palette.of(myElement()).light, Palette.of(myElement()).ink)
-	end
-end
-
--- Lướt: vệt mờ từ chỗ cũ tới chỗ mới
-function Feedback.dash(from: CFrame, to: CFrame)
-	if hitFx and type(hitFx.dash) == "function" then
-		fx("dash", from, to, myElement(), { quality = Net.quality(), reduced = Net.reduced() })
-	end
-	Feedback.shake(to.Position - from.Position, 0.1)
-end
-
 function Feedback.levelUp(key: string, element: string)
 	if hitFx and type(hitFx.levelUp) == "function" then
 		fx("levelUp", function(): CFrame

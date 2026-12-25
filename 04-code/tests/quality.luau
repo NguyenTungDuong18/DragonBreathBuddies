@@ -109,7 +109,7 @@ local function sample(key)
 			end
 		end
 	end
-	return { Dash = "Z" }
+	return { Fusion = "Z" }
 end
 local function bad(key)
 	local def = Spec.DEFS[key]
@@ -126,7 +126,7 @@ local function bad(key)
 	end
 	if def.kind == "keys" then
 		table.insert(ok, { Nope = "Z" })
-		table.insert(ok, { Dash = "not a key!" })
+		table.insert(ok, { Fusion = "not a key!" })
 	end
 	return ok
 end
@@ -154,7 +154,7 @@ for _, key in allKeys() do
 		local value = sample(key)
 		eq(S.set(key, value), true)
 		if type(value) == "table" then
-			eq(S.get(key).Dash, "Z")
+			eq(S.get(key).Fusion, "Z")
 		else
 			eq(S.get(key), value)
 		end
@@ -171,7 +171,7 @@ for _, key in allKeys() do
 		local fresh = machine()
 		fresh.S.restore(patch)
 		if type(value) == "table" then
-			eq(fresh.S.get(key).Dash, "Z")
+			eq(fresh.S.get(key).Fusion, "Z")
 		else
 			eq(fresh.S.get(key), value)
 		end
@@ -266,19 +266,19 @@ test("về mặc định đưa mọi khóa về như ban đầu", function()
 	local m = machine()
 	m.S.set("quality", "Potato")
 	m.S.set("volMaster", 0.2)
-	m.S.set("keys", { Dash = "Z" })
+	m.S.set("keys", { Fusion = "Z" })
 	m.S.reset()
 	eq(m.S.get("volMaster"), 1)
 	eq(m.S.get("quality"), "Auto")
-	eq(m.S.key("Dash"), roblox.Enum.KeyCode.Q)
+	eq(m.S.key("Fusion"), roblox.Enum.KeyCode.X)
 end)
-test("phím: mặc định Breath E, Skill1 R, Skill2 V, Fusion X, Dash Q; đổi được", function()
+test("phím: mặc định Breath E, Skill1 R, Skill2 V, Fusion X; đổi được", function()
 	local m = machine()
-	for action, name in { Breath = "E", Skill1 = "R", Skill2 = "V", Fusion = "X", Dash = "Q" } do
+	for action, name in { Breath = "E", Skill1 = "R", Skill2 = "V", Fusion = "X" } do
 		eq(m.S.key(action).Name, name)
 	end
-	m.S.set("keys", { Dash = "Z" })
-	eq(m.S.key("Dash").Name, "Z")
+	m.S.set("keys", { Fusion = "Z" })
+	eq(m.S.key("Fusion").Name, "Z")
 end)
 
 
@@ -627,12 +627,12 @@ test("đổi ngôn ngữ: mọi chữ trên bảng đổi ngay, trang đang mở
 end)
 test("đổi phím: nhận phím mới, báo trùng và giữ nguyên, về mặc định thì bỏ khỏi bảng", function()
 	local m = panelMachine()
-	eq(m.Panel.bind("Dash", "Z"), true)
-	eq(m.S.key("Dash").Name, "Z")
-	eq(m.Panel.bind("Skill1", "Z"), false, "Z đang dùng cho Lướt")
+	eq(m.Panel.bind("Fusion", "Z"), true)
+	eq(m.S.key("Fusion").Name, "Z")
+	eq(m.Panel.bind("Skill1", "Z"), false, "Z đang dùng cho Hợp Hơi")
 	eq(m.S.key("Skill1").Name, "R")
 	eq(m.Panel.bind("Skill1", "E"), false, "E là phím phun hơi mặc định")
-	eq(m.Panel.bind("Dash", "Q"), true)
+	eq(m.Panel.bind("Fusion", "X"), true)
 	eq(next(m.S.get("keys")), nil, "phím về mặc định thì không lưu")
 end)
 

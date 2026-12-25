@@ -10,7 +10,7 @@ local BambooLayout = require("../src/shared/BambooLayout")
 
 local RULES = {
 	ManaRegen = Config.Combat.ManaRegen, HpRegenOutOfCombat = Config.Combat.HpRegenOutOfCombat,
-	HpRegenIdleAfter = Config.Combat.HpRegenIdleAfter, DownSeconds = Config.Combat.DownSeconds, Dash = Config.Combat.Dash,
+	HpRegenIdleAfter = Config.Combat.HpRegenIdleAfter, DownSeconds = Config.Combat.DownSeconds,
 }
 
 -- Species.luau chỉ nạp được trong Roblox; id loài = hệ + độ hiếm

@@ -75,7 +75,8 @@ local function fight(d: Dragon, hps: { number }, seconds: number, breathHits: nu
 	local elementInfo = BREATH.Element[d.element]
 	local mana, cooldown, dealt, t = Config.Stats.BaseMana, { 0, 0 }, 0, 0
 	local DT = 0.05
-	local nextTick = 0
+	local ticks, started = 0, 0 -- lượt phun hiện tại
+	local burning: { [number]: number } = {}
 	local function hit(i: number, amount: number)
 		local take = math.min(alive[i], amount)
 		alive[i] -= take
@@ -103,15 +104,23 @@ local function fight(d: Dragon, hps: { number }, seconds: number, breathHits: nu
 				end
 			end
 		end
-		if t >= nextTick then
-			nextTick += BREATH.Tick
+		if ticks > 0 and t >= started + BREATH.Burst then
+			started, ticks = CombatRules.breathReadyAt(started, t, ticks, BREATH), 0
+		elseif t >= started + ticks * BREATH.Tick then
+			ticks += 1
 			local list = living()
-			local per = d.breath * elementInfo.mult * BREATH.Tick * (1 + (elementInfo.burnCoef or 0))
+			local per = d.breath * elementInfo.mult * BREATH.Tick * BREATH.TickBoost
 			for n = 1, math.min(#list, breathHits) do
 				hit(list[n], per)
+				burning[list[n]] = t + (elementInfo.burnTime or 0)
 			end
 			if elementInfo.arc and #list > breathHits then -- Sét: lan thêm một con ngoài nón
 				hit(list[breathHits + 1], per * elementInfo.arc)
+			end
+		end
+		for i, untilAt in burning do -- vết đốt cháy cả lúc nghỉ hơi
+			if t < untilAt then
+				hit(i, d.breath * elementInfo.burnCoef * DT)
 			end
 		end
 		t += DT
