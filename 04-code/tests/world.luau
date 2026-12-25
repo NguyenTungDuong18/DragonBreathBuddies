@@ -812,6 +812,17 @@ do
 		y = ground
 	end
 end
+for z = L.CaveBridge.z0, L.CaveBridge.z1, -2 do -- lối đi trên cầu rộng 8, cao 7 không vướng đá (Terrain thật từng chặn ở z = -270)
+	local b = L.CaveBridge
+	local deck = b.y0 + (b.y1 - b.y0) * (z - b.z0) / (b.z1 - b.z0)
+	for x = -4, 4, 2 do
+		for up = 2, 7 do
+			if K.depthAt(x, deck + up, z) > 0 then
+				caveLost = caveLost or `đá chắn trên cầu tại ({x},{deck + up},{z})`
+			end
+		end
+	end
+end
 check("chưa bay được vẫn đi bộ từ sân vào tới đại sảnh Động Ngọc", caveLost == nil, caveLost)
 
 print("Terrain")
