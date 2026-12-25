@@ -57,12 +57,12 @@ function Data.placePosition(id: string): Vector3?
 	return nil
 end
 
-function Data.quest(id: string): { goal: number, place: string?, hint: string, line: string }?
+function Data.quest(id: string): { goal: number, place: string?, hint: string, line: string, tutorial: boolean }?
 	local info, text = Quests.get(id), QuestText.get(id, Strings.language())
 	if not info or not text then
 		return nil
 	end
-	return { goal = info.goal, place = info.area or info.place, hint = text.hint, line = text.line }
+	return { goal = info.goal, place = info.area or info.place, hint = text.hint, line = text.line, tutorial = info.tutorial }
 end
 
 -- Boss đang sống trong bản đồ (Configuration của nó), nếu có

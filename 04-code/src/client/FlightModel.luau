@@ -212,6 +212,21 @@ function FlightModel.step(state: State, input: Input, env: Env, dt: number)
 	end
 end
 
+-- Độ nhạy camera và đảo trục dọc: `before`, `after` là hướng nhìn trước và sau khi script camera của Roblox xoay trong khung này.
+-- Trả hướng nhìn mới, nil nếu không phải đổi. Roblox kẹp ngẩng cúi ở 80 độ; đảo trục thì chừa 6 độ, vì chạm kẹp là bị giữ luôn ở đó.
+function FlightModel.turn(before: Vector3, after: Vector3, sensitivity: number, invert: boolean): Vector3?
+	if (sensitivity == 1 and not invert) or (after - before).Magnitude < 1e-5 then
+		return nil
+	end
+	local yaw, pitch = math.atan2(-before.X, -before.Z), math.asin(math.clamp(before.Y, -1, 1))
+	local turned = wrap(math.atan2(-after.X, -after.Z) - yaw)
+	local tilted = math.asin(math.clamp(after.Y, -1, 1)) - pitch
+	local most = math.rad(if invert then 74 else 79.5)
+	yaw += turned * sensitivity
+	pitch = math.clamp(pitch + tilted * (if invert then -sensitivity else sensitivity), -most, most)
+	return Vector3.new(-math.sin(yaw) * math.cos(pitch), math.sin(pitch), -math.cos(yaw) * math.cos(pitch))
+end
+
 function FlightModel.rotation(state: State): CFrame
 	return CFrame.Angles(0, state.yaw, 0) * CFrame.Angles(state.pitch, 0, 0)
 end

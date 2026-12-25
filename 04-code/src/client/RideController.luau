@@ -13,6 +13,7 @@ local ZoneRules = require(ReplicatedStorage.DBB.ZoneRules)
 local DragonController = require(script.Parent.DragonController)
 local FlightModel = require(script.Parent.FlightModel)
 local Ground = require(script.Parent.Ground)
+local Settings = require(script.Parent.Settings)
 
 local RideController = {}
 
@@ -400,7 +401,7 @@ function RideController.init()
 		jumpAsked = os.clock()
 	end)
 	UserInputService.InputBegan:Connect(function(input, processed)
-		if not processed and (input.KeyCode == Enum.KeyCode.F or input.KeyCode == Enum.KeyCode.ButtonL3) then
+		if not processed and (input.KeyCode == Settings.key("Ride") or input.KeyCode == Enum.KeyCode.ButtonL3) then
 			RideController.toggle()
 		end
 	end)

@@ -184,8 +184,8 @@ BambooLayout.walkable(x, z): boolean
 
 Âm thanh: `volMaster, volMusic, volSfx, volDragon, volUi` (0..1), `muteUnfocused`.
 Hình: `quality` (`"Auto"|"High"|"Medium"|"Light"|"Potato"`), `viewDistance` (0..1), `shadows`, `othersFx` (`"Full"|"Reduced"|"Off"`), `damageNumbers`, `showFps`, `decor`, `outlines`, `water`, `particles` (0..1).
-Điều khiển: `camSensitivity, invertFly, holdBreath, autoAim, touchScale, touchLayout, haptics, keys`.
-Dễ tiếp cận: `reducedEffects, cameraShake, textScale, colorBlind, strongTelegraph`.
+Điều khiển: `camSensitivity, invertFly, holdBreath, autoAim, touchScale, touchLayout, haptics, keys`. `touchLayout`: `"Right"` sát góc, `"Left"` lùi vào trong. Độ nhạy và đảo trục nhân vào phần góc script camera của Roblox vừa xoay (`FlightModel.turn`), nên có tác dụng cho chuột, chạm, tay cầm.
+Dễ tiếp cận: `reducedEffects, cameraShake, textScale, colorBlind, strongTelegraph`. `textScale` từ 1 tới 1,4, chữ chỉ lớn tới khi đầy khung (`UiKit`).
 Giao diện: `language` (`"vi"|"en"`), `compactHud, hideNames, hideHud`. Khác: `skipSeenCutscenes`.
 
 `"Potato"` là **chế độ Máy yếu**: tắt bóng, bỏ `DBBDecor`, tầm nhìn ngắn, rồng người khác dùng bản nhẹ, không viền, hạt 25%, không dựng những mesh không cần. **Chế độ thường không được xấu đi vì chế độ này.**

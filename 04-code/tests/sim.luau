@@ -2016,6 +2016,19 @@ do
 	check("giảm hiệu ứng: bản ngắn, thẻ hiện trước giây 5", hatchCard() ~= nil, "chưa")
 	clientModule("Settings").set("reducedEffects", false)
 	reset()
+	-- (g) bỏ qua cảnh đã xem: không chiếm camera, thẻ tên (ra con gì) hiện trong 2 giây; quả đầu tiên thì vẫn chiếu đủ
+	clientModule("Settings").set("skipSeenCutscenes", true)
+	hatchOne("Fire")
+	local taken = false
+	advance(2, function() taken = taken or camera.CameraType == CameraType.Scriptable or not gui.Enabled end)
+	check("bỏ qua cảnh đã xem: không chiếm camera, thẻ tên hiện trong 2 giây", not taken and hatchCard() ~= nil, `{taken} {hatchCard()}`)
+	reset()
+	clientModule("Settings").set("skipSeenCutscenes", false)
+	hatchOne("Fire")
+	advance(2)
+	check("tắt bỏ qua thì phim chiếu lại đủ", camera.CameraType == CameraType.Scriptable and hatchCard() == nil, camera.CameraType)
+	advance(10)
+	reset()
 	check("sau mọi trường hợp ngắt, camera và nhân vật vẫn bình thường", restored(), `{camera.CameraType} {gui.Enabled} {humanoid.WalkSpeed}`)
 	if useFakes then
 		local order = {}

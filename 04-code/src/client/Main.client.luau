@@ -131,11 +131,13 @@ end)
 Remotes.get("Evolved").OnClientEvent:Connect(function(payload: Types.Evolved)
 	local key = "p" .. payload.userId
 	local mine = key == myKey
-	local shown = DragonController.evolve(key, payload.stage)
+	-- Tài khoản đã xem cảnh lên bậc này rồi: chỉ lóe sáng rồi đổi thân, không chiếm camera
+	local quick = mine and payload.seen and Settings.get("skipSeenCutscenes") == true
+	local shown = DragonController.evolve(key, payload.stage, quick)
 	if not mine then
 		return
 	end
-	if shown then
+	if shown and not quick then
 		RideCamera.showCloseUp(function(): Vector3
 			local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
 			return DragonController.getGround(myKey) or (if root and root:IsA("BasePart") then root.Position else Vector3.zero)
@@ -143,7 +145,7 @@ Remotes.get("Evolved").OnClientEvent:Connect(function(payload: Types.Evolved)
 	end
 	if payload.stage == "Youth" then
 		local touch = UserInputService.PreferredInput == Enum.PreferredInput.Touch
-		Hud.toast(Strings.get(if touch then "EvolvedTouch" else "Evolved"), 7)
+		Hud.toast(if touch then Strings.get("EvolvedTouch") else Strings.format("Evolved", Settings.key("Ride").Name), 7)
 	else
 		Hud.toast(Strings.get("EvolvedAdult"), 5)
 	end

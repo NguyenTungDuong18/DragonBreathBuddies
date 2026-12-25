@@ -175,7 +175,7 @@ function Controls.choice(parent: Instance, order: number, label: string, options
 	end
 	for i, option in options do
 		local button = smallButton(area, option.label, UDim2.new(width, -4, 0, BTN), UDim2.new(width * (i - 1), 2, 0.5, 0))
-		button.TextSize = 17
+		UiKit.textSize(button, 17)
 		button.TextWrapped = true
 		button.Activated:Connect(function()
 			set(option.value)

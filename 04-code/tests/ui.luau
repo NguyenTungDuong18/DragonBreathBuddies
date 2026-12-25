@@ -204,6 +204,7 @@ for _, size in SIZES do
 		check("nằm trong màn hình: " .. label, #off == 0, table.concat(off, ","))
 	end
 end
+check("màn hình dọc, hẹp: tính bố cục không lỗi", pcall(Layout.compute, { w = 375, h = 609, input = "Touch", band = 58, bandLeft = 215 }))
 -- Cỡ nút nhỏ nhất vẫn >= 48 và cụm nút dời được
 do
 	local tiny = Layout.compute({ w = 667, h = 317, input = "Touch", touchScale = 0.7, band = 58 })
@@ -218,9 +219,26 @@ do
 		end
 	end
 	check("touchScale 1.5 ở 844x390 (còn 749x332) không đè nhau", #clash == 0, table.concat(clash, ","))
-	local moved = Layout.compute({ w = 844, h = 390, input = "Touch", offset = { x = -60, y = -20 } })
-	local base = Layout.compute({ w = 844, h = 390, input = "Touch" })
-	check("touchLayout dời cụm nút", moved.fire.x < base.fire.x and moved.fire.y < base.fire.y, `{moved.fire.x} {base.fire.x}`)
+	for _, size in SIZES do
+		local base = Layout.compute({ w = size[1], h = size[2], input = "Touch", band = 58, bandLeft = 215 })
+		local moved = Layout.compute({ w = size[1], h = size[2], input = "Touch", band = 58, bandLeft = 215, inward = true })
+		local bad = {}
+		for i, a in Layout.CHECKED do
+			for j = i + 1, #Layout.CHECKED do
+				if Layout.overlap(moved[a], moved[Layout.CHECKED[j]]) then
+					table.insert(bad, a .. "x" .. Layout.CHECKED[j])
+				end
+			end
+			if a ~= "banner" then
+				for name, items in { thuong = base, vaoTrong = moved } do
+					if Layout.overlap(items.questSkip, items[a]) then
+						table.insert(bad, `boHuongDan({name})x{a}`)
+					end
+				end
+			end
+		end
+		check(`cụm nút "Vào trong" dời thật, không đè; nút Bỏ hướng dẫn không đè: {size[1]}x{size[2]}`, #bad == 0 and moved.fire.x < base.fire.x and moved.fire.y <= base.fire.y, `{table.concat(bad, ",")} {moved.fire.x} {base.fire.x}`)
+	end
 end
 
 -- ===== 3. Bảng vừa màn hình điện thoại, nút >= 48 =====
@@ -374,6 +392,10 @@ for class, names in {
 	end
 end
 valueProperty("GuiBase2d", "AbsoluteSize", Vector2.new(844, 390))
+valueProperty("TextLabel", "TextFits", true) -- Roblox giả không đo chữ: coi như vừa, bài cỡ chữ tự đặt nhãn nào chật
+valueProperty("TextButton", "TextFits", true)
+valueProperty("TextLabel", "TextBounds", Vector2.zero)
+valueProperty("TextButton", "TextBounds", Vector2.zero)
 valueProperty("GuiBase2d", "AbsolutePosition", Vector2.new(0, 0))
 valueProperty("UserInputService", "PreferredInput", roblox.Enum.PreferredInput.Touch)
 valueProperty("GuiService", "ReducedMotionEnabled", false)
@@ -690,6 +712,52 @@ do
 			end
 		end
 		check("không khung nào có hai UIScale (Roblox chỉ dùng một)", #doubled == 0, table.concat(doubled, ","))
+		-- Bỏ hướng dẫn: chỉ có trong bước hướng dẫn, hỏi lại một lần, lần hai mới gửi
+		local skip = gui.HudDanh.BoHuongDan
+		local count0 = #sent
+		skip.Activated:Fire()
+		local asked = skip.Text
+		check("Bỏ hướng dẫn: lần bấm đầu chỉ hỏi lại", skip.Visible and #sent == count0 and asked == Strings.get("SkipTutorialSure"), `{skip.Visible} {asked}`)
+		skip.Activated:Fire()
+		check("Bỏ hướng dẫn: bấm lần nữa thì gửi lên server", #sent == count0 + 1 and sent[#sent].name == "TrackQuest" and sent[#sent].args[1] == "SkipTutorial", sent[#sent] and sent[#sent].name)
+		profile.quests = { active = { m06_level5 = 0 }, done = {}, tracked = "m06_level5" }
+		remotes.ProfileSync.OnClientEvent:Fire(profile)
+		check("hết hướng dẫn thì nút biến mất", not skip.Visible and quest.Visible, tostring(skip.Visible))
+		-- Đổi phím Cưỡi: chữ trên nút đổi theo
+		local input = game:GetService("UserInputService")
+		input.PreferredInput = roblox.Enum.PreferredInput.KeyboardAndMouse
+		propertySignal(input, "PreferredInput"):Fire()
+		local chip = gui.NutCuoi:FindFirstChildOfClass("TextLabel")
+		local first = chip.Text
+		runModule(root.Settings).set("keys", { Ride = "Z" })
+		check("đổi phím Cưỡi thì chữ trên nút đổi theo", first == "F" and chip.Text == "Z", `{first} {chip.Text}`)
+		runModule(root.Settings).set("keys", {})
+		-- Cỡ chữ: lớn tới khi đầy chỗ rồi thôi, chữ đã chật thì giữ cỡ gốc, về 1 là như cũ
+		local Settings, UiKit = runModule(root.Settings), runModule(root.UiKit)
+		local short = UiKit.label(gui, "abc", 16, Color3.new(), UDim2.fromOffset(100, 22), UDim2.new())
+		local long = UiKit.label(gui, "mười hai chữ dài", 16, Color3.new(), UDim2.fromOffset(100, 22), UDim2.new())
+		long.TextFits = false
+		local before = {}
+		for _, item in gui:GetDescendants() do
+			if item:IsA("TextLabel") or item:IsA("TextButton") then
+				before[item] = item.TextSize
+			end
+		end
+		Settings.set("textScale", 1.4)
+		local grew = 0
+		for item, size in before do
+			grew += if item.TextSize > size then 1 else 0
+		end
+		check("cỡ chữ 1,4: mọi nhãn lớn lên, nhãn đã chật giữ cỡ gốc", short.TextSize == 22 and long.TextSize == 16 and grew > 20, `{short.TextSize} {long.TextSize} {grew}`)
+		short.Text, short.TextFits = "chữ mới dài hơn nhiều", false
+		propertySignal(short, "Text"):Fire()
+		check("đổi chữ khi đang phóng to thì đo lại", short.TextSize == 16, short.TextSize)
+		Settings.set("textScale", 1)
+		local off = 0
+		for item, size in before do
+			off += if item.TextSize ~= size then 1 else 0
+		end
+		check("cỡ chữ về 1 thì mọi nhãn như cũ", off == 0, off)
 		-- Tiến hóa: đủ dòng, rồng còn thiếu thì nút mờ
 		ui.EvolvePanel.toggle("d1")
 		local body = gui.BangTienHoa.Khung.Than
@@ -765,6 +833,51 @@ for _, path in clientFiles do
 end
 table.sort(unknownRemotes)
 check("remote giao diện dùng đều có trong Remotes.luau", #unknownRemotes == 0, table.concat(unknownRemotes, ","))
+
+-- Hai đầu của mỗi remote: bên gửi và bên nhận đều phải có thật
+do
+	local serverText, clientText = {}, {}
+	for _, path in walk("src/server", {}) do
+		table.insert(serverText, sourceOf(path))
+	end
+	for _, path in clientFiles do
+		table.insert(clientText, sourceOf(path))
+	end
+	local server, client = table.concat(serverText), table.concat(clientText)
+	local function any(text, name, patterns)
+		for _, pattern in patterns do
+			if text:find((pattern:gsub("@", '"' .. name .. '"'))) then
+				return true
+			end
+		end
+		return false
+	end
+	local names = sources["src/shared/Remotes.luau"]:match("local NAMES = (%b{})")
+	local cut = names:find("-- server -> client", 1, true)
+	local up, down = { BreathAim = true }, { BreathAims = true, Hits = true, MobMove = true }
+	for at, name in names:gmatch('\n%s*()"(%w+)"') do
+		(if at < cut then up else down)[name] = true
+	end
+	local loose = {}
+	for name in up do
+		if not any(client, name, { "Net%.fire%(@", "get%(@%):FireServer", "get%(@%)\n" }) then
+			table.insert(loose, name .. " không ai gửi")
+		end
+		if not any(server, name, { "%f[%w]on%(@", "get%(@%)", "unreliable%(@%)" }) then
+			table.insert(loose, name .. " không ai nhận")
+		end
+	end
+	for name in down do
+		if not any(server, name, { "get%(@%):Fire", "unreliable%(@%)", "%f[%w]%w+%(@", "%(%w+, @", "broadcast%(@" }) then
+			table.insert(loose, name .. " server không gửi")
+		end
+		if not any(client, name, { "%.on%(@", "get%(@%)%.OnClientEvent" }) then
+			table.insert(loose, name .. " client không nghe")
+		end
+	end
+	table.sort(loose)
+	check("mỗi remote có đủ bên gửi và bên nhận", count(up) + count(down) == count(remoteNames) and #loose == 0, table.concat(loose, "; "))
+end
 
 for _, name in { "SaveSetting", "UnlockZone", "FusionFired" } do
 	check("remote cũ đã gỡ: " .. name, not remoteNames[name])

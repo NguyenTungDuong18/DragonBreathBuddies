@@ -81,7 +81,7 @@ function Notices.show(message: Message)
 	titleLabel.TextWrapped = message.sub == nil
 	local align = if message.button or message.sub then Enum.TextXAlignment.Left else Enum.TextXAlignment.Center
 	titleLabel.TextXAlignment = align
-	titleLabel.TextSize = if utf8.len(message.title) :: number > 60 then 16 else 18
+	UiKit.textSize(titleLabel, if utf8.len(message.title) :: number > 60 then 16 else 18)
 	titleLabel.TextTruncate = if message.sub then Enum.TextTruncate.AtEnd else Enum.TextTruncate.None
 	subLabel.Size = UDim2.new(1, width, 0, 22)
 	box.Visible = true

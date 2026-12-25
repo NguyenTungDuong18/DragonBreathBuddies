@@ -1,6 +1,6 @@
 --!strict
 -- Telegraph: vệt báo đòn của quái. Vẽ bằng Beam trải trên đất, không Part nào ngoài một chỗ bám.
---   Telegraph.show(act: MobAct, { strong, reduced }) -> { Stop }
+--   Telegraph.show(act: MobAct, { strong, reduced, safe }) -> { Stop }. safe: chế độ mù màu, xanh đậm và vàng thay đỏ cam, luôn đậm và có gạch chéo
 -- Phần tô chạy từ tâm ra và chạm mép đúng lúc act.hitAt (giờ server). Hình khớp hàm trúng ở CombatRules:
 --   Circle: bán kính range.  Cone: range, góc cả nón angle (độ), hướng yaw.  Line: dài range, rộng radius, hướng yaw.
 --   Ring: vòng dày radius lan đều từ tâm tới bán kính ngoài range; points = khe an toàn { angle, width } (độ, so với yaw).
@@ -19,7 +19,9 @@ export type Handle = { Stop: (self: Handle) -> () }
 
 local sin, cos, rad, deg, min, max, clamp, floor, ceil = math.sin, math.cos, math.rad, math.deg, math.min, math.max, math.clamp, math.floor, math.ceil
 local up = Vector3.yAxis
-local BASE, FILL, EDGE = Color3.fromHex("D93A2B"), Color3.fromHex("FF6A2A"), Color3.fromHex("FFD9A0")
+local NORMAL = { base = Color3.fromHex("D93A2B"), fill = Color3.fromHex("FF6A2A"), edge = Color3.fromHex("FFD9A0") }
+local SAFE = { base = Color3.fromHex("14206B"), fill = Color3.fromHex("FFD400"), edge = Color3.fromHex("FFFFFF") }
+Telegraph.COLORS = { normal = NORMAL, safe = SAFE }
 local FADE = 0.16 -- tan sau khi trúng
 local STEP = 15 -- độ mỗi múi
 
@@ -68,8 +70,10 @@ end
 
 local flat = NumberSequence.new
 
-function Telegraph.show(act: Act, opts: { strong: boolean, reduced: boolean }): Handle
-	local strong = opts.strong == true
+function Telegraph.show(act: Act, opts: { strong: boolean, reduced: boolean, safe: boolean? }): Handle
+	local colors = if opts.safe then SAFE else NORMAL
+	local BASE, FILL, EDGE = colors.base, colors.fill, colors.edge
+	local strong = opts.strong or opts.safe == true
 	local origin = act.origin
 	local R: number = max(0.5, act.range)
 	local shape = act.shape

@@ -1,5 +1,6 @@
 --!strict
 -- QuestTracker: nhiệm vụ đang theo, hai dòng (tên, tiến độ) và một nút: chỉ đường, hoặc Nhận khi xong.
+-- Trong mấy bước hướng dẫn đầu có thêm nút "Bỏ hướng dẫn" ngay dưới, bấm hai lần mới bỏ.
 local AudioBridge = require(script.Parent.Parent.AudioBridge)
 local Palette = require(script.Parent.Parent.Palette)
 local ProfileStore = require(script.Parent.Parent.ProfileStore)
@@ -21,6 +22,9 @@ local titleLabel: TextLabel
 local progressLabel: TextLabel
 local nav: TextButton
 local navIcon: Frame
+local skip: TextButton
+local skipAsked = 0 -- giờ bấm lần đầu; lần hai trong SURE_SECONDS mới bỏ thật
+local SURE_SECONDS = 4
 local questId: string? = nil
 local complete = false
 local goalPlace: string? = nil
@@ -29,7 +33,9 @@ local function refresh()
 	local view = ProfileStore.get()
 	local id = if view and #view.dragons > 0 then view.quests.tracked else nil
 	local def = if id then Data.quest(id) else nil
-	set(box, "Visible", def ~= nil and Prefs.get("compactHud") ~= true)
+	local shown = def ~= nil and Prefs.get("compactHud") ~= true
+	set(box, "Visible", shown)
+	set(skip, "Visible", shown and def ~= nil and def.tutorial)
 	if not view or not id or not def then
 		questId = nil
 		return
@@ -88,7 +94,28 @@ function QuestTracker.init(gui: ScreenGui)
 			Guide.navigate(goalPlace)
 		end
 	end)
+	skip = UiKit.button(Screen.hud(gui), "", 16, UDim2.fromOffset(148, 48), UDim2.new(), Palette.Sand, Palette.Brown)
+	skip.Name = "BoHuongDan"
+	skip.TextWrapped = true
+	skip.Visible = false
+	Strings.bind(skip, "SkipTutorial")
+	skip.Activated:Connect(function()
+		AudioBridge.ui("Click")
+		local asked = os.clock()
+		if asked - skipAsked < SURE_SECONDS then
+			Net.fire("TrackQuest", "SkipTutorial")
+			return
+		end
+		skipAsked = asked
+		Strings.bind(skip, "SkipTutorialSure")
+		task.delay(SURE_SECONDS, function()
+			Strings.bind(skip, "SkipTutorial")
+		end)
+	end)
 	Screen.onChanged(function()
+		local below = Screen.item("questSkip")
+		skip.Position = UDim2.fromOffset(below.x, below.y)
+		skip.Size = UDim2.fromOffset(below.w, below.h)
 		local item = Screen.item("quest")
 		box.Position = UDim2.fromOffset(item.x, item.y)
 		box.Size = UDim2.fromOffset(item.w, item.h)

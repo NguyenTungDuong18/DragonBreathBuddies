@@ -417,6 +417,7 @@ test("bỏ qua hướng dẫn, vào lại không lặp; hồ sơ cũ cấp cao t
 	eq(p.session.profile.quests.tracked, "m01_hatch")
 	w.game.quests:SkipTutorial(1)
 	eq(p.session.profile.quests.tracked, "m06_level5")
+	eq(p.session.profile.tutorial.Skipped, true, "bong bóng chỉ nút cũng thôi")
 	eq(#w.grants, 0)
 	local saved = ProfileSchema.upgrade(p.session.profile)
 	eq(saved.quests.tracked, "m06_level5")

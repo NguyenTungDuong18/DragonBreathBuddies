@@ -130,6 +130,7 @@ end
 function QuestService.SkipTutorial(self: QuestService, userId: number)
 	local session = self.ctx.session(userId)
 	if session and #session.profile.dragons > 0 then
+		session.profile.tutorial.Skipped = true -- bong bóng chỉ nút cũng thôi
 		for _, step in Quests.chain do
 			if step.tutorial then
 				session.profile.quests.done[step.id] = true

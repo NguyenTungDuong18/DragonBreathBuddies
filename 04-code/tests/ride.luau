@@ -124,6 +124,37 @@ do
 	check("lơ lửng, mục tiêu sau lưng: rồng xoay lại trong 1,5 giây", look:Dot(V3.new(4, 0, 25).Unit) > 0.85, look)
 	for _ = 1, 120 do Flight.step(state, { move = V3.new(0, 0, -1), look = -V3.zAxis, climb = false, descend = false, jump = false, face = V3.new(20, 0, 8) }, env, 1 / 60) env.actual = state.velocity end
 	look = Flight.rotation(state).LookVector
+	do -- độ nhạy camera, đảo trục dọc: `eye` giả script camera của Roblox, mỗi khung xoay thêm đúng phần chuột đưa vào, ngẩng cúi kẹp ở 80 độ
+		local function drag(sensitivity, invert, yawEach, pitchEach, frames, from)
+			local yaw, pitch = 0, from or 0
+			for _ = 1, frames do
+				local function to(y, p) return V3.new(-math.sin(y) * math.cos(p), math.sin(p), -math.cos(y) * math.cos(p)) end
+				local before, after = to(yaw, pitch), to(yaw + yawEach, math.clamp(pitch + pitchEach, -math.rad(80), math.rad(80)))
+				local see = Flight.turn(before, after, sensitivity, invert) or after
+				yaw, pitch = math.atan2(-see.X, -see.Z), math.asin(math.clamp(see.Y, -1, 1))
+			end
+			return yaw, pitch
+		end
+		local function near(a, b) return math.abs(a - b) < 0.01 end
+		local y1, p1 = drag(1, false, 0.01, 0.01, 50)
+		check("độ nhạy 1, không đảo: để nguyên camera của Roblox", near(y1, 0.5) and near(p1, 0.5) and Flight.turn(V3.zAxis, V3.xAxis, 1, false) == nil, `{y1} {p1}`)
+		local y2, p2 = drag(2, false, 0.01, 0.01, 50)
+		local y3, p3 = drag(0.3, false, 0.01, 0.01, 50)
+		check("độ nhạy 2 xoay gấp đôi, 0,3 xoay bằng một phần ba", near(y2, 1) and near(p2, 1) and near(y3, 0.15) and near(p3, 0.15), `{y2} {p2} {y3} {p3}`)
+		local y4, p4 = drag(1, true, 0.01, 0.01, 50)
+		check("đảo trục: ngẩng thành cúi, trái phải giữ nguyên", near(y4, 0.5) and near(p4, -0.5), `{y4} {p4}`)
+		-- kéo hết cỡ rồi kéo ngược lại: không được kẹt ở mức kẹp 80 độ
+		local down = select(2, drag(1, true, 0, 0.05, 200))
+		local up = select(2, drag(1, true, 0, -0.05, 20, down))
+		check("đảo trục: chạm hết cỡ vẫn quay về được", down < -1.2 and up > down + 0.9, `{down} {up}`)
+		-- và rồng bay theo hướng nhìn đã đảo
+		local fly = Flight.new(0, V3.zero)
+		fly.flying = true
+		local sky = table.clone(env)
+		sky.position, sky.groundY, sky.actual = V3.new(0, 120, 0), nil, V3.zero
+		for _ = 1, 90 do Flight.step(fly, { move = V3.new(0, 0, -1), look = V3.new(0, math.sin(p4), -math.cos(p4)), climb = false, descend = false, jump = false }, sky, 1 / 60) sky.actual = fly.velocity end
+		check("đảo trục: đẩy lên thì rồng bổ xuống", fly.velocity.Y < -10, fly.velocity)
+	end
 	check("đang bay: mũi lệch về phía mục tiêu, vẫn bay đúng hướng", look.X > 0.5 and state.velocity.Z < -40, look)
 end
 -- Ghi vào khớp thật: dựng lại nhân vật từ C0, Transform, C1 rồi so với dáng đã tính (R15 Motor6D, R15 AnimationConstraint, R6)

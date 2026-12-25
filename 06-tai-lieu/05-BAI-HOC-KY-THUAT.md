@@ -42,6 +42,8 @@
 | Hào quang hoặc hiệu ứng trung tâm che mất quái | Quá nhiều lớp, sáng phẳng | Mỗi hiệu ứng một ý chính, vào nhanh tan nhanh, đèn dịu. Tâm sáng dừng ở ngưỡng còn thấy mặt quái |
 | Dựng lại mesh trên Windows thì git báo đổi hàng loạt | `meshpack.py` ghi CRLF, kho dùng LF | So bằng `git diff --ignore-space-at-eol`; đổi thật mới giữ, đưa về LF trước khi commit |
 | Chạy lại `art/world/tools/bake.luau` ra chỗ rải khác | Bản đồ đã đổi sau lần nướng cuối | `WorldScatter` là bản chốt, chỉ còn đồ trong Động Ngọc. Chạy lại thì phải xem lại hang trong Studio |
+| Mục Cài đặt bấm được mà không có tác dụng (7 mục, kể cả đổi phím Cưỡi, Về tổ, Sổ Tay) | Có trong bảng và Spec nhưng không ai đọc, hoặc đọc rồi so sai kiểu | Thêm khóa thì phải có nơi đọc. Canh: `quality.luau` "mỗi khóa trong Spec", "mỗi dòng đổi phím"; hai đầu remote: `ui.luau` |
+| Đảo trục dọc rồi camera kẹt ở góc ngẩng hết cỡ | Roblox kẹp góc 80 độ trước khi ta đảo, nên chạm kẹp là không còn độ lệch để quay về | Tự kẹp ở 74 độ khi đảo. Canh: `ride.luau` "chạm hết cỡ vẫn quay về được" |
 
 ## Chạy thử trong Studio
 - Mở, chụp, đóng ngầm: `00-BAT-DAU-TAI-DAY.md` mục Môi trường. Cấm chuột và phím thật của Windows, cấm đưa Studio lên trước.

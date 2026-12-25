@@ -117,6 +117,9 @@ function Hud.init(gui: ScreenGui)
 	if type(saved) == "string" then
 		Strings.setLanguage(saved)
 	end
+	Prefs.onChanged("textScale", function()
+		UiKit.refitText(gui.Parent or gui) -- cả giao diện của cảnh nở
+	end)
 	rideButton = roundButton("NutCuoi", "Ride", Palette.Elements.Wind.light)
 	-- Cùng một chỗ: rồng còn bé thì là Còi Rồng Cổ, biết bay rồi thì là Cưỡi
 	rideButton.Activated:Connect(function()
@@ -130,7 +133,7 @@ function Hud.init(gui: ScreenGui)
 	Guide.setTarget("Whistle", function()
 		return if rideKey == "Whistle" then rideButton else nil
 	end)
-	rideChip = UiKit.label(rideButton, "F", 16, Palette.Cream, UDim2.fromOffset(24, 20), UDim2.fromScale(0.5, 1))
+	rideChip = UiKit.label(rideButton, "", 16, Palette.Cream, UDim2.fromOffset(24, 20), UDim2.fromScale(0.5, 1))
 	rideChip.AnchorPoint = Vector2.new(0.5, 0.5)
 	rideChip.BackgroundTransparency = 0.15
 	rideChip.BackgroundColor3 = Palette.Brown
@@ -150,7 +153,12 @@ function Hud.init(gui: ScreenGui)
 		end
 	end)
 
+	local function rideKeyName()
+		rideChip.Text = Prefs.keyLabel("Ride", Screen.input() == "Gamepad")
+	end
+	Prefs.onChanged("keys", rideKeyName)
 	Screen.onChanged(function()
+		rideKeyName()
 		local item = Screen.item("wallet")
 		wallet.Position = UDim2.fromOffset(item.x, item.y)
 		wallet.Size = UDim2.fromOffset(item.w, item.h)

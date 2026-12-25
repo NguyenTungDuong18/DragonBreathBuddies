@@ -106,7 +106,7 @@ local clock = 0
 local DEFAULT_RIG = RiderPose.defaultRig()
 
 local SLOW_BUILD = 1.5 -- dựng lâu hơn mức này thì hiện rồng tạm trước
-local EVOLVE_TIME = 2.2
+local EVOLVE_TIME, EVOLVE_QUICK = 2.2, 0.5
 local HIDDEN = CFrame.new(0, -400, 0)
 -- Đo dần khi có rồng; đây chỉ là số đoán ban đầu
 local SEAT_GUESS = { Baby = Vector3.new(0, 4.4, 0), Youth = Vector3.new(0, 4.2, -0.4), Adult = Vector3.new(0, 9, -1) } :: { [string]: Vector3 }
@@ -607,14 +607,14 @@ local function stepEvolution(slot: Slot, evolution: Evolution)
 end
 
 -- Server báo rồng lớn lên. Attribute Stage đổi ngay sau đó và tự kích hoạt việc dựng rồng mới.
-function DragonController.evolve(key: string, stage: string): boolean
+function DragonController.evolve(key: string, stage: string, quick: boolean?): boolean
 	local slot = slots[key]
 	if not slot or not slot.dragon or slot.shownLook == DragonFactory.lookOf(stage) then
 		return false
 	end
 	cancelEvolution(slot)
-	local seconds, ascend = EVOLVE_TIME, false
-	if stage == "Adult" and vfx.Ascend then
+	local seconds, ascend = if quick then EVOLVE_QUICK else EVOLVE_TIME, false
+	if stage == "Adult" and vfx.Ascend and not quick then
 		local shown = safely("Cảnh lên Trưởng thành", vfx.Ascend.play, function(): CFrame
 			return slot.pose
 		end, slot.element, fxOptions(slot))

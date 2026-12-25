@@ -2,6 +2,7 @@
 -- UiKit: các mảnh ghép giao diện dùng lại: khung bo tròn, chữ, nút, biểu tượng vẽ bằng Frame.
 local Assign = require(script.Parent.Ui.Assign)
 local Palette = require(script.Parent.Palette)
+local Prefs = require(script.Parent.Ui.Prefs)
 
 local UiKit = {}
 
@@ -40,11 +41,46 @@ function UiKit.frame(parent: Instance, size: UDim2, position: UDim2, color: Colo
 	return frame
 end
 
+-- Cỡ chữ người chơi chọn (textScale). Bố cục giữ nguyên: mỗi nhãn nhớ cỡ gốc và chỉ lớn tới khi đầy chỗ của nó,
+-- nên không bảng nào tràn hay vỡ.
+local BASE_SIZE = "CoChu"
+local function fitText(label: TextLabel | TextButton)
+	local base = label:GetAttribute(BASE_SIZE) :: number
+	local want = math.round(base * (Prefs.get("textScale") :: number))
+	label.TextSize = want
+	local edge = if label:IsA("TextButton") then 12 else 0 -- nút có viền: chữ to không được chạm viền
+	while want > base and (not label.TextFits or label.TextBounds.X > label.AbsoluteSize.X - edge) do
+		want -= 1
+		label.TextSize = want
+	end
+end
+
+function UiKit.textSize(label: TextLabel | TextButton, size: number)
+	label:SetAttribute(BASE_SIZE, size)
+	fitText(label)
+end
+
+-- Người chơi vừa đổi cỡ chữ: tính lại mọi nhãn đang có trong `root`
+function UiKit.refitText(root: Instance)
+	for _, item in root:GetDescendants() do
+		if (item:IsA("TextLabel") or item:IsA("TextButton")) and item:GetAttribute(BASE_SIZE) then
+			fitText(item)
+		end
+	end
+end
+
 local function styleText(label: TextLabel | TextButton, text: string, size: number, color: Color3)
 	label.FontFace = FONT
 	label.Text = text
-	label.TextSize = size
 	label.TextColor3 = color
+	UiKit.textSize(label, size)
+	local function refit()
+		if Prefs.get("textScale") ~= 1 then
+			fitText(label)
+		end
+	end
+	label:GetPropertyChangedSignal("Text"):Connect(refit)
+	label:GetPropertyChangedSignal("AbsoluteSize"):Connect(refit)
 end
 
 function UiKit.label(parent: Instance, text: string, textSize: number, color: Color3, size: UDim2, position: UDim2): TextLabel

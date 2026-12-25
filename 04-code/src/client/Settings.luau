@@ -112,8 +112,6 @@ local function publish()
 	if player then
 		player:SetAttribute("VfxQuality", Settings.quality())
 		player:SetAttribute("ReducedEffects", Settings.reduced())
-		player:SetAttribute("ParticleScale", Settings.get("particles"))
-		player:SetAttribute("OthersFx", Settings.get("othersFx"))
 	end
 end
 
@@ -171,7 +169,7 @@ function Settings.set(key: string, value: any): boolean
 	end
 	values[key] = clean
 	mark(key)
-	if key == "particles" or key == "othersFx" or key == "reducedEffects" then
+	if key == "reducedEffects" then
 		publish()
 	end
 	audio(key)

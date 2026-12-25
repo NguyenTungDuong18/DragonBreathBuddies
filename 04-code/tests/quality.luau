@@ -209,8 +209,6 @@ test("giữ tương thích mã cũ: quality() chỉ High|Medium|Light, reduced()
 	m.S.set("reducedEffects", true)
 	eq(m.S.reduced(), true)
 	eq(m.attrs.ReducedEffects, true)
-	m.S.set("particles", 0.5)
-	eq(m.attrs.ParticleScale, 0.5)
 end)
 test("chọn mức thì ghi cả tám khóa hình ảnh; sửa một mục khi đang Auto thì chuyển sang thủ công", function()
 	local m = machine()
@@ -281,6 +279,106 @@ test("phím: mặc định Breath E, Skill1 R, Skill2 V, Fusion X, Dash Q; đổ
 	end
 	m.S.set("keys", { Dash = "Z" })
 	eq(m.S.key("Dash").Name, "Z")
+end)
+
+
+print("Mục nào trong bảng cũng phải có tác dụng")
+local fs = require("@lune/fs")
+local clientText = {}
+local function gather(dir)
+	for _, entry in fs.readDir(dir) do
+		local path = dir .. "/" .. entry
+		if fs.isDir(path) then
+			gather(path)
+		elseif path:find("%.luau$") then
+			clientText[path:gsub("^src/client/", "")] = fs.readFile(path):gsub("%-%-[^\n]*", "")
+		end
+	end
+end
+gather("src/client")
+-- Nơi khai báo, vẽ bảng, hoặc chỉ giữ giá trị mặc định: không tính là có người dùng
+local NOT_USERS = { ["Quality/Spec.luau"] = true, ["Quality/Text.luau"] = true, ["SettingsPanel.luau"] = true, ["Settings.luau"] = true, ["Ui/Prefs.luau"] = true }
+local function usedBy(pattern)
+	for path, text in clientText do
+		if not NOT_USERS[path] and text:find(pattern) then
+			return true
+		end
+	end
+	return false
+end
+test("mỗi khóa trong Spec được ít nhất một nơi đọc tới", function()
+	local idle = {}
+	for _, key in allKeys() do
+		if not usedBy("%f[%w]" .. key .. "%f[%W]") then
+			table.insert(idle, key)
+		end
+	end
+	eq(table.concat(idle, " "), "")
+end)
+test("mỗi dòng đổi phím đều đổi phím thật, phím mặc định không bị viết cứng ở nơi khác", function()
+	for _, action in Spec.KEY_ORDER do
+		local combat = clientText["Combat/CombatInput.luau"]:match("local ACTIONS = (%b{})"):find('"' .. action .. '"')
+		assert(combat or usedBy('Settings%.key%("' .. action .. '"%)'), action .. " không ai đọc Settings.key")
+		local key = Spec.KEYS[action] .. "%f[%W]"
+		assert(not usedBy("== Enum%.KeyCode%." .. key) and not usedBy("KEYCODE%." .. key), action .. ": phím " .. Spec.KEYS[action] .. " viết cứng")
+	end
+end)
+-- Mắt thiếu nón (Machado 2009, mức nặng nhất), trong không gian màu tuyến tính
+local EYES = {
+	{ { 0.152286, 1.052583, -0.204868 }, { 0.114503, 0.786281, 0.099216 }, { -0.003882, -0.048116, 1.051998 } }, -- đỏ
+	{ { 0.367322, 0.860646, -0.227968 }, { 0.280085, 0.672501, 0.047413 }, { -0.011820, 0.042940, 0.968881 } }, -- lục
+}
+local function seen(color, eye)
+	local c = { color.R ^ 2.2, color.G ^ 2.2, color.B ^ 2.2 }
+	local out = {}
+	for i, row in eye do
+		out[i] = math.clamp(row[1] * c[1] + row[2] * c[2] + row[3] * c[3], 0, 1) ^ (1 / 2.2)
+	end
+	return V.new(out[1], out[2], out[3])
+end
+local function closest(colors)
+	local least = math.huge
+	for _, eye in EYES do
+		for i, a in colors do
+			for j = i + 1, #colors do
+				least = math.min(least, (seen(a, eye) - seen(colors[j], eye)).Magnitude)
+			end
+		end
+	end
+	return least
+end
+test("mù màu: bốn hệ, độ hiếm, vệt báo đòn tách nhau rõ hơn bảng thường khi giả lập mắt thiếu nón đỏ, lục", function()
+	local m = machine()
+	local c = m.scene.client
+	local Palette, Species = m.scene.require(c.Palette), m.scene.require(m.scene.game:GetService("ReplicatedStorage").DBB.Species)
+	local function elements()
+		local list = {}
+		for _, element in { "Fire", "Ice", "Storm", "Wind" } do
+			table.insert(list, Palette.of(element).mid)
+		end
+		return list
+	end
+	local function rarities(from)
+		return { from.Common, from.Rare, from.Epic, from.Legendary }
+	end
+	local before = closest(elements())
+	m.S.set("colorBlind", true)
+	local after = closest(elements())
+	assert(after > before * 1.5 and after > 0.3, `hệ: {before} -> {after}`)
+	local r0, r1 = closest(rarities(Species.rarityColor)), closest(rarities(Palette.SafeRarity))
+	assert(r1 > r0 and r1 > 0.3, `độ hiếm: {r0} -> {r1}`)
+	local grass = roblox.Color3.fromHex("6FA04A")
+	local colors = clientText["Vfx/Telegraph.luau"]
+	local function warn(name)
+		local list = { grass }
+		for hex in colors:match("local " .. name .. " = (%b{})"):gmatch('fromHex%("(%x+)"%)') do
+			table.insert(list, roblox.Color3.fromHex(hex))
+		end
+		return closest({ list[1], list[2], list[3] })
+	end
+	assert(warn("SAFE") > warn("NORMAL") * 1.5, `vệt trên cỏ: {warn("NORMAL")} -> {warn("SAFE")}`)
+	m.S.set("colorBlind", false)
+	eq(closest(elements()), before, "tắt thì về bảng màu cũ")
 end)
 
 print("Auto")
@@ -538,4 +636,5 @@ test("đổi phím: nhận phím mới, báo trùng và giữ nguyên, về mặ
 	eq(next(m.S.get("keys")), nil, "phím về mặc định thì không lưu")
 end)
 
+kit.finish("quality")
 return kit
