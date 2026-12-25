@@ -43,7 +43,7 @@ local autoButton: TextButton
 local resetButton: TextButton
 local confirmButton: TextButton
 local undoButton: TextButton
-local rows: { [string]: { frame: Frame, name: TextLabel, value: TextLabel, plus: TextButton, minus: TextButton } } = {}
+local rows: { [string]: { frame: Frame, name: TextLabel, value: TextLabel, spent: Frame, plus: TextButton, minus: TextButton } } = {}
 local scroll: ScrollingFrame
 local detailName: TextLabel
 local detailInfo: TextLabel
@@ -99,6 +99,7 @@ local function refreshStats()
 		local form = if stat == "atk" or stat == "skill" then "%.1f" else "%d" -- sức nhỏ: hiện một số lẻ để một điểm cũng thấy tăng
 		row.value.Text = if to ~= from then string.format(form .. " ▲ " .. form, from, to) else string.format(form, from)
 		row.value.TextColor3 = if to ~= from then C.GoodText else C.Text
+		row.spent.Size = UDim2.new(total / MAX_POINTS, -4 * total / MAX_POINTS, 0, 3)
 		UiKit.enable(row.plus, left > 0 and total < MAX_POINTS)
 		row.plus.Text = if total >= MAX_POINTS then "MAX" else "+"
 		UiKit.enable(row.minus, (pending :: any)[stat] > 0)
@@ -276,7 +277,8 @@ local function buildStats(frame: Frame)
 		local minus = UiKit.button(row, "−", 26, UDim2.fromOffset(48, 48), UDim2.new(1, -152, 0.5, -24), C.Button, C.Text)
 		local plus = UiKit.button(row, "+", 26, UDim2.fromOffset(96, 48), UDim2.new(1, -98, 0.5, -24), C.Gold, C.Ink)
 		minus.Name, plus.Name = "Tru", "Cong"
-		rows[stat] = { frame = row, name = label, value = value, plus = plus, minus = minus }
+		local spent = UiKit.frame(row, UDim2.new(0, 0, 0, 3), UDim2.new(0, 2, 1, -5), C.Gold, 2) -- điểm đã cộng so với trần
+		rows[stat] = { frame = row, name = label, value = value, spent = spent, plus = plus, minus = minus }
 		holdable(plus, function()
 			return addPoint(stat, 1)
 		end)

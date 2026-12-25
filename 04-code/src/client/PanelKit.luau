@@ -26,7 +26,7 @@ export type Window = {
 
 local C = Palette.Ui
 local HEADER = 58
-local DIM = 0.45 -- lớp tối sau bảng
+local DIM = 0.38 -- lớp tối sau bảng
 local WIDE_FROM = Vector2.new(1000, 600) -- màn hình từ cỡ này thì dùng bản rộng
 local OPEN_SECONDS, CLOSE_SECONDS = 0.14, 0.1 -- mở và đóng dưới 0,2 giây
 local current: Window? = nil
@@ -149,7 +149,7 @@ end
 -- Nền của bảng: đá đen, viền đồng mảnh, mặt trống Đông Sơn chìm ở góc phải trên
 function PanelKit.dress(panel: Frame)
 	panel.BackgroundColor3 = C.Panel
-	panel.BackgroundTransparency = 0.08
+	panel.BackgroundTransparency = 0.05
 	UiKit.stroke(panel, C.Bronze, 1.5).Transparency = 0.25
 	local clip = UiKit.group(panel, UDim2.fromScale(1, 1), UDim2.new())
 	clip.Name = "HoaVan"
@@ -236,7 +236,7 @@ function PanelKit.tabs(window: Window, keys: { string }, width: number, pages: {
 		end)
 		buttons[i] = button
 	end
-	if not window.wide and row.Position.X.Offset > 178 then -- màn hình thấp: hết chỗ cho tiêu đề
+	if window.title.Position.X.Offset > 20 then -- màn hình thấp: nút Roblox chiếm chỗ của tiêu đề
 		window.title.Visible = false
 	end
 	return show

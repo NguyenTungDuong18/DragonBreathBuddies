@@ -15,7 +15,7 @@ local Net = require(script.Parent.Net)
 local MapPanel = {}
 
 local C = Palette.Ui
-local ICONS: { [string]: string } = { Plaza = "Egg", BiaRung = "LaTre", SuoiDomDom = "Mana", RungSau = "NhuaThieng", SanMocTinh = "Seal" }
+local ICONS: { [string]: string } = { Plaza = "Egg", BiaRung = "LaTre", SuoiDomDom = "Mana", RungSau = "Bamboo", SanMocTinh = "Seal3" }
 local player = Players.LocalPlayer
 local window: PanelKit.Window
 local order: { Frame } = {}

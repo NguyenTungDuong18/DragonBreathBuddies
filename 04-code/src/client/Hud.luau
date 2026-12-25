@@ -46,6 +46,7 @@ local wallet: Frame
 local rideButton: TextButton
 local downButton: TextButton
 local rideChip: TextLabel
+local downChip: TextLabel
 local rideIcon: ImageLabel
 local rideName: TextLabel
 local saveNote: TextLabel
@@ -79,9 +80,11 @@ local function slotButton(name: string, icon: string, key: string): (TextButton,
 	local button = UiKit.button(screen, "", 16, UDim2.fromOffset(56, 56), UDim2.new(), C.Panel, C.Text)
 	button.Name = name
 	button.AnchorPoint = Vector2.new(0.5, 0.5)
+	button.ZIndex = 2 -- trên khay của thanh chiêu
 	button.BackgroundTransparency = 0.15
 	button.Visible = false
-	local image = UiKit.icon(button, icon, 32, UDim2.new(0.5, 0, 0.5, -5), Vector2.new(0.5, 0.5))
+	local image = UiKit.icon(button, icon, 0, UDim2.new(0.5, 0, 0.5, -5), Vector2.new(0.5, 0.5))
+	image.Size = UDim2.fromScale(0.6, 0.6)
 	local label = UiKit.label(button, "", 16, C.Text, UDim2.new(1, 16, 0, 18), UDim2.new(0, -8, 1, -17))
 	label.Name = "Ten"
 	label.TextWrapped = false
@@ -140,14 +143,9 @@ function Hud.init(gui: ScreenGui)
 	Guide.setTarget("Whistle", function()
 		return if rideKey == "Whistle" then rideButton else nil
 	end)
-	rideChip = UiKit.label(rideButton, "", 16, C.Text, UDim2.fromOffset(22, 20), UDim2.fromOffset(-4, -6))
-	rideChip.Name = "Phim"
-	rideChip.BackgroundTransparency = 0
-	rideChip.BackgroundColor3 = C.Ink
-	rideChip.ZIndex = 4
-	UiKit.corner(rideChip, 4)
-	UiKit.stroke(rideChip, C.Bronze, 1)
+	rideChip = UiKit.keyChip(rideButton)
 	downButton = slotButton("NutXuong", "Down", "Down")
+	downChip = UiKit.keyChip(downButton)
 	local downFinger: InputObject? = nil
 	downButton.InputBegan:Connect(function(input)
 		if input.UserInputType == Enum.UserInputType.Touch or input.UserInputType == Enum.UserInputType.MouseButton1 then
@@ -163,6 +161,8 @@ function Hud.init(gui: ScreenGui)
 	end)
 
 	local function rideKeyName()
+		downChip.Text = if Screen.input() == "Gamepad" then "L2" else "C" -- khớp RideController
+		downChip.Visible = Screen.input() ~= "Touch"
 		rideChip.Text = Prefs.keyLabel("Ride", Screen.input() == "Gamepad")
 	end
 	Prefs.onChanged("keys", rideKeyName)
@@ -274,7 +274,7 @@ function Hud.step(view: View)
 	if key ~= rideKey then
 		rideKey = key
 		Strings.bind(rideName, key)
-		Icons.set(rideIcon, if key == "Whistle" then "Whistle" elseif key == "GetOff" then "Down" else "Ride")
+		Icons.set(rideIcon, if key == "Whistle" then "Whistle" else "Ride")
 		rideChip.Visible = key ~= "Whistle" and Screen.input() ~= "Touch"
 	end
 end

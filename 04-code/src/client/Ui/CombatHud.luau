@@ -46,7 +46,7 @@ local SKILLS: { [string]: { string } } = {
 local ACTIONS = { "Breath", "Skill1", "Skill2", "Fusion" }
 local READY_ATTR: { [string]: string } = { Breath = "BreathReadyAt", Skill1 = "Skill1ReadyAt", Skill2 = "Skill2ReadyAt", Fusion = "FusionReadyAt" }
 local NAME_OF: { [string]: string } = { Breath = "NutPhun", Skill1 = "Skill1", Skill2 = "Skill2", Fusion = "Fusion" }
-local COOLING, LACKING, LOCKED = Color3.fromRGB(150, 150, 150), Color3.fromRGB(96, 122, 168), Color3.fromRGB(70, 74, 78)
+local COOLING, LACKING, LOCKED = Color3.fromRGB(205, 205, 205), Color3.fromRGB(96, 122, 168), Color3.fromRGB(70, 74, 78)
 local XP_HOLD = 0.3 -- phần vừa nhận sáng lên chừng này rồi thanh mới chạy đầy
 local MOMENT_SECONDS = 1.4
 
@@ -67,6 +67,7 @@ type Slot = {
 }
 
 local root: GuiObject
+local tray: Frame
 local slots: { [string]: Slot } = {}
 local fuel: Frame -- hơi còn lại, vạch ở đáy ô Phun
 local meBox: Frame
@@ -168,7 +169,7 @@ local function buildSlot(action: string): Slot
 	scale.Parent = button
 	local icon = UiKit.iconFill(button, "Lock", 2)
 	table.insert(corners, UiKit.corner(icon, 4))
-	local sweep, discs = UiKit.radial(button, C.Ink, 0.3, 4)
+	local sweep, discs = UiKit.radial(button, C.Ink, 0.32, 4)
 	for _, corner in discs do
 		table.insert(corners, corner)
 	end
@@ -188,19 +189,7 @@ local function buildSlot(action: string): Slot
 	local need = UiKit.label(lock, "", 16, C.Text, UDim2.new(1, 0, 0, 18), UDim2.new(0, 0, 1, -20))
 	Strings.bind(need, "Level", Quests.fusion.minLevel)
 	UiKit.outline(need, 1.5)
-	-- Phím tắt ở góc trái trên
-	local chip = UiKit.label(button, "", 16, C.Text, UDim2.fromOffset(20, 20), UDim2.fromOffset(-4, -6))
-	chip.Name = "Phim"
-	chip.BackgroundTransparency = 0
-	chip.BackgroundColor3 = C.Ink
-	chip.TextWrapped = false
-	chip.AutomaticSize = Enum.AutomaticSize.X
-	chip.ZIndex = 8
-	UiKit.corner(chip, 4)
-	UiKit.stroke(chip, C.Bronze, 1)
-	local pad = Instance.new("UIPadding")
-	pad.PaddingLeft, pad.PaddingRight = UDim.new(0, 5), UDim.new(0, 5)
-	pad.Parent = chip
+	local chip = UiKit.keyChip(button)
 	local slot: Slot = {
 		name = action, button = button, press = scale, icon = icon, iconKey = "", corners = corners, sweep = sweep, seconds = seconds,
 		manaBadge = badge, lock = lock, chip = chip, stroke = stroke, cooling = false,
@@ -314,7 +303,10 @@ local function applyLayout()
 	end
 	put(meBox, "me")
 	put(nameLabel, "name")
-	nameLabel.Size = UDim2.fromOffset(Screen.item("name").w, 34)
+	local tall = Screen.item("name").h >= 100
+	UiKit.textSize(nameLabel, if tall then 32 else 24)
+	nameLabel.Size = UDim2.fromOffset(Screen.item("name").w, if tall then 48 else 34)
+	rarityLabel.Position = UDim2.fromOffset(0, if tall then 50 else 34)
 	rarityLabel.Visible = Screen.item("name").h >= 54
 	nameLabel.Visible = not touch -- cảm ứng: chỗ này là ba thanh đo
 	put(partnerBox, "partner")
@@ -322,6 +314,8 @@ local function applyLayout()
 	put(manaMeter.root, "mana")
 	put(xpBar, "xp")
 	put(mountHint, "mountHint")
+	tray.Visible = not touch
+	put(tray, "tray")
 	manaMeter.text.Visible = Screen.item("mana").h >= 16 -- thanh quá mảnh thì chữ mana không đọc được
 	for action, slot in slots do
 		local item = Screen.item(if action == "Breath" then "fire" else action)
@@ -330,6 +324,7 @@ local function applyLayout()
 		for i, corner in slot.corners do
 			corner.CornerRadius = if touch then UDim.new(1, 0) else UDim.new(0, if i == 1 then UiKit.RADIUS else 4)
 		end
+		UiKit.textSize(slot.seconds, math.round(item.h * 0.4))
 		slot.chip.Text = Prefs.keyLabel(action, gamepad)
 		slot.chip.Visible = not touch
 	end
@@ -342,6 +337,10 @@ function CombatHud.init(gui: ScreenGui)
 	Screen.init(gui)
 	Moment.init(gui)
 	root = Screen.hud(gui)
+	tray = UiKit.plate(root, UDim2.new(), UDim2.new())
+	tray.Name = "Khay"
+	tray.BackgroundTransparency = 0.42
+	tray.ZIndex = 0
 	buildMe()
 	for _, action in ACTIONS do
 		slots[action] = buildSlot(action)

@@ -22,7 +22,7 @@ end
 
 -- Vạch vàng tan dần ra ngoài, hai bên chữ
 local function wing(parent: Instance, side: number, color: Color3, y: number, span: number): Frame
-	local line = UiKit.frame(parent, UDim2.fromOffset(span, 3), UDim2.new(0.5, side * 150, 0, y), color, 0)
+	local line = UiKit.frame(parent, UDim2.fromOffset(span, 4), UDim2.new(0.5, side * 170, 0, y), color, 0)
 	line.AnchorPoint = Vector2.new(if side < 0 then 1 else 0, 0.5)
 	local fade = Instance.new("UIGradient")
 	fade.Transparency = if side < 0 then NumberSequence.new(1, 0) else NumberSequence.new(0, 1)
@@ -35,21 +35,22 @@ function Moment.show(show: Show)
 		box:Destroy()
 	end
 	local at = Screen.item("moment")
+	local hero = if at.h < 150 then 48 else UiKit.TEXT.Hero
+	local above = hero * 0.6 -- CanvasGroup cắt mép: chừa chỗ cho mặt trống nhô lên trên chữ
 	local span = math.clamp(at.w * 0.22, 60, 320)
 	local frame = Instance.new("CanvasGroup") -- mờ cả cụm một lần
 	frame.Name = "KhoanhKhac"
 	frame.BackgroundTransparency = 1
-	frame.Position = UDim2.fromOffset(at.x, at.y)
-	frame.Size = UDim2.fromOffset(at.w, at.h)
+	frame.Position = UDim2.fromOffset(at.x, at.y - above)
+	frame.Size = UDim2.fromOffset(at.w, at.h + above)
 	frame.ZIndex = 14
 	frame.Parent = gui
 	box = frame :: any
-	local hero = if at.h < 150 then 44 else UiKit.TEXT.Hero
-	local y = hero * 0.7
-	local drum = UiKit.drum(frame, UDim2.new(0.5, 0, 0, y), hero * 2.6, 0.62)
+	local y = above + hero * 0.7
+	local drum = UiKit.drum(frame, UDim2.new(0.5, 0, 0, y), hero * 2.5, 0.3)
 	drum.ImageColor3 = show.color
 	local wings = { wing(frame, -1, show.color, y, span), wing(frame, 1, show.color, y, span) }
-	local title = UiKit.title(frame, show.title, hero, C.Text, UDim2.new(1, 0, 0, hero * 1.4), UDim2.new())
+	local title = UiKit.title(frame, show.title, hero, C.Text, UDim2.new(1, 0, 0, hero * 1.4), UDim2.fromOffset(0, above))
 	title.TextWrapped = false
 	UiKit.outline(title, 3)
 	local tint = Instance.new("UIGradient")
@@ -59,7 +60,7 @@ function Moment.show(show: Show)
 	local scale = Instance.new("UIScale")
 	scale.Parent = title
 	for i, text in show.lines do
-		local line = UiKit.label(frame, text, if i == 1 then UiKit.TEXT.Head else UiKit.TEXT.Body, if i == 1 then C.Text else C.Flash, UDim2.new(1, -40, 0, 26), UDim2.new(0, 20, 0, hero * 1.4 + (i - 1) * 26))
+		local line = UiKit.label(frame, text, if i == 1 then UiKit.TEXT.Head else UiKit.TEXT.Body, if i == 1 then C.Text else C.Flash, UDim2.new(1, -40, 0, 26), UDim2.new(0, 20, 0, above + hero * 1.4 + (i - 1) * 26))
 		UiKit.outline(line, 2)
 	end
 	if not Prefs.reduced() then
@@ -70,8 +71,8 @@ function Moment.show(show: Show)
 		TweenService:Create(scale, info, { Scale = 1 }):Play()
 		TweenService:Create(drum, TweenInfo.new(show.seconds, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Rotation = 40 }):Play()
 		for _, line in wings do
-			line.Size = UDim2.fromOffset(0, 3)
-			TweenService:Create(line, TweenInfo.new(0.35, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), { Size = UDim2.fromOffset(span, 3) }):Play()
+			line.Size = UDim2.fromOffset(0, 4)
+			TweenService:Create(line, TweenInfo.new(0.35, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), { Size = UDim2.fromOffset(span, 4) }):Play()
 		end
 	end
 	task.delay(show.seconds - FADE, function()

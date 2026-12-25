@@ -13,7 +13,7 @@ local C = Palette.Ui
 
 UiKit.set = Assign.set
 UiKit.MIN_BUTTON = 48
-UiKit.TEXT = { Small = 16, Body = 18, Head = 21, Title = 28, Hero = 60 }
+UiKit.TEXT = { Small = 16, Body = 18, Head = 21, Title = 28, Hero = 84 }
 UiKit.RADIUS = 6
 
 -- Hai phông đều có sẵn trong Roblox và đủ dấu tiếng Việt
@@ -285,6 +285,23 @@ function UiKit.tooltip(button: GuiButton, text: () -> (string, string?), below: 
 	button.MouseButton1Down:Connect(hide)
 end
 
+-- Phím tắt ở góc trái trên của một ô
+function UiKit.keyChip(parent: Instance): TextLabel
+	local chip = UiKit.label(parent, "", 16, C.Text, UDim2.fromOffset(22, 20), UDim2.fromOffset(-5, -7))
+	chip.Name = "Phim"
+	chip.BackgroundTransparency = 0
+	chip.BackgroundColor3 = C.Ink
+	chip.TextWrapped = false
+	chip.AutomaticSize = Enum.AutomaticSize.X
+	chip.ZIndex = 8
+	UiKit.corner(chip, 4)
+	UiKit.stroke(chip, C.Bronze, 1)
+	local pad = Instance.new("UIPadding")
+	pad.PaddingLeft, pad.PaddingRight = UDim.new(0, 5), UDim.new(0, 5)
+	pad.Parent = chip
+	return chip
+end
+
 -- Vòng tròn rỗng (viền), tâm tại `position` theo AnchorPoint 0.5
 function UiKit.ring(parent: Instance, diameter: number, position: UDim2, color: Color3, thickness: number): Frame
 	local ring = UiKit.frame(parent, UDim2.fromOffset(diameter, diameter), position, color, -1)
@@ -343,13 +360,13 @@ function UiKit.meter(parent: Instance, color: Color3, textSize: number): Meter
 		bar.ZIndex = z
 		return bar
 	end
-	local lag, fill = layer(C.Flash, 1), layer(color, 2)
+	local lag, fill = layer(color:Lerp(Color3.new(1, 1, 1), 0.62), 1), layer(color, 2)
 	gradient(fill, shade(1, 0.62))
 	local text = UiKit.label(root, "", textSize, C.Text, UDim2.fromScale(1, 1), UDim2.new())
 	text.ZIndex = 5
 	text.TextWrapped = false
 	UiKit.outline(text, 1.5)
-	local shown = 1
+	local shown = -1 -- lần đầu: cả hai lớp vào thẳng chỗ
 	local function apply(ratio: number)
 		local clamped = math.clamp(ratio, 0, 1)
 		if clamped ~= shown then
@@ -397,12 +414,11 @@ function UiKit.icon(parent: Instance, name: Icon, pixels: number, position: UDim
 	return label
 end
 
--- Trứng của một hệ: hình trứng nhuộm màu hệ, vuông theo cạnh ngắn, treo ở giữa mép trên
+-- Trứng của một hệ, vuông theo cạnh ngắn, treo ở giữa mép trên
 function UiKit.egg(parent: Instance, element: string, size: UDim2, position: UDim2)
-	local egg = UiKit.icon(parent, "Egg", 0, position, Vector2.new(0.5, 0))
+	local egg = UiKit.icon(parent, "Egg" .. element, 0, position, Vector2.new(0.5, 0))
 	egg.Size = size
 	egg.ScaleType = Enum.ScaleType.Fit
-	egg.ImageColor3 = Palette.of(element).light:Lerp(Color3.new(1, 1, 1), 0.35)
 end
 
 -- Icon lấp đầy khung vuông `parent`

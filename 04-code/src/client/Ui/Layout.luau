@@ -105,7 +105,8 @@ local function hotbar(out: { [string]: Item }, o: Options)
 	out.down = rect(left + 4 * (slot + gap) + gap, top, slot, slot, true)
 	out.mana = rect(x, top - gap - manaH, barW, manaH)
 	out.hp = rect(x, out.mana.y - 3 - hpH, barW, hpH)
-	out.mountHint = rect(w / 2 - 130, out.hp.y - 33, 260, 32)
+	out.tray = rect(x - 12, out.hp.y - 9, barW + 24, h - out.hp.y + 9) -- khay sau cả cụm
+	out.mountHint = rect(w / 2 - 130, out.hp.y - (if h < 400 then 33 else 45), 260, 32)
 end
 
 function Layout.compute(o: Options): { [string]: Item }
@@ -122,7 +123,7 @@ function Layout.compute(o: Options): { [string]: Item }
 	end
 
 	-- Trên trái: rồng chính, rồng phụ, nhiệm vụ. Cảm ứng thì ba thanh đo nằm cạnh chân dung, không thì là tên và độ hiếm
-	local face = if touch or h < 500 then 60 else 76
+	local face = if touch or h < 500 then 60 elseif h < 900 then 76 else 100
 	out.me = rect(L, T, face, face)
 	if touch then
 		out.hp, out.mana, out.xp = rect(L + 66, T, 170, 22), rect(L + 66, T + 24, 170, 14), rect(L + 66, T + 40, 170, 20)
@@ -165,7 +166,7 @@ function Layout.compute(o: Options): { [string]: Item }
 	out.banner = rect(math.clamp(w / 2 - bannerW / 2, gapLeft, w - R - bannerW), math.max(out.boss.y + out.boss.h, out.wallet.y + out.wallet.h) + (if short then 2 else 8), bannerW, 56)
 	-- Màn chữ lên cấp, tiến hóa: phần ba trên, giữa màn hình, chỉ là chữ nên không chặn bấm
 	local momentY = math.max(out.banner.y, h * 0.14)
-	out.moment = rect(0, momentY, w, math.clamp(h * 0.28, 120, 190))
+	out.moment = rect(0, momentY, w, math.clamp(h * 0.3, 120, 210))
 
 	-- Băng rôn hẹp lại, rồi lùi sang trái (dưới khối nhiệm vụ) nếu chạm cụm nút: màn hình ngắn hoặc nút phóng to
 	if touch then

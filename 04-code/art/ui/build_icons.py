@@ -766,20 +766,62 @@ def Check():
     return s.done()
 
 
-@icon
-def Seal():  # An Rong: dia dong vien rang, long ngoc khac chu trien
-    c, r, s = ["2c5c50", "4c9880", "9ce0bc"], G, Icon()
+def seal(ring):  # An Rong: dia dong, bac, vang vien rang, long ngoc khac chu trien
+    c, s = ["2c5c50", "4c9880", "9ce0bc"], Icon()
     d, a = np.hypot(X - 16, Y - 17), np.arctan2(Y - 17, X - 16)
     m = d < 11.6 + 0.9 * np.cos(a * 12)
-    s.put(m, r[4])
-    s.put(m & (X + Y < 28), r[6])
-    s.put(m & (X + Y > 40), r[3])
-    s.put(d < 8.8, r[2])
+    s.put(m, ring[2])
+    s.put(m & (X + Y < 28), ring[3])
+    s.put(m & (X + Y > 40), ring[1])
+    s.put(d < 8.8, ring[0])
     s.put(d < 7.8, c[0])
     s.put((d < 7.8) & (X + Y < 34), c[1])
     s.line([(19, 12.5), (13.5, 12.5), (13.5, 17), (18.5, 17), (18.5, 21.5), (13, 21.5)], 1.0, c[2])
-    s.px(r[7], (8, 11), (9, 10), (10, 9))
+    s.px("ffffff", (8, 11), (9, 10), (10, 9))
     s.line([(16, 5), (13, 2), (19, 2), (16, 5)], 1.0, "c03c34")
+    return s.done()
+
+
+for tier, ring in enumerate((["3c1c10", "7a3c1c", "b0602c", "e09858"], ["2c343c", "68747c", "a4b0b8", "e4ecf0"], G[2:6]), 1):
+    ICONS[f"Seal{tier}"] = lambda ring=ring: seal(ring)
+
+
+def egg(r):  # trung theo he: vo phu vay, anh hoi tu ben trong qua ba duong nut
+    s = Icon()
+    e = np.where(Y < 17.5, ell(16, 17.5, 11, 15.4), ell(16, 17.5, 11, 12.2))
+    m = e < 1
+    scale = np.hypot((X + 2.5 * (((Y - 1) // 4) % 2)) % 5 - 2.5, (Y - 1) % 4 - 0.4)
+    light = 0.66 - (X - 16) * 0.03 - (Y - 16) * 0.024 - np.maximum(e - 0.7, 0) * 1.1 - (scale > 2.5) * 0.2
+    s.tone(m, np.clip(light, 0, 0.99), [r[1], r[2], r[3], r[4], r[5]], 0.08)
+    for pts in ([(6, 15), (11, 17.5), (13, 14.5), (17, 18.5), (21, 15.5), (26, 18)], [(17, 18.5), (16, 23), (18, 27)], [(13, 14.5), (14, 10), (12, 6)]):
+        q = stroke(pts, 1.25, False)[0]
+        s.put((q < 1) & m, r[6])
+        s.put((q < 0.5) & m, r[7])
+    s.px(r[7], (11, 8), (10, 9))
+    return s.done()
+
+
+for element in ("Fire", "Wind", "Ice", "Storm"):
+    ICONS["Egg" + element] = lambda element=element: egg(R[element])
+
+
+@icon
+def Bamboo():
+    g, s = ["1c4c30", "2f7c44", "62b454", "b8ec88"], Icon()
+    for x, w, top in ((8, 2.6, 2), (23.5, 2.6, 5), (15.5, 3.4, 0)):
+        m = (np.abs(X - x) < w) & (Y > top) & (Y < 30)
+        s.put(grow(m), INK)
+        s.put(m, g[1])
+        s.put(m & (X < x), g[2])
+        s.put(m & (X < x - w * 0.5), g[3])
+        for y in range(int(top) + 5, 30, 7):
+            s.put(m & (Y > y) & (Y < y + 1), g[0])
+            s.put(m & (Y > y - 1) & (Y < y), g[3])
+    for pts in ([(19, 11), (24, 9), (30, 11)], [(11, 17), (5, 15), (1, 18)]):
+        q, t, k = stroke(pts, lambda t: 2.2 * math.sin(math.pi * min(1, t + 0.08)) + 0.2)
+        s.put(q < 1.4, INK)
+        s.put(q < 1, g[2])
+        s.put((q < 1) & (k > 0.2), g[1])
     return s.done()
 
 
@@ -870,11 +912,18 @@ def Mana():
 
 
 @icon
-def NhuaThieng():
-    s = Icon()
-    drop(s, ["8a4410", "d07a18", "f8b440", "fff2b8"], 19, 8.8, 3)
-    s.poly([(16, 4), (22, 1.5), (26, 5), (19, 8)], "3c9c50")
-    s.poly([(16, 4), (22, 1.5), (23, 3.5)], "8cdc70")
+def NhuaThieng():  # khoi ho phach co chiec la nam trong
+    c, s = ["6a2c08", "a85410", "e08c20", "ffc850", "fff4c0"], Icon()
+    s.poly([(12, 3), (20, 3), (27, 11), (27, 21), (20, 29), (12, 29), (5, 21), (5, 11)], c[2])
+    s.poly([(12, 3), (20, 3), (22, 10), (10, 10)], c[4])
+    s.poly([(12, 3), (10, 10), (10, 22), (5, 21), (5, 11)], c[3])
+    s.poly([(27, 11), (22, 10), (22, 22), (27, 21)], c[1])
+    s.poly([(10, 22), (22, 22), (20, 29), (12, 29)], c[1])
+    s.poly([(22, 22), (27, 21), (20, 29)], c[0])
+    q, _, k = stroke([(12, 20), (15, 16), (20, 12)], lambda t: 2.7 * math.sin(math.pi * min(1, t + 0.06)) + 0.2)
+    s.put(q < 1, c[0])
+    s.put((q < 0.7) & (k < 0.1), "4c8c30")
+    s.px(c[4], (11, 12), (11, 13), (12, 12), (7, 12), (7, 13))
     return s.done()
 
 

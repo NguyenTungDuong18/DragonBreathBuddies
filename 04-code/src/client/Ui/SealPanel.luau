@@ -15,6 +15,7 @@ local Net = require(script.Parent.Net)
 local SealPanel = {}
 
 local C = Palette.Ui
+local MIN_SLOTS = 12
 local TIER_COLOR = { Color3.fromHex("C97B3A"), Color3.fromHex("BFC5CC"), Palette.Ui.Gold } -- Đồng, Bạc, Vàng
 local STAT_KEY: { [string]: string } = { hp = "StatHp", mana = "StatMana", atk = "StatAtk", skill = "StatSkill", both = "StatBoth" }
 
@@ -100,7 +101,7 @@ local function refresh()
 	end
 	window.title.Text = `{Strings.get("SealTitle")}: {ProfileStore.nameOf(dragon)}`
 	for _, child in scroll:GetChildren() do
-		if child:IsA("TextButton") then
+		if child:IsA("GuiObject") then
 			child:Destroy()
 		end
 	end
@@ -123,7 +124,7 @@ local function refresh()
 		UiKit.corner(card, UiKit.RADIUS)
 		UiKit.stroke(card, TIER_COLOR[seal.tier], 2)
 		UiKit.feedback(card)
-		UiKit.icon(card, "Seal", 48, UDim2.fromScale(0.5, 0.4), Vector2.new(0.5, 0.5))
+		UiKit.icon(card, "Seal" .. seal.tier, 48, UDim2.fromScale(0.5, 0.4), Vector2.new(0.5, 0.5))
 		for p = 1, seal.tier do -- bậc đếm bằng chấm, không chỉ bằng màu
 			local pip = UiKit.frame(card, UDim2.fromOffset(9, 9), UDim2.new(0.5, (p - (seal.tier + 1) / 2) * 13 - 4, 1, -17), TIER_COLOR[seal.tier], -1)
 			UiKit.stroke(pip, C.Ink, 1)
@@ -136,6 +137,12 @@ local function refresh()
 			selectedId = seal.id
 			refresh()
 		end)
+	end
+	for i = #list + 1, MIN_SLOTS do -- ô trống: cho thấy còn chỗ để sưu tầm
+		local empty = UiKit.row(scroll, UDim2.new(), UDim2.new())
+		empty.LayoutOrder = i
+		local ghost = UiKit.icon(empty, "Seal1", 48, UDim2.fromScale(0.5, 0.45), Vector2.new(0.5, 0.5))
+		ghost.ImageColor3, ghost.ImageTransparency = C.Ink, 0.5
 	end
 	local seal = sealOf(selectedId)
 	local worn = seal ~= nil and seal.id == dragon.sealId
