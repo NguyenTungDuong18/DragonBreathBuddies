@@ -110,7 +110,7 @@ local SEAT_GUESS = { Baby = Vector3.new(0, 4.4, 0), Youth = Vector3.new(0, 4.2, 
 -- Chỗ rồng đi theo: cách bên, lùi sau. Rồng lớn đứng xa để không che tầm nhìn.
 local FOLLOW = { Baby = { side = 4.8, back = 1.2 }, Youth = { side = 7.5, back = 1.2 }, Adult = { side = 14, back = 5 } } :: { [string]: { side: number, back: number } }
 -- Thế đánh: rồng bước lên trước chủ, quay mặt về phía quái, để hơi thở bắn ra xa camera và không che người
-local GUARD = { Baby = { side = 3.6, back = -3 }, Youth = { side = 7, back = -5 }, Adult = { side = 13, back = -5 } } :: { [string]: { side: number, back: number } }
+local GUARD = { Baby = { side = 4.2, back = -3 }, Youth = { side = 7, back = -5 }, Adult = { side = 13, back = -5 } } :: { [string]: { side: number, back: number } }
 
 local vfx: { Aura: any, FlightTrail: any, Ascend: any, MountFx: any } = { Aura = nil, FlightTrail = nil, Ascend = nil, MountFx = nil }
 local vfxLoaded = false
@@ -462,7 +462,7 @@ local function place(slot: Slot, root: BasePart, dt: number)
 		local ahead = flat(foe - rootCf.Position, forward)
 		local stance = GUARD[slot.look]
 		-- quái sát người thì đứng ngang chủ, không bước đè lên quái
-		local front = math.min(-stance.back, math.max(0, (foe - rootCf.Position).Magnitude - 8))
+		local front = math.min(-stance.back, math.max(1.5, (foe - rootCf.Position).Magnitude - 8))
 		anchor = anchor:Lerp(rootCf.Position + ahead:Cross(Vector3.yAxis) * stance.side + ahead * front, guard)
 	end
 	local velocity = root.AssemblyLinearVelocity

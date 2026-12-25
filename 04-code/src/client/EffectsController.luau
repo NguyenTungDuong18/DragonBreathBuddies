@@ -230,7 +230,7 @@ function EffectsController.playSkill(ctx: SkillCtx): { Stop: (any) -> () }?
 	return nil
 end
 
-export type FusionCtx = { key: string, pair: string, element: string, companion: string, origin: Vector3, aim: Vector3, at: number, duet: boolean }
+export type FusionCtx = { key: string, pair: string, element: string, companion: string, origin: Vector3, aim: Vector3, at: number, duet: boolean, partner: string? }
 
 function EffectsController.playFusion(ctx: FusionCtx): { Stop: (any) -> () }?
 	local mine = ctx.key == Net.myKey()
@@ -255,6 +255,10 @@ function EffectsController.playFusion(ctx: FusionCtx): { Stop: (any) -> () }?
 		aim = ctx.aim,
 		at = ctx.at,
 		duet = ctx.duet,
+		getPartner = if ctx.partner then function(): Vector3? -- rồng của bạn cùng Hợp Hơi, để nối dải sáng
+			local mouth = DragonController.getMouth(ctx.partner :: string)
+			return if mouth then mouth.Position else nil
+		end else nil,
 		quality = if full then Settings.quality() else "Light",
 		reduced = Net.reduced() or not full,
 	})

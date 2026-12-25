@@ -126,8 +126,7 @@ end
 
 ---------------------------------------------------------------- ngất, trói
 local function enterDown()
-	CombatInput.releaseAll()
-	holdBreath, toggledBreath = false, false
+	toggledBreath = false -- còn GIỮ nút phun thì để nguyên holdBreath: tỉnh dậy là phun tiếp
 	table.clear(pending)
 	Predict.cancelAll()
 	local humanoid = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
@@ -177,6 +176,31 @@ local function stepBound(now: number)
 end
 
 ---------------------------------------------------------------- mỗi khung
+-- Đi bộ: người xoay mượt về hướng đánh khi phun hoặc vừa ra chiêu, thôi đánh thì trả cho Roblox tự xoay
+local turning = false
+local function faceAim(dt: number, root: BasePart?, fighting: boolean)
+	local humanoid = root and root.Parent and root.Parent:FindFirstChildOfClass("Humanoid")
+	if not root or not humanoid then
+		turning = false
+		return
+	end
+	if not fighting then
+		if turning then
+			turning = false
+			humanoid.AutoRotate = true
+		end
+		return
+	end
+	turning = true
+	humanoid.AutoRotate = false
+	local to = Aim.point() - root.Position
+	if to.X * to.X + to.Z * to.Z > 1 then
+		local _, yaw = root.CFrame:ToOrientation()
+		local turn = (math.atan2(-to.X, -to.Z) - yaw + math.pi) % (2 * math.pi) - math.pi
+		root.CFrame = CFrame.new(root.Position) * CFrame.Angles(0, yaw + turn * (1 - math.exp(-14 * dt)), 0)
+	end
+end
+
 function Combat.step(dt: number, root: BasePart?, riding: boolean, active: boolean)
 	local now = Net.now()
 	local down = Predict.isDown()
@@ -197,6 +221,7 @@ function Combat.step(dt: number, root: BasePart?, riding: boolean, active: boole
 		table.clear(pending)
 		Aim.step(dt, nil, riding)
 		DragonController.setFoe(myKey, nil)
+		faceAim(dt, root, false)
 		return
 	end
 	Aim.step(dt, root, riding)
@@ -217,6 +242,7 @@ function Combat.step(dt: number, root: BasePart?, riding: boolean, active: boole
 		foughtAt = os.clock()
 	end
 	Predict.step(dt)
+	faceAim(dt, root, not riding and (Predict.breathing() or os.clock() - foughtAt < 0.6) and not Predict.dashing())
 end
 
 function Combat.mouth(): Vector3?
@@ -344,6 +370,7 @@ local function connect()
 			aim = p.aim,
 			at = p.at,
 			duet = p.duet,
+			partner = if p.partner then Net.key(p.partner) else nil,
 		})
 	end)
 	Net.on("LevelUp", function(p: { userId: number, level: number, points: number })

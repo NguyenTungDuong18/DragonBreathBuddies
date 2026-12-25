@@ -30,7 +30,8 @@ type Floating = {
 	scale: UIScale,
 	slot: string,
 	world: Vector3,
-	jitter: number,
+	id: string,
+	lane: number, -- cột ngang, để các số của một con không đè nhau
 	age: number,
 	number: Rules.Number,
 }
@@ -50,9 +51,11 @@ local function takeLabel(): (TextLabel, UIScale)
 	local label = Instance.new("TextLabel")
 	label.AnchorPoint = Vector2.new(0.5, 0.5)
 	label.BackgroundTransparency = 1
-	label.Size = UDim2.fromOffset(120, 40)
+	label.Size = UDim2.fromOffset(160, 60)
 	label.Font = Enum.Font.GothamBlack
-	label.TextStrokeTransparency = 0
+	local stroke = Instance.new("UIStroke") -- viền đậm: đọc được trên cỏ, trên lửa
+	stroke.Thickness = 3
+	stroke.Parent = label
 	label.Parent = numbersLayer
 	local scale = Instance.new("UIScale")
 	scale.Parent = label
@@ -88,10 +91,11 @@ local function popText(world: Vector3, text: string, size: number, color: Color3
 	label.Text = text
 	label.TextSize = size
 	label.TextColor3 = color
-	label.TextStrokeColor3 = stroke
 	label.TextTransparency = 0
-	label.TextStrokeTransparency = 0
-	local f: Floating = { label = label, scale = scale, slot = "", world = world, jitter = 0, age = 0, number = { amount = 0, at = 0, strong = false, kind = "" } }
+	local line = label:FindFirstChildOfClass("UIStroke") :: UIStroke
+	line.Color = stroke
+	line.Transparency = 0
+	local f: Floating = { label = label, scale = scale, slot = "", id = "", lane = 0, world = world, age = 0, number = { amount = 0, at = 0, strong = false, kind = "" } }
 	table.insert(active, f)
 	return f
 end
@@ -122,12 +126,19 @@ local function showNumber(id: string, world: Vector3, amount: number, strong: bo
 	end
 	local color, stroke = numberColor(kind, element)
 	local f = popText(world, numberText(merged.amount), Rules.numberSize(strong, kind, amount), color, stroke)
-	f.slot, f.number, f.jitter = slot, merged, (math.random() - 0.5) * 36
+	local used: { [number]: boolean } = {}
+	for _, other in active do
+		if other.id == id then
+			used[other.lane] = true
+		end
+	end
+	f.slot, f.id, f.number, f.lane = slot, id, merged, Rules.numberLane(used)
 	byMob[slot] = f
 end
 
 local function stepNumbers(dt: number)
 	local camera = Workspace.CurrentCamera
+	local size = if camera then math.clamp(camera.ViewportSize.Y / 720, 0.8, 1.6) else 1
 	for i = #active, 1, -1 do
 		local f = active[i]
 		f.age += dt
@@ -140,13 +151,14 @@ local function stepNumbers(dt: number)
 		local rise = 1 - (1 - u) * (1 - u) -- bay lên chậm dần
 		local screen, onScreen = camera:WorldToViewportPoint(f.world)
 		f.label.Visible = onScreen
-		f.label.Position = UDim2.fromOffset(screen.X + f.jitter, screen.Y - 18 - rise * 46)
+		f.label.Position = UDim2.fromOffset(screen.X + f.lane * 58 * size, screen.Y - (26 + rise * 52 + math.abs(f.lane) * 10) * size)
 		-- nảy: 0,7 -> 1,2 -> 1 trong 0,15 giây đầu
 		local pop = if f.age < 0.06 then 0.7 + f.age / 0.06 * 0.5 elseif f.age < 0.15 then 1.2 - (f.age - 0.06) / 0.09 * 0.2 else 1
-		f.scale.Scale = pop
+		f.scale.Scale = pop * size
 		local fade = math.clamp((u - 0.65) / 0.35, 0, 1)
 		f.label.TextTransparency = fade
-		f.label.TextStrokeTransparency = fade
+		local line = f.label:FindFirstChildOfClass("UIStroke") :: UIStroke
+		line.Transparency = fade
 	end
 end
 
@@ -326,7 +338,7 @@ local function impact(info: MobView.Info, origin: Vector3, kind: string, strong:
 	local flat = Vector3.new(info.ground.X - origin.X, 0, info.ground.Z - origin.Z)
 	local dir = if flat.Magnitude > 1e-3 then flat.Unit else Vector3.new(0, 0, -1)
 	local heavy = strong or kind ~= "Breath"
-	MobView.hurt(info.id, dir, if heavy then 0.9 else 0.3)
+	MobView.hurt(info.id, dir, if heavy then 0.9 else 0.3, heavy)
 	if hitFx then
 		pcall(hitFx.hit, myElement(), info.position, -dir, kind, { quality = Net.quality(), reduced = Net.reduced(), strong = strong })
 	end

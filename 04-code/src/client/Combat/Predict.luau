@@ -380,6 +380,10 @@ function Predict.step(dt: number)
 	end
 end
 
+function Predict.dashing(): boolean
+	return dashing ~= nil
+end
+
 -- Né sát: đòn giáng lúc hitAt, mình vừa lướt trong 0,45 giây trước đó và chỗ đứng cũ nằm trong vùng trúng
 function Predict.dodged(act: Net.MobAct): boolean
 	local from = dashFrom

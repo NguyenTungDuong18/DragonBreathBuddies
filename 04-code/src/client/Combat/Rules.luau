@@ -268,11 +268,51 @@ function Rules.skillHits(data: any, origin: Vector3, point: Vector3, cands: { Ca
 	return list
 end
 
+-- Cột cho số mới của một con quái: cột trống gần giữa nhất, để các số không đè nhau. used = các cột đang có số.
+function Rules.numberLane(used: { [number]: boolean }): number
+	for _, lane in { 0, 1, -1, 2, -2 } do
+		if not used[lane] then
+			return lane
+		end
+	end
+	return 0
+end
+
+-- Tách hình quái cho khỏi dính nhau, dính người. Trả về độ lệch XZ cần thêm cho con ở (x, z); tổng lệch không quá `most`
+-- để thân quái không rời khỏi vùng trúng thật của server.
+export type Blob = { x: number, z: number, radius: number, id: string }
+
+function Rules.separate(me: Blob, others: { Blob }, most: number): (number, number)
+	local px, pz = 0, 0
+	for _, other in others do
+		if other.id ~= me.id then
+			local dx, dz = me.x - other.x, me.z - other.z
+			local d = math.sqrt(dx * dx + dz * dz)
+			local want = me.radius + other.radius
+			if d < want then
+				if d < 0.05 then -- trùng khít: tách theo hướng riêng của từng con, không rung qua lại
+					local a = #me.id * 1.7 + (string.byte(me.id, -1) or 0) * 2.4
+					dx, dz, d = math.cos(a), math.sin(a), 1
+				end
+				-- người, rồng đứng yên (id rỗng) thì quái nhường hết; hai quái thì mỗi con nhường một nửa
+				local give = (want - d) * (if other.id == "" then 1 else 0.5) / d
+				px += dx * give
+				pz += dz * give
+			end
+		end
+	end
+	local length = math.sqrt(px * px + pz * pz)
+	if length > most then
+		px, pz = px / length * most, pz / length * most
+	end
+	return px, pz
+end
+
 -- Cỡ chữ số sát thương theo độ nặng
 function Rules.numberSize(strong: boolean, kind: string, amount: number): number
-	local size = if kind == "Burn" then 18 elseif kind == "Breath" then 24 else 30
+	local size = if kind == "Burn" then 22 elseif kind == "Breath" then 32 else 48
 	if strong then
-		size += 8
+		size += 10
 	end
 	return size + math.min(8, math.floor(math.log(math.max(amount, 1), 10) * 3))
 end
