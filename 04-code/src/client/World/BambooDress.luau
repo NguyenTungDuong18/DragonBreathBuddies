@@ -29,17 +29,17 @@ type Spec = {
 	fades: boolean?, -- chen giữa camera và người thì mờ đi
 	big: boolean?, -- cây lớn: bản gọn vẫn đổ bóng
 }
-local NEAR = 72 -- co theo tầm nhìn của mức đồ họa
+local NEAR = 54 -- co theo tầm nhìn của mức đồ họa
 local WHITE = Color3.new(1, 1, 1)
 local TINT: { [string]: Color3 } = { BiaRung = Color3.fromRGB(255, 250, 225), SuoiDomDom = Color3.fromRGB(214, 240, 226), RungSau = Color3.fromRGB(186, 212, 200) }
 local ROCK = Enum.Material.Slate
 local SPECS: { [string]: Spec } = {
-	Lone = { mesh = "BamLone", far = "BamLoneFar", atlas = true, range = 560, fades = true, big = true },
-	Band = { mesh = "BamBand", atlas = true, range = 620 },
+	Lone = { mesh = "BamLone", far = "BamLoneFar", atlas = true, range = 400, fades = true, big = true },
+	Band = { mesh = "BamBand", atlas = true, range = 500 },
 	Shoot = { mesh = "BamShoot", range = 120, decor = true },
 	Thorn = { mesh = "BamThorn", material = ROCK, range = 170, decor = true },
 	Lamp = { mesh = "BamLamp", range = 160 },
-	Fence = { mesh = "BamFence", range = 160 },
+	Fence = { mesh = "BamFence", range = 120, decor = true },
 	Banyan = { mesh = "WorldBanyan", range = 520 },
 	TotemWarm = { mesh = "BamTotem", range = 900 },
 	TotemPurple = { mesh = "BamTotem", range = 900 },
@@ -48,13 +48,13 @@ local SPECS: { [string]: Spec } = {
 -- cảnh nhớ đời của từng khu (BambooLayout.Landmarks): cổng tre khổng lồ, nghê đá, miếu cổ, vách thác, thân cổ thụ quanh sân, thân tre bắc suối
 for _, mesh in { "BamGreatGate", "BamLog", "BamGuardian", "BamShrine", "BamBoulder", "BamPillar" } do
 	local bamboo = mesh == "BamGreatGate" or mesh == "BamLog"
-	SPECS[mesh] = { mesh = mesh, atlas = bamboo, material = if bamboo then nil else ROCK, range = 420, big = true }
+	SPECS[mesh] = { mesh = mesh, atlas = bamboo, material = if bamboo then nil else ROCK, range = 360, big = true }
 end
 for i = 1, 3 do
 	SPECS["Skirt" .. i] = { mesh = "BamSkirt" .. i, atlas = true, range = 95, decor = true }
 end
 for kind in BambooLayout.Clumps do
-	SPECS[kind] = { mesh = "BamClump" .. kind, far = `BamClump{kind}Far`, atlas = true, range = if kind == "Hep" then 170 else 290, fades = true }
+	SPECS[kind] = { mesh = "BamClump" .. kind, far = `BamClump{kind}Far`, atlas = true, range = if kind == "Hep" then 170 else 290, fades = true, decor = kind == "Hep" }
 end
 local PETALS = { Color3.fromRGB(255, 150, 190), Color3.fromRGB(255, 232, 120), Color3.fromRGB(255, 255, 255), Color3.fromRGB(196, 150, 255), Color3.fromRGB(255, 160, 90) }
 local PURPLE = Color3.fromRGB(176, 110, 255)
@@ -228,7 +228,7 @@ local function spawn(prop: Prop)
 	if prop.kind == "Flower" and prop.tint then
 		mesh.Color = prop.tint
 	end
-	mesh.CastShadow = spec.big or (not spec.decor and not far and prop.kind ~= "Band")
+	mesh.CastShadow = spec.big or (not far and prop.kind ~= "Band" and (not spec.decor or prop.kind == "Hep"))
 	if prop.kind == "Lamp" then
 		-- đèn lồng treo ở đầu cần
 		local hook = cf * CFrame.new(3.1 * prop.s, 9 * prop.s, 0)
@@ -284,33 +284,35 @@ local function despawn(prop: Prop)
 	prop.far = false
 end
 
--- Tre chen giữa camera và nhân vật (hoặc sát camera) thì mờ đi, để đứng sát vách vẫn thấy mình và quái
-local tall: { Prop } = {} -- tre cao đang hiện cách mắt dưới 60 stud
-local function fade(mesh: MeshPart, goal: number, step: number)
-	local now = mesh.LocalTransparencyModifier
-	if now ~= goal then
-		mesh.LocalTransparencyModifier = now + math.clamp(goal - now, -step, step)
+-- Cụm chen giữa camera và nhân vật, hoặc giữa camera và con quái đang ngắm, thì mờ hẳn. Đổi một lần lúc bắt đầu và lúc thôi che.
+local tall: { Prop } = {} -- cụm đang hiện cách mắt dưới 60 stud
+local function between(prop: Prop, to: Vector3, margin: number): boolean
+	local ex, ez = eyePos.X, eyePos.Z
+	local fx, fz = to.X - ex, to.Z - ez
+	local len2 = math.max(fx * fx + fz * fz, 1e-3)
+	for _, k in prop.solids do
+		local u = math.clamp(((k[1] - ex) * fx + (k[2] - ez) * fz) / len2, 0, 1)
+		local dx, dz = k[1] - ex - fx * u, k[2] - ez - fz * u
+		if dx * dx + dz * dz < (k[3] + margin) ^ 2 then
+			return true
+		end
 	end
+	return false
 end
-local function clearView(dt: number)
+local function clearView(target: Vector3?)
 	local camera = Workspace.CurrentCamera
-	if not camera or #tall == 0 then
+	if not camera then
 		return
 	end
 	local focus = camera.Focus.Position
-	local ex, ez = eyePos.X, eyePos.Z
-	local fx, fz = focus.X - ex, focus.Z - ez
-	local len2 = math.max(fx * fx + fz * fz, 1e-3)
 	for _, prop in tall do
 		local mesh = prop.inst :: MeshPart?
 		if mesh then
-			local hide = false
-			for _, k in prop.solids do
-				local u = math.clamp(((k[1] - ex) * fx + (k[2] - ez) * fz) / len2, 0, 1)
-				local dx, dz = k[1] - ex - fx * u, k[2] - ez - fz * u
-				hide = hide or dx * dx + dz * dz < (k[3] + 2) ^ 2
+			local margin = if mesh.LocalTransparencyModifier > 0 then 5 else 3 -- đang mờ thì phải ra xa hơn mới hiện lại, khỏi nhấp nháy
+			local goal = if between(prop, focus, margin) or (target ~= nil and between(prop, target, margin)) then 0.85 else 0
+			if mesh.LocalTransparencyModifier ~= goal then
+				mesh.LocalTransparencyModifier = goal
 			end
-			fade(mesh, if hide then 0.85 else 0, dt * 5)
 		end
 	end
 end
@@ -837,23 +839,24 @@ function BambooDress.build(level: string?)
 	BambooDress.setBossAlive(bossAlive)
 end
 
-function BambooDress.step(dt: number, eye: Vector3)
+-- target: chỗ con quái đang ngắm, nil nếu không có
+function BambooDress.step(dt: number, eye: Vector3, target: Vector3?)
 	if not ready then
 		return
 	end
 	clock += dt
 	eyePos = eye
-	clearView(dt)
+	clearView(target)
 	turnOnArrival()
 	if blessedUntil > 0 and Workspace:GetServerTimeNow() > blessedUntil then
 		blessedUntil = 0
 		BambooDress.setBlessed(false)
 	end
 	-- hoa nở: dâng dần theo 3 giây, vật Flower hạ xuống đất khi tắt
-	local target = if blessed then 1 else 0
-	if blessAmount ~= target then
+	local bloom = if blessed then 1 else 0
+	if blessAmount ~= bloom then
 		local step = dt / 3
-		blessAmount = if target > blessAmount then math.min(target, blessAmount + step) else math.max(target, blessAmount - step)
+		blessAmount = if bloom > blessAmount then math.min(bloom, blessAmount + step) else math.max(bloom, blessAmount - step)
 		for _, p in props do
 			local inst = p.inst :: MeshPart?
 			if inst and p.kind == "Flower" then

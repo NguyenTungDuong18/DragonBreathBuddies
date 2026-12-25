@@ -281,8 +281,8 @@ end
 -- Chất liệu một ô đất liền. d: sâu dưới mặt (stud), slope: độ dốc (cao/ngang), trail: khoảng cách tới đường mòn.
 -- Trong rừng tre: quanh các trảng và sân Mộc Tinh, mép rừng lượn theo nhiễu
 function KarstShape.inForest(x: number, z: number): boolean
-	local a = WorldLayout.Bamboo.arena
-	if (x - a.x - 105) ^ 2 + (z - a.z + 155) ^ 2 > 420 ^ 2 then
+	local a = WorldLayout.Bamboo.arena -- hộp quanh rừng, tính từ tâm sân
+	if x < a.x - 150 or x > a.x + 680 or z < a.z - 530 or z > a.z + 170 then
 		return false
 	end
 	local edge = 74 + 26 * noise(x * 0.03, z * 0.03, 1.3)

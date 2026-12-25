@@ -133,6 +133,7 @@ return {
 	MapTitle = "Bản đồ",
 	Travel = "Dịch chuyển",
 	PlazaNote = "Quay trứng, gặp bạn bè",
+	IsleNote = "Đảo ngắm cảnh, bay lượn",
 	LevelRange = "Cấp %d-%d",
 	BossHere = "%s đang ở đây!",
 	BossIn = "%s ra sau %s",

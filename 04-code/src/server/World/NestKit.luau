@@ -159,6 +159,7 @@ end
 local function buildNest(parent: Instance, info: WorldLayout.Nest): CFrame
 	local model = Instance.new("Model")
 	model.Name = "To" .. info.index
+	model.ModelStreamingMode = Enum.ModelStreamingMode.Persistent -- client gắn cờ, huy hiệu vào chuồng (NestDress)
 	model:SetAttribute("NestIndex", info.index)
 	local at = NestKit.frame(info)
 	local center = at.Position

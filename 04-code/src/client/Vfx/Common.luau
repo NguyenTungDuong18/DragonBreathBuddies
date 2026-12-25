@@ -70,6 +70,7 @@ local function build(name: string)
 end
 
 function Common.preload(_quality: string?)
+	task.spawn(require(script.Parent.Soft).fetch)
 	for name in MATERIAL do
 		build(name)
 		task.wait() -- rải việc ra nhiều khung hình

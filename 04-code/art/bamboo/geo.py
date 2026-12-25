@@ -24,7 +24,7 @@ def fbm(p, seed=0, n=3): p = np.atleast_2d(np.asarray(p, float)); return sum(rou
 def C3(c): return np.array(c[:3], float) / 255
 
 class G:
-    def __init__(s): s.P = []; s.N = []; s.C = []; s.U = []; s.T = []; s.n = 0
+    def __init__(s): s.P = []; s.N = []; s.C = []; s.U = []; s.T = []; s.n = 0; s.keep = None  # keep(P): có giữ thẻ lá này không
     def add(s, P, T, C, U=None, N=None):
         P = np.asarray(P, float).reshape(-1, 3); T = np.asarray(T, int).reshape(-1, 3)
         if N is None:
@@ -68,11 +68,13 @@ class G:
         """thẻ ảnh: o giữa cạnh đáy ảnh (hoặc giữa mép trên nếu y hướng xuống), x nửa bề ngang, y chiều cao; bend gập võng ở giữa"""
         o, x, y = (np.asarray(q, float) for q in (o, x, y)); u0, v0, u1, v1 = uv; n = np.cross(x, y); n = unit(n); b = n * bend
         P = [o - x, o + x, o - x + y * .5 + b, o + x + y * .5 + b, o - x + y, o + x + y]; vm = (v0 + v1) / 2; U = [(u0, v1), (u1, v1), (u0, vm), (u1, vm), (u0, v0), (u1, v0)]
+        if s.keep and not s.keep(P): return s
         soft = unit(n * .3 + UP * 1.0) if soft is None else unit(soft); s.add(P, [(0, 1, 3), (0, 3, 2), (2, 3, 5), (2, 5, 4)], col, U, np.tile(soft, (6, 1))); return s
     def side(s, o, d, up, L, H, uv, soft=None, flat=False):
         """thẻ cành vươn ngang: gốc ở giữa mép trái ảnh, đi theo d dài L, cao H; flat: hai tam giác cho bản xa"""
         o, d, up = np.asarray(o, float), unit(d), unit(up); u0, v0, u1, v1 = uv; a = up * H * .42; b = up * -H * .58; m = d * L * .5; e = d * L - UP * L * .12
         P = [o + b, o + a, o + m + b, o + m + a, o + e + b, o + e + a]; um = (u0 + u1) / 2; U = [(u0, v1), (u0, v0), (um, v1), (um, v0), (u1, v1), (u1, v0)]
+        if s.keep and not s.keep(P): return s
         soft = unit(UP * .9 + d * .5) if soft is None else unit(soft); s.add(P, [(0, 4, 5), (0, 5, 1)] if flat else [(0, 2, 3), (0, 3, 1), (2, 4, 5), (2, 5, 3)], (1, 1, 1), U, np.tile(soft, (6, 1))); return s
     def rock(s, c, r, seed, cols, moss, detail=2, amp=.3, up=.45, floor=None):
         """tảng đá: cầu 20 mặt chia nhỏ, đẽo thành mặt vát rồi làm sần; rêu bám phía trên. cols = (sáng, tối)"""

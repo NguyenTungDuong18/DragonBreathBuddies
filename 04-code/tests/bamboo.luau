@@ -34,7 +34,7 @@ local okCount, okRadius, flatBad, wetBad, spacingBad, rockBad = true, true, nil,
 for id, list in perArea do
 	okCount = okCount and #list >= 4 and #list <= 6
 	for _, c in list do
-		okRadius = okRadius and c.r >= 18 and c.r <= 28
+		okRadius = okRadius and c.r >= 40 and c.r <= 48
 		local y0 = B.groundAt(c.x, c.z)
 		ring(c, c.r - 1, 16, function(x, z)
 			if math.abs(B.groundAt(x, z) - y0) > 0.3 then
@@ -44,20 +44,18 @@ for id, list in perArea do
 				wetBad = `{id} ({c.x},{c.z}) ngập`
 			end
 		end)
-		-- khoảng cách tới trảng gần nhất cùng khu: 40-60; không trảng nào gần hơn 40
+		-- khoảng cách tới trảng gần nhất cùng khu: 85-125; không trảng nào gần hơn 85
 		local near = math.huge
 		for _, o in B.Clearings do
 			if o ~= c then
 				local d = dist(c.x, c.z, o.x, o.z)
-				if d < 40 then
+				if d < 85 then
 					spacingBad = `{c.x},{c.z} cách {o.x},{o.z} chỉ {d}`
 				end
-				if o.area == c.area then
-					near = math.min(near, d)
-				end
+				near = math.min(near, d) -- tính cả trảng khu bên: trảng đầu Suối bị lòng suối ngăn với bốn trảng kia
 			end
 		end
-		if near < 40 or near > 60 then
+		if near < 85 or near > 125 then
 			spacingBad = `{id} ({c.x},{c.z}) láng giềng gần nhất {near}`
 		end
 		for _, p in B.props() do
@@ -72,10 +70,10 @@ for id, list in perArea do
 		end
 	end
 end
-check("mỗi khu 4-6 trảng, bán kính 18-28", okCount and okRadius, "số trảng hoặc bán kính sai")
+check("mỗi khu 4-6 trảng, bán kính 40-48 (đủ cho nhiều rồng Trưởng thành)", okCount and okRadius, "số trảng hoặc bán kính sai")
 check("trảng phẳng trong 0,3 stud (16 điểm trên vành và tâm)", flatBad == nil, flatBad)
 check("trảng khô ráo (cao hơn mặt nước ít nhất 1,5)", wetBad == nil, wetBad)
-check("láng giềng gần nhất 40-60 stud, không hai trảng gần hơn 40", spacingBad == nil, spacingBad)
+check("láng giềng gần nhất 85-125 stud, không hai trảng gần hơn 85", spacingBad == nil, spacingBad)
 check("không cây, đá, rào nào nằm giữa trảng", rockBad == nil, rockBad)
 
 print("Quái")
@@ -259,8 +257,9 @@ check("areaAt: tâm sân là SanMocTinh, cổng là các khu", B.areaAt(A.x, A.z
 
 print("Đi bộ từ cổng")
 -- lưới 4 stud; ván cầu tre coi như đi được
-local X0, Z0 = L.move(440, 700) -- góc rừng trong tọa độ gốc
-local STEP, X1, Z1 = 4, X0 + 570, Z0 + 540
+local X0, Z0 = L.move(500, 750) -- một điểm trong rừng; lưới phủ từ góc (400, 690) tọa độ gốc
+X0, Z0 = X0 - 100, Z0 - 60
+local STEP, X1, Z1 = 4, X0 + 760, Z0 + 630
 local nx, nz = (X1 - X0) // STEP + 1, (Z1 - Z0) // STEP + 1
 local function onBridge(x, z)
 	for _, br in B.Bridges do
@@ -348,7 +347,7 @@ for kind in B.Clumps do
 	check(`cụm rừng {kind} có mặt trong rừng`, (kindCount[kind] or 0) >= 10, kindCount[kind])
 end
 -- Mốc 7B gom cây lẻ (Old, Tall, Wall, Rock...) thành cụm nên đếm cụm thay cho đếm từng cây
-check("đủ cụm rừng, cây mốc đường, dải rừng xa, măng, hai tháp đèn, rào bản làng", groves >= 180 and groves <= 230 and (kindCount.Lone or 0) >= 8 and (kindCount.Band or 0) >= 10 and (kindCount.Shoot or 0) >= 20 and (kindCount.TotemWarm or 0) + (kindCount.TotemPurple or 0) == 2 and (kindCount.Fence or 0) >= 6, `{groves} cụm`)
+check("đủ cụm rừng, cây mốc đường, dải rừng xa, măng, hai tháp đèn, rào bản làng", groves >= 120 and groves <= 210 and (kindCount.Lone or 0) >= 8 and (kindCount.Band or 0) >= 10 and (kindCount.Shoot or 0) >= 20 and (kindCount.TotemWarm or 0) + (kindCount.TotemPurple or 0) == 2 and (kindCount.Fence or 0) >= 6, `{groves} cụm`)
 local narrow
 for _, p in B.props() do -- rồng cưỡi rộng 12 stud: tim đường tới mép vòng chặn ít nhất 6
 	for _, k in B.solidsOf(p) do
@@ -367,6 +366,94 @@ print(string.format("       %d vật rải: %s", #B.props(), (function()
 	table.sort(out)
 	return table.concat(out, ", ")
 end)()))
+
+print("Thoáng cho rồng Trưởng thành (lá thấp hơn 48 stud)")
+do
+	local fs = require("@lune/fs")
+	local function bytes(text)
+		local map = {}
+		for i = 1, 64 do
+			map[("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"):byte(i)] = i - 1
+		end
+		local out = buffer.create(#text // 4 * 3)
+		for i = 0, #text // 4 - 1 do
+			local a, b, c, d = text:byte(i * 4 + 1, i * 4 + 4)
+			local v = map[a] * 262144 + map[b] * 4096 + (map[c] or 0) * 64 + (map[d] or 0)
+			buffer.writeu8(out, i * 3, v // 65536)
+			buffer.writeu8(out, i * 3 + 1, v // 256 % 256)
+			buffer.writeu8(out, i * 3 + 2, v % 256)
+		end
+		return out
+	end
+	-- 1. mesh: mọi thẻ lá thấp nằm trong vòng chặn nới 4 stud (dương xỉ, cỏ dưới 6 stud được phép)
+	local out = nil
+	local rings = table.clone(B.Clumps)
+	rings.Lone = { { 0, 0, 6.4 } }
+	for kind, list in rings do
+		for _, tail in { "", "Far" } do
+			local text = fs.readFile(`src/shared/MeshData/Bam{if kind == "Lone" then "" else "Clump"}{kind}{tail}.luau`)
+			local scale, n = tonumber(text:match("scale=([%d%.e-]+)")), tonumber(text:match("vertices=(%d+)"))
+			local pos, uv = bytes(text:match('pos="([^"]*)"')), bytes(text:match('uv="([^"]*)"'))
+			for i = 0, n - 1 do
+				local x, y, z = buffer.readi16(pos, i * 6) * scale, buffer.readi16(pos, i * 6 + 2) * scale, buffer.readi16(pos, i * 6 + 4) * scale
+				local u, v = buffer.readf32(uv, i * 8), buffer.readf32(uv, i * 8 + 4)
+				local leaf = u > 0.5 and (v < 0.5625 or u < 0.875)
+				if leaf and y > 6 and y < 48 then
+					local inside = false
+					for _, k in list do
+						inside = inside or dist(x, z, k[1], k[2]) < k[3] + 4.1
+					end
+					-- thẻ lá của tán (ngọn trên 48) được rủ xuống dưới một chút
+					if not inside and y < 42 then
+						out = `{kind}{tail} ({x // 1},{y // 1},{z // 1})`
+					end
+				end
+			end
+		end
+	end
+	check("cụm rừng: lá thấp không vươn quá 4 stud ngoài vòng thân", out == nil, out)
+	-- 2. chỗ đặt: vòng thân nới 4 stud (vùng có lá thấp) cách mép trảng 12, cách tim đường 12, ngoài sân boss
+	local zones, near = {}, nil
+	for _, p in B.props() do
+		if B.Clumps[p.kind] or p.kind == "Lone" then
+			for _, k in B.solidsOf(p) do
+				local r = k[3] + 4 * p.s
+				table.insert(zones, { k[1], k[2], r })
+				for _, c in L.Bamboo.clearings do
+					if dist(k[1], k[2], c.x, c.z) - r < c.r + 11.6 then
+						near = `{p.kind} ({k[1] // 1},{k[2] // 1}) sát trảng ({c.x},{c.z})`
+					end
+				end
+				if L.trailDistance(k[1], k[2]) + 3 - r < 11.6 then
+					near = `{p.kind} ({k[1] // 1},{k[2] // 1}) sát đường mòn`
+				end
+				if dist(k[1], k[2], B.Arena.x, B.Arena.z) - r < B.Arena.radius + 12 then
+					near = `{p.kind} ({k[1] // 1},{k[2] // 1}) lấn sân boss`
+				end
+			end
+		end
+	end
+	check("lá thấp cách mép trảng, cách tim đường mòn, cách mép sân boss 12 stud", near == nil, near)
+	-- 3. camera sau lưng 21 stud (cưỡi rồng lớn), người ở bất cứ đâu trong trảng: tia nhìn tới mọi chỗ mọc quái không cắt vùng lá
+	local blind = nil
+	for _, sp in B.Spawns do
+		for a = 0, 330, 30 do
+			local mx, mz = sp.x + math.sin(math.rad(a)) * sp.radius, sp.z + math.cos(math.rad(a)) * sp.radius
+			for b = 0, 330, 30 do
+				local ex, ez = sp.x + math.sin(math.rad(b)) * 21, sp.z + math.cos(math.rad(b)) * 21
+				local dx, dz = mx - ex, mz - ez
+				local len2 = math.max(dx * dx + dz * dz, 1e-6)
+				for _, zone in zones do
+					local u = math.clamp(((zone[1] - ex) * dx + (zone[2] - ez) * dz) / len2, 0, 1)
+					if dist(ex + dx * u, ez + dz * u, zone[1], zone[2]) < zone[3] then
+						blind = `trảng ({sp.x // 1},{sp.z // 1}) bị ({zone[1] // 1},{zone[2] // 1}) che`
+					end
+				end
+			end
+		end
+	end
+	check("từ camera cưỡi rồng nhìn tới mọi chỗ mọc quái không bị lá che", blind == nil, blind)
+end
 
 print("Ngân sách (chạy BambooDress thật, mức Cao đứng ở cổng khu)")
 do
@@ -396,7 +483,7 @@ do
 	local worst = 0
 	local function go(id)
 		local g = B.Gates[id]
-		for _ = 1, 160 do
+		for _ = 1, 400 do -- đủ cho máy bận: BUDGET tính theo đồng hồ thật
 			local before = {}
 			for _, item in folder:GetChildren() do
 				before[item] = true

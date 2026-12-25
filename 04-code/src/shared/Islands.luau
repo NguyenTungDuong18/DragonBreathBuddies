@@ -198,8 +198,8 @@ function Islands.apply(source: any): any
 		return out
 	end
 
-	-- Danh sách: mỗi phần tử về đảo của nó
-	for _, key in { "Comps", "Regions", "Viewpoints", "Waterfalls", "Junks", "Sampans", "Rings", "Places", "Forests", "Meadows", "Lakes" } do
+	-- Danh sách: mỗi phần tử về đảo của nó (vòng bay Rings nằm trọn quanh Sảnh nên không dời)
+	for _, key in { "Comps", "Regions", "Viewpoints", "Waterfalls", "Junks", "Sampans", "Places", "Forests", "Meadows", "Lakes" } do
 		world[key] = {}
 		for k, v in source[key] do
 			world[key][k] = moved(v, of(v.x, v.z))
@@ -220,6 +220,34 @@ function Islands.apply(source: any): any
 			p.y = math.max(g + 4, p.y - (before - g))
 		end
 	end
+	-- Chỗ đặt chân khi tới một đảo (dịch chuyển, được vớt từ biển): { x, z } gốc, nhìn về { x, z } gốc. yaw là góc của hướng (sin, cos), như BambooLayout.Gates
+	world.Arrivals = {}
+	for id, p in {
+		HoaLu = { 0, 455, 0, 640 },
+		LangHoa = { -10, 1060, -60, 1185 },
+		RuongBacThang = { -420, 850, -500, 880 },
+		ThapCham = { 950, 658, 950, 574 },
+		HaiDang = { -1058, 456, -1100, 418 },
+		DenThien = { 760, -656, 760, -700 },
+		VinhRongHa = { -560, 330, -480, 240 }, -- giữa bè chợ nổi
+	} do
+		local i = byId[id]
+		local x, z = p[1] + i.x - i.ox, p[2] + i.z - i.oz
+		world.Arrivals[id] = { x = x, y = if i.land then (world.landHeight(x, z)) + source.TerrainBias else SEA + 2, z = z, yaw = math.atan2(p[3] - p[1], p[4] - p[2]) }
+	end
+	-- Rơi xuống biển giữa đường: đảo gần nhất. nil = Sảnh hoặc Rừng tre, nơi gọi tự biết chỗ (sân, cổng Bìa Rừng)
+	function world.refuge(x: number, z: number): (string, any)
+		local best, score = byId.Sanh, math.huge
+		for _, i in Islands.LIST do
+			local s = sqrt((x - i.x) ^ 2 + (z - i.z) ^ 2) - i.r
+			if not i.dock and s < score then
+				best, score = i, s
+			end
+		end
+		return best.id, world.Arrivals[best.id]
+	end
+	world.islandAt = Islands.at
+
 	local terrace, bay, bamboo = byId.RuongBacThang, byId.VinhRongHa, byId.RungTre
 	world.City, world.Village2 = moved(source.City, byId.HoaLu), moved(source.Village2, byId.LangHoa)
 	world.TerraceTop, world.TerraceSlope, world.TerracePieces = moved(source.TerraceTop, terrace), moved(source.TerraceSlope, terrace), moved(source.TerracePieces, terrace)

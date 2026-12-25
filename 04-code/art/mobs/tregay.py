@@ -12,14 +12,14 @@ TRUNK = ('hat', (0, 0, 1), [('Root', 3.6), ('Spine', 4.05), ('Chest', 4.75)])
 EYES = ((-.28, 6.50), (.31, 6.46))
 def eye(x, z):
     o = 0
-    for (ex, ez), g, w in zip(EYES, (-1, 1), (.25, .20)):  # khe mắt là vết toác xếch
-        u, v = (x - ex) * g, z - ez; a = .55; p, q = u * math.cos(a) + v * math.sin(a), -u * math.sin(a) + v * math.cos(a); o = np.maximum(o, step(1.25, .6, np.sqrt((p / w) ** 2 + (q / .105) ** 2)))
+    for (ex, ez), g, w in zip(EYES, (-1, 1), (.32, .28)):  # khe mắt là vết toác xếch
+        u, v = (x - ex) * g, z - ez; a = .55; p, q = u * math.cos(a) + v * math.sin(a), -u * math.sin(a) + v * math.cos(a); o = np.maximum(o, step(1.25, .6, np.sqrt((p / w) ** 2 + (q / .13) ** 2)))
     return o
 def maw(x, z):  # miệng toác răng cưa, lệch sang một bên
     m = 6.0 + .22 * x + .10 * x * x; top = m + .13 + .07 * np.sin(x * 21) + .14 * x; bot = m - .16 + .06 * np.sin(x * 17 + 1) - .16 * x; return step(0, .04, top - z) * step(0, .04, z - bot) * step(.56, .46, np.abs(x - .06))
 def split(x, z): return step(.045, .0, np.abs(x - .06 - .05 * np.sin(z * 9) - .1 * (z - 6.7))) * step(6.55, 6.8, z)  # vết chẻ dọc trán
 
-HEAD = S.culm(live='A79B5C', deep='5F5A34', dead='94754A', dry=.55, moss=.25, glow=.12, nodes=(.08, .92))
+HEAD = S.culm(live='C4B37C', deep='7C6E42', dead='A88A58', dry=.55, moss=.25, glow=.12, nodes=(.08, .92))
 def face(c, cap=False):
     if cap: return HEAD(c, cap=True)
     C, h, e, r = HEAD(c); x, z, f = c.P[:, 0], c.P[:, 2], c.P[:, 1] < -.95; E, m, s = eye(x, z) * f, maw(x, z) * f, split(x, z) * f; hole = np.maximum(np.maximum(E, m), s); rim = np.clip(step(0, .3, eye(x, z)) + step(0, .3, maw(x, z)) + step(0, .3, split(x, z)), 0, 1) * f
@@ -93,5 +93,5 @@ def build(M):
         for a, ln in ((-.7, .72), (-.1, .9), (.55, .74), (2.7, .5)): d = np.array([math.sin(a), -math.cos(a), 0]); M.horn([f + [0, 0, .12], f + d * ln * .45 + [0, 0, .06], f + d * ln * .8 + [0, 0, -.14], f + d * ln + [0, 0, -.31]], .12, lg[1], CL, u=4, n=5, lite=(2, 3), chart='vuot')
         for a in (.4, 2.0): d = np.array([math.sin(a) * sx, -math.cos(a), 0]); M.blade([J[1] + d * .15, J[1] + d * .3 + [0, 0, .32], J[1] + d * .42 + [0, 0, .72]], [.12, .12, 0], lg[1], SP, d, thick=.05, cup=.2, n=4, m=1, chart='dam0', small=a > 1)
 
-META = dict(kind='TreGay', height=8.0, radius=1.8, eyes=[('Head', (EYES[0][0], -1.16, EYES[0][1]), (.19, .10, .085), -31), ('Head', (EYES[1][0], -1.16, EYES[1][1]), (.15, .10, .08), 31)],
+META = dict(kind='TreGay', scale=1.2, height=8.0, radius=1.8, eyes=[('Head', (EYES[0][0], -1.16, EYES[0][1]), (.30, .10, .11), -31), ('Head', (EYES[1][0], -1.16, EYES[1][1]), (.26, .10, .105), 31)],
             anchors=dict(Head=('Head', (0, -.9, 6.5)), Center=('Chest', (0, 0, 4.8)), Mouth=('Head', (0, -1.5, 6.05)), Foot=('Root', (0, 0, 0))))

@@ -25,6 +25,7 @@ export type Item = {
 	lo: number?,
 	hi: number?,
 	shadow: boolean?,
+	material: Enum.Material?, -- thay ảnh khoác bằng vật liệu của Roblox (giữ màu đỉnh)
 }
 
 local Plaza = WorldLayout.Plaza

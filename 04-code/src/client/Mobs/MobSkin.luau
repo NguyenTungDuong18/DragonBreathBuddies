@@ -1,45 +1,38 @@
 --!strict
 --!native
--- MobSkin: ảnh nướng sẵn (màu, pháp tuyến, phát sáng, nhám) trong MeshData -> SurfaceAppearance, dùng chung cho quái và boss.
--- skin = { size = S, data = base64(zstd(R, G, B, nx, ny, sáng, nhám)) }: mỗi lớp S×S byte, từng hàng là hiệu với điểm bên trái;
--- nx, ny: 127 là phẳng, lên trên và sang phải là dương. Dữ liệu do art/mobs/build_mobs.py (skin_bytes) xuất.
+-- MobSkin: ảnh nướng sẵn (màu, phát sáng) -> SurfaceAppearance, dùng chung cho quái và boss.
+-- Mẫu World/Skins/<tên>.model.json có đủ mã thì dùng ảnh đã tải; thiếu thì dựng từ bản nhúng `skin` trong MeshData.
+-- skin = { size = S, data = base64(zstd(R, G, B, sáng)) }: mỗi lớp S×S byte, từng hàng là hiệu với điểm bên trái. Dữ liệu do art/mobs/build_mobs.py (skin_bytes) xuất.
 export type Skin = { size: number, data: string }
 
 local MobSkin = {}
-local made: { [Skin]: SurfaceAppearance | false } = {}
+local made: { [any]: SurfaceAppearance | false } = {}
 local busy = false
 
 local function service(name: string): any
 	return game:GetService(name)
 end
 
--- Tách lớp thô thành ba ảnh RGBA: màu, pháp tuyến, và (sáng, nhám) ở hai kênh riêng. rest: gọi sau mỗi 64 hàng để nhường khung hình.
-function MobSkin.unpack(raw: buffer, size: number, rest: (() -> ())?): (buffer, buffer, buffer, buffer)
+-- Tách lớp thô thành hai ảnh RGBA: màu và phát sáng. rest: gọi sau mỗi 64 hàng để nhường khung hình.
+function MobSkin.unpack(raw: buffer, size: number, rest: (() -> ())?): (buffer, buffer)
 	local n = size * size
-	local color, normal, glow, rough = buffer.create(n * 4), buffer.create(n * 4), buffer.create(n * 4), buffer.create(n * 4)
+	local color, glow = buffer.create(n * 4), buffer.create(n * 4)
 	local band = bit32.band
 	for y = 0, size - 1 do
-		local r, g, b, nx, ny, e, q = 0, 0, 0, 0, 0, 0, 0
+		local r, g, b, e = 0, 0, 0, 0
 		for x = y * size, y * size + size - 1 do
 			r = band(r + buffer.readu8(raw, x), 255)
 			g = band(g + buffer.readu8(raw, x + n), 255)
 			b = band(b + buffer.readu8(raw, x + 2 * n), 255)
-			nx = band(nx + buffer.readu8(raw, x + 3 * n), 255)
-			ny = band(ny + buffer.readu8(raw, x + 4 * n), 255)
-			e = band(e + buffer.readu8(raw, x + 5 * n), 255)
-			q = band(q + buffer.readu8(raw, x + 6 * n), 255)
-			local u, v = (nx - 127) / 127, (ny - 127) / 127
-			local nz = math.floor(127 + 127 * math.sqrt(math.max(1 - u * u - v * v, 0)))
+			e = band(e + buffer.readu8(raw, x + 3 * n), 255)
 			buffer.writeu32(color, x * 4, r + g * 256 + b * 65536 + 4278190080)
-			buffer.writeu32(normal, x * 4, nx + ny * 256 + nz * 65536 + 4278190080)
 			buffer.writeu32(glow, x * 4, e * 65793 + 4278190080)
-			buffer.writeu32(rough, x * 4, q * 65793 + 4278190080)
 		end
 		if rest and y % 64 == 63 then
 			rest()
 		end
 	end
-	return color, normal, glow, rough
+	return color, glow
 end
 
 local function build(skin: Skin): SurfaceAppearance
@@ -54,47 +47,58 @@ local function build(skin: Skin): SurfaceAppearance
 		image:WritePixelsBuffer(Vector2.zero, size, pixels)
 		maps[name] = Content.fromObject(image) -- CreateSurfaceAppearanceAsync chỉ nhận EditableImage, không nhận bản đóng băng
 	end
-	local color, normal, glow, rough = MobSkin.unpack(raw, skin.size, function()
+	local color, glow = MobSkin.unpack(raw, skin.size, function()
 		task.wait()
 	end)
 	add("ColorMap", color)
-	add("NormalMap", normal)
 	add("EmissiveMask", glow)
-	add("RoughnessMap", rough)
 	return assets:CreateSurfaceAppearanceAsync(maps)
 end
 
--- Bản mới của SurfaceAppearance cho một MeshPart (nhớ theo bảng skin nên chỉ giải ảnh một lần). nil: máy không dựng được, dùng màu đỉnh.
+-- Mẫu mang ảnh đã tải lên, đặt sẵn trong World/Skins/<tên>.model.json: script của game không được đọc hay ghi
+-- ColorMap lúc chạy, nên mọi mã ảnh chép thêm vào thuộc tính Maps (cách nhau dấu cách) để nạp trước.
+-- Chờ ảnh về máy rồi mới trả mẫu; nil khi mẫu chưa có mã hoặc ảnh không tải được.
+function MobSkin.uploaded(template: Instance?): SurfaceAppearance?
+	local list: { any } = {}
+	for uri in string.gmatch(if template then (template:GetAttribute("Maps") :: string?) or "" else "", "%S+") do
+		local label = Instance.new("ImageLabel") -- PreloadAsync với chuỗi luôn báo hỏng, phải qua ImageLabel
+		label.Image = uri
+		table.insert(list, label)
+	end
+	if #list == 0 then
+		return nil
+	end
+	local ok = true
+	service("ContentProvider"):PreloadAsync(list, function(_, status)
+		ok = ok and status == Enum.AssetFetchStatus.Success
+	end)
+	return if ok then template :: SurfaceAppearance else nil
+end
+
+-- Bản mới của SurfaceAppearance cho một MeshPart (mỗi bộ ảnh chỉ dựng một lần). nil: máy không dựng được, dùng màu đỉnh.
+-- Hàm này chờ tới khi ảnh sẵn sàng, nên gọi trong task.spawn và để thân mang màu đỉnh trong lúc chờ.
+-- skin: bảng Skin, hoặc ModuleScript trả về nó (chỉ nạp khi thiếu ảnh đã tải). name: tên mẫu trong World/Skins.
 -- Đổi được lúc chạy: Color (nhuộm), EmissiveStrength, EmissiveTint.
-function MobSkin.get(skin: Skin): SurfaceAppearance?
-	while busy and made[skin] == nil do
+function MobSkin.get(skin: (Skin | ModuleScript)?, name: string?): SurfaceAppearance?
+	local key: any = name or skin
+	while busy and made[key] == nil do
 		task.wait()
 	end
-	if made[skin] == nil then
+	if made[key] == nil then
 		busy = true
-		local ok, result = pcall(build, skin)
+		local ok, result = pcall(function(): any
+			local skins = script.Parent.Parent.World:FindFirstChild("Skins")
+			local look = if name and skins then MobSkin.uploaded(skins:FindFirstChild(name)) else nil
+			return look or build(if typeof(skin) == "Instance" then (require :: any)(skin) else assert(skin, "thiếu cả mã ảnh lẫn bản nhúng") :: any)
+		end)
 		busy = false
 		if not ok then
 			warn("[DBB] MobSkin: không dựng được ảnh, dùng màu đỉnh: " .. tostring(result))
 		end
-		made[skin] = if ok then result else false
+		made[key] = if ok then result else false
 	end
-	local first = made[skin]
+	local first = made[key]
 	return if first then first:Clone() else nil
-end
-
--- Mesh đi kèm ảnh phải có màu đỉnh trắng, không thì màu bị nhân hai lần. Chỉ thay chuỗi màu, giữ nguyên mọi thứ khác.
-local whites: { [any]: any } = {}
-function MobSkin.white(data: any): any
-	local copy = whites[data]
-	if not copy then
-		local mesh = table.clone(data.mesh)
-		mesh.col = string.rep("////", math.ceil(mesh.vertices * 4 / 3)) -- base64 của toàn byte 255
-		copy = table.clone(data)
-		copy.mesh = mesh
-		whites[data] = copy
-	end
-	return copy
 end
 
 return MobSkin

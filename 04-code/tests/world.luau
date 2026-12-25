@@ -183,7 +183,7 @@ along(L.Rings, 6, function(x, y, z, i)
 end)
 check("đường thẳng nối các vòng không đâm vào đá", blocked == nil, "sau vòng " .. tostring(blocked))
 print(string.format("       đường đua %d vòng, dài %.0f stud, bay %.0f giây ở tốc độ 45", #L.Rings, routeLength, routeLength / 45))
-check("đường đua từ 18 vòng qua mọi vùng, bay hết trong 90 đến 165 giây và vừa giới hạn giờ của Config", #L.Rings >= 18 and routeLength / 45 >= 90 and routeLength / 45 <= 165 and routeLength / 45 + 25 <= require("../src/shared/Config").Rings.TimeLimit, routeLength / 45)
+check("đường đua từ 18 vòng quanh Sảnh, bay hết trong 90 đến 165 giây và vừa giới hạn giờ của Config", #L.Rings >= 18 and routeLength / 45 >= 90 and routeLength / 45 <= 165 and routeLength / 45 + 25 <= require("../src/shared/Config").Rings.TimeLimit, routeLength / 45)
 -- Bản đồ đảo (BAN-DO-DAO.md): mép cách mép từ 850 stud để đứng đảo này không phải dựng đảo kia, đảo gần nhất vẫn bay tới trong khoảng 45 giây
 do
 	local isles = {}
@@ -217,6 +217,25 @@ do
 		end
 	end
 	check("độ dời chẵn ô Terrain, bờ đảo hạ thành bãi biển", not off, off)
+	-- Chỗ đặt chân: khô, thoáng, cả cổng phía sau; ai rơi ở đâu cũng có một đảo để lên
+	local bad, count = nil, 0
+	for id, p in L.Arrivals do
+		count += 1
+		for _, back in { 0, 12 } do
+			local x, z = p.x - math.sin(p.yaw) * back, p.z - math.cos(p.yaw) * back
+			if L.islandAt(x, z).id ~= id or K.depthAt(x, p.y + 4, z) > 0 or (id ~= "VinhRongHa" and L.landHeight(x, z) < SEA + 2) then
+				bad = `{id} lùi {back}`
+			end
+			for _, s in L.Structures do
+				local f = L.Footprint[s.mesh]
+				if f and math.abs(x - s.x) < math.min(f[1], f[3]) / 2 + 6 and math.abs(z - s.z) < math.min(f[1], f[3]) / 2 + 6 then
+					bad = `{id} lùi {back} vướng {s.mesh}`
+				end
+			end
+		end
+		bad = bad or L.refuge(p.x, p.z) ~= id and id .. " cứu nhầm đảo" or nil
+	end
+	check("7 đảo ngoài Sảnh và Rừng tre có chỗ đặt chân khô, thoáng, đúng đảo", count == 7 and not bad, bad or count)
 end
 
 print("Khoảng cách")

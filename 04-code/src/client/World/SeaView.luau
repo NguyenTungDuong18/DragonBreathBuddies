@@ -74,6 +74,13 @@ local function build()
 			sheet("DayBien", 4, SEA - 3.5, i * SIZE, k * SIZE, Color3.fromRGB(20, 104, 128))
 		end
 	end
+	-- Tấm ngoài khơi: một khối phóng to bằng BlockMesh (khối thường tối đa 2048 stud), nằm dưới đáy nên chỉ lộ ra ngoài mép bốn tấm trên;
+	-- màu bằng màu mặt nước chồng lên đáy, để bay cao tới trần không thấy mép biển
+	local far = sheet("BienXa", 1, SEA - 7.6, 0, 0, Color3.fromRGB(38, 156, 159))
+	far.CanCollide = false
+	local wide = Instance.new("BlockMesh")
+	wide.Scale = Vector3.new(6, 1, 6)
+	wide.Parent = far
 	show()
 end
 

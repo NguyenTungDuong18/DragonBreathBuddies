@@ -43,7 +43,7 @@ Kit.hash = hash
 local LEVEL = {
 	High = { parts = 60, fx = 1, light = true, detail = 3 },
 	Medium = { parts = 35, fx = 0.55, light = true, detail = 2 },
-	Light = { parts = 15, fx = 0.25, light = false, detail = 1 },
+	Light = { parts = 15, fx = 0.27, light = false, detail = 1 },
 	Potato = { parts = 8, fx = 0.1, light = false, detail = 0 },
 } :: { [string]: { parts: number, fx: number, light: boolean, detail: number } }
 Kit.LEVEL = LEVEL
@@ -55,6 +55,9 @@ Kit.PALETTE = {
 	Ice = { hex("F7FEFF"), hex("BFEFFF"), hex("6FC8F2"), hex("C9C2FF") },
 	Storm = { hex("FFFBD6"), hex("FFE45C"), hex("C8F04A"), hex("8E6BE8") },
 } :: { [string]: { Color3 } }
+-- đèn hắt lên cảnh; Sét tím nhạt vì vàng hắt lên tre ra màu chanh
+local VEIL = { Storm = hex("6A3FE0") } :: { [string]: Color3 } -- màu đậm ngoài tia sét, để nổi cả trên nền rừng sáng
+local LAMP: { [string]: Color3 } = { Fire = hex("FFA24A"), Wind = hex("BFF5E4"), Ice = hex("A8DCFF"), Storm = hex("C9B6FF") }
 local WHITE = Color3.new(1, 1, 1)
 
 ----------------------------------------------------------------- cài đặt hạt
@@ -123,7 +126,8 @@ export type Scene = {
 	core: (pos: Vector3, dir: Vector3, n: number, speed: number, spread: number, size: number?) -> (),
 	spark: (pos: Vector3, dir: Vector3, n: number, speed: number, spread: number, size: number?) -> (),
 	puff: (pos: Vector3, dir: Vector3, n: number, speed: number, spread: number, size: number?) -> (),
-	burst: (pos: Vector3, radius: number) -> (), -- lóe và vòng khí sát đất, một lần
+	burst: (pos: Vector3, radius: number) -> (), -- va chạm: chớp, sóng xung kích, đất đá, bụi; một lần
+	finale: (pos: Vector3, radius: number, a: string, b: string) -> (), -- cú kết Hợp Hơi, hai hệ
 	flat: (slot: string, tex: string, center: Vector3, radius: number, turn: number, alpha: number, color: Color3?, glow: number?) -> (), -- ảnh trải đất, alpha 0..1
 	flow: (slot: string, a: Vector3, b: Vector3, w0: number, w1: number, alpha: number, color: Color3, slide: number) -> (), -- dải khí chảy
 	bolt: (slot: string, a: Vector3, b: Vector3, width: number, alpha: number, id: number, bow: number?, color: Color3?) -> (), -- tia sét đổi dáng 20 lần mỗi giây
@@ -157,6 +161,18 @@ function Kit.aimFrom(origin: Vector3, aim: Vector3, range: number, fallback: Vec
 	return d.Unit, min(range, d.Magnitude)
 end
 
+-- Chiêu bay thẳng: vùng trúng trên server là một vệt dài hết tầm trên mặt đất. Đứng thấp mà nhắm con sát chân thì chiêu vẫn lướt đi, không cắm xuống đất.
+function Kit.skim(origin: Vector3, aim: Vector3, range: number): Vector3
+	local dir = Kit.aimFrom(origin, aim, range)
+	local height = origin.Y - Kit.ground(origin, 99)
+	local low = (3 - height) / range
+	if height > 14 or dir.Y >= low then
+		return dir
+	end
+	local flat = Vector3.new(dir.X, 0, dir.Z)
+	return ((if flat.Magnitude > 1e-3 then flat.Unit else -Vector3.zAxis) + Vector3.new(0, low, 0)).Unit
+end
+
 -- cleanup: gọi đúng một lần khi xong, dừng hoặc lỗi
 function Kit.run(ctx: Ctx, spec: Spec, cleanup: (() -> ())?): Handle
 	local level = LEVEL[ctx.quality] or LEVEL.Medium
@@ -172,7 +188,7 @@ function Kit.run(ctx: Ctx, spec: Spec, cleanup: (() -> ())?): Handle
 	}
 	Common.need(spec.meshes)
 	local stage = Common.newStage()
-	local soft = Soft.open(fx, reduced)
+	local soft = Soft.open(fx, reduced, ctx.mine)
 	scene.soft = soft
 
 	-- mảnh sát ống kính thì bỏ: không gì được che màn hình người chơi
@@ -206,23 +222,54 @@ function Kit.run(ctx: Ctx, spec: Spec, cleanup: (() -> ())?): Handle
 			soft.emit(recipe, pos, dir, n * fade, speed, spread, size)
 		end
 	end
-	for key, layer in { body = "Body", core = "Core", spark = "Bit", puff = "Smoke" } :: { [string]: string } do
+	-- ít mà to: { tên hạt, nhân số lượng, nhân cỡ }
+	for key, layer in { body = { "Body", 0.7, 1.15 }, core = { "Core", 0.7, 1.1 }, spark = { "Bit", 0.45, 1.4 }, puff = { "Smoke", 0.45, 1.2 } } :: { [string]: { any } } do
 		scene[key] = function(pos: Vector3, dir: Vector3, n: number, speed: number, spread: number, size: number?)
-			scene.emit(element .. layer, pos, if dir.Magnitude < 1e-3 then Vector3.yAxis else dir, n, speed, spread, size)
+			if key == "body" then
+				scene.emit(element .. "Rim", pos, if dir.Magnitude < 1e-3 then Vector3.yAxis else dir, n * 0.25, speed, spread, size)
+			end
+			scene.emit(element .. layer[1], pos, if dir.Magnitude < 1e-3 then Vector3.yAxis else dir, n * layer[2], speed, spread, (size or 1) * layer[3])
 		end
 	end
+	-- Va chạm đủ tầng: chớp, hai vòng xung kích (sát đất và đứng), đất đá văng, bụi cuộn ra sát mép vùng trúng
 	scene.burst = function(pos: Vector3, radius: number)
 		if scene.flash() then
-			soft.emit(element .. "Flash", pos + Vector3.new(0, 1.6, 0), Vector3.yAxis, 1, 0.1, 0, radius / 5, true)
+			soft.emit(element .. "Flash", pos + Vector3.new(0, 1.6, 0), Vector3.yAxis, 1, 0.1, 0, radius / 4, true)
 		end
 		soft.emit(element .. "GroundRing", pos + Vector3.new(0, 0.25, 0), Vector3.yAxis, 1, 0.1, 0, radius / 0.84, true)
-		scene.emit("Dust", pos + Vector3.new(0, 0.4, 0), Vector3.yAxis, 8, radius * 2, 85, radius / 9)
+		if level.detail >= 2 then
+			soft.emit(element .. "Shock", pos + Vector3.new(0, radius * 0.25, 0), Vector3.yAxis, 1, 0.1, 0, radius * 0.9, true)
+			local spokes = if level.detail >= 3 then 8 else 5
+			for i = 1, spokes do
+				local a = i / spokes * pi * 2 + seed
+				local out = Vector3.new(cos(a), 0.06, sin(a))
+				scene.emit("Roll", pos + out * radius * 0.25 + Vector3.new(0, 0.8, 0), out, 1, radius * 1.9, 8, radius / 7)
+			end
+		else
+			scene.emit("Roll", pos + Vector3.new(0, 0.6, 0), Vector3.yAxis, 8, radius * 1.6, 85, radius / 8)
+		end
+		scene.emit("Rubble", pos + Vector3.new(0, 0.4, 0), Vector3.yAxis, 7, 22 + radius * 1.6, 48, 1.4 + radius / 9)
+	end
+	-- Cú kết của Hợp Hơi: vòng lửa hai màu khép kín bung ra, cột khí dựng lên ở giữa
+	scene.finale = function(pos: Vector3, radius: number, a: string, b: string)
+		scene.burst(pos, radius)
+		soft.emit(b .. "GroundRing", pos + Vector3.new(0, 0.5, 0), Vector3.yAxis, 1, 0.1, 0, radius * 0.8, true)
+		local n = if level.detail >= 3 then 18 elseif level.detail == 2 then 12 else 6
+		for i = 1, n do
+			local angle = i / n * pi * 2 + seed
+			local out = Vector3.new(cos(angle), 0.12, sin(angle))
+			soft.emit((if i % 2 == 0 then a else b) .. "Body", pos + out * radius * 0.3 + Vector3.new(0, 1.4, 0), out, 1, radius * 2.4, 4, radius / (n * 0.55), true)
+		end
+		scene.emit(a .. "Rim", pos, Vector3.yAxis, 4, 40, 18, 1.8)
+		scene.emit(a .. "Body", pos, Vector3.yAxis, 6, 52, 14, 1.8)
+		scene.emit(b .. "Body", pos, Vector3.yAxis, 4, 36, 26, 1.6)
+		soft.emit(a .. "Core", pos + Vector3.new(0, 3, 0), Vector3.yAxis, 2, 4, 90, radius / 3, true)
 	end
 	scene.flat = function(slot: string, tex: string, center: Vector3, radius: number, turn: number, alpha: number, color: Color3?, glow: number?)
 		soft.flat(slot, tex, center, radius, turn, color or colors[2], 1 - alpha * fade, glow)
 	end
 	scene.flow = function(slot: string, a: Vector3, b: Vector3, w0: number, w1: number, alpha: number, color: Color3, slide: number)
-		soft.beam(slot, a, b, { tex = "Stream", w0 = w0, w1 = w1, clear = 1 - alpha * fade, color = color, bright = 1.3, repeats = 16, offset = -slide, soft0 = true, soft1 = true })
+		soft.beam(slot, a, b, { tex = "Stream", w0 = w0, w1 = w1, clear = 1 - alpha * fade, color = color, bright = 0.9, repeats = 16, offset = -slide, soft0 = true, soft1 = true })
 	end
 	scene.bolt = function(slot: string, a: Vector3, b: Vector3, width: number, alpha: number, id: number, bow: number?, color: Color3?)
 		local d = b - a
@@ -236,9 +283,9 @@ function Kit.run(ctx: Ctx, spec: Spec, cleanup: (() -> ())?): Handle
 			local a0 = hash(beat + n, id) * pi * 2
 			return (side * cos(a0) + lift * sin(a0)) * min(4, far * 0.16) + Vector3.new(0, bow or 0, 0) * (if n == 1 then 1 else -1)
 		end
-		soft.beam(slot, a, b, { tex = "Bolt", w0 = width, w1 = width, clear = 1 - alpha * fade * (0.7 + 0.3 * hash(beat, id + 5)), color = color or colors[1], bright = 3, repeats = 24,
+		soft.beam(slot, a, b, { tex = "Bolt", w0 = width, w1 = width, clear = 1 - alpha * fade * (0.7 + 0.3 * hash(beat, id + 5)), color = color or colors[1], bright = 1.8, repeats = 24,
 			offset = hash(beat, id + 9), bow0 = d / 3 + kink(1), bow1 = d / 3 + kink(2) })
-		soft.beam(slot .. "h", a, b, { tex = "Stream", w0 = width * 0.7, w1 = width * 0.7, clear = 1 - 0.3 * alpha * fade, color = colors[4], bright = 1.4, repeats = 18, offset = scene.t * 3 + id, bow0 = d / 3 + kink(1) * 0.5, bow1 = d / 3 + kink(2) * 0.5 })
+		soft.beam(slot .. "h", a, b, { tex = "Stream", w0 = width * 1.4, w1 = width * 1.4, clear = 1 - 0.6 * alpha * fade, color = VEIL[element] or colors[4], glow = 0.25, bright = 1.1, repeats = 18, offset = scene.t * 3 + id, bow0 = d / 3 + kink(1) * 0.5, bow1 = d / 3 + kink(2) * 0.5 })
 	end
 	-- Phễu: nhiều vòng khí xoáy xếp từ gốc lên ngọn, thành phễu là sương và bụi, vài dải khí cuộn quanh làm nét xoáy liền
 	scene.funnel = function(base: Vector3, height: number, r0: number, r1: number, alpha: number, t: number, lean: Vector3?, tint: Color3?)
@@ -265,18 +312,18 @@ function Kit.run(ctx: Ctx, spec: Spec, cleanup: (() -> ())?): Handle
 			local p, d0, r = at(h0, a0)
 			local q, d1 = at(h1, a0 + 2.3)
 			local pull = r * 1.1
-			soft.beam("coil" .. k, p, q, { tex = "Stream", w0 = 1.6 + 2 * h0, w1 = 1.8 + 2.6 * h1, clear = 1 - 0.75 * alpha * fade * sin(pi * lap), color = tint or colors[1], bright = 1.2, repeats = 12, offset = -t * 3 + k * 0.3, bow0 = d0 * pull, bow1 = d1 * pull, soft0 = true, soft1 = true, z = 1 })
+			soft.beam("coil" .. k, p, q, { tex = "Stream", w0 = 1.6 + 2 * h0, w1 = 1.8 + 2.6 * h1, clear = 1 - 0.75 * alpha * fade * sin(pi * lap), color = tint or colors[1], glow = 0.5, bright = 1.1, repeats = 12, offset = -t * 3 + k * 0.3, bow0 = d0 * pull, bow1 = d1 * pull, soft0 = true, soft1 = true, z = 1 })
 		end
 	end
 	scene.pillar = function(slot: string, base: Vector3, height: number, radius: number, alpha: number, hues: { Color3 })
 		for i, w in { 0.34, 0.75, 1.3 } do
 			soft.beam(slot .. i, base, base + Vector3.new(0, height * (1.1 - 0.12 * i), 0), { tex = "Stream", w0 = radius * w * 2, w1 = radius * w * 1.4, clear = 1 - (0.62 - 0.17 * i) * alpha * fade,
-				color = hues[i], bright = 1.5, repeats = max(8, height * 0.8), offset = -scene.t * (2.4 - 0.4 * i), soft1 = true })
+				color = hues[i], bright = 1, repeats = max(8, height * 0.8), offset = -scene.t * (2.4 - 0.4 * i), soft1 = true })
 		end
 	end
 	scene.glow = function(pos: Vector3, power: number, range: number?)
 		if level.light then
-			soft.light(pos, 1.7 * power * fade, colors[2], range or 22)
+			soft.light(pos, 1.7 * power * fade, LAMP[element], range or 22)
 		end
 	end
 	scene.flash = function(): boolean
