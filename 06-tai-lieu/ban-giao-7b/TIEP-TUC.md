@@ -3,7 +3,8 @@
 - Luật mới của Dương: `../10-CUA-KIEM-THU-VA-MY-THUAT.md`. Luật chung cho đội: `CHUNG.md` (có số đo Studio thật).
 - `b7-ghep` = luat + hud + vfx + quai + rung + am, 24 bài kiểm đạt, đã chạy trong Studio. Chưa vào `main`.
 - 7 đội đang làm: rung3 (b7-rung), canh1 (b7-canh), canh2 (b7-canh2), quai3 (b7-quai), boss3 (b7-boss), vfx2 (b7-vfx), am2 (b7-am). Việc còn lại từng đội: `W7/CAN-XEM/<đội>.md`.
-- Studio đã đăng nhập lại được. Chờ Dương thêm `04-code/art/tai-len` vào Local file access để tải ảnh.
+- Studio đã đăng nhập, `04-code/art/tai-len` đã được phép; tải qua cửa sổ mở game Test rồi đóng.
+- 25/12 22:05: hết hạn mức lúc 21:50, đã commit phần dở mọi nhánh rồi gọi lại đủ 7 đội (vẫn Opus 5.6 medium, tối đa 3 cửa sổ Studio). `b7-ghep` = 6773bd7. Ảnh đã tải 25/80, mã ở `MA-ANH.md`; ảnh boss, quái, sảnh trong `W7/cho-tai` CHƯA chốt.
 - luat, hud: còn phải xem trong Studio (`W7/CAN-XEM/luat.md`, `hud.md`).
 
 ---

@@ -51,3 +51,11 @@ Mọi cửa sổ đang thu nhỏ nên khung 3D trắng. KHÔNG tự bung, KHÔNG
 ## Dương cho tải tối đa 80 ảnh (đã dùng 20, còn 60)
 Hạn mỗi đội: rung3 8, canh1 10, canh2 8, quai3 12, boss3 8, vfx2 6, để dành 8 (icon giao diện, sửa lại). Mỗi lần vẽ lại cũng tính một ảnh, nên chỉ nộp bản đã chốt, gộp atlas. Đặt PNG (tối đa 1024) vào W7/cho-tai/<Khoa>.png rồi báo `main`; điều phối tải và trả mã ở MA-ANH.md. Ảnh tự vẽ, không lấy của ai.
 - Beam: trục DỌC (chiều cao) của ảnh chạy theo chiều dài tia. Ảnh cho Beam phải vẽ dọc.
+- Ảnh TẢI LÊN chưa nạp xong hoặc hỏng: mesh có ColorMap hiện thành khối xanh xám nhạt (quai3 thử). Vì vậy: nạp trước bằng ContentProvider:PreloadAsync, chỉ gắn SurfaceAppearance khi ảnh đã tải; trước đó dùng màu đỉnh hoặc bản nhúng. Áp dụng cho rừng, quái, boss, công trình.
+- Trước khi nộp ảnh: không chừa vùng trắng/trống trong atlas (mip kéo viền), nới mép đảo từ 8 điểm ảnh, đã thử trên mesh trong Studio bằng EditableImage. Thiếu một trong ba thì điều phối trả lại.
+- Lượt Studio: mỗi cửa sổ tốn khoảng 3,2 GB. Mở để xem/đo, xong ĐÓNG ngay, không giữ trong lúc viết mã hoặc dựng Blender. Lượt kế tiếp: boss3, rồi canh2.
+
+## CHẠY TIẾP sau khi hết hạn mức (25/12, 22:05)
+- Phần dở của mọi đội đã commit ("Phan do ..., CHUA KIEM"). Việc đầu tiên: `git log -3`, chạy test, build. Mọi cửa sổ Studio của các đội đã đóng, mã cửa sổ cũ không dùng được nữa.
+- Studio: tối đa 3 cửa sổ cùng lúc cho đỡ hết RAM. Mở để xem, xong đóng ngay. Không bung, không thu nhỏ, không giành tiêu điểm.
+- Commit sau mỗi phần chạy được. Có thể lại hết hạn mức bất cứ lúc nào, nên giữ `W7/CAN-XEM/<đội>.md` đúng hiện trạng.
