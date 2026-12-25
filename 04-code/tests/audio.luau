@@ -1029,6 +1029,21 @@ for name, both in w.recipes.book do
 	end
 end
 check("mọi công thức: có trong SoundBook, có nhóm A/B, lớp đầu kêu ngay, mã thuộc Library", #badRecipe == 0, table.concat(badRecipe, ", "))
+-- Hạ cao độ làm tiếng dài ra: gầm kéo cả chục giây là chiếm chỗ và nghe lê thê
+local tooLong = {}
+for name, both in w.recipes.book do
+	local entry = w.book.entries[name] or w.book.entries[(string.gsub(name, "%d$", ""))]
+	for pick, layers in { A = both.A, B = both.B } do
+		for _, layer in layers do
+			for _, source in layer.sources do
+				if not entry.loop and layer.at + (source.to - source.from) / source.speed > 4.5 then
+					table.insert(tooLong, name .. pick)
+				end
+			end
+		end
+	end
+end
+check("không tiếng ngắn nào kéo quá 4,5 giây sau khi hạ cao độ", #tooLong == 0, table.concat(tooLong, ", "))
 local spare = {}
 for key, take in w.library do
 	if not used[take.id] then

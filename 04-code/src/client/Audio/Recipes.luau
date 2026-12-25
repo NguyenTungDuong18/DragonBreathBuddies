@@ -48,24 +48,24 @@ end
 ---------------------------------------------------------------- Roar: tiếng gầm ba giai đoạn
 -- A: sư tử vồ, hạ thật trầm, có sấm lót. B: gầm ngắn, sắc hơn, đuôi khò khè dài
 add("Roar", "AdultRoar", {
-	layer({ "LionLunge2", "LionLunge5" }, { pitch = 0.62, eq = { 4, 0, -5 }, drive = 0.12 }),
-	layer({ "LionBeast6", "LionGargle2" }, { at = 0.04, pitch = 0.45, volume = 0.8, eq = { 6, -3, -14 } }),
-	layer({ "ThunderLion3", "ThunderLion6" }, { at = 0.1, pitch = 0.7, volume = 0.55, eq = { 3, -4, -12 }, fade = 0.8 }),
+	layer({ "LionLunge2", "LionLunge5" }, { pitch = 0.62, eq = { 4, 0, -5 }, drive = 0.12, cut = 2.3, fade = 0.6 }),
+	layer({ "LionBeast6", "LionGargle2" }, { at = 0.04, pitch = 0.45, volume = 0.8, eq = { 6, -3, -14 }, cut = 1.7, fade = 0.8 }),
+	layer({ "ThunderLion3", "ThunderLion6" }, { at = 0.1, pitch = 0.7, volume = 0.55, eq = { 3, -4, -12 }, cut = 2.9, fade = 1 }),
 }, {
 	layer({ "LionBlast2", "LionBlast4" }, { pitch = 0.55, eq = { 5, 0, -4 }, drive = 0.18 }),
-	layer({ "LionRumble1", "LionGargle2" }, { at = 0.12, pitch = 0.52, volume = 0.85, eq = { 6, -2, -10 }, fade = 0.6 }),
-	layer({ "ThunderLion3" }, { at = 0.02, pitch = 0.55, volume = 0.5, eq = { 5, -6, -18 }, fade = 0.8 }),
+	layer({ "LionRumble1", "LionGargle2" }, { at = 0.12, pitch = 0.52, volume = 0.85, eq = { 6, -2, -10 }, cut = 2, fade = 0.8 }),
+	layer({ "ThunderLion3" }, { at = 0.02, pitch = 0.55, volume = 0.5, eq = { 5, -6, -18 }, cut = 2.2, fade = 1 }),
 })
 add("Roar", "AdultGrowl", {
-	layer({ "LionSnarl1", "LionSnarl3", "LionSnarl8" }, { pitch = 0.6, eq = { 5, 0, -8 } }),
-	layer({ "LionTired12", "LionTired26" }, { at = 0.08, pitch = 0.5, volume = 0.7, eq = { 5, -3, -14 } }),
+	layer({ "LionSnarl1", "LionSnarl3", "LionSnarl8" }, { pitch = 0.6, eq = { 5, 0, -8 }, cut = 1.5, fade = 0.5 }),
+	layer({ "LionTired12", "LionTired26" }, { at = 0.08, pitch = 0.5, volume = 0.7, eq = { 5, -3, -14 }, cut = 1.2, fade = 0.5 }),
 }, {
-	layer({ "LionRumble1", "LionBeast6" }, { pitch = 0.62, eq = { 5, 0, -9 }, cut = 1.9, fade = 0.5 }),
+	layer({ "LionRumble1", "LionBeast6" }, { pitch = 0.62, eq = { 5, 0, -9 }, cut = 1.5, fade = 0.5 }),
 })
 add("Roar", "AdultBreathe", {
-	layer({ "LionTired2", "LionTired12" }, { pitch = 0.6, volume = 0.8, eq = { 4, -2, -10 }, cut = 2.2, fade = 0.6 }),
+	layer({ "LionTired2", "LionTired12" }, { pitch = 0.6, volume = 0.8, eq = { 4, -2, -10 }, cut = 1.5, fade = 0.6 }),
 }, {
-	layer({ "LionGargle2" }, { pitch = 0.55, volume = 0.7, eq = { 5, -2, -12 }, cut = 2, fade = 0.7 }),
+	layer({ "LionGargle2" }, { pitch = 0.55, volume = 0.7, eq = { 5, -2, -12 }, cut = 1.4, fade = 0.7 }),
 })
 add("Roar", "YouthCall", {
 	layer({ "LionBlast2", "LionBlast4" }, { pitch = 0.92, eq = { 2, 0, -3 } }),
