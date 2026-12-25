@@ -6,6 +6,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerScriptService = game:GetService("ServerScriptService")
 local Workspace = game:GetService("Workspace")
 
+local LightRig = require(ReplicatedStorage.DBB.LightRig)
 local WorldLayout = require(ReplicatedStorage.DBB.WorldLayout)
 local YardLayout = require(ReplicatedStorage.DBB.YardLayout)
 local PartKit = require(ServerScriptService.DBB.World.PartKit)
@@ -293,42 +294,60 @@ local function signpost(yard: Instance)
 	model.Parent = yard
 end
 
+-- Dựng các vật trong Lighting theo shared/LightRig; từ đó client (World/LightRig) pha sắc theo chỗ đứng
 local function lighting()
-	Lighting.ClockTime = 14.6
-	Lighting.GeographicLatitude = 20 -- vĩ độ Hạ Long
-	Lighting.Brightness = 2
-	Lighting.Ambient = Color3.fromRGB(116, 118, 138)
-	Lighting.OutdoorAmbient = Color3.fromRGB(144, 150, 172)
-	Lighting.EnvironmentDiffuseScale = 0.6
-	Lighting.EnvironmentSpecularScale = 0.3
-	Lighting.ShadowSoftness = 0.15
+	local look = LightRig.Looks.Sanh
+	local function rgb(c: { number }): Color3
+		return Color3.fromRGB(c[1], c[2], c[3])
+	end
+	Lighting.ClockTime = LightRig.Clock
+	Lighting.GeographicLatitude = LightRig.Latitude
+	Lighting.Brightness = look.brightness
+	Lighting.Ambient = rgb(look.ambient)
+	Lighting.OutdoorAmbient = rgb(look.outdoor)
+	Lighting.EnvironmentDiffuseScale = look.diffuse
+	Lighting.EnvironmentSpecularScale = LightRig.Specular
+	Lighting.ExposureCompensation = look.exposure
+	Lighting.ShadowSoftness = LightRig.ShadowSoftness
 	Lighting.GlobalShadows = true
 
 	local atmosphere = Instance.new("Atmosphere")
-	atmosphere.Density = 0.34
-	atmosphere.Offset = 0.22
-	atmosphere.Color = Color3.fromRGB(206, 232, 245)
-	atmosphere.Decay = Color3.fromRGB(150, 190, 220)
-	atmosphere.Glare = 0.15
-	atmosphere.Haze = 1.2
+	atmosphere.Density = look.density
+	atmosphere.Offset = look.offset
+	atmosphere.Color = rgb(look.air)
+	atmosphere.Decay = rgb(look.decay)
+	atmosphere.Glare = look.glare
+	atmosphere.Haze = look.haze
 	atmosphere.Parent = Lighting
 
 	local correction = Instance.new("ColorCorrectionEffect")
-	correction.Saturation = 0.16
-	correction.Contrast = 0.07
-	correction.TintColor = Color3.fromRGB(255, 251, 244)
+	correction.Saturation = look.saturation
+	correction.Contrast = look.contrast
+	correction.TintColor = rgb(look.tint)
 	correction.Parent = Lighting
 
 	local bloom = Instance.new("BloomEffect")
-	bloom.Intensity = 0.25
-	bloom.Size = 20
-	bloom.Threshold = 1.6
+	bloom.Intensity = look.bloom
+	bloom.Size = LightRig.Bloom.size
+	bloom.Threshold = LightRig.Bloom.threshold
 	bloom.Parent = Lighting
 
+	local rays = Instance.new("SunRaysEffect")
+	rays.Intensity = look.rays
+	rays.Spread = 0.8
+	rays.Parent = Lighting
+
+	local focus = Instance.new("DepthOfFieldEffect")
+	focus.FocusDistance = LightRig.Focus.distance
+	focus.InFocusRadius = LightRig.Focus.radius
+	focus.NearIntensity = 0
+	focus.FarIntensity = look.far
+	focus.Parent = Lighting
+
 	local clouds = Instance.new("Clouds")
-	clouds.Cover = 0.55
-	clouds.Density = 0.6
-	clouds.Color = Color3.new(1, 1, 1)
+	clouds.Cover = 0.6
+	clouds.Density = 0.45
+	clouds.Color = Color3.fromRGB(255, 246, 232)
 	clouds.Parent = Workspace.Terrain
 end
 
