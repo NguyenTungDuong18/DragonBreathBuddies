@@ -68,7 +68,7 @@ function UiKit.button(parent: Instance, text: string, textSize: number, size: UD
 	styleText(button, text, textSize, textColor)
 	button.Parent = parent
 	UiKit.corner(button, 16)
-	UiKit.stroke(button, Palette.Brown, 3)
+	UiKit.stroke(button, Palette.Brown, 2)
 	UiKit.pressFeedback(button)
 	return button
 end
@@ -299,7 +299,7 @@ function UiKit.icon(parent: Instance, name: Icon, pixels: number, position: UDim
 	elseif name == "Map" then
 		-- Tờ bản đồ gấp ba, đường đi và cọc đỏ
 		for i = 0, 2 do
-			UiKit.frame(box, UDim2.fromScale(0.3, 0.64), UDim2.fromScale(0.06 + i * 0.29, 0.18), if i == 1 then Palette.Cream else Palette.Sand, 3)
+			UiKit.frame(box, UDim2.fromScale(0.3, 0.64), UDim2.fromScale(0.06 + i * 0.29, 0.18), if i == 1 then Palette.Elements.Wind.light else Palette.Elements.Wind.mid, 3)
 		end
 		bar(box, 0.34, 0.66, 0.34, 0.07, Palette.Brown, -30)
 		bar(box, 0.62, 0.6, 0.3, 0.07, Palette.Brown, 25)
