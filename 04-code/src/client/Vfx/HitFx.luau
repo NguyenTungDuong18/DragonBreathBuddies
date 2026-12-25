@@ -202,7 +202,7 @@ function HitFx.levelUp(getCFrame: () -> CFrame, element: string, opts: Opts)
 				local R, H = 5.6 * k, 24 * k
 				local fade = 1 - smooth(t, 0.75, 1.3)
 				-- hoa văn trống trải ra dưới chân
-				scene.flat("drum", "Drum", g + up * 0.06, R * 1.5 * outCubic(min(1, t / 0.4)), 0.9 * t, 0.75 * smooth(t, 0, 0.08) * fade, colors[2])
+				scene.flat("drum", "Drum", g + up * 0.06, R * 1.15 * outCubic(min(1, t / 0.4)), 0.9 * t, 0.5 * smooth(t, 0, 0.08) * fade, colors[2])
 				-- 0,00-0,22: khí hút vào; 0,22: bùng; sau đó cột sáng dâng và tan
 				if t < 0.22 then
 					for _ = 1, 3 do
@@ -216,16 +216,15 @@ function HitFx.levelUp(getCFrame: () -> CFrame, element: string, opts: Opts)
 				local s = t - 0.22
 				if not burst then
 					burst = true
-					scene.burst(g, R * 1.5)
+					scene.soft.emit(el .. "GroundRing", g + up * 0.25, up, 1, 0.1, 0, R * 1.3, true) -- không lóe: camera của rồng Bé đứng sát
 					for i = 1, 14 do -- vòng khí tỏa sát đất
 						local a = i / 14 * tau
 						local out = Vector3.new(cos(a), 0.12, sin(a))
 						scene.emit(el .. "Haze", g + out * R * 0.4 + up * 0.7, out, 2, 26 * k, 10, 0.75 * k)
 					end
 					scene.emit(el .. "Mote", g + up * 2 * k, up, 50, 46 * k, 40, 2)
-					scene.soft.emit(el .. "Shock", g + up * 3 * k, up, 1, 0.1, 0, R * 1.3, true)
 				end
-				scene.pillar("pillar", g, H * (0.35 + 0.65 * outCubic(min(1, s / 0.28))), R * (1 - 0.55 * smooth(s, 0.3, 1)), smooth(s, 0, 0.05) * fade, colors)
+				scene.pillar("pillar", g, H * (0.35 + 0.65 * outCubic(min(1, s / 0.28))), R * (1 - 0.55 * smooth(s, 0.3, 1)), 0.6 * smooth(s, 0, 0.05) * fade, colors)
 				-- ba vệt sáng xoắn quanh thân dâng lên
 				if s < 0.75 then
 					for i = 1, 3 do
@@ -240,7 +239,7 @@ function HitFx.levelUp(getCFrame: () -> CFrame, element: string, opts: Opts)
 				local a = scene.rng:NextNumber() * tau
 				scene.emit(el .. "Mote", g + Vector3.new(cos(a), 0.05, sin(a)) * R * 0.9, up, 90 * dt * fade, 20 * k, 6, 1.3)
 				scene.emit(el .. "Haze", g + Vector3.new(cos(a), 0.1, sin(a)) * R * 0.8, up, 16 * dt * fade, 9, 20, 0.6 * k)
-				scene.glow(g + up * 4 * k, 2.6 * fade * (1 - 0.5 * smooth(s, 0, 0.5)), 46)
+				scene.glow(g + up * 4 * k, 1.5 * fade * (1 - 0.5 * smooth(s, 0, 0.5)), 46)
 				return t < 1.4
 			end
 		end,

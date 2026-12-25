@@ -50,15 +50,15 @@ Fusion.SteamSpring = {
 			-- cột nước nóng: lõi trắng phụt thẳng, hơi nước cuộn ra hai bên, rơi thành màn sương
 			for _ = 1, 3 do
 				local p = ringPoint(scene, g, 1.3 * k * scene.rng:NextNumber())
-				scene.emit("IceBody", p + UP * 0.6, UP, 40 * dt * alive * pulse, 52 * k, 5, 0.85 * k)
-				scene.emit("IceSmoke", p + UP * 13 * k * scene.rng:NextNumber(), UP, 20 * dt * alive, 26 * k, 26, 0.95 * k)
+				scene.emit("IceBody", p + UP * 0.6, UP, 46 * dt * alive * pulse, 52 * k, 5, 1.25 * k)
+				scene.emit("IceSmoke", p + UP * 13 * k * scene.rng:NextNumber(), UP, 20 * dt * alive, 26 * k, 26, 1.4 * k)
 			end
 			scene.emit("IceBit", g + UP * 16 * k * rise, UP, 14 * dt * alive, 12, 80, 0.7)
 			-- lửa ở chân cột
 			local at, out = ringPoint(scene, g, 2.6 * k)
-			scene.emit("FireBody", at + UP * 0.6, UP - out * 0.3, 46 * dt * alive, 13, 14, 0.75 * k)
+			scene.emit("FireBody", at + UP * 0.6, UP - out * 0.3, 46 * dt * alive, 15, 14, 1.15 * k)
 			scene.emit("FireLick", at + UP * 1, UP, 20 * dt * alive, 4, 14, 1.1 * k)
-			scene.flow("jet", g, g + UP * 20 * k * rise * pulse, 3 * k, 6.4 * k, 0.75 * alive, STEAM, t * 5)
+			scene.flow("jet", g, g + UP * 20 * k * rise * pulse, 5 * k, 10 * k, 0.85 * alive, STEAM, t * 5)
 			-- hơi tràn sát đất tới đúng mép vùng hồi máu
 			for _ = 1, 2 do
 				local p, o = ringPoint(scene, g + UP * 0.8, R * (0.25 + 0.6 * scene.rng:NextNumber()) * rise)

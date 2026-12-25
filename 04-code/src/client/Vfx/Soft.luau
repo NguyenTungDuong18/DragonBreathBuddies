@@ -356,7 +356,8 @@ function Soft.open(fx: number, reduced: boolean, main: boolean?): Soft
 			return
 		end
 		-- cỡ theo bậc 30%: ít bậc thì kho vòi dùng lại được nhiều
-		local near = if exact then 1 else math.clamp((pos - lens).Magnitude / NEAR, 0.4, 1)
+		local near = if exact and RECIPES[recipe].across then 1 else -- vòng sát đất giữ đúng bán kính trúng
+			 math.clamp((pos - lens).Magnitude / NEAR, 0.4, 1)
 		local size = 1.3 ^ floor(math.log((scale or 1) * near * (if exact then 1 else soft.big), 1.3) + 0.5)
 		local key = recipe .. size
 		local list = held[key]
