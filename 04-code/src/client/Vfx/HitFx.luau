@@ -127,12 +127,12 @@ local function drawShot(stage: Common.Stage, s: Shot, eye: Vector3)
 	end
 end
 
-local function runShots()
+local function runShots(quality: string)
 	if running then
 		return
 	end
 	running = true
-	local stage = Common.newStage()
+	local stage = Common.newStage("tia" .. shots[1].element .. quality)
 	local tool = hitRig()
 	tool.part.Parent = Common.getFolder()
 	local idle = 0
@@ -190,7 +190,7 @@ function HitFx.hit(element: string, position: Vector3, normal: Vector3, kind: st
 	table.sort(shots, function(a: Shot, b: Shot)
 		return a.id < b.id
 	end)
-	runShots()
+	runShots(opts.quality)
 	local tool = hitRig()
 	local count = floor(k.sparks * level.fx * Kit.particles() * (if opts.reduced then 0.5 else 1) + random:NextNumber())
 	if count > 0 then

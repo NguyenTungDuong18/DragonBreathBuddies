@@ -47,7 +47,7 @@ function Breath.start(element: string, getMouth: () -> CFrame, getTarget: () -> 
 	local kind = if COLORS[element] then element else "Fire"
 	local options: Choreo.BreathOpts = { element = kind, quality = name, reduced = reduced == true, seed = random:NextNumber(0, 60), stop = nil, scale = 1 }
 	local breath = Choreo.newBreath(options)
-	local stage = Common.newStage()
+	local stage = Common.newStage("phun" .. kind .. name)
 	local rig = table.remove(rigs) or newRig()
 	local life = Choreo.BREATH[kind]
 	rig.sparks.Color = Common.steps(COLORS[kind])

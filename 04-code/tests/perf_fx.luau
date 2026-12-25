@@ -24,14 +24,15 @@ local function look(part)
 end
 
 -- chạy `seconds` giây, trả về số khung có việc đắt và tên mảnh gây ra
-local function rebuilds(seconds, each)
+local META = fake.load("Common").META
+local function rebuilds(seconds, each, bonesOnly)
 	local before, frames, who = nil, 0, {}
 	for i = 1, seconds / H do
 		if each then each(i * H, i) end
 		fake.frame(H)
 		local now, dirty = {}, false
 		for _, part in fake.folder() and fake.folder():GetChildren() or {} do
-			if heavy(part) then
+			if heavy(part) and not (bonesOnly and not (META[part.Name] and META[part.Name].rest)) then
 				now[part] = look(part)
 				if before and before[part] ~= now[part] then dirty, who[part.Name] = true, true end
 			end
@@ -60,6 +61,11 @@ for _, element in { "Fire", "Wind", "Ice", "Storm" } do
 		local n, who = rebuilds(4, function(t) aim = 1.5 + t end)
 		check(`phun {element} {quality}: không dựng lại cụm mesh`, n == 0, `{n} khung trong 4 giây {who}`)
 		handle:Stop()
+		rebuilds(2)
+		local again = Breath.start(element, function() return CFrame.new(0, 5, 0) end, function() return Vector3.new(0, 4, -24) end, quality, false)
+		n, who = rebuilds(1)
+		check(`phun lại {element} {quality}: mảnh vào cùng một lúc`, n <= 2, `{n} khung trong giây đầu {who}`)
+		again:Stop()
 		rebuilds(2)
 	end
 end
@@ -117,6 +123,15 @@ for _, element in { "Fire", "Storm" } do
 	local n, who = rebuilds(4, live)
 	check(`hào quang {element}`, n <= 8, `{n} khung trong 4 giây {who}`)
 	aura:Destroy()
+end
+
+print("== Lốc Lửa ==")
+do
+	local FireTornado = fake.load("FireTornado")
+	settle()
+	FireTornado.play(Vector3.zero, { quality = "High", reduced = false })
+	local n, who = rebuilds(4.2, nil, true)
+	check("Lốc Lửa: mesh có xương đổi cỡ gom 4 khung một lần", n <= 110, `{n} khung trong 4,2 giây {who}`)
 end
 
 print("== Một lần tung chiêu (số để theo dõi, đội chiêu làm chủ) ==")
