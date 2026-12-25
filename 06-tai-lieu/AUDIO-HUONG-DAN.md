@@ -2,30 +2,12 @@
 
 Dương đồng ý 25/12/2026 dùng tiếng Pro Sound Effects trên Creator Store. **Chỉ nhận người đăng `ProSoundEffects` hoặc `Roblox`.** Không tải file về máy, không lấy tiếng của người chơi khác.
 
-- `src/client/Audio/Library.luau`: danh sách bản thu (mã, tên, dài, người đăng, đoạn cắt). `src/client/Audio/Recipes.luau`: mỗi tiếng là 1-4 lớp chồng nhau, mỗi lớp có độ trễ, độ to, cao độ, EQ, méo, đoạn cắt.
-- Tiếng chưa có công thức vẫn lấy từ gói cũ ở phần dưới. Tiếng có công thức thì bỏ qua gói cũ.
-- Mỗi nhóm có hai cách phối A và B, đổi ở bảng admin "Âm A/B". Dương chọn xong thì xóa cách kia.
-- Lớp đầu luôn kêu ngay. Đông tiếng thì bỏ lớp phụ trước; trần vẫn là 24.
-- Mới xong nhóm **Gầm**, và chưa nạp thử, chưa nghe trong Studio. Các nhóm khác chờ tra mã.
-- Tạm mượn tiếng cũ tới khi có công thức: `BreathEmpty`, `BreathReady`, `XpTick`, `UiHover`, `FlightSwoosh`, `EvolveReveal` (cuối `AudioPack.luau`).
+Bảng đầy đủ từng tiếng, từng lớp, từng mã và mức to: **`NGUON-AM.md`** (tự sinh, đừng sửa tay phần bảng).
 
-| Khóa | Mã | Tên trên Creator Store | Giây | Người đăng | Dùng cho |
-| --- | --- | --- | --- | --- | --- |
-| `LionLunge2` | 9125629224 | Lion Roar Short Attack Lunge Jumping Fighting 2 | 3.7 | ProSoundEffects | AdultRoar, YouthCall |
-| `LionLunge5` | 9125629454 | Lion Roar Short Attack Lunge Jumping Fighting 5 | 3.6 | ProSoundEffects | AdultRoar, YouthCall |
-| `LionBlast2` | 9116302323 | Lion Roar Short Blast Attack Angry Sharp 2 | 1.5 | ProSoundEffects | AdultRoar, YouthCall |
-| `LionBlast4` | 9116302511 | Lion Roar Short Blast Attack Angry Sharp 4 | 1.8 | ProSoundEffects | AdultRoar, YouthCall |
-| `LionSnarl1` | 9116303194 | Lion Roar Snarl Growl Inhale Exhale 1 | 2.6 | ProSoundEffects | AdultGrowl, YouthCall |
-| `LionSnarl3` | 9116303533 | Lion Roar Snarl Growl Inhale Exhale 3 | 3.3 | ProSoundEffects | AdultGrowl, YouthCall |
-| `LionSnarl8` | 9116303929 | Lion Roar Snarl Growl Inhale Exhale 8 | 3.1 | ProSoundEffects | AdultGrowl |
-| `LionRumble1` | 9116300504 | Lion Roar Growl Exhale Low Rumble Breath 1 | 5.8 | ProSoundEffects | AdultRoar, AdultGrowl |
-| `LionBeast6` | 9116292585 | Lion Roar Beast Snarl Inhale Exhale Breath 6 | 4.5 | ProSoundEffects | AdultRoar, AdultGrowl |
-| `LionGargle2` | 9116299987 | Lion Roar Gargle Low Inhale Beast 2 | 6.0 | ProSoundEffects | AdultRoar, AdultBreathe |
-| `LionTired2` | 9116306703 | Lion Roar Tired 2 | 4.0 | ProSoundEffects | AdultBreathe |
-| `LionTired12` | 9116304872 | Lion Roar Tired 12 | 1.7 | ProSoundEffects | AdultGrowl, AdultBreathe |
-| `LionTired26` | 9116305961 | Lion Roar Tired 26 | 1.3 | ProSoundEffects | AdultGrowl |
-| `ThunderLion3` | 9120031442 | Thunder With Lion Roar Searing Blast Growl 3 | 4.1 | Roblox | AdultRoar |
-| `ThunderLion6` | 9120029810 | Thunder With Lion Roar Searing Blast 6 | 6.4 | ProSoundEffects | AdultRoar |
+- `src/client/Audio/Recipes.luau`: công thức. Thường 2-3 lớp, đòn lớn tối đa 5; lớp đầu luôn kêu ngay. Đông tiếng thì bỏ lớp phụ trước; trần 24 tiếng cùng lúc.
+- `src/client/Audio/Library.luau`: danh sách bản thu, do `art/audio/ghi_library.py` sinh.
+- Bảng admin "Âm A/B": mỗi nhóm có A là bản mới, B là bản cũ (các gói ở phần dưới). Dương chọn xong thì xóa bản kia; giữ gói cũ tới lúc đó.
+- Nhạc không đổi. Gói tiếng cũ ở phần dưới nay chỉ kêu khi chọn B.
 
 # Đưa âm thanh lên Roblox
 

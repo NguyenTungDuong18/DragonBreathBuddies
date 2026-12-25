@@ -51,7 +51,7 @@ function AudioBridge.cue(kind: string, at: CFrame)
 	call("cue", kind, at)
 end
 
--- Bảng admin "Âm A/B": mỗi nhóm tiếng có hai cách phối để nghe rồi chọn. Danh sách rỗng khi âm thanh chưa nạp
+-- Bảng admin "Âm A/B": mỗi nhóm tiếng có bản mới (A) và bản cũ (B) để nghe rồi chọn. Danh sách rỗng khi âm thanh chưa nạp
 function AudioBridge.abGroups(): { string }
 	return if controller then controller.abGroups else {}
 end

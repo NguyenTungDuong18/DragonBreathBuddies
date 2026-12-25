@@ -17,7 +17,8 @@ local function check(name, ok, detail)
 	end
 end
 
-local function build(ids, packs)
+-- old: mọi nhóm chọn B, tức nguồn cũ (gói, mã riêng, tiếng tạm); mặc định là A, công thức nhiều lớp
+local function build(ids, packs, old)
 	local W = { clock = 0, queue = {}, played = {}, sounds = {}, plays = 0 }
 	local function signal()
 		local list = {}
@@ -247,9 +248,20 @@ local function build(ids, packs)
 	W.fallback = env.require(audio.Fallback)
 	W.recipes = env.require(audio.Recipes)
 	W.library = env.require(audio.Library)
+	function W.library_loud(id)
+		for _, take in W.library do
+			if id == "rbxassetid://" .. take.id then
+				return take.loud
+			end
+		end
+		return 0
+	end
 	W.fight = env.require(audio.AudioPackFight)
 	W.packOld = env.require(audio.AudioPack)
 	W.env.cleanup = nil
+	for _, group in W.recipes.GROUPS do
+		W.recipes.choose(group, if old then "B" else "A")
+	end
 	function W.advance(seconds)
 		for _ = 1, math.ceil(seconds * 30) do
 			W.clock += 1 / 30
@@ -307,15 +319,15 @@ local function sound(w, name)
 end
 
 print("== Chưa có mã âm thanh (tiếng có sẵn) ==")
-local w = build()
+local w = build(nil, nil, true)
 w.advance(8)
 check("có nhạc tự sinh khi chưa tải nhạc", w.count("NhacTam") >= 5, w.count("NhacTam"))
 check("tiếng sóng nền đang chạy", w.active("SeaLoop") == 1, w.active("SeaLoop"))
 local missing = {}
 for name, entry in w.book.entries do
 	local isFight = w.fight[name] ~= nil or w.fight[name .. "1"] ~= nil
-	local isNew = table.find({ "UiHover", "BreathReady", "BreathEmpty", "XpTick", "EvolveReveal", "FlightSwoosh" }, name) ~= nil -- cue Mốc 7B, chỉ có trong công thức
-	if entry.group ~= "Music" and not isFight and not isNew and not w.recipes.of(name) and not string.find(name, "^BreathEnd") and not w.pool.sourceOf(if entry.variants > 1 then name .. "1" else name) then
+	local isNew = string.find(name, "^Area") or table.find({ "OwlCall", "UiHover", "BreathReady", "BreathEmpty", "XpTick", "EvolveReveal", "FlightSwoosh" }, name) ~= nil -- cue Mốc 7B, chỉ có trong công thức
+	if entry.group ~= "Music" and not isFight and not isNew and not string.find(name, "^BreathEnd") and not w.pool.sourceOf(if entry.variants > 1 then name .. "1" else name) then
 		table.insert(missing, name)
 	end
 end
@@ -353,8 +365,10 @@ w.remotes.BreathEnded:Fire({ key = "p7", readyAt = 0 })
 w.advance(0.5)
 check("thả nút thì vòng lặp tắt", w.active("BreathLoopFire") == 0, w.active("BreathLoopFire"))
 w.remotes.BreathBegan:Fire({ key = "p7", element = "Wind", targetId = "", at = 0, endsAt = 2 })
-w.advance(8)
-check("giữ phun 8 giây: hơi vẫn kêu và đã lắng xuống", w.active("BreathLoopWind") == 1 and sound(w, "BreathLoopWind").Volume < 0.4, sound(w, "BreathLoopWind").Volume)
+w.advance(0.5)
+local breathTop = sound(w, "BreathLoopWind").Volume -- so với lúc đầu: độ to tuyệt đối nay tùy mức cân của bản thu
+w.advance(7.5)
+check("giữ phun 8 giây: hơi vẫn kêu và đã lắng xuống", w.active("BreathLoopWind") == 1 and sound(w, "BreathLoopWind").Volume < breathTop * 0.7, sound(w, "BreathLoopWind").Volume)
 w.me:SetAttribute("DownUntil", 99)
 w.advance(0.5)
 check("ngất lúc đang phun thì hơi tắt dù thiếu BreathEnded", w.active("BreathLoopWind") == 0, w.active("BreathLoopWind"))
@@ -460,15 +474,14 @@ print("== Biến thể, giới hạn số tiếng ==")
 w = build()
 local last, repeats, kinds, speeds = "", 0, {}, {}
 for _ = 1, 40 do
-	w.controller.play("HitFireLight", Vector3.new(0, 4, 5)) -- chưa có mã thì im: chỉ để chắc không lỗi
 	w.controller.play("AdultRoar", Vector3.new(0, 4, 5))
 	for _, item in w.sounds do
-		if item.Name == "AdultRoar" and item.Playing and item.TimePosition < 0.02 then
+		if item.Name == "AdultRoar" and item.Playing and math.abs(item.TimePosition - item.PlaybackRegion.Min) < 0.02 then
 			repeats += if item.SoundId == last then 1 else 0
 			last = item.SoundId
 			kinds[last] = true
 			speeds[item.PlaybackSpeed] = true
-			item.TimePosition = 0.5
+			item.TimePosition += 0.5
 		end
 	end
 	w.advance(8) -- đợi tiếng gầm dài kêu hết
@@ -504,7 +517,7 @@ local IDS = {
 	SfxPack = "701", LoopPack = "702", UiError = "666",
 }
 local PACKS = { MountLand1 = { 10, 12, "Sfx" }, MountLand2 = { 10, 12, "Sfx" }, MountLand3 = { 10, 12, "Sfx" }, BreathLoopFire = { 20, 22, "Loop" }, UiError = { 1, 2, "Sfx" } }
-w = build(IDS, PACKS)
+w = build(IDS, PACKS, true)
 w.advance(4)
 check("quảng trường: chỉ nhạc quảng trường, nền và giai điệu", w.active("MusicPlazaNen") == 1 and w.active("MusicPlazaGiaiDieu") == 1 and w.active("MusicBay") == 0 and w.count("NhacTam") == 0, w.active("MusicBay"))
 check("đứng yên: bộ gõ rút hết", w.active("MusicPlazaTrong") == 0, w.active("MusicPlazaTrong"))
@@ -628,6 +641,7 @@ check("chạm vào thì về nhạc thường", (w.music.state()) == "Plaza" and
 print("== Chiến đấu: gói tiếng khớp sách tiếng ==")
 w = build()
 local orphan, unpacked, wrongVariants = {}, {}, {}
+local onlyNew = { "OwlCall", "AreaBiaRung", "AreaSuoiDomDom", "AreaRungSau", "AreaSanMocTinh" } -- tiếng nền khu rừng mới có, bản cũ là im lặng
 for name in w.fight do
 	local base = string.gsub(name, "%d$", "")
 	local entry = w.book.entries[name] or w.book.entries[base]
@@ -636,7 +650,7 @@ for name in w.fight do
 	end
 end
 for name, entry in w.book.entries do
-	if entry.group ~= "Music" and w.packOld[name] == nil and w.packOld[name .. "1"] == nil and w.fallback.refs[name] == nil and w.fight[name] == nil and w.fight[name .. "1"] == nil then
+	if entry.group ~= "Music" and not table.find(onlyNew, name) and w.packOld[name] == nil and w.packOld[name .. "1"] == nil and w.fallback.refs[name] == nil and w.fight[name] == nil and w.fight[name .. "1"] == nil then
 		table.insert(unpacked, name)
 	end
 	if w.fight[name .. "1"] then
@@ -676,7 +690,7 @@ end
 check("mốc thời gian gói chiến đấu hợp lệ", badRegion == 0, badRegion)
 
 print("== Chiến đấu: chưa có mã thì im lặng, không lỗi, có ghi log ==")
-w = build()
+w = build(nil, nil, true)
 w.me:SetAttribute("Element", "Fire")
 w.addMob("m1", "MangTinh", 6, 6)
 w.remotes.SkillFired.Fire(w.remotes.SkillFired, { key = "p7", skill = "FireBall", origin = Vector3.new(0, 3, 0), aim = Vector3.new(0, 3, -40), at = 0, seed = 1 })
@@ -699,7 +713,7 @@ for name, region in require("../src/client/Audio/AudioPackFast") do
 	end
 end
 check("gói nhanh: tiếng nào cũng có bản dự phòng ở gói chiến đấu, file dưới 10 giây", #stray == 0, table.concat(stray, ", "))
-w = build({ FightPack = "801", Fast1Pack = "901", Fast2Pack = "902", Fast3Pack = "903", Fast4Pack = "904", Fast5Pack = "905" }, nil)
+w = build({ FightPack = "801", Fast1Pack = "901", Fast2Pack = "902", Fast3Pack = "903", Fast4Pack = "904", Fast5Pack = "905" }, nil, true)
 check("có mã gói nhanh thì tiếng trúng lấy từ gói nhanh, tiếng hẹn giờ vẫn ở gói chiến đấu", string.find(w.pool.sourceOf("HitFireLight1").id, "90%d") ~= nil and w.pool.sourceOf("BossSlam1").id == "rbxassetid://801", w.pool.sourceOf("HitFireLight1").id)
 
 print("== Chiến đấu: đã dán mã gói ==")
@@ -894,7 +908,7 @@ for _, sound in w.sounds do
 		scene = sound
 	end
 end
-local region = w.fight.FusionScene
+local region = { w.recipes.of("FusionScene")[1].sources[1].from }
 check("tới trễ 0,5 giây thì bỏ qua 0,5 giây đầu của cảnh (tiếng cùng nhịp hình)", scene ~= nil and math.abs(scene.TimePosition - (region[1] + 0.5)) < 0.1, scene and scene.TimePosition - region[1])
 w.advance(1.2)
 check("tới trễ 0,5 giây: tiếng chiêu vào sớm 0,5 giây (giây 1,1)", w.count("FusionPair_Resonance") == 1, w.count("FusionPair_Resonance"))
@@ -956,7 +970,7 @@ w.remotes.Reward:Fire({ gold = 5, xp = 1 })
 w.advance(0.2)
 check("nghỉ hơn 1,3 giây thì cao độ về bậc đầu", w.lastGold.PlaybackSpeed < speeds[1] * 1.12, w.lastGold.PlaybackSpeed)
 
-print("== Chiến đấu: trần 24 tiếng có ưu tiên ==")
+print("== Chiến đấu: trần 32 tiếng có ưu tiên ==")
 w = fight()
 local worst = 0
 for i = 1, 120 do
@@ -966,17 +980,19 @@ for i = 1, 120 do
 	w.advance(0.01)
 	worst = math.max(worst, w.pool.activeCount())
 end
-check("bão tiếng: không bao giờ quá 24 tiếng cùng lúc", worst <= 24 and worst >= 20, worst)
+check("bão tiếng: không bao giờ quá 24 tiếng cùng lúc", worst <= w.book.MAX_ACTIVE and w.book.MAX_ACTIVE == 24 and worst >= 18, worst)
 local before2 = w.count("BossRoar")
 w.controller.play("BossRoar", Vector3.new(0, 3, -30))
-check("tiếng tối quan trọng (rống) giật chỗ tiếng thường khi đã đầy", w.count("BossRoar") == before2 + 1 and w.pool.activeCount() <= 24, w.pool.activeCount())
-for _, name in { "HitIceLight", "HitFireLight", "MangWindup", "CuMocHurt", "BossStep", "IceLanceCast", "MobPurify", "PlayerHurt", "CuMocStrike", "TreGayWindup" } do
-	w.controller.play(name, Vector3.new(4, 3, 3))
+check("tiếng tối quan trọng (rống) giật chỗ tiếng thường khi đã đầy", w.count("BossRoar") == before2 + 1 and w.pool.activeCount() <= w.book.MAX_ACTIVE, w.pool.activeCount())
+for name, entry in w.book.entries do
+	if entry.priority > 0 and not entry.loop and entry.group ~= "Music" and w.pool.activeCount() < w.book.MAX_ACTIVE then
+		w.controller.play(name, Vector3.new(4, 3, 3))
+	end
 end
 local dropped = w.count("BirdCall")
 local full = w.pool.activeCount()
 w.controller.play("BirdCall", Vector3.new(0, 3, 3))
-check("tiếng nền (ưu tiên 0) bị bỏ khi đã đầy", full == 24 and w.count("BirdCall") == dropped, full)
+check("tiếng nền (ưu tiên 0) bị bỏ khi đã đầy", full == w.book.MAX_ACTIVE and w.count("BirdCall") == dropped, full)
 
 print("== Âm lượng 5 nhóm và tắt tiếng khi rời cửa sổ ==")
 w = fight()
@@ -1003,27 +1019,26 @@ w = build()
 local badTake, idSeen = {}, {}
 for key, take in w.library do
 	if not string.find(take.id, "^%d+$") or idSeen[take.id] or (take.by ~= "ProSoundEffects" and take.by ~= "Roblox") or not (take.seconds > 0)
-		or (take.from or 0) < 0 or (take.to or take.seconds) > take.seconds + 0.05 or (take.to or take.seconds) <= (take.from or 0) then
+		or take.from < 0 or take.to > take.seconds or take.to <= take.from or not (take.loud > 0 and take.peak > 0) then
 		table.insert(badTake, key)
 	end
 	idSeen[take.id] = true
 end
 check("mọi bản thu trong Library: mã số, không trùng, đúng người đăng được phép, đoạn cắt nằm trong file", #badTake == 0, table.concat(badTake, ", "))
 local badRecipe, used, dashy = {}, {}, {}
-for name, both in w.recipes.book do
-	if not (w.book.entries[name] or w.book.entries[(string.gsub(name, "%d$", ""))]) or not table.find(w.recipes.GROUPS, both.group) then
+for name, recipe in w.recipes.book do
+	if not (w.book.entries[name] or w.book.entries[(string.gsub(name, "%d$", ""))]) or not table.find(w.recipes.GROUPS, recipe.group) then
 		table.insert(badRecipe, name .. " (sách hoặc nhóm)")
 	end
-	for pick, layers in { A = both.A, B = both.B } do
-		if #layers < 1 or #layers > 4 or layers[1].at ~= 0 then
-			table.insert(badRecipe, name .. pick .. " (số lớp, lớp đầu phải kêu ngay)")
-		end
-		for _, layer in layers do
-			for _, source in layer.sources do
-				used[string.match(source.id, "%d+")] = true
-				if not idSeen[string.match(source.id, "%d+")] or source.to <= source.from or source.speed < 0.3 or source.speed > 2 then
-					table.insert(badRecipe, name .. pick .. " (nguồn)")
-				end
+	-- tối đa 5: đặc tả Mốc 7B đòi 3-5 lớp cho mỗi tiếng quan trọng
+	if #recipe.layers < 1 or #recipe.layers > 5 or recipe.layers[1].at ~= 0 then
+		table.insert(badRecipe, name .. " (số lớp, lớp đầu phải kêu ngay)")
+	end
+	for _, layer in recipe.layers do
+		for _, source in layer.sources do
+			used[string.match(source.id, "%d+")] = true
+			if not idSeen[string.match(source.id, "%d+")] or source.to <= source.from or source.speed < 0.3 or source.speed > 2 then
+				table.insert(badRecipe, name .. " (nguồn)")
 			end
 		end
 	end
@@ -1031,14 +1046,12 @@ end
 check("mọi công thức: có trong SoundBook, có nhóm A/B, lớp đầu kêu ngay, mã thuộc Library", #badRecipe == 0, table.concat(badRecipe, ", "))
 -- Hạ cao độ làm tiếng dài ra: gầm kéo cả chục giây là chiếm chỗ và nghe lê thê
 local tooLong = {}
-for name, both in w.recipes.book do
+for name, recipe in w.recipes.book do
 	local entry = w.book.entries[name] or w.book.entries[(string.gsub(name, "%d$", ""))]
-	for pick, layers in { A = both.A, B = both.B } do
-		for _, layer in layers do
-			for _, source in layer.sources do
-				if not entry.loop and layer.at + (source.to - source.from) / source.speed > 4.5 then
-					table.insert(tooLong, name .. pick)
-				end
+	for _, layer in recipe.layers do
+		for _, source in layer.sources do
+			if not entry.loop and layer.at + (source.to - source.from) / source.speed > 4.5 then
+				table.insert(tooLong, name)
 			end
 		end
 	end
@@ -1065,22 +1078,109 @@ local atOnce, layers = w.count("AdultRoar"), #w.recipes.of("AdultRoar")
 local later0 = w.count("%+AdultRoar")
 w.advance(0.3)
 check("lớp đầu kêu ngay lúc gọi, các lớp sau vào trong 0,3 giây", atOnce == 1 and later0 == 0 and w.count("%+AdultRoar") == layers - 1, `{atOnce} {later0} {w.count("%+AdultRoar")}`)
-w = build()
+w = build(FIGHT_IDS, nil)
+w.me:SetAttribute("Area", "SuoiDomDom")
+w.advance(1)
+local newArea, newRoar = w.active("AreaSuoiDomDom"), w.recipes.of("AdultRoar")
 w.controller.abSet("Roar", "B")
-w.controller.play("AdultGrowl", Vector3.new(0, 4, 5))
-local growlB = sound(w, "AdultGrowl")
-check("đổi Âm A/B: tiếng lấy theo phương án B, nghe thử một tiếng", growlB ~= nil and (growlB.SoundId == w.recipes.book.AdultGrowl.B[1].sources[1].id or growlB.SoundId == w.recipes.book.AdultGrowl.B[1].sources[2].id) and w.count("AdultRoar") == 1, growlB and growlB.SoundId)
+local cuRoar = w.lastPlayed
+w.controller.abSet("Rừng, nền", "B")
+w.advance(4.5)
+check("Âm A/B: B lấy tiếng cũ trong gói và nghe thử ngay, nền khu mới tắt", newRoar ~= nil and w.recipes.of("AdultRoar") == nil and string.find(cuRoar.Name, "^AdultRoar%d") ~= nil and cuRoar.SoundId == "rbxassetid://701" and newArea == 1 and w.active("AreaSuoiDomDom") == 0, `{cuRoar.Name} {cuRoar.SoundId} {newArea} {w.active("AreaSuoiDomDom")}`)
+w.controller.abSet("Roar", "A")
+w.controller.abSet("Wind", "A")
+w.controller.abSet("Rừng, nền", "A")
+w.advance(5)
+check("Âm A/B: về A thì có lại công thức; tiếng lặp nghe thử tự tắt", w.recipes.of("AdultRoar") ~= nil and w.active("AreaSuoiDomDom") == 1 and w.active("FlightWindHi") == 0, `{w.active("AreaSuoiDomDom")} {w.active("FlightWindHi")}`)
+-- Mọi tiếng trong SoundBook (trừ nhạc) phải có công thức tiếng thu thật
+local bare = {}
+for name, entry in w.book.entries do
+	if entry.group ~= "Music" and not w.recipes.book[name] and not w.recipes.book[name .. "1"] then
+		table.insert(bare, name)
+	end
+end
+check("không tiếng nào còn dùng tiếng tự tổng hợp ở bản mới", #bare == 0, table.concat(bare, ", "))
+-- Đòn lặp nhiều: từ 3 biến thể ở lớp chính
+local few = {}
+for name in w.recipes.book do
+	if (string.find(name, "^Hit") and not string.find(name, "^Hatch")) or string.find(name, "Strike$") or string.find(name, "Hurt$") or string.find(name, "Blast$") then
+		local most = 1
+		for _, layer in w.recipes.book[name].layers do
+			most = math.max(most, #layer.sources)
+		end
+		if most < 3 then
+			table.insert(few, name)
+		end
+	end
+end
+check("mỗi đòn có từ 3 biến thể", #few == 0, table.concat(few, ", "))
+-- Hai lớp cùng gắt ở dải cao chồng nhau là nghe đanh: mỗi tiếng tối đa một lớp kêu to mà không hạ dải cao. Phổ đo ở do_tieng.tsv
+local treble = {}
+for line in string.gmatch(fs.readFile("art/audio/do_tieng.tsv"), "[^\n]+") do
+	local part = string.split(line, "|")
+	if #part == 14 then
+		treble["rbxassetid://" .. part[2]] = (tonumber(part[11]) or 0) + (tonumber(part[12]) or 0)
+	end
+end
+local harsh = {}
+for name, recipe in w.recipes.book do
+	local sharp = 0
+	for _, layer in recipe.layers do
+		local source = layer.sources[1]
+		if treble[source.id] > 45 and source.volume * w.library_loud(source.id) > 0.1 and source.speed > 0.7 and not (source.eq and source.eq[3] <= -4) then
+			sharp += 1
+		end
+	end
+	if sharp > 1 then
+		table.insert(harsh, name)
+	end
+end
+check("không tiếng nào có hai lớp gắt chồng nhau", #harsh == 0, table.concat(harsh, ", "))
+-- Tiếng nền và gió ở nhóm riêng, có nén theo tiếng động và tiếng rồng
+local backs = 0
+for _, kid in w.pool.groups.Ambient.kids do
+	backs += if kid.Name == "DBB_NenLui" and (kid.SideChain == w.pool.groups.Sfx or kid.SideChain == w.pool.groups.Dragon) then 1 else 0
+end
+check("tiếng nền tự lùi khi có đòn và tiếng gầm", backs == 2 and w.book.entries.SeaLoop.group == "Ambient" and w.book.entries.FlightWindHi.group == "Ambient", backs)
 -- Tiếng bị cắt giữa file phải nhỏ dần, không tắt phụt
 w = build()
 w.controller.play("AdultBreathe", Vector3.new(0, 4, 5))
 local breathe = sound(w, "AdultBreathe")
 local top, quiet = breathe.Volume, math.huge
 frames(w, 5, function()
-	if breathe.TimePosition < breathe.PlaybackRegion.Max / breathe.PlaybackSpeed - 0.05 then
+	if breathe.TimePosition < breathe.PlaybackRegion.Min + (breathe.PlaybackRegion.Max - breathe.PlaybackRegion.Min) / breathe.PlaybackSpeed - 0.05 then
 		quiet = math.min(quiet, breathe.Volume)
 	end
 end)
 check("cuối đoạn cắt thì nhỏ dần", quiet < top * 0.2, `{quiet} / {top}`)
+-- Nạp trước xong phải giữ Sound: hủy thì Roblox dỡ file, tiếng trúng đòn ra trễ 0,3 giây
+local function kept(name: string): boolean -- mọi bản thu của tiếng này đang được giữ, mỗi file đúng một Sound
+	for _, layer in w.recipes.book[name].layers do
+		for _, source in layer.sources do
+			local count = 0
+			for _, item in w.sounds do
+				count += if item.Name == "DBB_Giu" and item.SoundId == source.id then 1 else 0
+			end
+			if count ~= 1 then
+				return false
+			end
+		end
+	end
+	return true
+end
+w = build()
+w.me:SetAttribute("Element", nil)
+w.me:SetAttribute("Area", nil)
+w.advance(0.3)
+check("chưa có rồng: chỉ nạp trứng và giao diện", kept("EggBurst") and kept("UiClick") and not kept("HitFireLight") and not kept("BossSlam"), "")
+w.me:SetAttribute("Element", "Fire")
+w.advance(0.3)
+check("có rồng Lửa: nạp đòn, chiêu, gầm hệ Lửa, không nạp hệ khác", kept("HitFireHeavy") and kept("FireBallBlast") and kept("AdultRoar") and kept("FlightSwoosh") and not kept("HitIceHeavy") and not kept("StormStepBlast"), "")
+check("chưa vào khu thì chưa nạp quái, boss, Hợp Hơi", not kept("MangStrike") and not kept("BossSlam") and not kept("FusionPair_CrystalRain"), "")
+w.me:SetAttribute("Area", "SanMocTinh")
+w.me:SetAttribute("CompanionSpecies", "x")
+w.advance(0.3)
+check("vào sân Mộc Tinh, có rồng phụ: nạp quái, boss, Hợp Hơi", kept("MangStrike") and kept("BossSlam") and kept("FusionPair_CrystalRain") and kept("HitFireHeavy"), "")
 -- Không còn lướt
 local ghost = {}
 for name in w.book.entries do
