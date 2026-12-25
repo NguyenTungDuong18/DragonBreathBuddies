@@ -128,7 +128,7 @@ local function showNumber(id: string, world: Vector3, amount: number, strong: bo
 	local f = popText(world, numberText(merged.amount), Rules.numberSize(strong, kind, amount), color, stroke)
 	local used: { [number]: boolean } = {}
 	for _, other in active do
-		if other.id == id then
+		if other ~= f and (other.id == id or (other.world - world).Magnitude < 5) then -- cả quái đứng sát bên
 			used[other.lane] = true
 		end
 	end
@@ -343,6 +343,15 @@ local function myElement(): string
 	return (player:GetAttribute("Element") :: string?) or "Fire"
 end
 
+-- Chỗ hiện tia và số: tâm quái; Mộc Tinh cao như ngọn đồi thì lấy mặt thân phía mình, ngang tầm mắt
+local function hitPoint(info: MobView.Info, origin: Vector3): Vector3
+	if not info.boss then
+		return info.position
+	end
+	local flat = Vector3.new(origin.X - info.ground.X, 0, origin.Z - info.ground.Z)
+	return info.ground + (if flat.Magnitude > 1 then flat.Unit * math.min(info.radius, flat.Magnitude * 0.7) else Vector3.zero) + Vector3.new(0, 7, 0)
+end
+
 -- Một nhịp trúng nhìn và nghe được: giật, chớp, tia theo hệ, tiếng; đòn nặng thêm khựng và rung.
 local function impact(info: MobView.Info, origin: Vector3, kind: string, strong: boolean)
 	local flat = Vector3.new(info.ground.X - origin.X, 0, info.ground.Z - origin.Z)
@@ -350,7 +359,7 @@ local function impact(info: MobView.Info, origin: Vector3, kind: string, strong:
 	local heavy = strong or kind ~= "Breath"
 	MobView.hurt(info.id, dir, if heavy then 0.9 else 0.3, heavy)
 	if hitFx then
-		fx("hit", myElement(), info.position, -dir, kind, { quality = Net.quality(), reduced = Net.reduced(), strong = strong })
+		fx("hit", myElement(), hitPoint(info, origin), -dir, kind, { quality = Net.quality(), reduced = Net.reduced(), strong = strong })
 	end
 	if heavy then
 		cue(if strong then "HitStrong" else "HitSkill", info.position, 0.08)
@@ -383,7 +392,7 @@ function Feedback.onHit(hit: Net.Hit, origin: Vector3)
 		return
 	end
 	MobView.noteDamage(hit.id, hit.amount)
-	showNumber(hit.id, info.position + Vector3.new(0, info.height * 0.35, 0), hit.amount, hit.strong, hit.kind, myElement())
+	showNumber(hit.id, hitPoint(info, origin) + Vector3.new(0, if info.boss then 1 else info.height * 0.35, 0), hit.amount, hit.strong, hit.kind, myElement())
 	if hit.kind ~= "Burn" and (foreseen[hit.id .. hit.kind] or 0) < os.clock() then
 		impact(info, origin, hit.kind, hit.strong) -- cháy âm ỉ thì chỉ hiện số
 	end

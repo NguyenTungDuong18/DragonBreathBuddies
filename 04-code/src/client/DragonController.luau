@@ -89,6 +89,7 @@ type Slot = {
 	hiddenUntil: number?, -- màn Hợp Hơi đang diễn thay: ẩn rồng thật (tự hết hạn phòng khi màn diễn hỏng)
 	hiddenBody: any?, -- con rồng đã áp trạng thái ẩn
 	foe: Vector3?, -- quái chủ đang khóa: đứng thế đánh
+	guardDir: Vector3?, -- hướng thế đánh, xoay dần để đổi mục tiêu không làm rồng chạy vụt qua mặt chủ
 	guard: number?, -- 0..1, mức đã vào thế đánh
 	castUntil: number?, -- đang tung chiêu tới lúc này: đầu ngó điểm ngắm, dáng phun
 	castPoint: Vector3?,
@@ -460,8 +461,11 @@ local function place(slot: Slot, root: BasePart, dt: number)
 	local foe = if breathTarget then breathTarget() else castPoint or slot.foe
 	local guard = (slot.guard or 0) + ((if foe then 1 else 0) - (slot.guard or 0)) * (1 - math.exp(-7 * dt))
 	slot.guard = guard
-	if foe then
-		local ahead = flat(foe - rootCf.Position, forward)
+	if not foe then
+		slot.guardDir = nil
+	else
+		local ahead = flat((slot.guardDir or forward):Lerp(flat(foe - rootCf.Position, forward), 1 - math.exp(-7 * dt)), forward)
+		slot.guardDir = ahead
 		local stance = GUARD[slot.look]
 		-- quái sát người thì đứng ngang chủ, không bước đè lên quái
 		local front = math.min(-stance.back, math.max(1.5, (foe - rootCf.Position).Magnitude - 8))

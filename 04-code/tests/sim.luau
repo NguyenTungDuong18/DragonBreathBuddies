@@ -1464,8 +1464,8 @@ end
 local function hands()
 	humanoid.MoveDirection = Vector3.zero
 end
-me:SetAttribute("VfxQuality", "High")
-me:SetAttribute("ReducedEffects", false)
+clientModule("Settings").set("quality", "High")
+clientModule("Settings").set("reducedEffects", false)
 local partCount = 0
 for _, name in { "DBBYard", "DBBWorld" } do
 	for _, item in Workspace[name]:GetDescendants() do
@@ -1949,7 +1949,7 @@ do
 		reset()
 	end
 	-- (e) giảm hiệu ứng: camera đứng yên, không thanh đen, bản ngắn
-	me:SetAttribute("ReducedEffects", true)
+	clientModule("Settings").set("reducedEffects", true)
 	local p2 = hatchOne("Fire")
 	advance(1.5)
 	local a = camera.CFrame.Position
@@ -1958,7 +1958,7 @@ do
 	check("giảm hiệu ứng: camera đứng yên, không thanh đen, giao diện không ẩn", (a - b).Magnitude < 0.5 and hatchUi():FindFirstChild("ThanhTren") == nil and gui.Enabled, `{camera.CameraType} {(a - b).Magnitude} {gui.Enabled}`)
 	advance(4)
 	check("giảm hiệu ứng: bản ngắn, thẻ hiện trước giây 5", hatchCard() ~= nil, "chưa")
-	me:SetAttribute("ReducedEffects", false)
+	clientModule("Settings").set("reducedEffects", false)
 	reset()
 	check("sau mọi trường hợp ngắt, camera và nhân vật vẫn bình thường", restored(), `{camera.CameraType} {gui.Enabled} {humanoid.WalkSpeed}`)
 	if useFakes then

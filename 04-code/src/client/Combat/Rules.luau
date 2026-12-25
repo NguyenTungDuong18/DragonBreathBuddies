@@ -270,7 +270,7 @@ end
 
 -- Cột cho số mới của một con quái: cột trống gần giữa nhất, để các số không đè nhau. used = các cột đang có số.
 function Rules.numberLane(used: { [number]: boolean }): number
-	for _, lane in { 0, 1, -1, 2, -2 } do
+	for _, lane in { 0, 1, -1, 2, -2, 3, -3 } do
 		if not used[lane] then
 			return lane
 		end
