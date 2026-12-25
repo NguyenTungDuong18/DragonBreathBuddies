@@ -170,8 +170,8 @@ class Chunk:
         for mt in set(mats): m = mats == mt; C[m] = ramp(MAT[mt], np.interp(x[m], [0, .38, .68, 1], [0, 1/3, 2/3, 1]))
         n1, n2, n3, n4 = noise3(V, .33, 11), noise3(V, 1.3, 21), noise3(V*[1, 1, .16], 1.5, 31), noise3(V, 2.7, 51); fz = 0 if grain is None else (noise3(V, 7., 53)-.5)*.5+(grain-.5)*.25; mk = np.array([p.moss for p in s.add])[own]
         C = C*(.72+.62*(noise3(V, .16, 41)-.15))[:, None]; cool = sstep((noise3(V, .22, 61)-.45)/.2)*.5; C = C*(1-cool[:, None]*np.array([.22, .06, -.06]))              # mảng đậm nhạt, mảng xám lạnh
-        lick = sstep((n1-.55)/.1)*sstep((n2+fz-.5)/.1)*sstep((N[:, 2]*.4+.5))*.42*(mk > 0); C = C*(1-lick[:, None])+LICHEN*(.55+.5*x)[:, None]*lick[:, None]
-        wet = sstep((n3-.52)/.1)*sstep((.35-N[:, 2])/.4)*.6; C = C*(1-wet[:, None])+WET*wet[:, None]
+        lick = sstep((n1-.55)/.1)*sstep((n2+fz-.5)/.1)*sstep((N[:, 2]*.4+.5))*.24*(mk > 0); C = C*(1-lick[:, None])+LICHEN*(.55+.5*x)[:, None]*lick[:, None]
+        wet = sstep((n3-.52)/.1)*sstep((.35-N[:, 2])/.4)*.45; C = C*(1-wet[:, None])+WET*wet[:, None]
         ms = np.clip(sstep((N[:, 2]+(n1-.5)*1.6+(n2-.5)*.9-.5+(n4-.5)*.9+fz)/.16)*(1+.35*np.clip(-cav, 0, 1)), 0, 1)*np.clip(mk, 0, 1); C = C*(1-ms[:, None])+ramp(MOSS, np.clip(n2*1.4-.4+(x-.5)*1.1, 0, 1))*ms[:, None]
         return C
 def largest(V, F, keep=60):

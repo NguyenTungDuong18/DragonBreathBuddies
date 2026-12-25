@@ -29,20 +29,27 @@ local function boss(kind)
 	return m
 end
 
--- 1. Hạn tam giác từng mức, mỗi lưới dưới 20.000; xương của từng lớp là con của bộ xương chung, đúng chỗ
-for name, lim in { BossMocTinhHigh = 55000, BossMocTinhLow = 24500, BossMocTinhPotato = 9500, BossRoot = 1600, BossRootLight = 450, BossStump = 3600, BossStumpLight = 1500, BossThorn = 420 } do
+-- 1. Hạn tam giác từng mức (đặc tả boss2: Cao dưới 60.000 tính cả hoa, mức Nhẹ dưới 15.000), mỗi lưới dưới 20.000, dữ liệu dưới 2,5 MB; xương của từng lớp là con của bộ xương chung, đúng chỗ
+for name, lim in { BossMocTinhHigh = 60000, BossMocTinhLow = 21500, BossMocTinhPotato = 9500, BossRoot = 1600, BossRootLight = 450, BossStump = 3600, BossStumpLight = 1500, BossThorn = 420 } do
 	local d = E.data[name]
 	local sum, most, place = 0, 0, {}
 	for _, b in d.bones do place[b.name] = b end
 	for key, layer in d.layers do
 		most = math.max(most, layer.mesh.triangles)
-		if key ~= "bloom" then sum += layer.mesh.triangles end -- hoa chỉ hiện khi gai ác mộng đã tan
+		sum += layer.mesh.triangles
 		for _, b in layer.bones or {} do
 			local full = place[b.name]
 			check(`{name}.{key} xương {b.name}`, full and full.pos[1] == b.pos[1] and full.pos[2] == b.pos[2] and (b.parent == 0) == (full.parent == 0) and (b.parent == 0 or layer.bones[b.parent].name == d.bones[full.parent].name))
 		end
 	end
 	check(`{name} trong hạn tam giác`, sum <= lim and most <= 20000, `{sum}, lưới to nhất {most}`)
+end
+do
+	local bytes = 0
+	for name in E.data do bytes += #fs.readFile("src/shared/MeshData/" .. name .. ".luau") end
+	check("dữ liệu mesh boss dưới 2,5 MB", bytes < 2.5e6, bytes)
+	local low = E.data.BossMocTinhLow.layers
+	check("mức Nhẹ dưới 15.000 tam giác", low.mesh.mesh.triangles + low.eyes.mesh.triangles < 15000)
 end
 check("30-64 xương", #E.data.BossMocTinhHigh.bones >= 30 and #E.data.BossMocTinhHigh.bones <= 64, #E.data.BossMocTinhHigh.bones)
 for _, quality in { "High", "Medium", "Light", "Potato" } do
@@ -53,6 +60,28 @@ for _, quality in { "High", "Medium", "Light", "Potato" } do
 		check(`{kind} dựng được ở mức {quality}`, #m.parts >= 1 and sane(m))
 		m:Destroy()
 	end
+end
+
+-- giải nén ra đúng: chỉ số trong tầm, đỉnh nào cũng được dùng, pháp tuyến dài gần 1, trọng số cộng lại 255, hộp bao ôm bộ xương
+for packed, bones in E.meshes do
+	local used, bad, data = {}, 0, {}
+	for key, value in packed do
+		if type(value) == "string" then data[key] = buffer.fromstring(value) end
+	end
+	for i = 0, packed.triangles * 3 - 1 do used[buffer.readu16(data.tri, i * 2)] = true end
+	for i = 0, packed.vertices - 1 do
+		local x, y, z = buffer.readi8(data.nrm, i * 3), buffer.readi8(data.nrm, i * 3 + 1), buffer.readi8(data.nrm, i * 3 + 2)
+		local sum = 0
+		if packed.bw then
+			for k = 0, 3 do
+				sum += buffer.readu8(data.bw, i * 4 + k)
+				if buffer.readu8(data.bw, i * 4 + k) > 0 and buffer.readu8(data.bi, i * 4 + k) >= #bones then bad += 1 end
+			end
+		else sum = 255 end
+		if not used[i] or math.abs(math.sqrt(x * x + y * y + z * z) - 126) > 4 or sum ~= 255 then bad += 1 end
+		if packed.uv and not (buffer.readf32(data.uv, i * 8) >= 0 and buffer.readf32(data.uv, i * 8 + 4) <= 1) then bad += 1 end
+	end
+	check("mesh giải nén nguyên vẹn", bad == 0 and #packed.pos == packed.vertices * 6, bad)
 end
 
 -- 2. Mọi đòn: không NaN, mốc trúng đúng giờ, tự về dáng nghỉ
@@ -81,18 +110,20 @@ end
 do
 	local m = boss()
 	for _, side in { "HandR", "HandL" } do -- hai tay thay phiên
-		m:Act("Sweep", 0.9)
+		m:Act("Sweep", 1.5) -- gồng thật của Balance.Boss
 		local best, bestAt, last, at = 0, 0, nil, nil
-		for i = 1, 100 do
+		for i = 1, 136 do
 			m:Update(H)
 			local p = m:GetAnchor(side).Position
 			if last and (p - last).Magnitude > best then best, bestAt = (p - last).Magnitude, i * H end
 			last = p
-			if i == 54 then at = p end
+			if i == 90 then at = p end
 		end
 		check(side .. " quét ngang trước mặt lúc trúng", math.abs(math.deg(math.atan2(at.X, -at.Z))) < 22, at)
-		check(side .. " vươn tới tầm đòn", math.sqrt(at.X ^ 2 + at.Z ^ 2) > 17 and at.Y < 9, at)
-		check(side .. " nhanh nhất quanh hitAt", math.abs(bestAt - 0.9) < 0.12, bestAt)
+		local far = math.sqrt(at.X ^ 2 + at.Z ^ 2)
+		print(`  {side} lúc trúng: vươn {far}, cao {at.Y}`)
+		check(side .. " vươn đúng tầm đòn 24, thấp ngang người cưỡi", far > 22 and far < 26 and at.Y < 11 and at.Y > 0, at)
+		check(side .. " nhanh nhất quanh hitAt", math.abs(bestAt - 1.5) < 0.12, bestAt)
 	end
 	m:Destroy()
 end
@@ -111,7 +142,7 @@ for _, path in { "straight", "curve", "turn" } do
 		if i % 40 == 0 then m:Hurt(V3.new(1, 0, 0), 1) end
 		m:Update(H)
 		for k, leg in m.legData do
-			local ankle = m.worldCF * Boss._test.worldOf(m, leg.a).Position
+			local ankle = Boss._test.toWorld(m, Boss._test.worldOf(m, leg.a)).Position
 			if m.gait.group ~= leg.group then
 				if last[k] then slip = math.max(slip, (ankle - last[k]).Magnitude) end
 				last[k] = last[k] or ankle
@@ -121,7 +152,7 @@ for _, path in { "straight", "curve", "turn" } do
 			clear = math.min(clear, ankle.Y)
 		end
 	end
-	check(path .. " có bước", steps >= 9, steps)
+	check(path .. " có bước", steps >= 7, steps)
 	check(path .. " chân trượt dưới 0,3 stud", slip < 0.3, slip)
 	check(path .. " cổ chân không chìm", clear > m.ankleH - 0.3, clear)
 	m:Destroy()
@@ -136,19 +167,25 @@ do
 	m:SetState("Stagger") m:Act("Dazed", 6)
 	for _ = 1, 120 do m:Update(H) end
 	check("choáng thì khiên tắt, lõi sáng, cửa ngực mở", m.shieldA.x < 0.1 and m.coreA > 0.8 and m.ch.door > 0.9)
-	check("choáng thì gục thấp", m:GetAnchor("Head").Position.Y < 27, m:GetAnchor("Head").Position.Y)
+	check("choáng thì gục thấp", m:GetAnchor("Head").Position.Y < 35, m:GetAnchor("Head").Position.Y)
 	m:SetHpRatio(0.4)
 	for _ = 1, 600 do m:Update(H) end
 	check("dưới nửa máu thì giận", m.anger.x > 0.9 and m.ch.brow > 0.8)
-	local seen = {}
-	for _, item in m.parts do seen[item.name] = item.part.Transparency end
-	check("dưới nửa máu: mạch tím hiện, hai cành gãy gục", seen.cracks < 0.4 and seen.bloom == 1 and m.snap.L.x > 1.4 and m.snap.R.x < -1.5, seen.cracks)
+	local seen, hidden = {}, {}
+	local function look()
+		for _, item in m.parts do
+			seen[item.name] = item.part.Transparency
+			hidden[item.name] = item.part.CFrame.Position.Magnitude > 20 -- tắt = dời ra sau camera, độ trong không chạm 0 hay 1
+		end
+	end
+	look()
+	check("dưới nửa máu: mạch tím hiện, hai cành gãy gục", seen.cracks < 0.4 and not hidden.cracks and hidden.bloom and m.snap.L.x > 1.4 and m.snap.R.x < -1.5, seen.cracks)
 	m:SetState("Purify")
 	for _ = 1, 330 do m:Update(H) end
 	check("thanh tẩy: ác mộng bong hết, hoa nở", m.darkA < 0.02 and m.bloomA > 0.98 and m.ch.brow < 0)
-	for _, item in m.parts do seen[item.name] = item.part.Transparency end
-	check("thanh tẩy: gai, mắt, mạch tím tắt hẳn, hoa đặc", seen.dark == 1 and seen.eyes == 1 and seen.cracks == 1 and seen.bloom == 0)
-	check("thanh tẩy: đứng thẳng làm cây, không cúi chào", m:GetAnchor("Head").Position.Y > 24.5, m:GetAnchor("Head").Position.Y)
+	look()
+	check("thanh tẩy: gai, mắt, mạch tím tắt hẳn, hoa đặc", hidden.dark and hidden.eyes and hidden.cracks and not hidden.bloom and seen.bloom < 0.03)
+	check("thanh tẩy: đứng thẳng làm cây, không cúi chào", m:GetAnchor("Head").Position.Y > 32, m:GetAnchor("Head").Position.Y)
 	m:SetState("Idle") m:SetState("Spawn")
 	m:Update(H)
 	check("dùng lại từ kho: trồi lên từ đầu", m.act and m.act.name == "Appear" and m.sinkS < -25 and m.darkA == 1 and m.anger.x < 0.01 and m.snap.L.x < 0.01)
@@ -274,6 +311,25 @@ do
 	check("lắc camera ở mép: không bật tắt liên tục", touched == 0, touched)
 	m:Destroy()
 	E.players.LocalPlayer, camera.CFrame = nil, kept
+end
+
+-- 7b. Cả trận: không lớp nào có độ trong chạm hoặc rời 0, 1 (mỗi lần là Roblox dựng lại cụm mesh)
+do
+	local m, flips, last = boss(), 0, {}
+	for _, step in { { 1, "Sweep" }, { 0.4, "Rage" }, { 0.4, "Dazed" }, { 0.2, "Roots" }, { 0, "Defeat" } } do
+		m:SetHpRatio(step[1])
+		m:Act(step[2], 1.5)
+		for _ = 1, 400 do
+			m:Update(H)
+			for _, item in m.parts do
+				local solid = item.part.Transparency == 0
+				if last[item] ~= nil and last[item] ~= solid or item.part.Transparency == 1 then flips += 1 end
+				last[item] = solid
+			end
+		end
+	end
+	check("cả trận không dựng lại cụm mesh vì độ trong", flips == 0, flips)
+	m:Destroy()
 end
 
 -- 8. Tạo hủy không rò, không đổi Size, chi phí mỗi khung

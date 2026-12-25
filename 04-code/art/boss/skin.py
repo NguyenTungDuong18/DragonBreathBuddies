@@ -1,6 +1,6 @@
 """Nướng ảnh cho lưới boss: trải UV, tính màu, pháp tuyến, mạch sáng, độ nhám cho TỪNG ĐIỂM ẢNH từ bản nặn gốc (không phải từ lưới đã tỉa).
- Cùng khuôn dữ liệu với MobSkin.luau: 7 lớp S×S byte (R, G, B, nx, ny, sáng, nhám), mỗi hàng là hiệu với điểm bên trái."""
-import bpy, numpy as np, math
+ Ra ảnh màu và pháp tuyến (OpenGL), xếp vào atlas 1024 ở art/boss/tex: <khóa>.png và <khóa>N.png."""
+import bpy, numpy as np, math, os
 from sculpt import *
 LEAF = .1                                                      # dải đáy ảnh dành cho 8 mẫu lá
 
@@ -55,11 +55,11 @@ def bake_skin(soup, S, field):
         p = P[q]
         if src is None:                                         # mảnh nhỏ: giữ màu đỉnh, thêm hạt
             g = noise3(p, 5., 71)*.6+noise3(p, 11., 73)*.4; C[q] *= (.72+.56*g)[:, None]; H[q] = g*.05; continue
-        c, maj, occ = src; own = maj[t[q]-at[i]]; Gr = np.zeros(len(q))
+        c, maj, occ = src; own = maj[t[q]-at[i]]; Gr, Nut = np.zeros(len(q)), np.ones(len(q))
         for _ in range(2): p = p-Nl[q]*np.clip(c.g.at(p), -.18, .18)[:, None]                                       # về đúng mặt nặn gốc
         for k in np.unique(own):
-            m = own == k; pr = c.add[k]; _, a, b = pr.eval(p[m]); n6 = max(6, round(2*np.pi*pr.rm/.3)); u = b/(2*np.pi); wv = noise2(u*n6*.5, a*.45, n6//2 or 1, 5)*1.6; f1 = np.abs(2*noise2(u*n6+0, a*.3+wv, n6, pr.seed % 50+7)-1); f2 = noise2(u*n6*3, a*1.6+wv, n6*3, 9); Gr[m] = np.clip(f1/.55, 0, 1)*.7+f2*.3      # thớ dọc: khe mảnh, sợi mịn
-        nh = c.normal(p, c.h*.9); nh = np.where(((nh*Nl[q]).sum(1) < .15)[:, None], Nl[q], nh); Nh[q] = unit(nh+Nl[q]*.25); oc = (occ[F[t[q]]-soup.v0[i]]*L[mask][q]).sum(1); C[q] = c.paint(p, Nh[q], own, Gr)*(.24+.84*sstep(oc*1.12))[:, None]; H[q] = Gr*.12; R[q] = .95-.25*Gr
+            m = own == k; pr = c.add[k]; _, a, b = pr.eval(p[m]); n6 = max(6, round(2*np.pi*pr.rm/.3)); u = b/(2*np.pi); wv = noise2(u*n6*.5, a*.45, n6//2 or 1, 5)*1.6; f1 = np.abs(2*noise2(u*n6+0, a*.3+wv, n6, pr.seed % 50+7)-1); f2 = noise2(u*n6*3, a*1.6+wv, n6*3, 9); Gr[m] = np.clip(f1/.55, 0, 1)*.7+f2*.3; Nut[m] = np.clip(np.abs(2*noise2(u*n6*2, a*.55+wv*1.3, n6*2, pr.seed % 50+17)-1)/.16, 0, 1)*np.clip(f1/.2, 0, 1)      # thớ dọc: khe mảnh, sợi mịn
+        nh = c.normal(p, c.h*.9); nh = np.where(((nh*Nl[q]).sum(1) < .15)[:, None], Nl[q], nh); Nh[q] = unit(nh+Nl[q]*.25); oc = (occ[F[t[q]]-soup.v0[i]]*L[mask][q]).sum(1); C[q] = c.paint(p, Nh[q], own, Gr)*((.24+.84*sstep(oc*1.12))*(.58+.46*Nut))[:, None]; H[q] = Gr*.12+Nut*.07; R[q] = .95-.25*Gr
         for path, r, _ in c.veins: d = np.min([np.linalg.norm(p-(a+np.clip(((p-a)@(b-a))/((b-a)@(b-a)), 0, 1)[:, None]*(b-a)), axis=1) for a, b in zip(path[:-1], path[1:])], 0); E[q] = np.maximum(E[q], np.exp(-(d/.42)**2))
     e1, e2 = V[F[:, 1]]-V[F[:, 0]], V[F[:, 2]]-V[F[:, 0]]; d1, d2 = UV[:, 1]-UV[:, 0], UV[:, 2]-UV[:, 0]; det = d1[:, 0]*d2[:, 1]-d2[:, 0]*d1[:, 1]; det = np.where(np.abs(det) < 1e-12, 1e-12, det); T = unit((e1*d2[:, 1:]-e2*d1[:, 1:])/det[:, None])[t]; sg = np.sign(det)[t]
     T = unit(T-Nl*(T*Nl).sum(1)[:, None]); B = np.cross(Nl, T)*sg[:, None]; col = np.zeros((S, S, 3)); nx, ny, h, emi, rgh = (np.zeros((S, S)) for _ in range(5)); rgh += .9; dens = math.sqrt(mask.sum()/max(np.linalg.norm(np.cross(e1, e2), axis=1)[~leaf].sum()/2, 1e-6)); h[mask] = H; spread(mask, [h], 2); gy, gx = np.gradient(h)
@@ -72,5 +72,10 @@ def leaf_cells(col, nx, ny, rgh, S, lf, K):
     for i in range(8):
         y, x = np.mgrid[0:h, 0:w]; u = (x+.5)/w*2-1; v = 1-(y+.5)/h; vein = np.exp(-(u/.07)**2)+.5*np.exp(-((((v*7-np.abs(u)*1.6) % 1)-.5)/.13)**2); p = np.stack([u.ravel()*2+i*9, v.ravel()*5, np.zeros(u.size)], 1); n = noise3(p, 1.6, 81).reshape(u.shape); dry = sstep((np.abs(u)*.8+n*.7-.72)/.2); c = pick[i]*(.6+.5*v+.35*(n-.5))[..., None]*(1+.45*vein)[..., None]; c = c*(1-dry[..., None])+hexc('5A4426')*(.6+.6*n)[..., None]*dry[..., None]
         s = (slice(S-h, S), slice(i*w, (i+1)*w)); col[s] = np.clip(c, 0, 1); g = np.gradient(vein*1.2); nx[s] = np.clip(-g[1]*1.5+u*.3, -.7, .7); ny[s] = np.clip(g[0]*1.5, -.7, .7); rgh[s] = .7
-def skin_bytes(B):
-    q = lambda a, bits: (np.round(np.clip(a, 0, 1)*(2**bits-1))*(255/(2**bits-1))).astype(np.uint8); lay = [q(B['col'][..., i], 5) for i in range(3)]+[np.round(np.clip(B[k], -1, 1)*12).astype(int)*10+127 for k in ('nx', 'ny')]+[q(B['emi'], 3), q(B['rgh'], 1)*0+225]; return b''.join(np.diff(l.astype(np.int16), axis=1, prepend=0).astype(np.uint8).tobytes() for l in lay)
+def paste(folder, key, x, y, B):
+    """dán bản nướng vào atlas 1024 ở góc trên trái (x, y); giữ nguyên phần của món khác"""
+    S = B['S']; os.makedirs(folder, exist_ok=True); nx, ny = B['nx']*.5+.5, B['ny']*.5+.5; nz = np.sqrt(np.clip(1-B['nx']**2-B['ny']**2, 0, 1))*.5+.5
+    for name, a in ((key, B['col']), (key+'N', np.dstack([nx, ny, nz]))):
+        path = os.path.join(folder, name+'.png'); px = np.ones((1024, 1024, 4), np.float32)
+        if os.path.exists(path): im = bpy.data.images.load(path, check_existing=False); im.colorspace_settings.name = 'Non-Color'; im.pixels.foreach_get(b := np.empty(1024*1024*4, np.float32)); px = b.reshape(1024, 1024, 4)[::-1].copy(); bpy.data.images.remove(im)
+        px[y:y+S, x:x+S, :3] = np.clip(a, 0, 1); im = bpy.data.images.new(name, 1024, 1024, alpha=False); im.colorspace_settings.name = 'Non-Color'; im.pixels.foreach_set(px[::-1].ravel()); im.filepath_raw = path; im.file_format = 'PNG'; im.save(); bpy.data.images.remove(im)

@@ -11,6 +11,7 @@ local Workspace = game:GetService("Workspace")
 local Shared = ReplicatedStorage:WaitForChild("DBB")
 local MeshLoader = require(Shared:WaitForChild("MeshLoader") :: any) :: any
 local BossAnimator = require(script.Parent.BossAnimator)
+local BossMesh = require(script.Parent.BossMesh)
 
 local BossProps = {}
 export type Handle = { Stop: (any) -> (), Update: (any, dt: number) -> (), done: boolean }
@@ -59,7 +60,7 @@ local function takeThorn(parent: Instance): MeshPart
 	if not part then
 		if not thornMaster then
 			local data = (require :: any)(Shared:WaitForChild("MeshData"):WaitForChild("BossThorn"))
-			thornMaster = MeshLoader.create(data.layers.mesh, "mesh", nil)
+			thornMaster = MeshLoader.create(BossMesh.open(data.layers.mesh, 1), "mesh", nil)
 		end
 		part = (thornMaster :: MeshPart):Clone()
 	end

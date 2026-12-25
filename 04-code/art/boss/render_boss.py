@@ -6,7 +6,7 @@ HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.abspath(os.pat
 import bpy, numpy as np
 from mathutils import Matrix, Vector
 lin = lambda c: np.where(np.asarray(c) <= .04045, np.asarray(c)/12.92, ((np.clip(c, 0, 1)+.055)/1.055)**2.4)
-VIEWS = dict(truoc=((0, -70, 14), (0, 0, 19), 50), ba=((34, -52, 9), (0, -1, 19), 42), sau=((-40, 48, 18), (0, 0, 19), 42), mat=((9, -30, 21), (0, -4, 26), 50), mat2=((0, -26, 25), (0, -4, 26), 45), ben=((70, -4, 14), (0, 0, 19), 50), nguoi=((6, -44, 8.5), (0, 0, 17), 25.7), xa=((20, -130, 9), (0, 0, 16), 50), nguc=((8, -26, 13), (0, -3, 15), 50), chan=((26, -30, 5), (4, -4, 8), 45), nho=((9, -20, 7), (0, 0, 4.6), 50), nhomat=((3, -11, 6), (0, 0, 5), 50), cong=((0, -95, 6), (0, 0, 19), 35))
+VIEWS = dict(truoc=((0, -70, 14), (0, 0, 19), 50), ba=((34, -52, 9), (0, -1, 19), 42), sau=((-40, 48, 18), (0, 0, 19), 42), mat=((9, -30, 21), (0, -4, 26), 50), mat2=((0, -26, 25), (0, -4, 26), 45), ben=((70, -4, 14), (0, 0, 19), 50), nguoi=((6, -44, 8.5), (0, 0, 17), 25.7), xa=((20, -130, 9), (0, 0, 16), 50), nguc=((8, -26, 13), (0, -3, 15), 50), chan=((26, -30, 5), (4, -4, 8), 45), thap=((5, -46, 5), (0, 0, 17), 32), tay=((22, -26, 11), (9, -12, 7), 50), nho=((9, -20, 7), (0, 0, 4.6), 50), nhomat=((3, -11, 6), (0, 0, 5), 50), cong=((0, -95, 6), (0, 0, 19), 35))
 
 def scene(res=(900, 800), samples=24):
     bpy.ops.wm.read_factory_settings(use_empty=True); s = bpy.context.scene; s.render.engine = 'CYCLES'; p = bpy.context.preferences.addons['cycles'].preferences; p.compute_device_type = 'OPTIX'; p.get_devices(); [setattr(d, 'use', d.type == 'OPTIX') for d in p.devices]; s.cycles.device = 'GPU'; s.cycles.samples = samples; s.cycles.use_denoising = True; s.cycles.max_bounces = 2
@@ -19,9 +19,9 @@ def flat(name, c):
 def mat(name, neon=False, B=None):
     m = bpy.data.materials.new(name); m.use_nodes = True; t = m.node_tree; b = next(n for n in t.nodes if n.type == 'BSDF_PRINCIPLED'); a = t.nodes.new('ShaderNodeVertexColor'); a.layer_name = 'Col'; b.inputs['Roughness'].default_value = .82
     if B is not None:
-        S = B['S']; one = np.ones((S, S)); px = dict(mau=np.dstack([B['col'], one]), pt=np.dstack([B['nx']*.5+.5, B['ny']*.5+.5, np.sqrt(np.clip(1-B['nx']**2-B['ny']**2, 0, 1))*.5+.5, one]), nham=np.dstack([B['rgh']]*3+[one])); T = {}
-        for k, a in px.items(): im = bpy.data.images.new(name+k, S, S); im.colorspace_settings.name = 'sRGB' if k == 'mau' else 'Non-Color'; im.pixels.foreach_set(a[::-1].astype(np.float32).ravel()); T[k] = t.nodes.new('ShaderNodeTexImage'); T[k].image = im
-        n = t.nodes.new('ShaderNodeNormalMap'); n.uv_map = 'UV'; t.links.new(T['pt'].outputs[0], n.inputs['Color']); t.links.new(n.outputs[0], b.inputs['Normal']); t.links.new(T['mau'].outputs[0], b.inputs['Base Color']); t.links.new(T['nham'].outputs[0], b.inputs['Roughness']); return m
+        T = {}
+        for k, f in (('mau', B), ('pt', B+'N')): im = bpy.data.images.load(os.path.join(HERE, 'tex', f+'.png'), check_existing=True); im.colorspace_settings.name = 'sRGB' if k == 'mau' else 'Non-Color'; T[k] = t.nodes.new('ShaderNodeTexImage'); T[k].image = im
+        n = t.nodes.new('ShaderNodeNormalMap'); n.uv_map = 'UV'; t.links.new(T['pt'].outputs[0], n.inputs['Color']); t.links.new(n.outputs[0], b.inputs['Normal']); t.links.new(T['mau'].outputs[0], b.inputs['Base Color']); return m
     if neon: t.links.new(a.outputs[0], b.inputs['Emission Color']); b.inputs['Emission Strength'].default_value = 3.; b.inputs['Base Color'].default_value = (0, 0, 0, 1)
     else: t.links.new(a.outputs[0], b.inputs['Base Color'])
     return m
