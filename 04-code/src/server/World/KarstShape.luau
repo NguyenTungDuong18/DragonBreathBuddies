@@ -199,7 +199,12 @@ function KarstShape.depth(islet: Islet, x: number, y: number, z: number): number
 		return landDepth(islet, x, y, z)
 	elseif islet.kind == "Massif" then
 		return massifDepth(x, y, z, islet.seed)
-	elseif islet.kind == "Dome" then
+	end
+	local src = (islet :: any).src -- hình đá tính theo chỗ gốc: dời đảo không làm đổi dáng, cây bám vẫn khớp
+	if src then
+		x, z, islet = x - islet.x + src.x, z - islet.z + src.z, src
+	end
+	if islet.kind == "Dome" then
 		return domeDepth(islet.columns[1], islet, x, y, z)
 	end
 	local best = -60
@@ -276,7 +281,8 @@ end
 -- Chất liệu một ô đất liền. d: sâu dưới mặt (stud), slope: độ dốc (cao/ngang), trail: khoảng cách tới đường mòn.
 -- Trong rừng tre: quanh các trảng và sân Mộc Tinh, mép rừng lượn theo nhiễu
 function KarstShape.inForest(x: number, z: number): boolean
-	if x < 370 or x > 1200 or z < 670 or z > 1370 then
+	local a = WorldLayout.Bamboo.arena -- hộp quanh rừng, tính từ tâm sân
+	if x < a.x - 150 or x > a.x + 680 or z < a.z - 530 or z > a.z + 170 then
 		return false
 	end
 	local edge = 74 + 26 * noise(x * 0.03, z * 0.03, 1.3)
@@ -285,7 +291,6 @@ function KarstShape.inForest(x: number, z: number): boolean
 			return true
 		end
 	end
-	local a = WorldLayout.Bamboo.arena
 	return (x - a.x) ^ 2 + (z - a.z) ^ 2 < (a.radius + edge) ^ 2
 end
 

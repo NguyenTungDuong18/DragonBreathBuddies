@@ -65,7 +65,7 @@ function YardDress.nests(add: Add)
 		for _, v in Plan.Statues do
 			put("YardStatue", facing(v, 0, 20), DETAIL, 4, 5)
 		end
-		add("YardIsle", at, 230, 1, { material = Enum.Material.Slate })
+		add("YardIsle", at, 220, 1, { material = Enum.Material.Slate })
 		add("YardIslePath", at, DETAIL, 1, { light = false })
 		local side = if nest.index % 4 < 2 then 1 else -1
 		add(if nest.index % 4 < 2 then "WorldBamboo" else "WorldPalm", at * CFrame.new(side * 2.5, 0, -36.6) * CFrame.Angles(0, nest.index, 0), 360, 1.15)

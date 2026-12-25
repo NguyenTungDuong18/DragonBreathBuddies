@@ -462,7 +462,7 @@ test("Auto nối với Settings: khung chậm thì mức và các khóa hình �
 end)
 
 print("Mức đồ họa trên cảnh thật")
-local PLACES = { ["sảnh"] = V.new(0, 14, 60), ["Rừng tre"] = V.new(650, 40, 860) }
+local PLACES = { ["sảnh"] = V.new(0, 14, 60), ["Rừng tre"] = V.new(650 + 1180, 40, 860 + 552) } -- rừng: chỗ cũ cộng độ dời của đảo (Islands)
 -- Máy có cả cảnh: Scenery, Ambience, BambooDress chạy qua Applier như trong game
 local function world(clock)
 	local m = machine({ clock = clock })

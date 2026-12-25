@@ -27,6 +27,7 @@ YardLayout.EggStands = { Bronze = { -8.2, 1.1, 13.5 }, Silver = { 8.2, 1.1, 13.5
 YardLayout.ShrineFloor = 10.5
 -- Cổng tre đi Bìa Rừng, trong tầm mắt người vừa vào game
 YardLayout.ForestGate = { x = 33, z = -74, target = "BiaRung" }
+YardLayout.IsleGate = { x = -33, z = -74 } -- cổng đối xứng: mở bản đồ đi các đảo khác
 
 -- Cầu ra chuồng chia nhịp khoảng 12 stud. left, right: có lan can bên đó không (chỗ cầu khác rẽ vào thì bỏ).
 -- Nhịp nhìn dọc +Z từ chân cầu tới đảo; right là phía +X cục bộ.

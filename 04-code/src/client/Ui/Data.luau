@@ -16,6 +16,7 @@ local Species = require(ReplicatedStorage.DBB.Species)
 local StatRules = require(ReplicatedStorage.DBB.StatRules)
 local Types = require(ReplicatedStorage.DBB.Types)
 local WorldLayout = require(ReplicatedStorage.DBB.WorldLayout)
+local YardLayout = require(ReplicatedStorage.DBB.YardLayout)
 local ProfileStore = require(script.Parent.Parent.ProfileStore)
 
 local Data = {}
@@ -36,12 +37,49 @@ function Data.levels(low: number, high: number): string
 	return if low == high then Strings.format("Level", low) else Strings.format("LevelRange", low, high)
 end
 
+-- Các đảo ngoài Rừng tre và Sảnh, để bản đồ cho dịch chuyển
+function Data.isles(): { { id: string, vi: string, en: string } }
+	local list = {}
+	for _, i in WorldLayout.Islands do
+		if WorldLayout.Arrivals[i.id] then
+			table.insert(list, i)
+		end
+	end
+	return list
+end
+function Data.isleAt(at: Vector3): string?
+	local isle = WorldLayout.islandAt(at.X, at.Z)
+	return isle and isle.id
+end
+
 function Data.areas(): { Area }
 	return BambooLayout.Areas :: any
 end
 
 -- Điểm đến của mũi tên: khu trong Rừng tre, "Plaza", hoặc "Nest" (tổ của mình)
+-- Đích ở đảo khác thì chỉ tới cổng dịch chuyển gần nhất: chưa có rồng lớn thì không bay qua biển được
+local function gateToward(id: string): Vector3?
+	local character = game:GetService("Players").LocalPlayer.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart")
+	if not root or not root:IsA("BasePart") then
+		return nil
+	end
+	local here = WorldLayout.refuge(root.Position.X, root.Position.Z)
+	local home = if id == "Plaza" or id == "Nest" then "Sanh" else "RungTre"
+	if here == home then
+		return nil
+	elseif here == "Sanh" then
+		return Vector3.new(YardLayout.ForestGate.x, 4, YardLayout.ForestGate.z)
+	end
+	local gate = WorldLayout.Arrivals[here] or BambooLayout.Gates.BiaRung
+	return Vector3.new(gate.x, gate.y + 4, gate.z)
+end
+
 function Data.placePosition(id: string): Vector3?
+	local gate = gateToward(id)
+	if gate then
+		return gate
+	end
 	if id == "Plaza" then
 		return Vector3.new(0, 4, 20)
 	elseif id == "Nest" then
