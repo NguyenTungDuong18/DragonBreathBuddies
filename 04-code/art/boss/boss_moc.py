@@ -43,8 +43,8 @@ def braid(ch, path, R, W, n=4, turns=.6, seed=0, spread=.5, thick=.6, step=.7, p
 
 SIDES = ((1, 'L'), (-1, 'R')); CAV = np.array([0, -4.3, 14.6])                       # tâm hốc ngực
 EYE = np.array([2.65, -6.2, 26.5])                                               # tâm hốc mắt trái
-HORNS = {1: [(3.0, -2.2, 29.6), (5.6, -2.4, 31.4), (8.6, -1.2, 33.2), (10.8, .2, 35.8), (10.6, -.6, 38.6)],
-         -1: [(-3.0, -2.2, 29.6), (-5.8, -2.6, 31.0), (-9.0, -1.6, 32.0), (-12.2, -.4, 34.0), (-13.4, -1.6, 37.0), (-12.4, -2.8, 39.4)]}
+HORNS = {1: [(3.0, -2.2, 29.6), (5.6, -2.4, 31.4), (8.6, -1.2, 33.2), (11.6, .2, 35.8), (12.4, -.8, 39.2)],
+         -1: [(-3.0, -2.2, 29.6), (-5.8, -2.6, 31.0), (-9.0, -1.6, 32.0), (-12.2, -.4, 34.0), (-14.2, -1.6, 37.2), (-13.4, -3.0, 40.2)]}
 BOUGH = {1: [(2.4, 3.0, 19.0), (5.4, 4.8, 23.8), (9.0, 4.6, 27.8), (12.6, 3.2, 30.0), (15.2, 1.8, 30.6)],
          -1: [(-2.4, 3.0, 19.0), (-5.0, 4.4, 23.4), (-7.2, 3.8, 26.2), (-9.2, 4.6, 30.0), (-9.8, 3.6, 33.6)]}
 CRACKS = [('Trunk', [(1.9, -4.6, 17.4), (2.7, -4.7, 18.9), (2.2, -4.8, 20.2), (3.4, -4.4, 21.6)]), ('Trunk', [(-1.8, -4.7, 17.6), (-2.9, -4.6, 18.6), (-3.1, -4.4, 20.4)]), ('Trunk', [(-2.0, -4.4, 12.0), (-3.0, -3.8, 10.6), (-2.6, -4.2, 9.0)]),
@@ -99,7 +99,7 @@ class Boss:
         c.hole((0, -6.3, 22.1), (3.7, 3.4, 1.15), k=.25)
         rng = np.random.default_rng(5)
         for i in range(17):                                                      # đỉnh sọ: thân gãy ngang, dăm nhọn dựng lởm chởm
-            a = 2*np.pi*i/17; d = np.array([np.sin(a)*3.4, np.cos(a)*2.9-.6, 0]); h = rng.uniform(1.6, 3.4)*(1.0 if np.cos(a) > -.5 else .55); c.tube([d+[0, 0, 29.4], d*1.1+[0, 0, 30.9], d*(1.14+rng.uniform(-.1, .22))+[rng.uniform(-.3, .3), 0, 31+h]], (.85, .62, .05), H, 'bark' if i % 3 else 'pale', seed=90+i, bark=.12, k=.25)
+            a = 2*np.pi*i/17; d = np.array([np.sin(a)*3.4, np.cos(a)*2.9-.6, 0]); h = rng.uniform(1.8, 5.2)*(1.0 if np.cos(a) > -.3 else .4); c.tube([d+[0, 0, 29.4], d*1.1+[0, 0, 30.9], d*(1.14+rng.uniform(-.1, .22))+[rng.uniform(-.3, .3), 0, 31+h]], (.85, .62, .05), H, 'bark' if i % 3 else 'pale', seed=90+i, bark=.12, k=.25)
         for x, a in ((1, 25), (-1, -20), (1, 118), (-1, -125)):                  # rễ kẹp vành trống đồng
             d = np.array([np.sin(np.radians(a)), 0, np.cos(np.radians(a))]); q = DRUM+DRUM_R@[d[0], d[2], 0]*2.3; c.tube([q+[0, 1.2, 0], q+DRUM_R@[0, 0, .1], DRUM+DRUM_R@[d[0]*1.3, d[2]*1.3, .32]], (.5, .4, .1), H, 'root', bark=.08, seed=130+abs(a), k=.2)
         for w, p in CRACKS:
@@ -115,7 +115,7 @@ class Boss:
         """râu rễ và rễ rủ hai má"""
         c = Chunk(.13*s.q); rng = np.random.default_rng(8); bd = s.C(['Beard1', 'Beard2'], (0, -6.6, 13.6), 1.2)
         for i, x in enumerate(np.linspace(-3.1, 3.1, 13)):
-            ln = (6.4-abs(x)*1.1)*rng.uniform(.72, 1.15); w = rng.uniform(-.5, .5); y = -7.3+abs(x)*.42+(.5 if i % 2 else 0); c.tube([(x*.95, y+.9, 20.0), (x, y-.2, 18.8), (x*.92+w, y-.1, 18.8-ln*.45), (x*.75-w*.6, y+.5, 18.8-ln*.8), (x*.62+w, y+.1, 18.8-ln)], (.5, .46, .36, .2, .04), bd, 'root', bark=.1, k=.12, seed=120+i, cell=.6)
+            ln = (6.4-abs(x)*1.1)*rng.uniform(.72, 1.15); w = rng.uniform(-.5, .5); y = -7.3+abs(x)*.42+(.5 if i % 2 else 0); c.tube([(x*.95, y+.9, 20.0), (x, y-.2, 18.8), (x*.92+w, y-.1, 18.8-ln*.45), (x*.75-w*.6, y+.5, 18.8-ln*.8), (x*.62+w, y+.1, 18.8-ln)], (.5, .46, .36, .2, .04), bd, 'bark' if i % 3 else 'dark', bark=.13, k=.12, seed=120+i, cell=.6)
         for x, n in SIDES:
             for j, (dx, ln) in enumerate(((0, 6.2), (.7, 4.2), (-.7, 3.4))): c.tube([((4.0+dx*.4)*x, -4.9, 22.0), ((4.5+dx)*x, -5.7, 20.2), ((4.2+dx*1.3)*x, -5.6, 20.2-ln*.5), ((4.5+dx)*x, -5.2, 20.2-ln)], (.4, .46, .28, .04), f'Beard{n}', 'root', bark=.1, k=.14, seed=140+j, cell=.6)
         return c
@@ -155,8 +155,8 @@ class Boss:
                 e2 = q+unit(d+[.5*np.sin(u*31), .6*np.cos(u*17), .7])*ln*.45; c.tube([q-bnd*.3, e2], (rr*.5, .05), W, seed=3, bark=.06, k=.2); s.tips.append((e2, d, W))
         for x, n in SIDES:
             P = HORNS[x]; snap = s.C(['Head', 'SnapL'], P[-1], .9) if x > 0 else H
-            limb(P, (1.35, 1.2, .95, .7, .1) if x > 0 else (1.35, 1.25, 1.0, .75, .45, .07), snap, 300+x*10, ((.3, (.3*x, -.8, .9), 3.6, .6), (.48, (.5*x, .3, 1.), 4.2, .6), (.66, (1.*x, -.6, .4), 3.6, .5), (.82, (.4*x, .7, .6), 2.6, .36)))
-            Q = BOUGH[x]; bw = s.trunkW if x > 0 else s.C(['Trunk3', 'SnapR'], Q[-1], .9); limb(Q, (1.7, 1.4, 1.0, .65, .08), bw, 330+x*10, ((.42, (.6*x, .8, .7), 4.4, .6), (.6, (1.*x, -.7, .3), 3.8, .5), (.78, (.2*x, .5, 1.), 3.4, .4), (.9, (1.*x, .3, -.2), 2.4, .3)))
+            limb(P, (1.9, 1.75, 1.3, .9, .12) if x > 0 else (1.9, 1.8, 1.45, 1.05, .6, .08), snap, 300+x*10, ((.2, (.1*x, -.9, .9), 3.4, .75), (.36, (.35*x, .2, 1.), 5.2, .8), (.5, (.6*x, -.9, .5), 4.6, .7), (.64, (1.*x, .2, .15), 5.0, .65), (.8, (-.5*x, .5, .9), 3.2, .45), (.88, (.9*x, -.4, .5), 2.6, .36)))
+            Q = BOUGH[x]; bw = s.trunkW if x > 0 else s.C(['Trunk3', 'SnapR'], Q[-1], .9); limb(Q, (2.1, 1.7, 1.2, .75, .08), bw, 330+x*10, ((.42, (.6*x, .8, .7), 4.4, .6), (.6, (1.*x, -.7, .3), 3.8, .5), (.78, (.2*x, .5, 1.), 3.4, .4), (.9, (1.*x, .3, -.2), 2.4, .3)))
         return c
     # ---------------------------------------------------------------- đồ gắn thêm
     def drum(s, g, n=44):
@@ -169,7 +169,7 @@ class Boss:
         V = np.concatenate(V); C = np.concatenate(C); F = []
         for i in range(k):
             for j in range(n): q = (j+1) % n; F += [(i*n+j, (i+1)*n+j, (i+1)*n+q), (i*n+j, (i+1)*n+q, i*n+q)]
-        g.add(DRUM+V@DRUM_R.T, np.array(F), C, 'Head', V[:, :2]/TILE, 28.)
+        g.add(DRUM+V@DRUM_R.T, np.array(F), C, 'Head', None, 28.)
     def teeth(s, g):
         """răng: dăm gỗ gãy, dài ngắn lệch nhau"""
         rng = np.random.default_rng(21); cols = [hexc('1A110D'), hexc('6B5338'), hexc('C9B184'), hexc('E6D6AC')]
@@ -195,7 +195,7 @@ class Boss:
             V.append(p[-1]-d*1.2+(V[-1]-p[-1])*.55*0); C.append(np.tile(hexc('0D0C07'), (m, 1))); V = np.concatenate(V); C = np.concatenate(C)*(.8+.4*rng.random(len(V)*0+m*(n+1)))[:, None]; F = []
             for j in range(n):
                 for q in range(m): k = (q+1) % m; F += [(j*m+q, j*m+k, (j+1)*m+k), (j*m+q, (j+1)*m+k, (j+1)*m+q)]
-            F = np.array(F); a0 = V[F[0, 0]]; F = F if np.cross(V[F[0, 1]]-a0, V[F[0, 2]]-a0)@(V[F[0]].mean(0)-p[0]) > 0 else F[:, ::-1]; g.add(V, F, C, W, np.stack([np.tile(a/(2*np.pi), n+1), np.repeat(np.arange(n+1)*.18, m)], 1), 40)
+            F = np.array(F); a0 = V[F[0, 0]]; F = F if np.cross(V[F[0, 1]]-a0, V[F[0, 2]]-a0)@(V[F[0]].mean(0)-p[0]) > 0 else F[:, ::-1]; g.add(V, F, C, W, None, 40)
     def fungi(s, g):
         """nấm bậc mọc chồng ở sườn, vai, gối"""
         tr = s.chunks['trunk'].g; rng = np.random.default_rng(13)

@@ -1,15 +1,14 @@
 """Bộ nặn gỗ cho Mộc Tinh và đồ đi kèm: chạy trong Blender (cần numpy, openvdb, bpy).
  Prim (Tube, Ball) = trường khoảng cách có thớ vỏ; Chunk = nhiều Prim hòa vào nhau, khoét lỗ, nứt -> lưới -> tỉa về đúng số tam giác.
- Mỗi đỉnh lấy xương, màu, UV từ Prim gần nhất; màu nướng: khe tối, cạnh mòn, rêu mặt trên, vệt ẩm, bóng khuất (AO).
- Hệ trục Blender: trước -Y, trên +Z, trái của boss là +X, 1 đơn vị = 1 stud. UV: V dọc thớ, 1 ô ảnh = TILE stud."""
+ Mỗi đỉnh lấy xương, màu từ Prim gần nhất; màu nướng: khe tối, cạnh mòn, rêu mặt trên, vệt ẩm, bóng khuất (AO).
+ Hệ trục Blender: trước -Y, trên +Z, trái của boss là +X, 1 đơn vị = 1 stud. Ảnh nướng: skin.py."""
 import numpy as np, bpy, openvdb
 from boss_geo import unit, sstep, bez
 
-TILE = 5.0
 def hexc(h): return np.array([int(h[i:i+2], 16)/255 for i in (0, 2, 4)])
 # (khe sâu, thân, mặt vỏ, cạnh mòn)
 MAT = {k: np.array([hexc(c) for c in v]) for k, v in dict(
-    bark=('0D0908', '3B2E25', '64523F', 'A9946F'), dark=('080606', '241C1A', '3D322B', '6E5E4C'), root=('120D0A', '46382A', '735F45', 'B39D74'),
+    bark=('0B0807', '2F2722', '54473A', '94866E'), dark=('080606', '241C1A', '3D322B', '6E5E4C'), root=('100B09', '3C3128', '66563F', 'A8946F'),
     pale=('33261A', '8A7350', 'B79C6E', 'DCC596'), bamboo=('2A2A18', '6E6F3A', '949250', 'BDB472'), void=('08050D', '1B1226', '32204A', '5C3C86'),
     bronze=('0B1715', '20423C', '4A7A69', 'B5A468'), shelf=('3A2618', '8B6137', 'BC9156', 'E4CB96')).items()}
 MOSS = np.array([hexc('1C2413'), hexc('3A4720'), hexc('667237')]); LICHEN = hexc('8B9478'); WET = hexc('1D1815')
@@ -40,7 +39,7 @@ class Tube:
         s.S = np.r_[0, np.cumsum(np.linalg.norm(np.diff(s.p, axis=0), axis=1))]; s.W, s.mat, s.bark, s.k, s.seed, s.cell, s.moss = W, mat, bark, k, seed, cell, moss
         T = unit(np.gradient(s.p, axis=0)); u = np.array([.31, 1., .17]); s.U = np.zeros_like(T)
         for i in range(n): u = unit(u-(u@T[i])*T[i]); s.U[i] = u
-        s.B = np.cross(T, s.U); s.rm = max(s.r.mean(), .12); s.period = max(1, round(2*np.pi*s.rm/TILE))
+        s.B = np.cross(T, s.U); s.rm = max(s.r.mean(), .12)
     def box(s, m): return (s.p-s.r[:, None]).min(0)-m, (s.p+s.r[:, None]).max(0)+m
     def seg(s, i, P):
         a, ab = s.p[i], s.p[i+1]-s.p[i]; q = P-a; t = np.clip(q@ab/max(ab@ab, 1e-9), 0, 1); q = q-t[..., None]*ab; d = np.linalg.norm(q, axis=-1)-(s.r[i]+(s.r[i+1]-s.r[i])*t)
@@ -55,7 +54,7 @@ class Ball:
     """u bướu, khối đầu: elip có xoay"""
     def __init__(s, c, r, W, mat='bark', bark=.14, k=.5, R=None, seed=0, moss=1.):
         s.c, s.rad, s.W, s.mat, s.bark, s.k, s.seed, s.moss = np.asarray(c, float), np.broadcast_to(np.asarray(r, float), 3), W, mat, bark, k, seed, moss
-        s.R = np.eye(3) if R is None else np.asarray(R); s.rm = float(np.mean(s.rad)); s.cell = .95; s.period = max(1, round(2*np.pi*s.rm/TILE))
+        s.R = np.eye(3) if R is None else np.asarray(R); s.rm = float(np.mean(s.rad)); s.cell = .95
     def box(s, m): return s.c-s.rad.max()-m, s.c+s.rad.max()+m
     def eval(s, P):
         q = (P-s.c)@s.R; k0 = np.linalg.norm(q/s.rad, axis=-1); k1 = np.linalg.norm(q/s.rad**2, axis=-1); d = np.where(k0 < 1e-3, -s.rad.min(), k0*(k0-1)/np.maximum(k1, 1e-6)); return d, q[..., 2]+50, np.arctan2(q[..., 1], q[..., 0])
@@ -96,22 +95,23 @@ class Grid:
 
 class Soup:
     """tam giác đã có màu, UV, xương; gom nhiều mảnh vào một lớp"""
-    def __init__(s, bones): s.names = [b[0] for b in bones]; s.V, s.F, s.N, s.C, s.UV, s.W = [], [], [], [], [], []; s.n = 0
+    def __init__(s, bones): s.names = [b[0] for b in bones]; s.V, s.F, s.N, s.C, s.UV, s.W, s.src, s.v0 = [], [], [], [], [], [], [], []; s.n = 0
     def weights(s, W, V):
         if callable(W): return W(V)
         if isinstance(W, np.ndarray): return W
         R = np.zeros((len(V), len(s.names)))
         for k, x in ({W: 1.} if isinstance(W, str) else W).items(): R[:, s.names.index(k)] = x
         return R
-    def add(s, V, F, C, W, UV=None, sharp=45.):
-        """V, F; C màu đỉnh (n,3) hoặc một màu; sharp: góc gập thì tách pháp tuyến"""
+    def add(s, V, F, C, W, UV=None, sharp=45., N=None, src=None):
+        """V, F; C màu đỉnh (n,3) hoặc một màu; sharp: góc gập thì tách pháp tuyến; src: (Chunk, thớ của từng mặt, độ thoáng) để nướng ảnh, hoặc 'leaf'"""
         V = np.asarray(V, float); F = np.asarray(F, int); a, b, c = V[F[:, 0]], V[F[:, 1]], V[F[:, 2]]; fn = np.cross(b-a, c-a); ar = np.linalg.norm(fn, axis=1); k = ar > 1e-9; F, fn = F[k], fn[k]; un = unit(fn)
-        s.V.append(V); s.F.append(F+s.n); s.n += len(V); s.C.append(np.broadcast_to(np.asarray(C, float), V.shape)[F]); s.W.append(s.weights(W, V))
-        s.UV.append(np.zeros((len(F), 3, 2)) if UV is None else (UV[k] if UV.ndim == 3 else UV[F])); s.N.append(corner_normals(len(V), F, fn, un, sharp))
+        s.V.append(V); s.F.append(F+s.n); s.v0.append(s.n); s.n += len(V); s.C.append(np.broadcast_to(np.asarray(C, float), V.shape)[F]); s.W.append(s.weights(W, V))
+        s.UV.append(np.zeros((len(F), 3, 2)) if UV is None else (UV[k] if UV.ndim == 3 else UV[F])); s.N.append(corner_normals(len(V), F, fn, un, sharp, N)); s.src.append((src[0], src[1][k], src[2]) if isinstance(src, tuple) else src)
     def tri(s): return sum(map(len, s.F))
-def corner_normals(nv, F, fn, un, sharp):
+def corner_normals(nv, F, fn, un, sharp, N=None):
     """pháp tuyến góc: gộp các mặt quanh đỉnh lệch dưới `sharp` độ"""
-    A = np.zeros((nv, 3)); [np.add.at(A, F[:, i], fn) for i in range(3)]; N = unit(A)[F]; bad = (N*un[:, None]).sum(2) < np.cos(np.radians(sharp)); mix = unit(N+un[:, None]*1.2); return np.where(bad[..., None], mix, N)
+    if N is None: N = np.zeros((nv, 3)); [np.add.at(N, F[:, i], fn) for i in range(3)]
+    N = unit(N)[F]; bad = (N*un[:, None]).sum(2) < np.cos(np.radians(sharp)); mix = unit(N+un[:, None]*1.2); return np.where(bad[..., None], mix, N)
 def ao(P, N, field, reach=1., seed=0):
     """độ thoáng 0..1: 22 tia bán cầu đi qua trường khoảng cách, cộng mặt đất"""
     rng = np.random.default_rng(seed); d = unit(rng.normal(size=(22, 3))); out = np.zeros(len(P)); tot = np.zeros(len(P))
@@ -154,27 +154,26 @@ class Chunk:
         n = np.cross(b-a, c-a); g = np.stack([s.g.at((a+b+c)/3+e*.2)-s.g.at((a+b+c)/3-e*.2) for e in np.eye(3)], 1)
         if (n*g).sum() < 0: T = T[:, ::-1]
         return W, T
-    def bake(s, soup, V, F, field, tint=None, moss=1.):
-        """màu, UV, xương cho lưới đã tỉa rồi thả vào soup"""
-        a, b, c = V[F[:, 0]], V[F[:, 1]], V[F[:, 2]]; fn = np.cross(b-a, c-a); N = np.zeros_like(V); [np.add.at(N, F[:, i], fn) for i in range(3)]; N = unit(N); E = [p.eval(V) for p in s.add]; D = np.array([e[0] for e in E]); own = D.argmin(0); ix = np.arange(len(V))
+    def bake(s, soup, V, F, field):
+        """màu, xương cho lưới đã tỉa rồi thả vào soup"""
+        a, b, c = V[F[:, 0]], V[F[:, 1]], V[F[:, 2]]; fn = np.cross(b-a, c-a); N = np.zeros_like(V); [np.add.at(N, F[:, i], fn) for i in range(3)]; N = unit(N); E = [p.eval(V) for p in s.add]; D = np.array([e[0] for e in E]); own = D.argmin(0)
         w = np.exp(-(D-D.min(0))/.22); w[w < .02] = 0; w /= w.sum(0); W = sum(w[i][:, None]*soup.weights(p.W, V) for i, p in enumerate(s.add) if w[i].any())
-        S = np.array([e[1] for e in E])[own, ix]; A = np.array([e[2] for e in E])[own, ix]; per = np.array([p.period for p in s.add])[own]; ow = own[F]; UV = np.zeros((len(F), 3, 2))
-        maj = np.where(ow[:, 1] == ow[:, 2], ow[:, 1], ow[:, 0])                                                   # tam giác nằm giữa hai thớ: dùng chung một thớ
-        for i, p in enumerate(s.add):
-            m = maj == i
-            if not m.any(): continue
-            fv = F[m]; u = E[i][2][fv]/(2*np.pi)*p.period; h = p.period/2; u = np.where(u-u[:, :1] > h, u-p.period, np.where(u-u[:, :1] < -h, u+p.period, u)); UV[m] = np.stack([u+p.seed*.37, E[i][1][fv]/TILE+p.seed*.21], -1)
-        cav = np.clip(-s.g.blur(max(2, round(.32/s.h))).at(V)/.16, -1, 1); big = np.clip(-s.g.blur(max(3, round(.9/s.h))).at(V)/.5, -1, 1); occ = ao(V, N, field)
-        x = np.clip(.5-cav*.8-big*.15+(noise3(V, .5, 5)-.5)*.35, 0, 1); C = np.zeros_like(V); mats = [p.mat for p in s.add]
-        for i, mt in enumerate(mats):
-            m = own == i
-            if m.any(): C[m] = np.stack([np.interp(x[m], [0, .38, .68, 1], MAT[mt][:, j]) for j in range(3)], 1)
-        n1, n2, n3 = noise3(V, .33, 11), noise3(V, 1.3, 21), noise3(V*[1, 1, .16], 1.5, 31); n4 = noise3(V, 2.7, 51); mk = np.array([p.moss for p in s.add])[own]*moss
-        C *= (.86+.3*(noise3(V, .16, 41)-.3))[:, None]; lick = sstep((n1-.52)/.1)*sstep((n2-.42)/.2)*sstep((N[:, 2]*.4+.5))*.55*(mk > 0); C = C*(1-lick[:, None])+LICHEN*(.55+.5*x)[:, None]*lick[:, None]
+        ow = own[F]; maj = np.where(ow[:, 1] == ow[:, 2], ow[:, 1], ow[:, 0])                                    # tam giác nằm giữa hai thớ: theo đa số
+        occ = ao(V, N, field); C = s.paint(V, N, own)*(.22+.86*sstep(occ*1.12))[:, None]
+        soup.add(V, F, np.clip(C, 0, 1), W, None, 62., unit(N*.55+s.normal(V)), (s, maj, occ))
+    def normal(s, V, e=.12): return unit(np.stack([s.g.at(V+d*e)-s.g.at(V-d*e) for d in np.eye(3)], 1))
+    def paint(s, V, N, own, grain=None):
+        """màu gỗ tại điểm bất kỳ trên mặt (đỉnh lưới hoặc điểm ảnh). grain 0..1: thớ mịn, chỉ có khi nướng ảnh"""
+        if not hasattr(s, 'soft'): s.soft, s.wide = s.g.blur(max(2, round(.32/s.h))), s.g.blur(max(3, round(.9/s.h)))
+        cav = np.clip(-s.soft.at(V)/.16, -1, 1); big = np.clip(-s.wide.at(V)/.5, -1, 1)
+        x = .5-cav*.8-big*.15+(noise3(V, .5, 5)-.5)*.35; x = np.clip(x if grain is None else x+(grain-.5)*.5, 0, 1); C = np.zeros_like(V); mats = np.array([p.mat for p in s.add])[own]
+        for mt in set(mats): m = mats == mt; C[m] = ramp(MAT[mt], np.interp(x[m], [0, .38, .68, 1], [0, 1/3, 2/3, 1]))
+        n1, n2, n3, n4 = noise3(V, .33, 11), noise3(V, 1.3, 21), noise3(V*[1, 1, .16], 1.5, 31), noise3(V, 2.7, 51); mk = np.array([p.moss for p in s.add])[own]
+        C = C*(.72+.62*(noise3(V, .16, 41)-.15))[:, None]; cool = sstep((noise3(V, .22, 61)-.45)/.2)*.5; C = C*(1-cool[:, None]*np.array([.22, .06, -.06]))              # mảng đậm nhạt, mảng xám lạnh
+        lick = sstep((n1-.52)/.1)*sstep((n2-.42)/.2)*sstep((N[:, 2]*.4+.5))*.55*(mk > 0); C = C*(1-lick[:, None])+LICHEN*(.55+.5*x)[:, None]*lick[:, None]
         wet = sstep((n3-.52)/.1)*sstep((.35-N[:, 2])/.4)*.6; C = C*(1-wet[:, None])+WET*wet[:, None]
-        ms = np.clip(sstep((N[:, 2]+(n1-.5)*1.6+(n2-.5)*.9-.5+(n4-.5)*.9)/.16)*(1-.35*np.clip(cav, -1, 0)), 0, 1)*np.clip(mk, 0, 1); mc = np.stack([np.interp(np.clip(n2*.9+(x-.5)*.5, 0, 1), [.25, .5, .8], MOSS[:, j]) for j in range(3)], 1); C = C*(1-ms[:, None])+mc*ms[:, None]
-        if tint is not None: C = tint(V, N, C, x)
-        C = C*(.22+.86*sstep(occ*1.12))[:, None]; soup.add(V, F, np.clip(C, 0, 1), W, UV, 38.); return own
+        ms = np.clip(sstep((N[:, 2]+(n1-.5)*1.6+(n2-.5)*.9-.5+(n4-.5)*.9)/.16)*(1+.35*np.clip(-cav, 0, 1)), 0, 1)*np.clip(mk, 0, 1); C = C*(1-ms[:, None])+ramp(MOSS, np.clip(n2*1.4-.35+(x-.5)*.9, 0, 1))*ms[:, None]
+        return C
 def largest(V, F, keep=60):
     """bỏ mảnh vụn trôi nổi dưới `keep` tam giác"""
     lab = np.arange(len(V))
@@ -204,11 +203,12 @@ def rope(soup, path, r, cols, W, seg=5, n=10, field=None, sharp=60., shade=1.):
     u = np.r_[np.repeat(np.linspace(0, 1, n), seg), 0, 1]; C = ramp(cols, u)*shade; a0, b0, c0 = V[F[:, 0]], V[F[:, 1]], V[F[:, 2]]
     if (np.cross(b0-a0, c0-a0)*((a0+b0+c0)/3-p[np.clip(np.minimum(F.min(1)//seg, n-1), 0, n-1)])).sum() < 0: F = F[:, ::-1]
     if field is not None: N = np.vstack([unit(V[:-2]-np.repeat(p, seg, 0)), -t.U[:1], t.U[-1:]]); C = C*(.3+.75*ao(V, N, field, .6))[:, None]
-    soup.add(V, F, C, W, np.stack([np.r_[np.tile(np.arange(seg)/seg, n), 0, 0], u*t.S[-1]/TILE], 1), sharp); return p
+    soup.add(V, F, C, W, None, sharp); return p
 def frond(soup, base, tip, width, side, cols, W, sag=.0, k=1):
     """lá, dải rêu hai mặt; k khúc, gập nhẹ ở gân giữa"""
     base, tip = np.asarray(base, float), np.asarray(tip, float); d = tip-base; sd = unit(side)*width/2; up = unit(np.cross(sd, d)); t = np.linspace(0, 1, k+2); P = base+d*t[:, None]-np.array([0, 0, 1.])*(sag*np.sin(t*np.pi))[:, None]; V = [P[0]]; F = []
     for i in range(1, k+1): w = np.sin((t[i]**.7)*np.pi)**.6; V += [P[i]+sd*w, P[i]-sd*w]
     V.append(P[-1]); F = [(0, 1, 2)]
     for i in range(1, k): a = 2*i-1; F += [(a, a+2, a+3), (a, a+3, a+1)]
-    F.append((2*k-1, 2*k+1, 2*k)); F = np.array(F); V = np.array(V); C = ramp(cols, np.r_[0, np.repeat(t[1:-1], 2), 1]); soup.add(V, F, C, W); soup.add(V+up*.02, F[:, ::-1], C*.8, W)
+    F.append((2*k-1, 2*k+1, 2*k)); F = np.array(F); V = np.array(V); C = ramp(cols, np.r_[0, np.repeat(t[1:-1], 2), 1]); q = int(abs(base@[7.3, 3.1, 5.7])*10) % 8; uv = np.vstack([[.5, 0], np.stack([np.tile([0, 1.], k), np.repeat(t[1:-1], 2)], 1), [.5, 1]])*[.9, .96]+[.05, .02]; uv = (uv+[q, 0])/[8, 1]
+    soup.add(V, F, C, W, uv, src='leaf'); soup.add(V+up*.02, F[:, ::-1], C*.8, W, uv, src='leaf')
