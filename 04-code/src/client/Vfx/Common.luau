@@ -70,7 +70,11 @@ local function build(name: string)
 end
 
 function Common.preload(_quality: string?)
-	task.spawn(require(script.Parent.Soft).fetch)
+	task.spawn(function()
+		local Soft = require(script.Parent.Soft)
+		Soft.fetch()
+		Soft.prime()
+	end)
 	for name in MATERIAL do
 		build(name)
 		task.wait() -- rải việc ra nhiều khung hình

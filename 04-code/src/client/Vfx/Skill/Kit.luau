@@ -312,7 +312,7 @@ function Kit.run(ctx: Ctx, spec: Spec, cleanup: (() -> ())?): Handle
 			local p, d0, r = at(h0, a0)
 			local q, d1 = at(h1, a0 + 2.3)
 			local pull = r * 1.1
-			soft.beam("coil" .. k, p, q, { tex = "Stream", w0 = 1.6 + 2 * h0, w1 = 1.8 + 2.6 * h1, clear = 1 - 0.75 * alpha * fade * sin(pi * lap), color = tint or colors[1], glow = 0.5, bright = 1.1, repeats = 12, offset = -t * 3 + k * 0.3, bow0 = d0 * pull, bow1 = d1 * pull, soft0 = true, soft1 = true, z = 1 })
+			soft.beam("coil" .. k, p, q, { tex = "Stream", w0 = 1.6 + 2 * h0, w1 = 1.8 + 2.6 * h1, clear = 1 - 0.75 * alpha * fade * sin(pi * lap), color = tint or colors[if k % 2 == 0 then 1 else 3], glow = 0.5, bright = 1.1, repeats = 12, offset = -t * 3 + k * 0.3, bow0 = d0 * pull, bow1 = d1 * pull, soft0 = true, soft1 = true, z = 1 })
 		end
 	end
 	scene.pillar = function(slot: string, base: Vector3, height: number, radius: number, alpha: number, hues: { Color3 })

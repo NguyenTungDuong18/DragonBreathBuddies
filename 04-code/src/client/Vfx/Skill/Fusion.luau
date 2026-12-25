@@ -153,11 +153,11 @@ Fusion.CrystalRain = {
 			scene.emit("StormSmoke", p, UP, 30 * dt * alive, 3, 90, 2.4 * k)
 			for i, s in spots do
 				local lt = t - s.from + 0.16 -- rơi 0,16 giây, cắm đất đúng nhịp sát thương
-				if lt > 0 and lt < 0.75 then
+				if lt > 0 and t < 1.6 then
 					local fall = max(0, 1 - lt / 0.16)
 					local lean = Vector3.new(cos(s.turn) * 0.18, -1, sin(s.turn) * 0.18).Unit
-					local at = s.at - lean * (2.4 * k + 30 * fall ^ 1.2)
-					scene.solid("c" .. i, "VfxCrystal", at, lean, Vector3.xAxis, s.turn, 2.1 * k, 2.1 * k, 2.3 * k, 0.05)
+					local at = s.at - lean * (4.6 * k + 30 * fall ^ 1.2)
+					scene.solid("c" .. i, "VfxCrystal", at, lean, Vector3.xAxis, s.turn, 4.2 * k, 4.2 * k, 4.6 * k, 0.05)
 					if fall > 0 then
 						scene.flow("fall" .. i, at, at - lean * 14, 2.6 * k, 0.8 * k, 0.8, COLD, t * 6)
 						scene.emit("IceCore", at, lean, 60 * dt, 30, 4, 1.8 * k)
@@ -168,10 +168,9 @@ Fusion.CrystalRain = {
 					scene.emit("IceBit", s.at + UP, UP, 14, 30, 60, 1.3)
 					scene.emit("IceSmoke", s.at + UP * 0.6, UP, 4, 13, 85, 0.9 * k)
 					scene.soft.emit("IceGroundRing", s.at + UP * 0.25, UP, 1, 0.1, 0, 6 * k, true)
-				elseif lt >= 0.75 and s.state == 1 then -- vỡ thành mảnh sáng
+				elseif t >= 1.6 and s.state == 1 then -- vỡ thành mảnh sáng
 					s.state = 2
-					scene.emit("IceBit", s.at + UP * 3, UP, 16, 20, 90, 1.4)
-					scene.emit("IceBody", s.at + UP * 3, UP, 3, 7, 90, 0.7 * k)
+					scene.emit("IceBit", s.at + UP * 3, UP, 5, 26, 90, 2)
 				end
 				local z = lt - 0.16
 				if s.zap and z > 0 and z < 0.16 then -- sét theo giáo giáng xuống
