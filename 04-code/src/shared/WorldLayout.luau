@@ -1230,6 +1230,7 @@ WorldLayout.Waterfalls = {
 	{ x = 62, z = -248, top = 74, foot = -4, yaw = 0.35, width = 1.5 },
 	{ x = 70, z = 1166, top = 150, foot = 5, yaw = 0, width = 1.6 }, -- Thác Bạc dưới vách núi Hoa Lư
 	{ x = -380, z = 995, top = 130, foot = 5, yaw = 0, width = 1.3 },
+	{ x = 835, z = 749, top = 38, foot = -4, yaw = 0, width = 1.5 }, -- thác đầu suối rừng tre, giữa vách đá (BambooLayout.Landmarks)
 }
 
 -- Đá biển rải quanh (client đặt mesh, server dựng trụ va chạm vô hình)
