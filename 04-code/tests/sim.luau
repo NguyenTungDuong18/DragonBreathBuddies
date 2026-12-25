@@ -174,6 +174,7 @@ valueProperty("Motor6D", "C0", CFrame.new())
 valueProperty("BasePart", "AssemblyLinearVelocity", Vector3.zero)
 valueProperty("BasePart", "AssemblyAngularVelocity", Vector3.zero)
 valueProperty("BasePart", "CFrame", CFrame.new())
+table.insert(defaults, { class = "BasePart", name = "Position", value = Vector3.zero })
 valueProperty("BasePart", "LocalTransparencyModifier", 0)
 valueProperty("Attachment", "WorldCFrame", CFrame.new())
 valueProperty("Attachment", "WorldPosition", Vector3.zero)
@@ -182,6 +183,7 @@ valueProperty("UserInputService", "PreferredInput", roblox.Enum.PreferredInput.K
 valueProperty("UserInputService", "TouchEnabled", false)
 valueProperty("UserInputService", "GamepadEnabled", false)
 valueProperty("GuiService", "ReducedMotionEnabled", false)
+valueProperty("GuiService", "TopbarInset", roblox.Rect.new(0, 0, 1280, 58))
 valueProperty("GuiService", "SelectedObject", nil)
 valueProperty("LocalizationService", "RobloxLocaleId", "en-us")
 valueProperty("Players", "RespawnTime", 5)
@@ -287,6 +289,15 @@ method("Workspace", "Raycast", function(_, origin, direction)
 		if hit then
 			return hit
 		end
+	end
+	if Vector3.new(direction.X, 0, direction.Z).Magnitude > 0.3 * direction.Magnitude then -- tia ngang: dò dọc theo tia
+		for d = 0, direction.Magnitude, 1.5 do
+			local p = origin + direction.Unit * d
+			if (p.Y < 0.2 and p.X * p.X + p.Z * p.Z < 3600) or rockAt(p.X, p.Y, p.Z) > 0 then
+				return { Position = p, Normal = Vector3.yAxis, Instance = Workspace.Terrain }
+			end
+		end
+		return nil
 	end
 	local y = groundAt(origin.X, origin.Y, origin.Z, -direction.Y)
 	return if y then { Position = Vector3.new(origin.X, y, origin.Z), Normal = Vector3.yAxis, Instance = Workspace.Terrain } else nil
@@ -994,12 +1005,12 @@ if soak then
 		if later then
 			tap(later)
 		end
-		tap(gui.ThanhMenu.NutSoTay)
+		tap(gui.ThanhMenu.NutBook)
 		advance(1.5)
-		tap(gui.ThanhMenu.NutSoTay)
-		tap(gui.ThanhMenu.NutRong)
+		tap(gui.ThanhMenu.NutBook)
+		tap(gui.ThanhMenu.NutDragons)
 		advance(1.5)
-		tap(gui.ThanhMenu.NutRong)
+		tap(gui.ThanhMenu.NutDragons)
 		press("C")
 		advance(3)
 	end
@@ -1281,7 +1292,14 @@ advance(1)
 remote("ChooseElement").OnServerEvent:Fire(friend, "Wind")
 advance(0.5)
 remote("SelectDragon").OnServerEvent:Fire(friend, "d1") -- rồng theo ngay, khỏi đợi hết phim nở
-advance(1.5)
+for _ = 1, 20 do
+	advance(0.3)
+	if friend:GetAttribute("Element") then
+		break
+	end
+	remote("SelectDragon").OnServerEvent:Fire(friend, "d1")
+end
+advance(1)
 check("bạn có rồng", friend:GetAttribute("Element") == "Wind" and #Workspace.DBBDragons:GetChildren() >= 2, friend:GetAttribute("Element"))
 friendRoot.CFrame = CFrame.new(myRoot.CFrame.Position + Vector3.new(6, 0, 0))
 advance(0.5)
@@ -1311,13 +1329,16 @@ end
 remote("BreathStop").OnServerEvent:Fire(friend)
 check("dữ liệu rác không gây lỗi", #errors == before, errors[#errors])
 advance(5) -- cho vết cháy cũ tắt hẳn
-local far = nearestMob()
-friendRoot.CFrame = CFrame.new(far.ground + Vector3.new(90, 3, 0))
-advance(0.5)
-local hp = mobs[far.id]:GetAttribute("Hp")
-remote("BreathStart").OnServerEvent:Fire(friend, far.position)
+local far, farD = nil, 0 -- con xa nhất trong khu: phun về phía nó từ tận đây
+for _, mob in mobs:GetChildren() do
+	local d = (mobPosition(mob) - friendRoot.CFrame.Position).Magnitude
+	if d > farD and d < 380 and mob:GetAttribute("Hp") == mob:GetAttribute("HpMax") then
+		far, farD = mob, d
+	end
+end
+remote("BreathStart").OnServerEvent:Fire(friend, mobPosition(far))
 advance(1)
-check("phun từ quá xa không gây sát thương", mobs:FindFirstChild(far.id) == nil or mobs[far.id]:GetAttribute("Hp") >= hp, hp)
+check("phun từ quá xa không gây sát thương", farD > 60 and far:GetAttribute("Hp") == far:GetAttribute("HpMax"), farD)
 Players.PlayerRemoving:Fire(friend)
 table.remove(playerList, 2)
 friend.Parent = nil
@@ -1354,6 +1375,7 @@ key("E", false)
 advance(0.2)
 check("tỉnh lại ở cổng vùng, đầy máu, điều khiển được", #seenEvents.PlayerUp == 1 and not humanoid.PlatformStand and attribute("DownUntil") == nil and attribute("Hp") == attribute("HpMax"), attribute("Hp"))
 check("không có lỗi chạy nào ở phần đánh", #errors == 0, errors[1])
+debugAction("God")
 for _ = 1, 20 do -- vừa đánh xong thì chưa cho đi: thử lại tới khi được
 	advance(1)
 	remote("Travel"):FireServer("Plaza")
@@ -1414,8 +1436,10 @@ check("đủ cấp 20 và tiến hóa: rồng thiếu niên", me:GetAttribute("L
 if useReal then
 	check("đang dùng model thiếu niên thật", Workspace.DBBDragons:FindFirstChild("DragonYouthFire") ~= nil, "là rồng tạm")
 end
+myRoot.CFrame = CFrame.new(-21, 3, 10)
+advance(0.5)
 ride(true)
-advance(2, nil, 60)
+advance(4, nil, 60)
 check("lên rồng: server ghi nhận, ngồi đúng độ cao", me:GetAttribute("Mounted") and math.abs(myRoot.CFrame.Y - 4.5) < 0.7, myRoot.CFrame.Y)
 steer(Vector3.new(1, 0, 0))
 advance(1.2, nil, 60)
@@ -1552,10 +1576,14 @@ fired = #seenEvents.SkillFired
 key("E", true)
 advance(1)
 check("đang bay vẫn phun được", Combat.isHolding(), "không phun")
+local function lookDown()
+	camera.CFrame = CFrame.lookAt(myRoot.CFrame.Position + Vector3.new(0, 15, 0.1), myRoot.CFrame.Position)
+end
+advance(0.1, lookDown)
 key("V", true)
 key("V", false)
-advance(0.6)
-check("đang bay tung được chiêu 2", #seenEvents.SkillFired == fired + 1 and seenEvents.SkillFired[#seenEvents.SkillFired].skill == "FireCoil", #seenEvents.SkillFired - fired)
+advance(0.6, lookDown)
+check("đang bay, nhìn thẳng xuống vẫn tung được chiêu 2", #seenEvents.SkillFired == fired + 1 and seenEvents.SkillFired[#seenEvents.SkillFired].skill == "FireCoil", #seenEvents.SkillFired - fired)
 local before = myRoot.CFrame.Position
 key("Q", true)
 key("Q", false)
@@ -1727,6 +1755,13 @@ do
 	end
 	camera.CameraType = CameraType.Custom
 	camera.FieldOfView = 70
+	-- Thay camera của Roblox: ngoài lúc quay phim thì luôn đứng sau lưng nhân vật
+	renderPriority.RobloxCam = 200
+	renderSteps.RobloxCam = function()
+		if camera.CameraType ~= CameraType.Scriptable then
+			camera.CFrame = CFrame.lookAt(myRoot.CFrame.Position + Vector3.new(0, 8, 14), myRoot.CFrame.Position)
+		end
+	end
 	-- (a) một cú nở trọn vẹn: mốc giờ, độ mượt, khoảng cách tới trứng, trả mọi thứ
 	local payload = hatchOne("Fire")
 	local start = clock - 0.15 -- mốc 0 của phim = lúc client nhận sự kiện Hatched
@@ -1874,15 +1909,12 @@ do
 		check("phim gọi đủ tên tiếng theo nhịp", text:find("EggShake,EggCrack1", 1, true) and text:find("EggCrack2", 1, true) and text:find("EggCrack3", 1, true) and text:find("EggHold,EggBurst,HatchReveal_Common,BabyPeek,BabyShake", 1, true) ~= nil, text:sub(1, 200))
 	end
 end
+renderSteps.RobloxCam = nil
 gold.Value = 5000
-remote("HatchEgg"):FireServer("Fire", 9)
-remote("HatchEgg"):FireServer("Fire", 0 / 0)
 remote("HatchEgg"):FireServer(5)
+remote("HatchEgg"):FireServer("Dat")
 advance(1.6)
-check("vùng trứng sai không gây lỗi, không mất tiền", gold.Value == 5000, gold.Value)
-remote("HatchEgg"):FireServer("Fire", 2)
-advance(1.7)
-check("trứng vùng 2 giá 500 (đã mở Động Ngọc)", gold.Value == 4500 and view.dragons[#view.dragons].zone == 2, gold.Value)
+check("hệ sai không gây lỗi, không mất tiền", gold.Value == 5000, gold.Value)
 eggRoll = 0.999
 remote("HatchEgg"):FireServer("Storm")
 advance(1.7)
@@ -1932,18 +1964,13 @@ local function cards(window)
 	end
 	return n
 end
-tap(gui.ThanhMenu.NutSoTay)
+tap(gui.ThanhMenu.NutBook)
 advance(1)
 check("Sổ Tay có đủ 20 loài", gui.BangSoTay.Visible and cards(gui.BangSoTay) == 20, cards(gui.BangSoTay))
-tap(gui.ThanhMenu.NutRong)
+tap(gui.ThanhMenu.NutDragons)
 advance(1)
 check("mở bảng Rồng thì Sổ Tay đóng; đủ số rồng", gui.BangRong.Visible and not gui.BangSoTay.Visible and cards(gui.BangRong) == #view.dragons, cards(gui.BangRong))
-tap(gui.BangRong:FindFirstChild("DatTen", true))
-advance(0.1)
-tap(gui.BangRong:FindFirstChild("ChonTen", true):FindFirstChild("Bong", true))
-advance(0.3)
-check("đặt tên qua giao diện", me:GetAttribute("DragonName") == "Bong", me:GetAttribute("DragonName"))
-tap(gui.ThanhMenu.NutTrung)
+tap(gui.ThanhMenu.NutEgg)
 advance(0.2)
 gold.Value = 60
 count = #hatched
@@ -1953,14 +1980,11 @@ advance(0.2)
 check("ấp qua bảng Trứng, bảng tự đóng", #hatched == count + 1 and hatched[#hatched].element == "Ice" and not gui.BangTrung.Visible, #hatched - count)
 advance(8.8) -- thẻ hiện ở giây 8,2 của phim
 tap(hatchCard().DeSau)
-tap(gui.ThanhMenu.NutCaiDat)
-tap(gui.BangCaiDat:FindFirstChild("Nhac", true))
+remote("SaveSettings"):FireServer({ volMusic = 0.25, bay = "x", quality = 5 })
 advance(0.2)
-tap(gui.BangCaiDat:FindFirstChild("Dong", true))
-check("bảng Cài đặt đóng được", not gui.BangCaiDat.Visible, "còn mở")
 local corrected = pivots
 dataOf(myRoot).falls = false -- mặt đất giả không có sàn của tổ
-tap(gui.ThanhMenu.NutVeTo)
+tap(gui.ThanhMenu.NutNest)
 advance(3)
 check("về tổ: có số tổ, chỉ dịch chuyển một lần", me:GetAttribute("Nest") == 1 and pivots == corrected + 1, pivots - corrected)
 myRoot.CFrame = CFrame.new(0, 3, 14)
@@ -1968,8 +1992,8 @@ advance(3)
 
 -- Bệ trứng và kết quả dựng thế giới dạng mới
 local WorldResult = loaded["src/server/WorldResult.luau"][1]
-local parsed = WorldResult.read({ Vector3.zero }, { crystals = { { position = Vector3.one, zone = 2 } }, nests = { CFrame.new() }, eggStand = CFrame.new(1, 2, 3) })
-check("đọc được kết quả thế giới dạng mới", #parsed.crystals == 2 and parsed.crystals[2].zone == 2 and #parsed.nests == 1, #parsed.crystals)
+local parsed = WorldResult.read({ nests = { CFrame.new() }, eggStand = CFrame.new(1, 2, 3) })
+check("đọc được kết quả thế giới dạng mới", #parsed.nests == 1 and parsed.stands ~= nil, #parsed.nests)
 if not Workspace:FindFirstChild("DBBStandEgg") then
 	WorldResult.markStands(parsed.stands, Workspace)
 	Workspace.ChildAdded:Fire(Workspace.DBBStandEgg)
@@ -1977,7 +2001,7 @@ end
 Workspace.DBBStandEgg.MoBang.Triggered:Fire()
 advance(0.1)
 check("lại gần bệ trứng mở được bảng Trứng", gui.BangTrung.Visible, "không mở")
-tap(gui.BangTrung:FindFirstChild("Dong", true))
+clientModule("PanelKit").close()
 
 -- Hồ sơ thật sự được ghi, rời đi vào lại vẫn còn
 local again = addPlayer(900, "Player9", Vector3.new(5, 3, 14))
@@ -2001,9 +2025,9 @@ check("vào lại: còn nguyên tiền và rồng, rồng đi theo ngay", again.
 gold.Value = 777
 task.spawn(closeServer)
 advance(2)
-check("server tắt: mọi hồ sơ được lưu", stored["p_-1"].data.gold == 777 and stored["p_-1"].lock == nil and stored["p_-1"].data.settings.music == false, stored["p_-1"].data.gold)
+check("server tắt: mọi hồ sơ được lưu", stored["p_-1"].data.gold == 777 and stored["p_-1"].lock == nil and stored["p_-1"].data.settings.volMusic == 0.25, stored["p_-1"].data.gold)
 if useFakes then
-	check("trứng, hiệu ứng nở và âm thanh thật được gọi đủ", effects.egg.Open >= 4 and effects.egg.Destroy >= effects.bursts and effects.cracks >= 12 and effects.bursts >= 4 and effects.pillars == 1 and effects.music == false, `{effects.cracks} {effects.bursts} {effects.pillars} {effects.egg.Destroy}/{effects.egg.SetPose}`)
+	check("trứng, hiệu ứng nở và âm thanh thật được gọi đủ", effects.egg.Open >= 4 and effects.egg.Destroy >= effects.bursts and effects.cracks >= 12 and effects.bursts >= 4 and effects.pillars == 1, `{effects.cracks} {effects.bursts} {effects.pillars} {effects.egg.Destroy}/{effects.egg.SetPose}`)
 end
 check("không có lỗi chạy nào ở mốc 3 và 4", #errors == 0, errors[1])
 

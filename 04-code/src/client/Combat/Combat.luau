@@ -3,11 +3,11 @@
 -- GIAODIEN gọi: Combat.press/release(action), Combat.cooldown(slot), Combat.isHolding(), Combat.target(), Combat.view().
 local Players = game:GetService("Players")
 
-local AudioBridge = require(script.Parent.Parent.AudioBridge)
 local Bursts = require(script.Parent.Parent.Bursts)
 local DragonController = require(script.Parent.Parent.DragonController)
 local EffectsController = require(script.Parent.Parent.EffectsController)
 local Palette = require(script.Parent.Parent.Palette)
+local RideController = require(script.Parent.Parent.RideController)
 local Aim = require(script.Parent.Aim)
 local CombatInput = require(script.Parent.CombatInput)
 local Feedback = require(script.Parent.Feedback)
@@ -164,6 +164,7 @@ local function stepBound(now: number)
 		boundSaved = { speed = humanoid.WalkSpeed, jump = humanoid.JumpHeight }
 		humanoid.WalkSpeed = 0
 		humanoid.JumpHeight = 0
+		RideController.setOverride(Vector3.zero) -- đang cưỡi cũng đứng yên
 		if os.clock() - noticeBound > 4 then
 			noticeBound = os.clock()
 			Net.hint("BoundHint")
@@ -171,6 +172,7 @@ local function stepBound(now: number)
 	elseif not bound and boundSaved then
 		humanoid.WalkSpeed = boundSaved.speed
 		humanoid.JumpHeight = boundSaved.jump
+		RideController.setOverride(nil)
 		boundSaved = nil
 	end
 end
