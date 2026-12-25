@@ -203,7 +203,7 @@ function FireTornado.play(position: Vector3, opts: Options)
 			if level.light then
 				local power = math.clamp((t - 0.3) * 5, 0, 1) * math.clamp((3.6 - t) / 1.1, 0, 1) -- lên/xuống mượt, không chớp
 				rig.light.Enabled = power > 0.01
-				rig.light.Brightness = power * (if reduced then 0.5 else 1.1)
+				rig.light.Brightness = power * (if reduced then 0.3 else 0.6)
 			end
 			local index = math.floor((t - TIME.burstEnd) / TIME.hitEvery + 1e-4) + 1
 			if index > hitDone and t >= TIME.burstEnd and t < TIME.bodyEnd + 0.05 then
