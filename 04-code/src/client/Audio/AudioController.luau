@@ -15,7 +15,6 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UserInputService = game:GetService("UserInputService")
 local Workspace = game:GetService("Workspace")
 
-local AudioPackFast = require(script.Parent.AudioPackFast)
 local Music = require(script.Parent.Music)
 local Recipes = require(script.Parent.Recipes)
 local SoundBook = require(script.Parent.SoundBook)
@@ -1165,10 +1164,7 @@ function AudioController.init()
 		UserInputService.InputBegan:Connect(active)
 	end)
 	setGroups()
-	local names = { "UiClick1", "BreathLoopFire", "MobPurify1", "MusicPlazaNen", "MusicPlazaGiaiDieu", "MusicPlazaTrong", "MusicBayNen", "MusicBayGiaiDieu", "MusicBayTrong" }
-	for name in AudioPackFast do
-		table.insert(names, name)
-	end
+	local names = { "UiClick", "MusicPlazaNen", "MusicPlazaGiaiDieu", "MusicPlazaTrong", "MusicBayNen", "MusicBayGiaiDieu", "MusicBayTrong" }
 	for _, name in Recipes.names do
 		table.insert(names, name)
 	end
@@ -1241,8 +1237,21 @@ function AudioController.abSet(group: string, pick: "A" | "B")
 	end
 	sea, windLo, windHi, cave, areaLoop = nil, nil, nil, nil, nil
 	local sample = Recipes.SAMPLE[group]
+	local names = {}
+	for _, name in Recipes.names do
+		if Recipes.book[name].group == group then
+			local entry = SoundBook.entries[name]
+			if pick == "B" and entry and entry.variants > 1 then
+				for i = 1, entry.variants do
+					table.insert(names, name .. i) -- gói cũ đặt tên từng biến thể
+				end
+			else
+				table.insert(names, name)
+			end
+		end
+	end
 	task.spawn(function()
-		SoundPool.preload({ sample })
+		SoundPool.preload(names)
 		if not SoundBook.entries[sample].loop then
 			play(sample)
 		elseif soundOn then

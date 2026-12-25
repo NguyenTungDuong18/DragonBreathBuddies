@@ -1153,6 +1153,24 @@ frames(w, 5, function()
 	end
 end)
 check("cuối đoạn cắt thì nhỏ dần", quiet < top * 0.2, `{quiet} / {top}`)
+-- Nạp trước xong phải giữ Sound: hủy thì Roblox dỡ file, tiếng trúng đòn ra trễ 0,3 giây
+local held = {}
+for _, item in w.sounds do
+	if item.Name == "DBB_Giu" then
+		held[item.SoundId] = (held[item.SoundId] or 0) + 1
+	end
+end
+local loose = {}
+for _, name in w.recipes.names do
+	for _, layer in w.recipes.book[name].layers do
+		for _, source in layer.sources do
+			if held[source.id] ~= 1 then
+				table.insert(loose, name)
+			end
+		end
+	end
+end
+check("mọi bản thu ngắn nạp trước được giữ sẵn, mỗi file một Sound", #loose == 0, table.concat(loose, ", "))
 -- Không còn lướt
 local ghost = {}
 for name in w.book.entries do

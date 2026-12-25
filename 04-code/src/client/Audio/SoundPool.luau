@@ -607,13 +607,15 @@ function SoundPool.step(dt: number)
 	end
 end
 
--- Nạp trước những tiếng cần kêu đúng lúc
+-- Nạp trước những tiếng cần kêu đúng lúc. Giữ lại một Sound cho mỗi file ngắn: hủy đi là Roblox dỡ file, lần phát sau trễ 0,3 giây (đo trong Studio)
+local KEEP_UNDER = 12 -- giây; file dài hơn là tiếng nền, trễ không sao
+local kept: { [string]: boolean } = {}
 function SoundPool.preload(names: { string })
 	-- Đưa Sound chứ không đưa chuỗi mã: chuỗi mã bị Roblox nạp như ảnh và báo lỗi "Asset type does not match"
 	local list: { Sound } = {}
 	local seen: { [string]: boolean } = {}
 	local function want(source: Source?)
-		if source and not seen[source.id] then
+		if source and not seen[source.id] and not kept[source.id] then
 			seen[source.id] = true
 			local sound = Instance.new("Sound")
 			sound.SoundId = source.id
@@ -637,7 +639,12 @@ function SoundPool.preload(names: { string })
 		ContentProvider:PreloadAsync(list)
 	end)
 	for _, sound in list do
-		sound:Destroy()
+		if sound.IsLoaded and sound.TimeLength < KEEP_UNDER then
+			sound.Name = "DBB_Giu"
+			kept[sound.SoundId] = true
+		else
+			sound:Destroy()
+		end
 	end
 end
 
