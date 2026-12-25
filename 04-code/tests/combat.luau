@@ -344,26 +344,126 @@ test("chênh cấp: quái hơn 10 cấp nhận 43%, quái kém 10 cấp cho 30% 
 end)
 
 print("Quái")
-test("tối đa 3 con cùng ra đòn vào một người dù bị 10 con vây", function()
-	local s, player, _, spot, mobs = world("Fire", 20)
+test("số con cùng ra đòn theo cấp: dưới 5 là 1, dưới 11 là 2, còn lại 3; dưới 5 chỉ 2 con kéo tới", function()
+	for level, limit in { [1] = 1, [4] = 1, [5] = 2, [10] = 2, [11] = 3, [20] = 3 } do
+	local s, player, _, spot, mobs = world("Fire", level)
 	s.services.combat:SetImmune(1, 1e4, s.clock)
 	for i = 1, 10 do
 		mobs:Spawn("MangTinh", spot + Vector3.new(math.cos(i) * 6, -3, math.sin(i) * 6), 5)
 	end
-	local most, any = 0, 0
+	local most, any, chasing = 0, 0, 0
 	s.run(20, function()
-		local busy = 0
+		local busy, chase = 0, 0
 		for _, entry in mobs:List() do
 			local state = entry.brain.state
 			busy += if state == "Windup" or state == "Attack" then 1 else 0
+			chase += if entry.brain.target then 1 else 0
 		end
+		chasing = math.max(chasing, chase)
 		most = math.max(most, busy)
 		any += busy
 	end)
-	eq(most, 3)
-	assert(any > 100)
+	eq(most, limit)
+	eq(chasing, if level < 5 then 2 elseif level < 11 then 4 else 10)
+	assert(any > 60)
 	eq(player.UserId, 1)
 	finish(s)
+	end
+end)
+test("quái không chồng lên nhau, không đứng đè lên người, vây thành vòng", function()
+	local s, player, _, spot, mobs = world("Fire", 20)
+	s.services.combat:SetImmune(1, 1e4, s.clock)
+	for i = 1, 6 do
+		mobs:Spawn("MangTinh", spot + Vector3.new(-14 + i * 0.1, -3, 8), 5) -- cùng một chỗ, cùng một phía
+	end
+	s.run(6)
+	local worst, closest, tight, pairsSeen = math.huge, math.huge, 0, 0
+	s.run(6, function()
+		local list = mobs:List()
+		for i, one in list do
+			local a = one.brain
+			closest = math.min(closest, math.sqrt((a.x - spot.X) ^ 2 + (a.z - spot.Z) ^ 2) - a.def.radius)
+			for j = i + 1, #list do
+				local b = list[j].brain
+				local ratio = math.sqrt((a.x - b.x) ^ 2 + (a.z - b.z) ^ 2) / (a.def.radius + b.def.radius)
+				worst = math.min(worst, ratio)
+				tight += if ratio < 0.95 then 1 else 0
+				pairsSeen += 1
+			end
+		end
+	end)
+	assert(worst > 0.8, `hai con sát nhau {worst} lần tổng bán kính`) -- lúc đang lách qua nhau
+	assert(tight / pairsSeen < 0.05, `{tight / pairsSeen} số cặp chồng nhau`)
+	assert(closest > 1.2, `cách người {closest} stud`)
+	eq(player.UserId, 1)
+	finish(s)
+end)
+test("cấp 1 dịch chuyển tới từng cổng rồi đứng yên 60 giây: không mất máu, không con nào vào vùng an toàn", function()
+	for _, place in { "BiaRung", "SuoiDomDom", "RungSau" } do
+		local s = lib.start()
+		local player = s.join(1, "Fire", Vector3.new(0, 4, 20), 1)
+		s.fire(player, "Travel", place)
+		local gate = s.layout.Gates[place]
+		s.run(60, function()
+			for _, entry in s.services.mobs:List() do
+				local b = entry.brain
+				assert((b.x - gate.x) ^ 2 + (b.z - gate.z) ^ 2 > 25 ^ 2, entry.kind .. " vào vùng an toàn")
+			end
+		end)
+		eq(player:GetAttribute("Hp"), 100)
+		finish(s)
+	end
+end)
+test("bị hạ rồi: quái về chỗ và hồi đầy; tỉnh lại đứng yên thì không bị vây tiếp", function()
+	local s = lib.start()
+	local c = s.layout.Clearings[1]
+	local player = s.join(1, "Fire", Vector3.new(c.x, c.y + 3, c.z), 1)
+	local first = true
+	s.run(90, function()
+		if first and s.count("PlayerHit", 1) > 0 then
+			first = false
+			for _, entry in s.services.mobs:Nearby(c.x, c.z, 40) do
+				s.services.mobs:Damage(entry.entry.id, 5, nil, "Skill")
+			end
+		end
+	end)
+	eq((s.count("PlayerDown")), 1)
+	local _, down = s.count("PlayerDown")
+	eq(down.by, "MangTinh") -- tên loại, không phải id
+	eq(player:GetAttribute("Hp"), 100)
+	for _, near in s.services.mobs:Nearby(c.x, c.z, 40) do
+		local b = near.entry.brain
+		eq(b.hp, b.hpMax)
+		assert(math.sqrt((b.x - b.homeX) ^ 2 + (b.z - b.homeZ) ^ 2) < 12, "chưa về chỗ")
+	end
+	finish(s)
+end)
+test("miễn thương 3 giây khi tới nơi, mất ngay khi ra đòn", function()
+	local s, player, _, spot = world("Fire", 1)
+	local combat = s.services.combat
+	combat:Grace(1, s.clock)
+	s.run(2.8)
+	eq(combat:DamagePlayer(1, 5, nil, "Test", s.clock), 0)
+	s.run(0.4)
+	eq(combat:DamagePlayer(1, 5, nil, "Test", s.clock), 5)
+	combat:Grace(1, s.clock)
+	s.fire(player, "SkillCast", 1, spot + Vector3.new(0, 0, -9))
+	eq(combat:DamagePlayer(1, 5, nil, "Test", s.clock), 5)
+	finish(s)
+end)
+test("cấp quái theo đúng bản đồ; con gần cổng Bìa Rừng nhất chỉ cấp 1-2", function()
+	local s = lib.start()
+	local mobs, gate = s.services.mobs, s.layout.Gates.BiaRung
+	local best, level = math.huge, 0
+	for _, entry in mobs:List() do
+		local row = mobs.rows[entry.slot]
+		assert(entry.level >= row.low and entry.level <= row.high)
+		local d = (entry.brain.x - gate.x) ^ 2 + (entry.brain.z - gate.z) ^ 2
+		if d < best then
+			best, level = d, entry.level
+		end
+	end
+	assert(level <= 2 and best > 35 ^ 2)
 end)
 test("đòn báo trước khớp lúc trúng: đứng yên thì trúng đúng hitAt, bước ra khỏi vệt thì không", function()
 	for _, kind in { "MangTinh", "CuMoc", "TreGay", "TreTramDot" } do
@@ -388,15 +488,31 @@ test("đòn báo trước khớp lúc trúng: đứng yên thì trúng đúng hi
 				assert(not act.seen or act.seen > act.hitAt + 1, kind .. ": đã né mà vẫn trúng")
 			else
 				assert(act.seen, kind .. ": đứng yên mà không trúng")
-				if act.shape == "Ring" then
-					assert(act.seen >= act.at and act.seen <= act.hitAt + 0.15, `{kind} trúng ngoài khoảng vòng lan`)
-				else
-					near(act.seen, act.hitAt, 0.15)
+				near(act.seen, act.hitAt, 0.15)
+				eq(act.act, "Attack") -- kể cả vòng quật của Tre Trăm Đốt: Shoot chỉ dành cho đòn bắn
+				if kind == "TreTramDot" then
+					eq(act.shape, "Circle")
+					near(act.range, 16)
+					near(act.origin.Z, spot.Z - 9, 3) -- tâm ở con quái, không phải ở người
 				end
 			end
 			finish(s)
 		end
 	end
+end)
+test("đứng ở cổng vùng: không đánh thì quái bỏ qua, đánh rồi thì quái đánh lại", function()
+	local s, player, _, _, mobs = world("Fire", 1)
+	local gate = s.layout.Gates.BiaRung
+	local at = Vector3.new(gate.x, gate.y + 3, gate.z)
+	s.at(player, at)
+	local id = mobs:Spawn("MangTinh", at + Vector3.new(6, -3, 6), 1, { hp = 1e6 })
+	s.run(20)
+	eq((s.count("MobAct")), 0)
+	local b = mobs:Get(id).brain
+	s.fire(player, "SkillCast", 1, Vector3.new(b.x, b.y + 1, b.z))
+	s.run(8)
+	assert(s.count("PlayerHit", 1) > 0)
+	finish(s)
 end)
 test("bay cao hơn 25 stud: mọi loại quái bắn trả (Shoot, vệt tròn dưới chân), trúng đúng hitAt; bay thấp thì đánh thường", function()
 	for _, kind in { "MangTinh", "CuMoc", "TreGay", "TreTramDot" } do
@@ -577,19 +693,29 @@ end
 test("một nhịp MobService với 54+ quái và 16 người dưới 1,5 ms", function()
 	local s = crowd(16)
 	local mobs = s.services.mobs
+	for i = 1, 16 do
+		s.services.combat:SetImmune(i, 1e6, s.clock) -- ngất hết thì quái đứng im, đo ra số đẹp giả
+	end
 	while mobs.count < 60 do
 		local c = s.layout.Clearings[1]
 		mobs:Spawn("MangTinh", Vector3.new(c.x, c.y, c.z), 5)
 	end
 	s.run(5)
 	-- Máy chung nhiều đội nên giờ đo nhiễu tới 2-3 lần: đo từng đợt 60 nhịp, lấy trung vị của đợt ít bị chen nhất, tối đa 40 đợt
-	local best, all = math.huge, {}
+	-- Mỗi nhịp kèm một phép tính cố định: phép tính chậm hơn lúc nhanh nhất mấy lần thì máy đang bận bấy nhiêu lần
+	local best, all, quiet = math.huge, {}, math.huge
 	for round = 1, 40 do
 		if round > 10 and best < 1.5 then
 			break
 		end
-		local times = {}
+		local times, load = {}, {}
 		for i = 1, 60 do
+			local from, sum = os.clock(), 0
+			for k = 1, 4000 do
+				sum += math.sqrt(k)
+			end
+			load[i] = os.clock() - from + sum * 0
+			quiet = math.min(quiet, load[i])
 			s.clock += 0.1
 			local t = os.clock()
 			mobs:Step(s.clock)
@@ -597,14 +723,36 @@ test("một nhịp MobService với 54+ quái và 16 người dưới 1,5 ms", f
 			table.insert(all, times[i])
 		end
 		table.sort(times)
-		best = math.min(best, times[30])
+		table.sort(load)
+		best = math.min(best, times[30] / (load[30] / quiet))
 		s.run(5)
 	end
 	table.sort(all)
-	print(string.format("       trung vị đợt tốt nhất %.3f ms, mọi đợt %.3f ms, %d quái", best, all[#all // 2], mobs.count))
+	print(string.format("       trung vị quy về máy rảnh %.3f ms, đo thô %.3f ms, %d quái", best, all[#all // 2], mobs.count))
+	eq(#mobs.targets, 16)
 	assert(best < 1.5)
 	finish(s)
 end)
+-- Số mục còn giữ được từ các service. Rò rỉ là số này tăng mãi; gcinfo thì nhảy theo lúc dọn rác nên không dùng.
+local function weigh(root: any): number
+	local seen, n = {}, 0
+	local function go(t: any)
+		if not seen[t] then
+			seen[t] = true
+			for k, v in t do
+				n += 1
+				if type(k) == "table" then
+					go(k)
+				end
+				if type(v) == "table" then
+					go(v)
+				end
+			end
+		end
+	end
+	go(root)
+	return n
+end
 test(if soak then "30 phút, 16 người đánh và ra vào: bộ nhớ không tăng dần" else "3 phút, 16 người đánh và ra vào: không lỗi, không để sót trạng thái", function()
 	local s, list = crowd(16)
 	local minutes = if soak then 30 else 3
@@ -625,8 +773,7 @@ test(if soak then "30 phút, 16 người đánh và ra vào: bộ nhớ không t
 		nextId += 1
 		local c = s.layout.Clearings[minute % 15 + 1]
 		table.insert(list, (s.join(nextId, "Fire", Vector3.new(c.x, c.y + 3, c.z), 12, 2)))
-		collectgarbage("count")
-		marks[minute] = gcinfo()
+		marks[minute] = if soak then weigh(s.services) else 0
 	end
 	local function size(t: any): number
 		local n = 0
@@ -637,6 +784,11 @@ test(if soak then "30 phút, 16 người đánh và ra vào: bộ nhớ không t
 	end
 	local v = s.services
 	assert(size(v.mobs.attackers) <= 16 and size(v.combat.fighters) == 16 and size(v.breath.nextTick) <= 16 and size(v.breath.streams) <= 16)
+	for _, entry in v.mobs:List() do
+		for userId in entry.contrib.by do
+			assert(v.players:Get(userId), "giữ đóng góp của người đã rời")
+		end
+	end
 	assert(#v.skills.pending < 200 and #v.skills.zones <= 16, `còn {#v.skills.pending} việc chờ`)
 	if soak then
 		local function mean(from: number, to: number): number
@@ -647,8 +799,8 @@ test(if soak then "30 phút, 16 người đánh và ra vào: bộ nhớ không t
 			return sum / (to - from + 1)
 		end
 		local early, late = mean(6, 12), mean(24, 30)
-		print(string.format("       bộ nhớ phút 6-12: %.0f KB, phút 24-30: %.0f KB", early, late))
-		assert(late < early * 1.1, "bộ nhớ tăng dần")
+		print(string.format("       số mục giữ lại phút 6-12: %.0f, phút 24-30: %.0f", early, late))
+		assert(late < early * 1.03, "bộ nhớ tăng dần")
 	end
 	finish(s)
 end)
