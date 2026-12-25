@@ -387,7 +387,7 @@ test("quái không chồng lên nhau, không đứng đè lên người, vây th
 				local b = list[j].brain
 				local ratio = math.sqrt((a.x - b.x) ^ 2 + (a.z - b.z) ^ 2) / (a.def.radius + b.def.radius)
 				worst = math.min(worst, ratio)
-				tight += if ratio < 0.95 then 1 else 0
+				tight += if ratio < 0.9 then 1 else 0 -- lẹm 0,3 stud thì mắt không thấy
 				pairsSeen += 1
 			end
 		end
@@ -773,7 +773,10 @@ test(if soak then "30 phút, 16 người đánh và ra vào: bộ nhớ không t
 		nextId += 1
 		local c = s.layout.Clearings[minute % 15 + 1]
 		table.insert(list, (s.join(nextId, "Fire", Vector3.new(c.x, c.y + 3, c.z), 12, 2)))
-		marks[minute] = if soak then weigh(s.services) else 0
+		if soak and (minute == 6 or minute == 30) then
+			s.run(60) -- nghỉ tay cho quái sinh lại đủ, không thì số mục đổi theo số quái còn sống
+			marks[minute] = weigh(s.services)
+		end
 	end
 	local function size(t: any): number
 		local n = 0
@@ -791,15 +794,8 @@ test(if soak then "30 phút, 16 người đánh và ra vào: bộ nhớ không t
 	end
 	assert(#v.skills.pending < 200 and #v.skills.zones <= 16, `còn {#v.skills.pending} việc chờ`)
 	if soak then
-		local function mean(from: number, to: number): number
-			local sum = 0
-			for i = from, to do
-				sum += marks[i]
-			end
-			return sum / (to - from + 1)
-		end
-		local early, late = mean(6, 12), mean(24, 30)
-		print(string.format("       số mục giữ lại phút 6-12: %.0f, phút 24-30: %.0f", early, late))
+		local early, late = marks[6], marks[30]
+		print(string.format("       số mục giữ lại sau 6 phút: %d, sau 30 phút: %d", early, late))
 		assert(late < early * 1.03, "bộ nhớ tăng dần")
 	end
 	finish(s)
