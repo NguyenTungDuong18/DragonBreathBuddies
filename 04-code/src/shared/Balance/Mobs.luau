@@ -76,10 +76,9 @@ return {
 			range = 16,
 			windup = 1.2,
 			cooldown = 4,
-			shape = "Ring",
+			shape = "Circle", -- quật tròn quanh mình, cả vòng trúng một lần
+			onSelf = true,
 			radius = 16,
-			width = 3,
-			gaps = { { angle = 60, width = 45 }, { angle = -60, width = 45 } }, -- khe lệch hai bên: phải bước ngang, đứng yên là trúng
 		},
 		xp = 85,
 		gold = 25,
