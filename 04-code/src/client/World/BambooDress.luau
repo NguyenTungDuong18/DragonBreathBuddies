@@ -61,7 +61,7 @@ local beamOn, bossAlive = false, false
 local beam: { core: Part, halo: Part, light: ParticleEmitter }? = nil
 local stump: MeshPart? = nil
 local stumpBlock: Part? = nil
-local ambient: { anchor: Part, flies: ParticleEmitter, mist: ParticleEmitter, motes: ParticleEmitter }? = nil
+local ambient: { anchor: Part, low: Part, flies: ParticleEmitter, mist: ParticleEmitter, motes: ParticleEmitter }? = nil
 local tint: ColorCorrectionEffect? = nil
 
 local function language(): string
@@ -463,8 +463,16 @@ local function buildAmbient(parent: Instance)
 	local fade = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.2, 0.1), NumberSequenceKeypoint.new(0.8, 0.1), NumberSequenceKeypoint.new(1, 1) })
 	local flies = emitter("rbxasset://textures/particles/sparkles_main.dds", Color3.fromRGB(226, 255, 120), NumberSequence.new(0.55), NumberRange.new(3, 5), NumberRange.new(0.4, 1.2), 1, fade)
 	local motes = emitter("rbxasset://textures/particles/sparkles_main.dds", Color3.fromRGB(200, 140, 255), NumberSequence.new(0.4), NumberRange.new(4, 6), NumberRange.new(0.3, 0.9), 1, fade)
-	local mist = emitter("rbxasset://textures/particles/smoke_main.dds", Color3.fromRGB(214, 206, 238), NumberSequence.new({ NumberSequenceKeypoint.new(0, 10), NumberSequenceKeypoint.new(1, 20) }), NumberRange.new(7, 10), NumberRange.new(0.4, 1), 0, NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.3, 0.72), NumberSequenceKeypoint.new(1, 1) }))
-	ambient = { anchor = anchor, flies = flies, mist = mist, motes = motes }
+	local mist = emitter("rbxasset://textures/particles/smoke_main.dds", Color3.fromRGB(214, 206, 238), NumberSequence.new({ NumberSequenceKeypoint.new(0, 8), NumberSequenceKeypoint.new(1, 15) }), NumberRange.new(7, 10), NumberRange.new(0.4, 1), 0, NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.3, 0.6), NumberSequenceKeypoint.new(0.7, 0.6), NumberSequenceKeypoint.new(1, 1) }))
+	-- sương nằm riêng một tấm mỏng sát đất, đủ mờ để vẫn thấy rõ quái
+	local low = anchor:Clone()
+	low:ClearAllChildren()
+	low.Name = "SuongDat"
+	low.Size = Vector3.new(110, 2, 110)
+	low.Parent = parent
+	mist.LightInfluence = 0.4
+	mist.Parent = low
+	ambient = { anchor = anchor, low = low, flies = flies, mist = mist, motes = motes }
 end
 
 local function particleScale(): number
@@ -484,10 +492,9 @@ local function updateAmbient(ground: number)
 	a.flies.Rate = if area == "SuoiDomDom" then 40 * k * boost elseif area == "BiaRung" then 5 * k * boost elseif area == "RungSau" then 7 * k * boost elseif area == "SanMocTinh" then 5 * k else 0
 	a.flies.Color = ColorSequence.new(if blessAmount > 0.5 then Color3.fromRGB(255, 230, 130) else Color3.fromRGB(214, 255, 120))
 	a.motes.Rate = if area == "RungSau" or area == "SanMocTinh" then 10 * k else 0
-	a.mist.Rate = if area == "RungSau" then 5 * k elseif area == "SanMocTinh" then 1.5 * k else 0
+	a.mist.Rate = if area == "RungSau" then 8 * k elseif area == "SanMocTinh" then 2 * k else 0
 	a.anchor.CFrame = CFrame.new(eyePos.X, ground + (if area == "RungSau" then 7 else 6), eyePos.Z)
-	-- sương sát đất: hạ cả cụm xuống thấp khi ở Rừng Sâu
-	a.mist.Shape = Enum.ParticleEmitterShape.Box
+	a.low.CFrame = CFrame.new(eyePos.X, ground + 1, eyePos.Z)
 end
 
 -- ===== Giao diện module =====
