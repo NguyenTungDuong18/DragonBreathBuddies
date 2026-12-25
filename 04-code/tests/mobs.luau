@@ -7,6 +7,7 @@ local luau = require("@lune/luau")
 local process = require("@lune/process")
 local R = process.cwd .. "src/"
 local CF, V3, Instance = roblox.CFrame, roblox.Vector3, roblox.Instance
+roblox.implementMethod("ParticleEmitter", "Emit", function() end)
 local passed, failed = 0, 0
 local function check(name: string, ok: boolean, detail: any?)
 	if ok then passed += 1 else failed += 1 end
@@ -19,12 +20,14 @@ local player = { GetAttribute = function(_, k: string) return attrs[k] end }
 local mock = { GetService = function(_, name: string) return if name == "Players" then { LocalPlayer = player } else {} end }
 local ws = { CurrentCamera = nil :: any }
 local mod = luau.load(luau.compile(fs.readFile(R .. "client/Mobs/MobAnimator.luau")), {
-	environment = { game = mock, workspace = ws, require = function(x: any) return x end, CFrame = CF, Vector3 = V3, Color3 = roblox.Color3, Enum = roblox.Enum, Instance = Instance, warn = warn, print = print },
+	environment = { game = mock, workspace = ws, require = function(x: any) return x end, CFrame = CF, Vector3 = V3, Color3 = roblox.Color3, Enum = roblox.Enum, Instance = Instance, NumberRange = roblox.NumberRange, NumberSequence = roblox.NumberSequence, NumberSequenceKeypoint = roblox.NumberSequenceKeypoint, ColorSequence = roblox.ColorSequence, Vector2 = roblox.Vector2, warn = warn, print = print },
 	injectGlobals = true, debugName = "anim",
 })()
 local T = mod._test
 local KINDS = mod.KINDS
-local LIMIT = { MangTinh = { 3000, 1500 }, CuMoc = { 3000, 1500 }, TreGay = { 3000, 1500 }, TreTramDot = { 6000, 3000 } }
+local serde = require("@lune/serde")
+local skins = luau.load(luau.compile(fs.readFile(R .. "client/Mobs/MobSkin.luau")), { debugName = "skin" })()
+local LIMIT = { MangTinh = { 7000, 2300 }, CuMoc = { 7000, 2300 }, TreGay = { 7000, 2300 }, TreTramDot = { 12000, 3900 } }
 local HEIGHT = { MangTinh = { 2.6, 4 }, CuMoc = { 3, 5 }, TreGay = { 6.5, 8.5 }, TreTramDot = { 12, 15 } }
 local data = {}
 for _, k in KINDS do
@@ -80,14 +83,44 @@ local function decode(s: string): { number }
 	return out
 end
 
+-- chuỗi base64 -> chuỗi byte (ảnh nén lớn: đi qua buffer cho nhanh)
+local function base64(text: string): string
+	local out = buffer.create(#text // 4 * 3)
+	for i = 0, #text // 4 - 1 do
+		local a, b, c, e = string.byte(text, i * 4 + 1, i * 4 + 4)
+		local v = B64[a] * 262144 + B64[b] * 4096 + (B64[c] or 0) * 64 + (B64[e] or 0)
+		buffer.writeu8(out, i * 3, v // 65536)
+		buffer.writeu8(out, i * 3 + 1, v // 256 % 256)
+		buffer.writeu8(out, i * 3 + 2, v % 256)
+	end
+	return string.sub(buffer.tostring(out), 1, #text // 4 * 3 - #string.match(text, "=*$") :: string)
+end
+
 print("== Mô hình ==")
 for _, k in KINDS do
 	local d = data[k]
 	local lim = LIMIT[k]
 	check(k .. " tam giác thân <= " .. lim[1], d.mesh.triangles <= lim[1], d.mesh.triangles)
-	check(k .. " viền <= " .. lim[2] .. " (dưới một nửa hạn thân)", d.outline.triangles <= lim[2] and d.outline.triangles < d.mesh.triangles * 0.8, d.outline.triangles)
+	check(k .. " bản gọn <= " .. lim[2], d.lite.triangles <= lim[2], d.lite.triangles)
+	-- ảnh nướng: giải nén ra đúng 7 lớp, có màu, có chỗ phát sáng, MobSkin tách ra ảnh đặc (alpha 255)
+	do
+		local size = d.skin.size
+		local raw = buffer.fromstring(serde.decompress("zstd", base64(d.skin.data)))
+		check(k .. " ảnh nướng đủ 7 lớp", buffer.len(raw) == size * size * 7, size)
+		local color, normal, glow = skins.unpack(raw, size)
+		local lit, dark, solid, flat, n = 0, 0, true, 0, size * size
+		for i = 0, n - 1 do
+			if buffer.readu8(glow, i * 4) > 120 then lit += 1 end
+			if buffer.readu8(color, i * 4) + buffer.readu8(color, i * 4 + 1) + buffer.readu8(color, i * 4 + 2) < 60 then dark += 1 end
+			solid = solid and buffer.readu8(color, i * 4 + 3) == 255
+			flat += buffer.readu8(normal, i * 4 + 2)
+		end
+		check(k .. " ảnh nướng: đặc, có vết sáng (0,2-20%), không chìm trong đen (dưới 25%)", solid and lit / n > 0.002 and lit / n < 0.2 and dark / n < 0.25 and flat / n > 200, string.format("sáng %.1f%%, đen %.1f%%", lit / n * 100, dark / n * 100))
+		local white = skins.white(d)
+		check(k .. " mesh đi với ảnh có màu đỉnh trắng, đủ số đỉnh", #decode(white.mesh.col) >= d.mesh.vertices * 4 and string.find(white.mesh.col, "[^/]") == nil and white.mesh.pos == d.mesh.pos)
+	end
 	check(k .. " có ít nhất 10 xương", #d.bones >= 10, #d.bones)
-	for _, part in { "mesh", "outline" } do
+	for _, part in { "mesh", "lite" } do
 		local p = d[part]
 		local bi, bw = decode(p.bi), decode(p.bw)
 		local bad, over = 0, 0
@@ -317,17 +350,24 @@ for _, k in KINDS do
 	local p = newMob(k, holder())
 	p:SetState("Purify")
 	local t, hid = 0, -1
-	local ink = p.parts[2].part
+	local shell = p.parts[2].part
+	local rose = p.motes
 	local body = p.parts[1].part
 	for i = 1, 90 do
 		p:Update(H)
 		t += H
 		if i == 60 then hid = body.Transparency end
 	end
-	check(k .. " Purify: thân còn rõ ở 1,0 giây, tan hết ở 1,2 giây", hid < 0.6 and body.Transparency > 0.99 and ink.Transparency > 0.99, string.format("%.2f / %.2f / %.2f", hid, body.Transparency, ink.Transparency))
+	check(k .. " Purify: thân còn rõ ở 1,0 giây, tan hết ở 1,2 giây", hid < 0.6 and body.Transparency > 0.99 and shell.Transparency > 0.99, string.format("%.2f / %.2f / %.2f", hid, body.Transparency, shell.Transparency))
+	check(k .. " Purify: có nguồn đom đóm", rose ~= nil)
 	check(k .. " Purify: mắt chuyển ấm và mờ", p.eyes[1].part.Transparency > 0.9)
 	p:Act("Strike", 0.5)
 	check(k .. " Purify: không nhận đòn mới", p.act == nil)
+	-- MobView cất con vừa tan vào kho rồi lấy ra cho con mới mọc
+	p:SetState("Idle")
+	p:SetState("Spawn")
+	for _ = 1, 70 do p:Update(H) end
+	check(k .. " lấy lại từ kho sau khi tan: hiện đủ thân và mắt, vỏ gọn về màu cũ", body.Transparency == 0 and p.eyes[1].part.Transparency < 0.6 and shell.Color == body.Color, body.Transparency)
 	p:Destroy()
 end
 
@@ -457,18 +497,35 @@ do
 		for _ = 1, 120 do m:Update(H) end -- mọc xong
 		ws.CurrentCamera = { CFrame = CF.lookAt(eye, hero.Position) }
 		for _ = 1, 30 do m:Update(H) end
-		local body, ink, behind = nil, nil, true
-		for _, item in m.parts do if item.ink then ink = item.part else body = item.part end end
+		local body, lite, behind = nil, nil, true
+		for _, item in m.parts do if item.lite then lite = item.part else body = item.part end end
 		for _, e in m.eyes do behind = behind and e.part.CFrame.Position:Dot(ws.CurrentCamera.CFrame.LookVector) < -40 end
-		return m, { clear = body.Transparency, hidden = behind and ink.CFrame.Position:Dot(ws.CurrentCamera.CFrame.LookVector) < -40 }
+		return m, { clear = body.Transparency, hidden = behind and lite.CFrame.Position:Dot(ws.CurrentCamera.CFrame.LookVector) < -40 }
 	end
 	local m, look = run("TreTramDot", V3.new(0, 7, -5))
-	check("Tre Trăm Đốt che camera: thân mờ 75%, viền và mắt giấu sau camera", math.abs(look.clear - 0.75) < 0.01 and look.hidden, look.clear)
+	check("Tre Trăm Đốt che camera: thân mờ 75%, mắt giấu sau camera", math.abs(look.clear - 0.75) < 0.01 and look.hidden, look.clear)
 	ws.CurrentCamera = { CFrame = CF.lookAt(V3.new(0, 7, 20), hero.Position) }
 	for _ = 1, 90 do m:Update(H) end
 	local solid = true
-	for _, item in m.parts do solid = solid and item.part.Transparency == 0 and item.part.CFrame.Position.Magnitude < 3 end
-	check("hết che: hiện lại đủ thân và viền", solid)
+	for _, item in m.parts do solid = solid and item.part.Transparency == 0 and (item.part.CFrame.Position.Magnitude < 3) == not item.lite end
+	check("hết che: hiện lại thân, bản gọn vẫn cất", solid)
+	-- xa trên 62 stud đổi sang bản gọn, lại gần dưới 56 mới đổi về; máy nhẹ chỉ có bản gọn
+	local function shown(mob: any): string
+		local names = {}
+		for _, item in mob.parts do
+			if (item.part.CFrame.Position - mob.cf.Position).Magnitude < 20 then table.insert(names, item.part.Name) end
+		end
+		return table.concat(names, "+")
+	end
+	for _, step in { { 40, "body" }, { 60, "body" }, { 70, "lite" }, { 58, "lite" }, { 50, "body" } } do
+		ws.CurrentCamera = { CFrame = CF.lookAt(V3.new(0, 7, step[1]), V3.zero) }
+		m:Update(H)
+		check(`cách {step[1]} stud thấy đúng một bản: {step[2]}`, shown(m) == step[2], shown(m))
+	end
+	local cheap = newMob("MangTinh", root, "Light")
+	cheap:Update(H)
+	check("mức Nhẹ: chỉ dựng bản gọn, vẫn hiện khi ở gần", #cheap.parts == 1 and shown(cheap) == "lite", shown(cheap))
+	cheap:Destroy()
 	local small, plain = run("TreGay", V3.new(0, 7, -5))
 	check("quái nhỏ không mờ", plain.clear == 0)
 	m:Destroy()
