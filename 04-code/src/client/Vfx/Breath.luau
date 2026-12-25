@@ -21,13 +21,13 @@ local INHALE = 0.15
 local TIRED = 0.9 -- khói miệng sau khi hết hơi
 
 -- mỗi giây ở mức Cao: core lõi sáng, body thân, bit tàn hoặc mảnh, smoke khói viền. wide: độ loe (độ). reach: giây từ miệng tới đích
-type Look = { reach: number, wide: number, core: number, body: number, bit: number, smoke: number, light: Color3, hot: Color3, veil: Color3 }
+type Look = { reach: number, wide: number, core: number, body: number, bit: number, smoke: number, heart: number, light: Color3, hot: Color3, veil: Color3 }
 local hex = Color3.fromHex
 local LOOK: { [string]: Look } = {
-	Fire = { reach = 0.42, wide = 8, core = 60, body = 80, bit = 40, smoke = 16, light = hex("FF9A3C"), hot = hex("FFE7A6"), veil = hex("FF7A24") },
-	Ice = { reach = 0.46, wide = 9, core = 45, body = 80, bit = 46, smoke = 24, light = hex("9FDDFF"), hot = hex("EAFBFF"), veil = hex("7CC8F4") },
-	Storm = { reach = 0.36, wide = 6, core = 34, body = 46, bit = 40, smoke = 8, light = hex("C9B0FF"), hot = hex("FFFBE0"), veil = hex("8E6BE8") },
-	Wind = { reach = 0.44, wide = 8, core = 20, body = 58, bit = 14, smoke = 18, light = hex("BFF5E2"), hot = hex("F0FFF9"), veil = hex("8FDCC4") },
+	Fire = { reach = 0.42, wide = 8, core = 60, body = 80, bit = 40, smoke = 16, heart = 0.4, light = hex("FF9A3C"), hot = hex("FFE7A6"), veil = hex("FF7A24") },
+	Ice = { reach = 0.46, wide = 9, core = 24, body = 84, bit = 46, smoke = 24, heart = 0.72, light = hex("9FDDFF"), hot = hex("EAFBFF"), veil = hex("7CC8F4") },
+	Storm = { reach = 0.36, wide = 6, core = 20, body = 60, bit = 40, smoke = 8, heart = 0.86, light = hex("C9B0FF"), hot = hex("FFFBE0"), veil = hex("8E6BE8") },
+	Wind = { reach = 0.44, wide = 8, core = 8, body = 64, bit = 14, smoke = 18, heart = 0.86, light = hex("BFF5E2"), hot = hex("F0FFF9"), veil = hex("8FDCC4") },
 }
 
 local random = Random.new()
@@ -132,7 +132,7 @@ function Breath.start(element: string, getMouth: () -> CFrame, getTarget: () -> 
 		local far = if wall then (wall - mouth):Dot(dir) else dist
 		far = max(2, far)
 		local reach = look.reach * (0.75 + 0.25 * min(1.3, far / 24))
-		local speed = far / reach * 1.32 -- bù phần Drag ăn mất
+		local speed = far / reach * 1.5 -- bù phần Drag ăn mất
 		local throw = dir * speed + drift
 		local fast = throw.Magnitude
 		local vent = mouth + dir * 0.5
@@ -169,21 +169,21 @@ function Breath.start(element: string, getMouth: () -> CFrame, getTarget: () -> 
 			end
 		elseif kind == "Wind" then
 			-- ống xoáy: vệt gió nằm ngang luồng, vừa bay vừa quay
-			soft.emit("WindGust", vent, throw, 42 * dt, fast, 3, 0.9 * scale)
+			soft.emit("WindGust", vent, throw, 50 * dt, fast, 3, 0.95 * scale)
 			if detail >= 2 then
 				local a = 15 * t + seed
-				soft.emit("WindBit", vent + dir * 2 + around(a, 1.6), throw + around(a + 1.6, fast * 0.3), 12 * dt, fast * 0.9, 6, scale)
+				soft.emit("WindBit", vent + dir * 2 + around(a, 1.6), throw + around(a + 1.6, fast * 0.3), 16 * dt, fast * 0.9, 6, scale)
 			end
 		elseif detail >= 1 then
 			soft.emit("IceGlint", vent + dir * far * random:NextNumber(0.2, 1), throw * 0.5, 34 * dt, fast * 0.4, 30, scale)
 		end
 		-- dải sáng nối liền trong lòng luồng: áp lực, không đứt quãng
 		soft.beam("heart", vent, vent + dir * far * (0.7 * rush), {
-			tex = "Stream", w0 = 0.9 * scale, w1 = (if kind == "Storm" then 2.4 else 3.4) * scale, clear = if kind == "Wind" then 0.72 else 0.38, color = look.hot, bright = 1.6, repeats = 14, offset = -t * 4.2, soft1 = true, z = 0.4,
+			tex = "Stream", w0 = 0.9 * scale, w1 = (if kind == "Storm" then 2.4 else 3.4) * scale, clear = look.heart, color = look.hot, bright = 1.6, repeats = 14, offset = -t * 4.2, soft1 = true, z = 0.4,
 		})
 		if detail >= 2 then
 			soft.beam("veil", vent, vent + dir * far * rush, {
-				tex = "Stream", w0 = 1.3 * scale, w1 = 7 * scale, clear = if kind == "Wind" then 0.82 else 0.66, color = look.veil, bright = 1.2, repeats = 20, offset = -t * 2.9 + 0.4, soft1 = true,
+				tex = "Stream", w0 = 1.3 * scale, w1 = 7 * scale, clear = 0.5 + look.heart * 0.42, color = look.veil, bright = 1.2, repeats = 20, offset = -t * 2.9 + 0.4, soft1 = true,
 			})
 		end
 		-- đầu luồng bung ra khi đập vào đất, đá
