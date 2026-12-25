@@ -46,7 +46,7 @@ Mới:
 | --- | --- |
 | `Hp, HpMax, Mana, ManaMax` | số; mana cập nhật tối đa 4 lần mỗi giây |
 | `XpNext` | kinh nghiệm cần cho cấp kế |
-| `Skill1ReadyAt, Skill2ReadyAt, FusionReadyAt, DashReadyAt` | giờ server (`Workspace:GetServerTimeNow()`) |
+| `Skill1ReadyAt, Skill2ReadyAt, FusionReadyAt, BreathEndsAt, BreathReadyAt` | giờ server (`Workspace:GetServerTimeNow()`) |
 | `DownUntil` | đang ngất thì là giờ tỉnh lại, không thì nil |
 | `Area` | `"BiaRung" / "SuoiDomDom" / "RungSau" / "SanMocTinh"` hoặc nil |
 | `CompanionSpecies, CompanionLevel, CompanionStage` | rồng phụ, nil nếu chưa có |
@@ -72,7 +72,6 @@ Client gửi lên (server kiểm tra hết):
 | `BreathStart` / `BreathStop` / `BreathAim` | `(aim: Vector3)` / `()` / `(aim: Vector3)` tối đa 10 lần mỗi giây, không tin cậy |
 | `SkillCast` | `(slot: 1 \| 2, aim: Vector3, targetId: string?)` |
 | `FusionCast` | `(aim: Vector3, targetId: string?)` |
-| `Dash` | `(direction: Vector3)` |
 | `SpendPoints` | `(dragonId: string, add: {hp, atk, skill, mana})`, `AutoPoints(dragonId, on: boolean)`, `ResetPoints(dragonId)` |
 | `SetCompanion` | `(dragonId: string \| nil)` |
 | `Evolve` | `(dragonId: string)` |
@@ -159,7 +158,7 @@ FusionScene.play(ctx: { pair, mainKey, getMain: () -> CFrame, main, companion, a
 -- DANH: src/client/Combat/
 MobView.nearest/inRay/positionOf(id)/list()   -- thay CrystalView
 Combat.isHolding(), Combat.cooldown(slot): number (0..1), Combat.target(): string?, Combat.press(action), Combat.release(action)
--- action: "Breath" | "Skill1" | "Skill2" | "Fusion" | "Dash". GIAODIEN gọi press/release từ nút cảm ứng.
+-- action: "Breath" | "Skill1" | "Skill2" | "Fusion". GIAODIEN gọi press/release từ nút cảm ứng.
 Feedback.*  số sát thương, khựng, rung camera, viền đỏ
 
 -- GIAODIEN: src/client/Ui/

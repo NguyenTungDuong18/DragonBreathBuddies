@@ -35,14 +35,15 @@ end
 local AT = { Youth = CF.new(7.5, 0, 1.2), Adult = CF.new(14, 0, 5) * CF.Angles(0, 1, 0) }
 for _, kind in { "Youth", "Adult" } do
 	for _, fps in { 60, 25 } do
-		for _, case in { "Full", "Short", "Catch", "Skip" } do
+		for _, case in { "Full", "Short", "Catch", "Quick", "Skip" } do
 			local s = Scene.new({ kind = kind, dragonAt = AT[kind] })
-			if case == "Catch" then s.root = CF.new(0, s.seat.Y, 0) s.body.frame = s.root end -- lên giữa trời
+			if case == "Catch" or case == "Quick" then s.root = CF.new(0, s.seat.Y, 0) s.body.frame = s.root end -- lên giữa trời
 			local m = meter(s)
 			local dt = 1 / fps
-			local ch = s:mount({ reduced = case == "Short", late = case == "Catch" })
+			local ch = s:mount({ reduced = case == "Short", late = case == "Catch", quick = case == "Quick" })
 			local want = if case == "Skip" then "Full" else case
 			check(`{kind} {fps} hình/giây {case}: chọn đúng màn`, ch.variant == want, ch.variant)
+			if case == "Quick" then check("  nhảy nhanh dưới 0,6 giây", ch.length <= 0.6, ch.length) end
 			local skipAt = if case == "Skip" then (if kind == "Adult" then 1.6 else 0.7) else 99
 			local settled
 			local rootBefore, rootFast = s.root.Position, 0
@@ -56,7 +57,7 @@ for _, kind in { "Youth", "Adult" } do
 			end
 			local limit = 30.5
 			check(`  khớp không giật`, m.joint < limit, string.format("%.1f rad/s ở %s", m.joint, m.jointName))
-			check(`  thân không nhảy chỗ`, m.body < 46, string.format("%.1f stud/s lúc %.2f", m.body, m.bodyAt))
+			check(`  thân không nhảy chỗ`, m.body < (if case == "Quick" then 52 else 46), string.format("%.1f stud/s lúc %.2f", m.body, m.bodyAt))
 			check(`  nhân vật vật lý đi hợp lệ`, rootFast < 42, string.format("%.1f stud/s", rootFast))
 			check(`  không lún xuống đất`, m.low > -0.15, string.format("%.2f lúc %.2f", m.low, m.lowAt))
 			local home = Scene.Style.frame(kind, s.dragon, s.rig)
@@ -318,7 +319,7 @@ do
 	for _, kind in { "Youth", "Adult" } do
 		for _, case in { "Full", "Short", "Catch" } do
 			local s = Scene.new({ kind = kind, dragonAt = AT[kind] })
-			if case == "Catch" then s.root = CF.new(0, s.seat.Y, 0) s.body.frame = s.root end
+			if case == "Catch" or case == "Quick" then s.root = CF.new(0, s.seat.Y, 0) s.body.frame = s.root end
 			local ch = s:mount({ reduced = case == "Short", late = case == "Catch" })
 			local history, seed, held, worst = {}, 99, s.root, 0
 			local clean = Pose.newBody(s.rig)
