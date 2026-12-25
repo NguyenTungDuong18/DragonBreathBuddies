@@ -201,7 +201,8 @@ comp("Plain", -940, 520, 80, 30, 5.2, { x2 = -1130, z2 = 400, wob = 0.12, w = 0.
 -- Núi và đồi
 comp("Terrace", -660, 880, 330, 58, 6.6, { step = 2.5 }) -- Mù Cang Chải: nhiều sườn đồi uốn lượn, bậc rộng 8-14 stud cao 2,5 stud
 -- Rừng tre: đất thấp phẳng (Bìa Rừng, Suối Đom Đóm) và một cao nguyên thấp (Rừng Sâu, sân Mộc Tinh); chi tiết ở khối WorldLayout.Bamboo
-comp("Plain", 770, 1055, 190, 22, 20.1, { x2 = 650, z2 = 1145, wob = 0.05, w = 0.5 })
+comp("Plain", 1000, 880, 230, 9, 20.7, { wob = 0.05, w = 0.4 }) -- bờ Đông Suối Đom Đóm
+comp("Plain", 830, 1165, 200, 22, 20.1, { x2 = 520, z2 = 1200, wob = 0.05, w = 0.5 })
 comp("Hill", 450, 1040, 150, 22, 8.1, { wob = 0.16 }) -- đồi che phía Tây
 comp("Hill", 930, 1090, 150, 26, 9.4, { wob = 0.16 }) -- đồi che phía Đông
 comp("Dune", 950, 600, 230, 62, 10.2, { wob = 0.15 }) -- đồi cát Tháp Chăm
@@ -226,28 +227,28 @@ BAM.village = { x = 540, z = 700 } -- bản nhà sàn: tâm các nhà
 BAM.baseY = SEA + 9.5 -- mặt trảng ở đất thấp
 BAM.depth = 3.4 -- lòng suối thấp hơn mặt nước 3,4 (Terrain thật cao hơn 2): nước sâu khoảng 1,4 stud
 BAM.deepY = SEA + 22 -- mặt trảng và sân trên cao nguyên
-BAM.clearings = {
-	{ area = "BiaRung", x = 602, z = 817, r = 22 },
-	{ area = "BiaRung", x = 640, z = 835, r = 22 },
-	{ area = "BiaRung", x = 575, z = 852, r = 22 },
-	{ area = "BiaRung", x = 680, z = 805, r = 22 },
-	{ area = "BiaRung", x = 618, z = 885, r = 22 },
-	{ area = "SuoiDomDom", x = 765, z = 850, r = 22 },
-	{ area = "SuoiDomDom", x = 775, z = 905, r = 22 },
-	{ area = "SuoiDomDom", x = 890, z = 860, r = 22 },
-	{ area = "SuoiDomDom", x = 893, z = 915, r = 22 },
-	{ area = "SuoiDomDom", x = 940, z = 890, r = 22 },
-	{ area = "RungSau", x = 795, z = 1015, r = 24 },
-	{ area = "RungSau", x = 750, z = 1050, r = 24 },
-	{ area = "RungSau", x = 815, z = 1070, r = 24 },
-	{ area = "RungSau", x = 765, z = 1105, r = 24 },
-	{ area = "RungSau", x = 705, z = 1020, r = 24 },
+BAM.clearings = { -- bán kính 40: đủ chỗ cho nhiều rồng Trưởng thành; hai trảng cạnh nhau cách tâm 95-120
+	{ area = "BiaRung", x = 608, z = 845, r = 40 },
+	{ area = "BiaRung", x = 700, z = 805, r = 40 },
+	{ area = "BiaRung", x = 515, z = 885, r = 40 },
+	{ area = "BiaRung", x = 700, z = 905, r = 40 },
+	{ area = "BiaRung", x = 605, z = 940, r = 40 },
+	{ area = "SuoiDomDom", x = 775, z = 945, r = 40 },
+	{ area = "SuoiDomDom", x = 915, z = 840, r = 40 },
+	{ area = "SuoiDomDom", x = 970, z = 932, r = 40 },
+	{ area = "SuoiDomDom", x = 1070, z = 935, r = 40 },
+	{ area = "SuoiDomDom", x = 1020, z = 835, r = 40 },
+	{ area = "RungSau", x = 800, z = 1110, r = 40 },
+	{ area = "RungSau", x = 700, z = 1100, r = 40 },
+	{ area = "RungSau", x = 860, z = 1195, r = 40 },
+	{ area = "RungSau", x = 665, z = 1200, r = 40 },
+	{ area = "RungSau", x = 762, z = 1208, r = 40 },
 }
 BAM.arenaY = BAM.deepY - 3 -- sàn sân thấp hơn cao nguyên 3 stud
-BAM.arena = { x = 650, z = 1145, radius = 66 }
-BAM.arenaDoor = { x = 765, z = 1105 } -- lối vào sân mở về phía này
+BAM.arena = { x = 520, z = 1200, radius = 66 }
+BAM.arenaDoor = { x = 665, z = 1200 } -- lối vào sân mở về phía này
 -- Suối cạn: chuỗi điểm (x, z); lòng suối sâu 1,4 stud dưới mặt nước, lội qua được
-BAM.brooks = { { { 835, 745 }, { 818, 830 }, { 842, 915 }, { 870, 945 }, { 925, 955 }, { 1000, 975 }, { 1050, 990 } } }
+BAM.brooks = { { { 835, 745 }, { 818, 830 }, { 842, 915 }, { 860, 960 }, { 905, 1010 }, { 1000, 1035 }, { 1100, 1050 } } }
 -- Cầu tre bắc qua suối: tâm, hướng (rad, 0 = dọc trục Z), dài, rộng
 BAM.bridges = {
 	{ x = 830, z = 880, yaw = math.pi / 2, length = 30, width = 5 },
@@ -1164,19 +1165,19 @@ WorldLayout.Trails = {
 	{ id = "NamDong", width = 8, pts = { { 0, 850 }, { 250, 840 }, { 440, 780 }, { 540, 700 } } },
 	{ id = "DenMuiRong", width = 9, pts = { { -640, 535 }, { -820, 570 }, { -960, 520 }, { -1085, 430 } } },
 	-- đường mòn trong rừng tre: bản làng -> Bìa Rừng -> Suối (qua cầu tre) -> Rừng Sâu -> sân Mộc Tinh
-	{ id = "BiaRung", width = 6, pts = { { 540, 700 }, { 566, 776 }, { 602, 817 }, { 640, 835 }, { 680, 805 } } },
-	{ id = "BiaNhanh1", width = 5, pts = { { 602, 817 }, { 575, 852 } } }, -- hai nhánh cụt: trảng cấp 2-3 và trảng khó nhất khu
-	{ id = "BiaNhanh2", width = 5, pts = { { 640, 835 }, { 618, 885 } } },
-	{ id = "BiaSuoi", width = 6, pts = { { 680, 805 }, { 725, 830 }, { 765, 850 }, { 775, 905 }, { 812, 882 } } },
-	{ id = "BenSuoi", width = 6, pts = { { 848, 880 }, { 890, 860 }, { 893, 915 }, { 940, 890 } } },
-	{ id = "LenRungSau", width = 6, pts = { { 775, 905 }, { 785, 960 }, { 795, 1015 }, { 750, 1050 }, { 765, 1105 } } },
-	{ id = "RungSauVong", width = 6, pts = { { 795, 1015 }, { 815, 1070 }, { 765, 1105 } } },
-	{ id = "RungSauNgang", width = 6, pts = { { 750, 1050 }, { 705, 1020 } } },
-	{ id = "VaoSan", width = 6, pts = { { 765, 1105 }, { 729, 1117 } } },
+	{ id = "BiaRung", width = 6, pts = { { 540, 700 }, { 566, 776 }, { 608, 845 }, { 700, 805 }, { 700, 905 } } },
+	{ id = "BiaNhanh1", width = 5, pts = { { 608, 845 }, { 515, 885 } } }, -- hai nhánh cụt: trảng cấp 2-3 và trảng khó nhất khu
+	{ id = "BiaNhanh2", width = 5, pts = { { 700, 905 }, { 605, 940 } } },
+	{ id = "BiaSuoi", width = 6, pts = { { 700, 905 }, { 768, 862 }, { 775, 945 }, { 812, 882 } } },
+	{ id = "BenSuoi", width = 6, pts = { { 848, 880 }, { 915, 840 }, { 970, 932 }, { 1070, 935 }, { 1020, 835 } } },
+	{ id = "LenRungSau", width = 6, pts = { { 775, 945 }, { 780, 1032 }, { 800, 1110 }, { 860, 1195 }, { 762, 1208 } } },
+	{ id = "RungSauVong", width = 6, pts = { { 800, 1110 }, { 700, 1100 } } },
+	{ id = "RungSauNgang", width = 6, pts = { { 762, 1208 }, { 665, 1200 } } },
+	{ id = "VaoSan", width = 6, pts = { { 665, 1200 }, { 600, 1200 } } },
 	-- vòng Nam khép kín: từ cổng Nam thành cổ qua Làng Hoa, hồ, đồng hoa, rồi về
 	{ id = "VongNam", width = 8, pts = { { 0, 850 }, { -190, 930 }, { -205, 1075 }, { -170, 1105 }, { -10, 1060 }, { 120, 1090 }, { 310, 1090 }, { 360, 1010 }, { 200, 890 }, { 0, 850 } } },
 	{ id = "RungGia", width = 7, pts = { { -205, 1075 }, { -320, 1120 }, { -430, 1150 } } },
-	{ id = "RungDong", width = 7, pts = { { 310, 1090 }, { 400, 1190 }, { 470, 1240 } } },
+	{ id = "RungDong", width = 7, pts = { { 310, 1090 }, { 385, 1190 }, { 395, 1260 } } },
 	{ id = "DongHoa", width = 6, pts = { { 310, 1090 }, { 310, 1215 } } },
 } :: { Trail }
 

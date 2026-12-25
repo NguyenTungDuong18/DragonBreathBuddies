@@ -22,7 +22,7 @@ function BambooLayout.groundAt(x: number, z: number): number
 	return (WorldLayout.landHeight(x, z)) + BambooLayout.SurfaceOffset
 end
 
--- Trảng đánh quái (sàn phẳng bán kính 22-24), có thêm cao độ mặt đất
+-- Trảng đánh quái (sàn phẳng bán kính 40), có thêm cao độ mặt đất
 local clearings: { Clearing } = {}
 for i, c in BAM.clearings do
 	clearings[i] = { area = c.area, x = c.x, y = c.y + BambooLayout.SurfaceOffset, z = c.z, r = c.r }
@@ -102,15 +102,15 @@ function BambooLayout.areaAt(x: number, z: number): string?
 end
 
 -- Cổng dịch chuyển: chỗ đứng khi tới, yaw là hướng nhìn vào trảng đầu của khu (sân: nhìn vào tâm).
--- Cách tâm trảng gần nhất ít nhất 45 stud: 25 stud quanh cổng là vùng an toàn, quái không sinh trong 35 stud (MobService).
+-- Cách tâm trảng gần nhất ít nhất 74 stud: 25 stud quanh cổng là vùng an toàn, quái không sinh trong 35 stud (MobService).
 local function gate(x: number, z: number, toX: number, toZ: number): Gate
 	return { x = x, y = BambooLayout.groundAt(x, z), z = z, yaw = atan2(toX - x, toZ - z) }
 end
 local entr = BambooLayout.ArenaEntrance
 BambooLayout.Gates = {
-	BiaRung = gate(566, 776, 602, 817),
-	SuoiDomDom = gate(723, 829, 765, 850),
-	RungSau = gate(789, 970, 795, 1015),
+	BiaRung = gate(566, 776, 608, 845),
+	SuoiDomDom = gate(768, 862, 775, 945),
+	RungSau = gate(780, 1032, 800, 1110),
 	SanMocTinh = gate(arena.x + entr.dx * (arena.radius - 4), arena.z + entr.dz * (arena.radius - 4), arena.x, arena.z),
 } :: { [string]: Gate }
 
@@ -197,7 +197,7 @@ do
 		table.insert(BambooLayout.Landmarks, { mesh = "BamGuardian", x = x, z = z, yaw = sau.yaw + side * 0.012, s = 1, solids = { { 0, 0, 5.5 } } })
 	end
 	-- miếu cổ bên trảng sâu nhất, cửa nhìn ra trảng
-	table.insert(BambooLayout.Landmarks, { mesh = "BamShrine", x = 671, z = 1007, yaw = atan2(671 - 705, 1007 - 1020), s = 1, solids = { { 0, 0, 9.5 } } })
+	table.insert(BambooLayout.Landmarks, { mesh = "BamShrine", x = 735, z = 1152, yaw = atan2(735 - 700, 1152 - 1100), s = 1, solids = { { 0, 0, 9.5 } } })
 	-- vách đá đầu suối, thác đổ qua khe giữa (nước ở WorldLayout.Waterfalls)
 	for _, r in { { 819, 738, 2.1, 0.4 }, { 852, 736, 2.3, 2.6 }, { 835, 727, 2.5, 1.5 }, { 806, 748, 1.2, 4 }, { 866, 750, 1.3, 5.2 }, { 826, 757, 0.55, 1 }, { 846, 760, 0.6, 3 } } do
 		table.insert(BambooLayout.Landmarks, { mesh = "BamBoulder", x = r[1], z = r[2], yaw = r[4], s = r[3], solids = { { 0, 0, 8 * r[3] } } })
@@ -327,7 +327,7 @@ local function generate(): { Prop }
 		local low: number, high: number = 1e9, -1e9
 		for _, k in BambooLayout.Clumps[kind] do
 			local px, pz, r = x + (k[1] * c + k[2] * sn) * s, z + (k[2] * c - k[1] * sn) * s, k[3] * s
-			if not free(px, pz, r + 1.6, r + 3.8) then
+			if not free(px, pz, r + 16.4, r + 13.4) then -- lá thấp vươn ra ngoài vòng tối đa 4 stud: còn cách mép trảng 12, cách tim đường 12
 				return false
 			end
 			for i = 1, 2 do -- đoạn suối từ cầu tre lên thác để trống cho thấy thác
@@ -367,25 +367,25 @@ local function generate(): { Prop }
 		return false
 	end
 	-- Cây tre thần đứng riêng làm mốc đường: mỗi khu vài cây, nhìn thấy từ trảng bên
-	for _, spot in { { 596, 853 }, { 660, 850 }, { 641, 800 }, { 741, 878 }, { 802, 880 }, { 915, 888 }, { 866, 893 }, { 729, 1040 }, { 784, 1042 }, { 790, 1090 }, { 742, 1080 } } do
-		for try = 0, 40 do -- xê dịch theo đường xoắn ốc tới chỗ trống gần nhất
+	for _, spot in { { 560, 915 }, { 655, 870 }, { 655, 965 }, { 740, 860 }, { 840, 820 }, { 970, 780 }, { 1020, 885 }, { 1110, 870 }, { 730, 1040 }, { 850, 1060 }, { 810, 1165 }, { 710, 1150 }, { 740, 1265 } } do
+		for try = 0, 110 do -- xê dịch theo đường xoắn ốc tới chỗ trống gần nhất
 			local x, z = spot[1] + math.sin(try * 2.4) * try * 0.6, spot[2] + math.cos(try * 2.4) * try * 0.6
-			if free(x, z, 8, 9.5) then
+			if free(x, z, 22.8, 19.8) then
 				table.insert(taken, { x, z, 6.4 })
 				add("Lone", x, z, 1, 6.4)
 				break
 			end
 		end
 	end
-	-- Tường rừng quanh mỗi trảng, ba lớp: ngọn ngả vào trảng thành vòm
+	-- Tường rừng quanh mỗi trảng, hai lớp: ngọn ngả vào trảng thành vòm
 	for _, c in clearings do
-		for lap, spec: any in { { 9, { "Vach1", "Vach2", "Gay", "Da" } }, { 9, { "Thua", "Hep" } }, { 23, { "Day", "Vach1", "Da", "Gay" } }, { 21, { "Hep" } }, { 39, { "Day", "Vach2", "Thua", "Day", "Vach2" } } } :: { { any } } do
+		for lap, spec: any in { { 27, { "Da" } }, { 23, { "Vach1", "Vach2", "Gay", "Day", "Vach2" } }, { 22.4, { "Thua", "Hep" } }, { 46, { "Day", "Vach1", "Thua" } } } :: { { any } } do
 			local r = c.r + spec[1]
-			local n = floor(2 * math.pi * r / 5)
+			local n = floor(2 * math.pi * r / (if lap == 1 then 90 elseif lap == 4 then 34 else 5))
 			local from = rand()
 			for k = 1, n do
 				local a = (k + from) / n * 2 * math.pi
-				local tight = spec[1] <= 9 and lap == 2
+				local tight = lap == 3
 				clump(spec[2], c.x + math.sin(a) * (r - (if tight then 1.5 else 0)), c.z + math.cos(a) * (r - (if tight then 1.5 else 0)), a, c.area)
 			end
 		end
@@ -401,8 +401,8 @@ local function generate(): { Prop }
 	-- 2. Dải rừng gộp phía ngoài: bít khoảng trời giữa các thân
 	local bands: { { number } } = {}
 	for step = 0, 2 do
-		for gx = 440, 1020, 20 do
-			for gz = 700, 1260, 20 do
+		for gx = 300, 1240, 20 do
+			for gz = 620, 1400, 20 do
 				local x, z = gx + step * 6, gz + step * 6
 				local near, face = 1e9, 0
 				local function look(cx: number, cz: number, r: number)
@@ -417,14 +417,14 @@ local function generate(): { Prop }
 				look(arena.x, arena.z, arena.radius + 34)
 				local open = near > 62 and near < 84
 				for _, b in bands do
-					open = open and (x - b[1]) ^ 2 + (z - b[2]) ^ 2 > 74 * 74
+					open = open and (x - b[1]) ^ 2 + (z - b[2]) ^ 2 > 100 * 100
 				end
 				for t = -60, 60, 12 do -- không cắt ngang đường mòn, trảng, nhà, sân
 					local px, pz = x + math.cos(face) * t, z - math.sin(face) * t
 					local dx, dz = brook[3][1] - brook[1][1], brook[3][2] - brook[1][2] -- chừa khe thác
 				local u = math.clamp(((px - brook[1][1]) * dx + (pz - brook[1][2]) * dz) / (dx * dx + dz * dz), 0, 1)
 				open = open and (px - brook[1][1] - dx * u) ^ 2 + (pz - brook[1][2] - dz * u) ^ 2 > 34 * 34
-				open = open and trailDistance(px, pz) > 14 and not nearGate(px, pz) and BambooLayout.groundAt(px, pz) > WATER - 3
+				open = open and trailDistance(px, pz) > 14 and not nearGate(px, pz) and BambooLayout.groundAt(px, pz) > WATER + 1
 					for _, h in houses do
 						open = open and (px - h[1]) ^ 2 + (pz - h[2]) ^ 2 > 34 * 34
 					end
@@ -455,10 +455,12 @@ local function generate(): { Prop }
 		add("Skirt" .. (1 + floor(rand() * 3)), x, z, SIZES[1 + floor(rand() * 3)], nil, area, yaw)
 	end
 	for _, c in clearings do
-		local n = floor(2 * math.pi * (c.r + 4) / 8)
+		local n = floor(2 * math.pi * (c.r + 7) / 15)
 		for k = 1, n do
 			local a = k / n * 2 * math.pi
-			skirt(c.x + math.sin(a) * (c.r + 4), c.z + math.cos(a) * (c.r + 4), a, c.area)
+			if rand() < 0.45 then -- từng quãng, không thành vòng kín
+				skirt(c.x + math.sin(a) * (c.r + 7), c.z + math.cos(a) * (c.r + 7), a, c.area)
+			end
 		end
 	end
 	for _, tr in WorldLayout.Trails do

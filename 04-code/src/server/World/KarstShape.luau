@@ -276,7 +276,7 @@ end
 -- Chất liệu một ô đất liền. d: sâu dưới mặt (stud), slope: độ dốc (cao/ngang), trail: khoảng cách tới đường mòn.
 -- Trong rừng tre: quanh các trảng và sân Mộc Tinh, mép rừng lượn theo nhiễu
 function KarstShape.inForest(x: number, z: number): boolean
-	if x < 470 or x > 1040 or z < 690 or z > 1290 then
+	if x < 370 or x > 1200 or z < 670 or z > 1370 then
 		return false
 	end
 	local edge = 74 + 26 * noise(x * 0.03, z * 0.03, 1.3)

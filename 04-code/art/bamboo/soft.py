@@ -33,6 +33,7 @@ def crown(g, at, rad, seed, lo, n, L0, card=9.0, drop=.35, lod=0):
     """cành mảnh và thẻ lá; lá trong lấy ô khuất nắng, lá ngoài lấy ô sáng. Bản xa: mỗi cành một thẻ to"""
     for i in range(n):
         a, o, L, q = limb(at, rad, seed, lo, n, L0, i)
+        if g.keep and not g.keep([q(.6)]): continue
         if lod: p = q(.12); d = unit(q(.75) - p); g.side(p, d, UP * .9 + unit(np.cross(d, UP)) * (rnd(seed, i, 4) - .5), max(L * 1.15, card * 1.5), card * 1.35, SHADY if i % 5 < 2 else SPRAY, unit(UP * .8 + o * .6), True); continue
         k = max(2, int(round(L / (card * .42)))); g.tube([q(0), q(.45), q(.85)], [.2, .12, .04], 3, WHITE, (2, [.1, .3, .45], DIM))
         for j in range(k):
@@ -90,6 +91,11 @@ def pole(g, a, b, r, seed, sides=10, seg=4.0, bow=0.0, taper=.15, cell=DIM):
 
 # ===== Cụm rừng: mỗi cụm một mesh =====
 CLUMPS = {k: [tuple(map(float, re.findall(r'-?[\d.]+', c))) for c in re.findall(r'\{([^{}]+)\}', v)] for k, v in re.findall(r'^\t(\w+) = \{ (\{.*\}) \},', open(os.path.join(ROOT, 'src', 'shared', 'BambooLayout.luau'), encoding='utf8').read().split('BambooLayout.Clumps = {')[1].split('\n} ::')[0], re.M)}
+LOW, OUT = 48, 4  # lá thấp hơn LOW chỉ được nằm trong vòng chặn nới OUT stud: lòng trảng, đường mòn luôn thoáng cho rồng lớn và camera (tests/bamboo canh)
+def tidy(C):
+    def keep(P):
+        P = np.asarray(P); return P[:, 1].min() > LOW or P[:, 1].max() < 6 or all(any(math.hypot(p[0] - x, p[2] - z) < rc + OUT for x, z, rc in C) for p in P)
+    return keep
 def grove(g, x, z, rc, seed, lod, back=False):
     """khóm trong một vòng chặn: một thân khổng lồ, một thân vừa, một thân mảnh"""
     lean = lambda i: (rnd(seed, i, 3) - .5) * 1.1; a = rnd(seed, 1) * 6.283; o = flat3(a)
@@ -98,7 +104,7 @@ def grove(g, x, z, rc, seed, lod, back=False):
     if back: return
     b = flat3(a + 1.9) * rc * .7; stalk(g, x + b[0], z + b[2], 36 + 16 * rnd(seed, 6), .5, 9, lean(2), seed + 2, lod, .4, 9, 8, 7.4, 6)
 def clump(name, lod=0):
-    g = G(); C = CLUMPS[name]; sd = sum(map(ord, name)) * 7 % 97; w = max(abs(c[0]) + c[2] for c in C); near = lod == 0
+    g = G(); C = CLUMPS[name]; g.keep = tidy(C); sd = sum(map(ord, name)) * 7 % 97; w = max(abs(c[0]) + c[2] for c in C); near = lod == 0
     for i, (x, z, rc) in enumerate(C):
         s = sd + i * 11
         if name == 'Gay' and i != 1:                                                                       # gốc cụt cao và ngọn gục xuống đất
@@ -129,12 +135,11 @@ def skirt(v):
     g = G()
     for k in range(5): fern(g, -6.4 + 3.2 * k, 1.6 * (rnd(v, k, 1) - .5), .6 + .45 * rnd(v, k, 2), k + v * 5, 7)
     for k in range(5): tuft(g, -5.6 + 2.9 * k, -1.3 + 2.4 * rnd(v, k, 3), .7 + .4 * rnd(v, k, 4), k + v, 3)
-    if v == 1: bush(g, 2, 2, .7, 5, 4)
     if v != 2: stone(g, (-3 + 5 * v, .1, .6), (1.7, 1.2, 1.4), 60 + v, 2)
     creep(g, [(-8, -.8, 1), (-3, .4, .2), (2, .5, 1.2), (8, -.9, .4)], [.25, .6, .5, .2], 70 + v, 10); return g
 def lone(lod=0):
     """cây tre thần đứng một mình làm mốc đường: cao 190, gốc rộng 9, rễ bạnh ra"""
-    g = G(); stalk(g, 0, 0, 190, 4.2, 26, 0, 5, lod, .42, 64, 27, 15, 16); stalk(g, 5.4, 2, 84, 1.3, 14, -.9, 8, lod, .35, 18, 12, 9, 8); stalk(g, -4.6, 3, 66, 1, 11, .8, 9, lod, .35, 14, 10, 8.6, 8)
+    g = G(); g.keep = tidy([(0, 0, 6.4)]); stalk(g, 0, 0, 190, 4.2, 26, 0, 5, lod, .42, 64, 27, 15, 16); stalk(g, 5.4, 2, 84, 1.3, 14, -.9, 8, lod, .35, 18, 12, 9, 8); stalk(g, -4.6, 3, 66, 1, 11, .8, 9, lod, .35, 14, 10, 8.6, 8)
     if lod == 0:
         for i in range(9): a = i * .7; o = flat3(a); creep(g, [o * 2.6 + UP * 5, o * 5 + UP * 2, o * 7.6 + UP * .8, flat3(a + .15) * 11 - UP * 1.2], [1.3, 1.1, .8, .3], 40 + i, 9, 8)
         for i in range(5): fern(g, *(flat3(i * 1.26 + .3) * 7.4)[[0, 2]], 1, i)
