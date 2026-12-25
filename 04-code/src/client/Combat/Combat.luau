@@ -370,6 +370,7 @@ local function connect()
 			aim = p.aim,
 			at = p.at,
 			duet = p.duet,
+			getTargets = Predict.targetsNear(p.aim, 14),
 			partner = if p.partner then Net.key(p.partner) else nil,
 		})
 	end)
@@ -380,7 +381,7 @@ local function connect()
 	Net.on("Reward", function(r: { position: Vector3?, gold: number? })
 		if r.position and (r.gold or 0) > 0 then
 			-- vảy vàng nảy ra tại chỗ quái tan
-			Bursts.shards(r.position, { Palette.Gold, Palette.Cream }, if Net.potato() then 2 else 6, 9)
+			Bursts.shards(r.position, { Palette.Gold, Palette.Cream }, if Net.potato() then 1 else 3, 7)
 		end
 	end)
 end

@@ -148,7 +148,7 @@ local function setCooldown(slot: number, seconds: number)
 end
 
 -- Tâm quái gần điểm ngắm, cho chiêu cần danh sách mục tiêu
-local function targetsNear(point: Vector3, radius: number): () -> { Vector3 }
+function Predict.targetsNear(point: Vector3, radius: number): () -> { Vector3 }
 	return function()
 		local list: { Vector3 } = {}
 		for _, info in MobView.list() do
@@ -258,7 +258,7 @@ local function castSkill(slot: number, point: Vector3, targetId: string?)
 			element = element,
 			origin = origin,
 			aim = point,
-			getTargets = targetsNear(point, 24),
+			getTargets = Predict.targetsNear(point, 24),
 			seed = math.random(1, 1000000),
 		})
 	end
@@ -298,6 +298,7 @@ local function castFusion(point: Vector3, targetId: string?)
 		aim = point,
 		at = Net.now(),
 		duet = false,
+		getTargets = Predict.targetsNear(point, 14),
 	})
 	DragonController.cast(myKey, point, 1.6, 0)
 	Net.fire("FusionCast", point, targetId)

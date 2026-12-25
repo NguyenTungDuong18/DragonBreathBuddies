@@ -18,6 +18,8 @@ local EffectsController = {}
 
 type Playing = { handle: any, stopped: boolean, seen: number, mine: boolean }
 local playing: { [string]: Playing } = {}
+local boostUntil: { [string]: number } = {} -- Hợp Hơi cùng hệ (Cộng Hưởng): hơi thở to hơn tới lúc này
+local BOOST = { scale = 1.7, delay = 1.6, seconds = 6 }
 local heavy: { number } = {} -- hạn dùng của các hiệu ứng đầy đủ của người khác (chiêu, Hợp Hơi)
 local mods: { breath: any, skills: any, fusion: any, telegraph: any } = { breath = nil, skills = nil, fusion = nil, telegraph = nil }
 
@@ -44,8 +46,18 @@ function EffectsController.load(root: Instance)
 			pcall(mods.skills.preload, element, Settings.quality())
 		end
 	end
+	-- Rồng phụ cho màn Hợp Hơi: dựng trước mỗi khi đổi, để lần tung đầu có ngay
+	local function preloadCompanion()
+		local companion = Net.elementOfSpecies(Players.LocalPlayer:GetAttribute("CompanionSpecies") :: string?)
+		if mods.fusion and type(mods.fusion.preload) == "function" and companion then
+			pcall(mods.fusion.preload, Players.LocalPlayer, companion, Settings.quality())
+		end
+	end
 	Players.LocalPlayer:GetAttributeChangedSignal("Element"):Connect(preload)
+	Players.LocalPlayer:GetAttributeChangedSignal("CompanionSpecies"):Connect(preloadCompanion)
+	Players.LocalPlayer:GetAttributeChangedSignal("CompanionStage"):Connect(preloadCompanion)
 	preload()
+	preloadCompanion()
 	local common = vfx and vfx:FindFirstChild("Common")
 	if common and (mods.breath or mods.skills) then
 		local ok, err = pcall(function()
@@ -147,7 +159,9 @@ function EffectsController.startBreath(key: string, element: string, getPoint: (
 	task.spawn(function()
 		local handle: any = nil
 		if mods.breath then
-			local ok, result = pcall(mods.breath.start, element, getMouth, getTarget, quality, reduced)
+			local ok, result = pcall(mods.breath.start, element, getMouth, getTarget, quality, reduced, function(): number
+				return if (boostUntil[key] or 0) > os.clock() then BOOST.scale else 1
+			end)
 			if ok then
 				handle = result
 			else
@@ -230,7 +244,7 @@ function EffectsController.playSkill(ctx: SkillCtx): { Stop: (any) -> () }?
 	return nil
 end
 
-export type FusionCtx = { key: string, pair: string, element: string, companion: string, origin: Vector3, aim: Vector3, at: number, duet: boolean, partner: string? }
+export type FusionCtx = { key: string, pair: string, element: string, companion: string, origin: Vector3, aim: Vector3, at: number, duet: boolean, partner: string?, getTargets: (() -> { Vector3 })? }
 
 function EffectsController.playFusion(ctx: FusionCtx): { Stop: (any) -> () }?
 	local mine = ctx.key == Net.myKey()
@@ -242,6 +256,9 @@ function EffectsController.playFusion(ctx: FusionCtx): { Stop: (any) -> () }?
 		table.insert(heavy, os.clock() + 4)
 	end
 	local key = ctx.key
+	if ctx.pair == "Resonance" then
+		boostUntil[key] = os.clock() + BOOST.delay + BOOST.seconds
+	end
 	local last = CFrame.new(ctx.origin)
 	local ok, result = pcall(mods.fusion.play, {
 		pair = ctx.pair,
@@ -255,6 +272,13 @@ function EffectsController.playFusion(ctx: FusionCtx): { Stop: (any) -> () }?
 		aim = ctx.aim,
 		at = ctx.at,
 		duet = ctx.duet,
+		getTargets = ctx.getTargets,
+		getPose = function(): CFrame?
+			return DragonController.standPose(key)
+		end,
+		hideMain = function(hidden: boolean)
+			DragonController.setHidden(key, hidden)
+		end,
 		getPartner = if ctx.partner then function(): Vector3? -- rồng của bạn cùng Hợp Hơi, để nối dải sáng
 			local mouth = DragonController.getMouth(ctx.partner :: string)
 			return if mouth then mouth.Position else nil
@@ -281,6 +305,7 @@ function EffectsController.telegraph(act: Net.MobAct)
 end
 
 function EffectsController.forget(key: string)
+	boostUntil[key] = nil
 	EffectsController.stopBreath(key)
 end
 

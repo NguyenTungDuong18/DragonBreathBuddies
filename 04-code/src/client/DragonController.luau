@@ -86,6 +86,8 @@ type Slot = {
 	extraState: string?, -- gầm, mừng thêm một lúc sau khi lên
 	extraUntil: number,
 	-- đánh nhau
+	hiddenUntil: number?, -- màn Hợp Hơi đang diễn thay: ẩn rồng thật (tự hết hạn phòng khi màn diễn hỏng)
+	hiddenBody: any?, -- con rồng đã áp trạng thái ẩn
 	foe: Vector3?, -- quái chủ đang khóa: đứng thế đánh
 	guard: number?, -- 0..1, mức đã vào thế đánh
 	castUntil: number?, -- đang tung chiêu tới lúc này: đầu ngó điểm ngắm, dáng phun
@@ -1109,6 +1111,19 @@ end
 -- Rồng lớn đứng chắn giữa camera và chủ thì mờ đi, đi khỏi thì hiện lại
 local function stepFade(slot: Slot, eye: Vector3, dt: number)
 	local dragon = slot.dragon :: any
+	local hide = slot.hiddenUntil ~= nil and clock < slot.hiddenUntil and not slot.mounted
+	if hide and slot.hiddenBody ~= dragon then
+		slot.hiddenBody = dragon
+		dropExtras(slot)
+		DragonFactory.setFade(dragon, 1, false)
+	elseif not hide and slot.hiddenBody then
+		slot.hiddenBody = nil
+		DragonFactory.setFade(dragon, slot.fade, slot.outline)
+		attachExtras(slot)
+	end
+	if hide then
+		return
+	end
 	slot.fadeTimer -= dt
 	if slot.fadeTimer <= 0 then
 		slot.fadeTimer = 0.12
@@ -1173,7 +1188,9 @@ function DragonController.step(dt: number)
 		local outline = slot.player == Players.LocalPlayer or distance < Config.Client.OutlineDistance
 		if outline ~= slot.outline then
 			slot.outline = outline
-			DragonFactory.setFade(slot.dragon, slot.fade, outline)
+			if not slot.hiddenBody then
+				DragonFactory.setFade(slot.dragon, slot.fade, outline)
+			end
 		end
 		local lap = Perf.start()
 		local ok, err = pcall(stepSlot, slot, stepTime)
@@ -1246,6 +1263,23 @@ function DragonController.cast(key: string, point: Vector3, seconds: number, rec
 	local slot = slots[key]
 	if slot then
 		slot.castUntil, slot.castPoint, slot.castAt, slot.recoil = clock + seconds, point, clock, recoil
+	end
+end
+
+-- Tư thế bàn chân khi rồng đang đứng hoặc chạy trên đất; nil khi cưỡi, bay, tiến hóa hoặc chưa dựng xong
+function DragonController.standPose(key: string): CFrame?
+	local slot = slots[key]
+	if not slot or not slot.dragon or not slot.ground or slot.mounted or slot.choreo or slot.evolution or slot.airborne then
+		return nil
+	end
+	return slot.pose
+end
+
+-- Ẩn cả thân, phụ kiện, hào quang, vệt bay (màn Hợp Hơi dùng bản diễn riêng). Chủ lên lưng thì tự hiện lại.
+function DragonController.setHidden(key: string, hidden: boolean)
+	local slot = slots[key]
+	if slot then
+		slot.hiddenUntil = if hidden then clock + 4 else nil
 	end
 end
 
