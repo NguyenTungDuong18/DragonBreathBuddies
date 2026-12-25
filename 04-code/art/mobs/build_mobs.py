@@ -12,6 +12,7 @@ import mobkit as K
 
 BUDGET = dict(MangTinh=(7000, 2300), CuMoc=(7000, 2300), TreGay=(7000, 2300), TreTramDot=(12000, 3900))
 SIZE = dict(MangTinh=512, CuMoc=512, TreGay=512, TreTramDot=768); REACH = dict(MangTinh=1.1, CuMoc=1.1, TreGay=1.2, TreTramDot=2.4)
+GAIN = dict(MobNho=(1.18, .27), MobTreTramDot=(1.04, .2))  # quái nhỏ sáng hơn để từ 60 stud vẫn nổi trên nền lá khô; tinh anh đủ to, sáng nữa là nhạt mất vẻ dữ
 KINDS = list(BUDGET); SHEETS = dict(MobNho=KINDS[:3], MobTreTramDot=KINDS[3:])
 
 def order(bones):
@@ -73,7 +74,7 @@ def main(argv):
         if '--fast' in argv: continue
         assert all(b[2] for b in built), 'quá hạn tam giác'
         for ms, *_ in built: [facing(M) for M in ms]
-        bake = lambda S: [K.bake(b[0][0], S, REACH[k], lay) for k, b, lay in zip(kinds, built, K.layout([b[0][0] for b in built], S))]
+        bake = lambda S: [K.bake(b[0][0], S, REACH[k], lay, GAIN[name]) for k, b, lay in zip(kinds, built, K.layout([b[0][0] for b in built], S))]
         big = bake(1024); sheet(name, K.merge(bake(512)), K.merge(big))
         for k, (ms, mod, _), B in zip(kinds, built, big): print('  mật độ %.0f điểm ảnh/stud' % (B['density'] / mod.META['scale'])); export(k, name, ms, mod, B)
 if __name__ == '__main__': main(sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else [])
