@@ -76,6 +76,7 @@ function Notices.show(message: Message)
 	local width = if message.button then -132 else -20
 	titleLabel.Size = UDim2.new(1, width, 0, if message.sub then 22 else 48)
 	titleLabel.TextWrapped = message.sub == nil
+	titleLabel.TextSize = if utf8.len(message.title) :: number > 60 then 16 else 18
 	titleLabel.TextTruncate = if message.sub then Enum.TextTruncate.AtEnd else Enum.TextTruncate.None
 	subLabel.Size = UDim2.new(1, width, 0, 22)
 	box.Visible = true
@@ -193,6 +194,7 @@ function Notices.init(gui: ScreenGui)
 	action = UiKit.button(box, "", 17, UDim2.fromOffset(112, 48), UDim2.new(1, -118, 0, 4), Palette.Gold, Palette.Brown)
 	action.Visible = false
 	action.Activated:Connect(function()
+		AudioBridge.ui("Click")
 		local run = actionRun
 		hide(currentId)
 		if run then

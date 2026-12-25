@@ -34,7 +34,7 @@ function AudioBridge.step(dt: number)
 	call("step", dt)
 end
 
-function AudioBridge.ui(name: "Click" | "Open" | "Close" | "Error" | "Buy")
+function AudioBridge.ui(name: "Click" | "Open" | "Close" | "Error" | "Buy" | "Points" | "Merge")
 	call("ui", name)
 end
 
@@ -42,6 +42,9 @@ end
 --   Cưỡi rồng: MountRunStep, MountLeap, MountFlip, MountLand, DismountLand
 --   Trứng nở: EggShake, EggCrack1, EggCrack2, EggCrack3, EggHold, EggBurst, BabyPeek, BabyShake,
 --             HatchReveal_Common, HatchReveal_Rare, HatchReveal_Epic, HatchReveal_Legendary, HatchReveal_Mythic
+--   Chiến đấu (phát NGAY trên máy mình; Remote tới sau của cùng việc tự im để khỏi kêu đôi): HitBreath, HitSkill, HitStrong, MobPurify,
+--             BreathOn, BreathOff (hơi của mình), PlayerHurt, PlayerDown, PlayerUp, Dash, DashPerfect (né sát), Deny (hết mana, hồi chiêu), CastFire1|2, CastWind1|2, CastIce1|2, CastStorm1|2, CastFusion,
+--             PointsAdd, SealMerge (giao diện; hoặc AudioBridge.ui("Points") và ui("Merge"))
 --   Tên cũ vẫn dùng được: YouthHop, YouthSit, AdultLeap, AdultLand, AdultRoar, Dismount
 function AudioBridge.cue(kind: string, at: CFrame)
 	call("cue", kind, at)

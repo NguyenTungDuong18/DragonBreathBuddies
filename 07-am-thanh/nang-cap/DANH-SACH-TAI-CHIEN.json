@@ -1,0 +1,50 @@
+[
+  {
+    "key": "FightPack",
+    "file": "goi-chien-dau.ogg",
+    "seconds": 198.99,
+    "displayName": "Combat SFX Pack",
+    "description": "161 short combat sound effects joined into one file: elemental hits, dragon skills, dash, mobs, boss, fusion, player feedback.",
+    "mb": 2.9
+  },
+  {
+    "key": "MusicBambooNen",
+    "file": "nhac-rung-tre-nen.ogg",
+    "seconds": 60.0,
+    "displayName": "Bamboo Forest - Bed",
+    "description": "Bamboo forest area music, foundation layer: soft strings, low bamboo drone. Seamless loop.",
+    "mb": 1.3
+  },
+  {
+    "key": "MusicBambooGiaiDieu",
+    "file": "nhac-rung-tre-giai-dieu.ogg",
+    "seconds": 60.0,
+    "displayName": "Bamboo Forest - Melody",
+    "description": "Bamboo forest area music, melody layer: bamboo flute, monochord, xylophone. Same length as the other layers.",
+    "mb": 1.09
+  },
+  {
+    "key": "MusicBambooTrong",
+    "file": "nhac-rung-tre-trong.ogg",
+    "seconds": 60.0,
+    "displayName": "Bamboo Forest - Combat Drums",
+    "description": "Bamboo forest area music, combat percussion layer: drums, bamboo clappers, gong. Same length as the other layers.",
+    "mb": 1.16
+  },
+  {
+    "key": "MusicBoss1",
+    "file": "nhac-moc-tinh-1.ogg",
+    "seconds": 68.571,
+    "displayName": "Boss Theme - Phase 1",
+    "description": "Boss fight music, phase 1: heavy bronze drums, horn, fiddle. Seamless loop.",
+    "mb": 1.56
+  },
+  {
+    "key": "MusicBoss2",
+    "file": "nhac-moc-tinh-2.ogg",
+    "seconds": 60.952,
+    "displayName": "Boss Theme - Phase 2",
+    "description": "Boss fight music, phase 2: faster and denser version of phase 1, same key. Seamless loop.",
+    "mb": 1.48
+  }
+]

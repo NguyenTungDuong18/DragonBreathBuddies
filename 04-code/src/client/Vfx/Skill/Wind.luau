@@ -1,4 +1,6 @@
 --!strict
+--!native
+--!optimize 2
 -- Chiêu Gió. Lưỡi Gió: ba liềm cong xuyên thẳng, mỗi nhát một góc, kéo dải mây và lá tre. Bão Cuốn: phễu dải gió hút quái, lá tre bay xoáy vào tâm.
 local AuraChoreo = require(script.Parent.Parent.AuraChoreo)
 local Kit = require(script.Parent.Kit)
@@ -16,7 +18,7 @@ local LEAVES = { [0] = 0, 3, 6, 9 }
 
 Wind.WindBlade = {
 	element = "Wind",
-	meshes = { "VfxWind", "VfxAuSilk", "VfxAuSilkS", "VfxAuLeaf" },
+	meshes = { "VfxAuSilk", "VfxAuSilkS", "VfxAuLeaf" },
 	start = function(scene: Kit.Scene, P: { [string]: number })
 		local ctx = scene.ctx
 		local origin = ctx.origin
@@ -25,7 +27,6 @@ Wind.WindBlade = {
 		local gather = P.windup or 0.1
 		local fly = P.range / P.speed
 		local blades, gap = P.count, P.gap
-		local size = P.width * 1.3 / 20.3 -- liềm tự nhiên rộng 20 stud
 		local hits: { { number } } = {}
 		for _, p in scene.targets() do
 			local along = (p - origin):Dot(dir)
@@ -64,13 +65,24 @@ Wind.WindBlade = {
 					local pos = origin + dir * d
 					local vis = smooth(lt, 0, 0.05) * (1 - smooth(lt, fly - 0.04, fly + 0.12))
 					local roll = (i - (blades + 1) / 2) * 0.85
-					scene.solid("b" .. i, "VfxWind", pos, -dir, up, roll, size, size, size, 1 - vis)
+					-- lưỡi liềm: dải lụa uốn cung ôm lấy hướng bay, hai mũi nhọn vút ra sau
+					local wide = P.width * 0.62
+					local axis = up * cos(roll) + right * sin(roll)
+					local flatN = (axis:Cross(dir) * 0.7 - dir * 0.7).Unit -- ngửa một nửa về sau: người bắn nhìn theo vẫn thấy cả lưỡi
+					for j = 1, 14 do
+						local a = ((j - 1) / 13 - 0.5) * 3.7
+						local q = pos + axis * (wide * sin(a)) + dir * (wide * 0.9 * (cos(a) - 1))
+						PX[j], PY[j], PZ[j] = q.X, q.Y, q.Z
+						NX[j], NY[j], NZ[j] = flatN.X, flatN.Y, flatN.Z
+					end
+					AuraChoreo.strandBones(14)
+					scene.skin("b" .. i, "VfxAuSilk", PX[7], PY[7], PZ[7], 1, 1 - vis, 1, 1, 1, 14)
 					-- dải mây kéo sau nhát liềm, nằm trong mặt phẳng của nó
 					local plane = up * cos(roll) + right * sin(roll)
 					for j = 1, 14 do
 						local s = (j - 1) / 13
 						local sway = sin(10 * lt - s * 6 + i * 2) * 0.5 * s
-						local q = pos - dir * (0.5 + s * 15) + plane * sway
+						local q = pos - dir * (0.5 + s * min(d, 26)) + plane * sway
 						PX[j], PY[j], PZ[j] = q.X, q.Y, q.Z
 						local n = right * cos(roll) - up * sin(roll)
 						NX[j], NY[j], NZ[j] = n.X, n.Y, n.Z
@@ -90,8 +102,8 @@ Wind.WindBlade = {
 						if not done[key] and d >= hit[1] then
 							done[key] = true
 							local p = Vector3.new(hit[2], hit[3], hit[4])
-							scene.spark(p, plane, 10, 26, 25)
-							scene.spark(p, -plane, 10, 26, 25)
+							scene.spark(p, plane, 4, 24, 25)
+							scene.spark(p, -plane, 4, 24, 25)
 							scene.puff(p, up, 2, 6, 60)
 						end
 					end
@@ -157,9 +169,9 @@ Wind.WindVortex = {
 			for k = 1, strands do
 				for j = 1, 14 do
 					local s = (j - 1) / 13 -- xương 1 ở đỉnh
-					local y = 13 * grow * (1 - s)
-					local r = (2.0 + (0.62 * R - 2.0) * (y / 13) ^ 1.2) * (1 + 0.06 * sin(7 * v - s * 5 + k))
-					local a = 5.2 * v + (1 - s) * 1.6 + k * tau / strands + seed
+					local y = 11 * grow * (1 - s)
+					local r = (2.0 + (0.62 * R - 2.0) * (y / 11) ^ 1.2) * (1 + 0.06 * sin(7 * v - s * 5 + k))
+					local a = 6.5 * v + (1 - s) * 5.2 + k * tau / strands + seed -- quấn gần một vòng: ra hình phễu
 					local radial = Vector3.new(cos(a), 0, sin(a))
 					local q = center + radial * r + Vector3.new(0, y + 0.3, 0)
 					PX[j], PY[j], PZ[j] = q.X, q.Y, q.Z

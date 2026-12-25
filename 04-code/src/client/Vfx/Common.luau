@@ -1,4 +1,6 @@
 --!strict
+--!native
+--!optimize 2
 -- Common: hạ tầng chung cho hiệu ứng phía client.
 --  * Common.preload(quality) : dựng mesh trước (có yield). Gọi 1 lần lúc vào game.
 --  * Stage                   : lấy MeshPart từ kho, đặt vị trí + xương mỗi khung, trả lại kho khi xong.

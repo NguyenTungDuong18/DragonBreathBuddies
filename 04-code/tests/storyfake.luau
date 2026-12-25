@@ -98,6 +98,9 @@ function fake.new(seed: number?): any
 			local paid = {}
 			for _, u in winners do
 				paid[u] = { gold = def.gold, xp = def.xp }
+				if w.players[u] and w.players[u].session.main then
+					w.addXp(w.players[u], def.xp)
+				end
 			end
 			for _, listener in w.downs do
 				listener({ id = id, kind = m.kind, tier = m.tier, level = m.level, x = m.x, y = m.y, z = m.z, winners = winners, paid = paid })

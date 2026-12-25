@@ -966,7 +966,7 @@ end
 -- và vệt cũ trôi tiếp như vòi nước. Các mảnh có xương nối đuôi nhau thành một dòng liền.
 Choreo.BREATH = { Fire = 0.46, Wind = 0.58, Ice = 0.52, Storm = 0.40 } :: { [string]: number }
 
-export type BreathOpts = { element: string, quality: string, reduced: boolean, seed: number, stop: number? }
+export type BreathOpts = { element: string, quality: string, reduced: boolean, seed: number, stop: number?, scale: number? }
 export type Breath = { step: (t: number, m: Vec, d: Vec, put: Put, skin: Skin) -> boolean }
 
 function Choreo.newBreath(o: BreathOpts): Breath
@@ -977,7 +977,7 @@ function Choreo.newBreath(o: BreathOpts): Breath
 	local HT: { number }, H: { { number } } = {}, { {}, {}, {}, {}, {}, {} }
 	local count = 0
 	local now, stop = 0, math.huge
-	local dist, fat = 20, 1
+	local dist, fat, big = 20, 1, 1
 
 	-- miệng + đích tại thời điểm e
 	local mx, my, mz, dx, dy, dz = 0, 0, 0, 0, 0, 0
@@ -1045,7 +1045,7 @@ function Choreo.newBreath(o: BreathOpts): Breath
 					aimBone(b, PX[b], PY[b], PZ[b], PX[p] - PX[q2], PY[p] - PY[q2], PZ[p] - PZ[q2], QX[b], QY[b], QZ[b])
 				end
 				local m = (n + 1) // 2
-				skin(slot("veil", k % ring), mesh, PX[m], PY[m], PZ[m], size, tr, dim, dim, dim, n)
+				skin(slot("veil", k % ring), mesh, PX[m], PY[m], PZ[m], size * big, tr, dim, dim, dim, n)
 			end
 		end
 	end
@@ -1065,12 +1065,12 @@ function Choreo.newBreath(o: BreathOpts): Breath
 				PX[b], PY[b], PZ[b] = x, y, z
 			end
 			chainBones(n, cos(i * 1.6 + 3 * now), sin(i * 1.6 + 3 * now), 0.2)
-			skin(slot("core", i), mesh, PX[(n + 1) // 2], PY[(n + 1) // 2], PZ[(n + 1) // 2], size, 0.05 + 0.9 * tail, dim, dim, dim, n)
+			skin(slot("core", i), mesh, PX[(n + 1) // 2], PY[(n + 1) // 2], PZ[(n + 1) // 2], size * big, 0.05 + 0.9 * tail, dim, dim, dim, n)
 		end
 	end
 
 	local function fire(skin: Skin)
-		core("VfxAuTongue", 5, q.cores, 0.8, 0.5, 1.4, skin)
+		core("VfxAuTongue", 5, q.cores, 0.8, 0.5, 1.9, skin)
 		veils("VfxAuFlameS", 8, q.veils, 0.2, 1.4, 2.2, 0.85, 0.1, skin)
 		-- lưỡi lửa tách khỏi cuối dòng, bốc lên
 		local every = 0.5 / max(1, q.licks2)
@@ -1146,7 +1146,7 @@ function Choreo.newBreath(o: BreathOpts): Breath
 			PX[b + 1], PY[b + 1], PZ[b + 1] = flow(now - u * life, 0.8, a, r)
 		end
 		chainBones(n, 0.2, 1, 0.1)
-		skin(name, mesh, PX[5], PY[5], PZ[5], size, 0, dim, dim, dim, n)
+		skin(name, mesh, PX[5], PY[5], PZ[5], size * big, 0, dim, dim, dim, n)
 	end
 	local function storm(put: Put, skin: Skin)
 		local head = min(1, now / life) -- đầu tia
@@ -1191,7 +1191,8 @@ function Choreo.newBreath(o: BreathOpts): Breath
 			return false
 		end
 		dist = max(1, sqrt((d.x - m.x) ^ 2 + (d.y - m.y) ^ 2 + (d.z - m.z) ^ 2))
-		fat = min(1.3, 0.7 + dist / 40)
+		big = o.scale or 1
+		fat = min(1.3, 0.7 + dist / 40) * big
 		if o.element == "Wind" then
 			wind(skin)
 		elseif o.element == "Ice" then

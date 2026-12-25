@@ -3,6 +3,8 @@
 --   Nen (dây nền + trầm), GiaiDieu (sáo, đàn tranh, đàn bầu, nhị), Trong (bộ gõ).
 -- Mỗi tình huống chọn mức từng lớp; đổi mức chỉ bắt đầu ở phách kế tiếp (chuyển lớp theo nhịp) rồi trượt êm trong 2-3 phách.
 -- Bay và Flight cùng nhịp, cùng hòa thanh, cùng độ dài nên chia chung một đồng hồ: chuyển qua lại không lệch.
+-- Bamboo (Rừng tre) cũng ba lớp, nhưng lớp Trong là bộ gõ CHIẾN ĐẤU: chỉ vào khi đang đánh (Music.combat), ra êm khi ngừng đánh.
+-- Boss1, Boss2 (Mộc Tinh, hai giai đoạn): mỗi giai đoạn một file, chuyển nhanh khi đổi giai đoạn (Music.setBossPhase).
 -- Cave, Hatch (cảnh trứng nở, 10 giây, một lần), Night (treo máy) chỉ một file.
 -- Chưa có mã nhạc thì chơi một giai điệu rất thưa bằng tiếng ping có sẵn.
 local Fallback = require(script.Parent.Fallback)
@@ -15,9 +17,12 @@ type Stem = { name: string, stem: string, voice: SoundPool.Voice?, playing: bool
 type Set = { name: string, family: string, stems: { Stem }, weight: number, goal: number, beat: number, length: number }
 
 -- Nhịp (giây mỗi phách) và độ dài vòng của từng bài, khớp art/audio/nhac_*.py
-local BEAT: { [string]: number } = { Plaza = 0.6, Bay = 60 / 108, Flight = 60 / 108, Cave = 1, Hatch = 1, Night = 1 }
-local LENGTH: { [string]: number } = { Plaza = 105.6, Bay = 115.5556, Flight = 115.5556, Cave = 120, Hatch = 10, Night = 100 }
-local FAMILY: { [string]: string } = { Plaza = "Plaza", Bay = "Bay", Flight = "Bay", Cave = "Cave", Hatch = "Hatch", Night = "Night" }
+local BEAT: { [string]: number } = { Plaza = 0.6, Bay = 60 / 108, Flight = 60 / 108, Bamboo = 60 / 96, Boss1 = 60 / 112, Boss2 = 60 / 126, Cave = 1, Hatch = 1, Night = 1 }
+local LENGTH: { [string]: number } = { Plaza = 105.6, Bay = 115.5556, Flight = 115.5556, Bamboo = 60, Boss1 = 68.5714, Boss2 = 60.9524, Cave = 120, Hatch = 10, Night = 100 }
+local FAMILY: { [string]: string } = { Plaza = "Plaza", Bay = "Bay", Flight = "Bay", Bamboo = "Bamboo", Boss1 = "Boss1", Boss2 = "Boss2", Cave = "Cave", Hatch = "Hatch", Night = "Night" }
+-- Thiếu file của bài nào thì lùi về bài này (Rừng tre dùng tạm nhạc Vịnh, không để im lặng)
+local FALLBACK_SET: { [string]: string } = { Boss2 = "Boss1", Boss1 = "Bamboo", Bamboo = "Bay" }
+local COMBAT_HOLD = 4 -- giây giữ lớp chiến đấu sau cú đánh cuối
 local SET_FADE = 2.5 -- giây chuyển bài (Plaza sang Bay, vào hang)
 local KEEP = 20 -- im lặng quá lâu thì dừng hẳn cho nhẹ máy
 local DRIFT = 0.03 -- lệch quá 30 ms giữa các lớp thì kéo lại
@@ -34,6 +39,9 @@ local on, focus = true, true
 -- tình huống: nền luôn có; giai điệu và bộ gõ thêm bớt theo người chơi đang làm gì
 local still, speed, mounted, flying = 0, 0, false, false
 local burstUntil = 0
+local combatUntil = 0
+local bossPhase = 1
+local gain = 1 -- tổng độ to nhạc (thanh Tổng x thanh Nhạc)
 local sceneName: string? = nil
 local sceneStart = 0
 local idleFor = 0
@@ -87,6 +95,24 @@ function Music.burst(seconds: number)
 	burstUntil = math.max(burstUntil, clock + seconds)
 end
 
+-- Đang đánh nhau: lớp bộ gõ vào (đúng phách kế tiếp), ra êm sau COMBAT_HOLD giây không đánh
+function Music.combat()
+	combatUntil = clock + COMBAT_HOLD
+end
+
+function Music.inCombat(): boolean
+	return clock < combatUntil
+end
+
+-- Giai đoạn của Mộc Tinh: 1 (trên 50% máu) hoặc 2
+function Music.setBossPhase(phase: number)
+	bossPhase = if phase >= 2 then 2 else 1
+end
+
+function Music.setGain(value: number)
+	gain = math.clamp(value, 0, 1)
+end
+
 -- Cảnh nền riêng (trứng nở): "Hatch" phát đúng một lần từ đầu
 function Music.scene(name: string?)
 	if name == sceneName then
@@ -137,18 +163,23 @@ local function hasVoice(setName: string): boolean
 	return false
 end
 
--- Bài muốn phát; thiếu file của bài đặc biệt (Hatch, Night, Flight) thì ở lại bài của vùng, không để im lặng
+-- Bài muốn phát; thiếu file của bài đặc biệt (Hatch, Night, Flight, Bamboo, Boss) thì lùi về bài gần nhất có file, không để im lặng
 local function wantedSet(): string
 	local pick = zone
 	if sceneName then
 		pick = sceneName
-	elseif idleFor > 60 and zone ~= "Cave" and not mounted then
+	elseif zone == "Boss" then
+		pick = "Boss" .. bossPhase
+	elseif idleFor > 60 and zone ~= "Cave" and zone ~= "Bamboo" and not mounted then
 		pick = "Night"
 	elseif zone == "Bay" and flight then
 		pick = "Flight"
 	end
-	if pick ~= zone and not hasVoice(pick) then
-		pick = zone
+	while not hasVoice(pick) and FALLBACK_SET[pick] do
+		pick = FALLBACK_SET[pick]
+	end
+	if not hasVoice(pick) then
+		pick = if sets[zone] then zone else "Plaza"
 	end
 	return pick
 end
@@ -159,7 +190,9 @@ local function layerGoals(setName: string): { [string]: number }
 		return { [""] = 1 }
 	end
 	local goals: { [string]: number }
-	if setName == "Flight" then
+	if setName == "Bamboo" then
+		goals = { Nen = 1, GiaiDieu = if speed > 1 then 0.75 else 0.6, Trong = 0 } -- Rừng tre: trống chỉ có khi đánh nhau
+	elseif setName == "Flight" then
 		goals = { Nen = 1, GiaiDieu = 1, Trong = 1 }
 	elseif mounted and (speed > 6 or flying) then
 		goals = { Nen = 1, GiaiDieu = 1, Trong = 0.7 } -- cưỡi nhanh: thêm trống
@@ -169,6 +202,10 @@ local function layerGoals(setName: string): { [string]: number }
 		goals = { Nen = 1, GiaiDieu = 0.45, Trong = 0 } -- đứng yên: rút bớt
 	else
 		goals = { Nen = 1, GiaiDieu = 0.6, Trong = 0 }
+	end
+	if clock < combatUntil and setName ~= "Flight" then
+		goals.Trong = math.max(goals.Trong, 0.9) -- đang đánh: bộ gõ thêm vào nhạc vùng
+		goals.GiaiDieu = math.max(goals.GiaiDieu, 0.7)
 	end
 	if clock < burstUntil then
 		goals.Nen = 1.1
@@ -358,7 +395,7 @@ local function ping(pitch: number, volume: number)
 	pingIndex = pingIndex % 8 + 1
 	local sound = pings[pingIndex]
 	if not sound then
-		local source: SoundPool.Source = { id = Fallback.PING, speed = 1, volume = 1, from = 0, to = 0, real = false }
+		local source: SoundPool.Source = { id = Fallback.PING, speed = 1, volume = 1, from = 0, to = 0, real = false, slow = false }
 		sound = SoundPool.newVoice("NhacTam", { group = "Music", volume = 1, near = 10, far = 60, voices = 8, vary = 0, loop = false, variants = 1, gap = 0, priority = 1 }, source, false).sound
 		local echo = Instance.new("ReverbSoundEffect") -- ngân dài cho đỡ khô
 		echo.DecayTime = 3
@@ -410,7 +447,7 @@ function Music.step(dt: number)
 		duckGoal = 1
 	end
 	duck += (duckGoal - duck) * (1 - math.exp(-(if duckGoal < duck then 9 else 1.6) * dt))
-	local goal = if on and focus then duck else 0
+	local goal = if on and focus then duck * gain else 0
 	if math.abs(goal - level) > 0.004 then
 		level = goal
 		SoundPool.groups.Music.Volume = level

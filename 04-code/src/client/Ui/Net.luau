@@ -1,5 +1,5 @@
 --!strict
--- Net: gọi và nghe remote một cách an toàn. Remote chưa có trong Remotes.luau (đội LOI chưa gộp) thì bỏ qua và cảnh báo một lần.
+-- Net: gọi và nghe remote một cách an toàn. Remote chưa có trong Remotes.luau thì bỏ qua và cảnh báo một lần.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Remotes = require(ReplicatedStorage.DBB.Remotes)
@@ -9,9 +9,11 @@ local Net = {}
 local warned: { [string]: boolean } = {}
 
 local function find(name: string): RemoteEvent?
-	local ok, remote = pcall(Remotes.get, name)
-	if ok then
-		return remote :: RemoteEvent
+	for _, get in { Remotes.get, Remotes.unreliable :: any } do -- Hits là remote không tin cậy
+		local ok, remote = pcall(get, name)
+		if ok then
+			return remote :: RemoteEvent
+		end
 	end
 	if not warned[name] then
 		warned[name] = true
@@ -37,11 +39,6 @@ function Net.on(name: string, handler: (...any) -> ())
 			remote.OnClientEvent:Connect(handler)
 		end
 	end)
-end
-
--- Thư mục quái: mỗi con là một Configuration (hợp đồng mục 4)
-function Net.mobs(): Instance?
-	return ReplicatedStorage:FindFirstChild("DBBMobs")
 end
 
 return Net

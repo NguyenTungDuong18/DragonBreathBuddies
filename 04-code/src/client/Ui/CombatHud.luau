@@ -8,11 +8,11 @@ local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 local Workspace = game:GetService("Workspace")
 
-local DragonNames = require(ReplicatedStorage.DBB.DragonNames)
 local Species = require(ReplicatedStorage.DBB.Species)
 local DragonCard = require(script.Parent.Parent.DragonCard)
 local Palette = require(script.Parent.Parent.Palette)
 local PanelKit = require(script.Parent.Parent.PanelKit)
+local ProfileStore = require(script.Parent.Parent.ProfileStore)
 local Strings = require(script.Parent.Parent.Strings)
 local UiKit = require(script.Parent.Parent.UiKit)
 local Assign = require(script.Parent.Assign)
@@ -50,7 +50,7 @@ type Slot = {
 	unlocked: boolean,
 }
 
-local root: Frame
+local root: GuiObject
 local slots: { [string]: Slot } = {}
 local fireButton: TextButton
 local firePress: UIScale
@@ -61,7 +61,6 @@ local meBox: Frame
 local portrait: Frame
 local portraitStroke: UIStroke
 local levelLabel: TextLabel
-local nameLabel: TextLabel
 local hpMeter: UiKit.Meter
 local hpText: TextLabel
 local manaMeter: UiKit.Meter
@@ -169,6 +168,7 @@ end
 
 local function buildSlot(name: string): Slot
 	local button, scale, stroke = circleButton(name, 56)
+	button.Visible = false -- khớp unlocked = false; updateSlot bật khi đã mở
 	local icon = Instance.new("Frame")
 	icon.Name = "Hinh"
 	icon.AnchorPoint = Vector2.new(0.5, 0.5)
@@ -210,18 +210,12 @@ local function buildMe()
 	levelLabel.BackgroundTransparency = 0
 	levelLabel.ZIndex = 4
 	UiKit.corner(levelLabel, 10)
-	nameLabel = UiKit.label(meBox, "", 16, Palette.Brown, UDim2.fromOffset(142, 18), UDim2.fromOffset(66, 0))
-	nameLabel.TextXAlignment = Enum.TextXAlignment.Left
-	nameLabel.TextTruncate = Enum.TextTruncate.AtEnd
-	nameLabel.TextWrapped = false
-	nameLabel.TextStrokeColor3 = Palette.Cream
-	nameLabel.TextStrokeTransparency = 0.4
-	hpMeter = UiKit.meter(meBox, UDim2.fromOffset(142, 22), UDim2.fromOffset(66, 20), Palette.Heart)
+	hpMeter = UiKit.meter(meBox, UDim2.fromOffset(146, 26), UDim2.fromOffset(64, 6), Palette.Heart)
 	hpText = UiKit.label(hpMeter.root, "", 16, Palette.Cream, UDim2.fromScale(1, 1), UDim2.new())
 	hpText.ZIndex = 5
 	hpText.TextStrokeColor3 = Palette.Brown
 	hpText.TextStrokeTransparency = 0.25
-	manaMeter = UiKit.meter(meBox, UDim2.fromOffset(142, 12), UDim2.fromOffset(66, 46), Palette.Elements.Ice.mid)
+	manaMeter = UiKit.meter(meBox, UDim2.fromOffset(146, 14), UDim2.fromOffset(64, 36), Palette.Elements.Ice.mid)
 	-- Rồng phụ nhỏ bên dưới
 	partnerBox = Instance.new("Frame")
 	partnerBox.Name = "RongPhu"
@@ -296,11 +290,7 @@ end
 
 function CombatHud.init(gui: ScreenGui)
 	Screen.init(gui)
-	root = Instance.new("Frame")
-	root.Name = "HudDanh"
-	root.BackgroundTransparency = 1
-	root.Size = UDim2.fromScale(1, 1)
-	root.Parent = gui
+	root = Screen.hud(gui)
 	buildMe()
 	buildFire()
 	for _, name in ACTIONS do
@@ -311,9 +301,11 @@ function CombatHud.init(gui: ScreenGui)
 	Guide.setTarget("fire", function()
 		return fireButton
 	end)
-	Guide.setTarget("Skill1", function()
-		return slots.Skill1.button
-	end)
+	for _, name in { "Skill1", "Fusion" } do
+		Guide.setTarget(name, function()
+			return slots[name].button
+		end)
+	end
 	PanelKit.setBusyCheck(CombatHud.busy)
 	Screen.onChanged(applyLayout)
 	Prefs.onChanged("keys", applyLayout)
@@ -357,8 +349,6 @@ local function refreshPortrait(element: string)
 	end
 	local info = Species.get((player:GetAttribute("Species") :: string?) or "")
 	DragonCard.face(portrait, element, if info then info.rarity else "Common", true, 54, UDim2.fromScale(0.5, 0.5))
-	local named = DragonNames.get(player:GetAttribute("DragonName") :: string?)
-	nameLabel.Text = if named then Strings.pick(named) elseif info then Strings.pick(info.name) else ""
 end
 
 local function refreshPartner()
@@ -428,12 +418,20 @@ local function updateSlot(slot: Slot, now: number, mana: number, element: string
 	end
 end
 
+-- Bước học Hợp Hơi: Hồn Rồng Cổ cho mượn sức dù chưa có rồng phụ
+local function borrowsFusion(): boolean
+	local profile = ProfileStore.get()
+	return profile ~= nil and profile.quests.active.m03_fusion == 0
+end
+
 function CombatHud.step(dt: number, view: View?)
 	local v: View = view or {}
-	Guide.step(dt)
 	local now = Workspace:GetServerTimeNow()
-	local visible = v.active ~= false and Prefs.get("hideHud") ~= true
+	local visible = v.active ~= false and not Screen.cinematic and Prefs.get("hideHud") ~= true
 	set(root, "Visible", visible)
+	-- Ngất hoặc đang leo lên rồng: giấu nút đánh. Màn chọn trứng, cảnh nở: active = false nên giấu hết
+	local fighting = visible and not v.mounting and not v.down
+	Guide.step(dt, fighting)
 	if not visible then
 		return
 	end
@@ -495,7 +493,7 @@ function CombatHud.step(dt: number, view: View?)
 	elseif firePress.Scale > 1 then
 		firePress.Scale = 1
 	end
-	set(fireButton, "Visible", not v.mounting)
+	set(fireButton, "Visible", fighting)
 
 	-- Bốn chiêu: ô chưa mở thì ẩn hẳn
 	local stage = stageNumber(player:GetAttribute("Stage"))
@@ -503,11 +501,11 @@ function CombatHud.step(dt: number, view: View?)
 	local unlocked: { [string]: boolean } = {
 		Skill1 = true,
 		Skill2 = stage >= 2,
-		Fusion = type(companion) == "string" and companionStage >= 2,
+		Fusion = (type(companion) == "string" and companionStage >= 2) or borrowsFusion(),
 		Dash = true,
 	}
 	for name, slot in slots do
-		updateSlot(slot, now, mana, element, unlocked[name] and not v.mounting)
+		updateSlot(slot, now, mana, element, unlocked[name] and fighting)
 	end
 	set(fireChip, "Visible", not touch)
 
