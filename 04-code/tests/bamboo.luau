@@ -64,6 +64,11 @@ for id, list in perArea do
 			if dist(p.x, p.z, c.x, c.z) < c.r then
 				rockBad = `{p.kind} ({p.x},{p.z}) nằm trong trảng ({c.x},{c.z})`
 			end
+			for _, k in B.solidsOf(p) do
+				if dist(k[1], k[2], c.x, c.z) < c.r + k[3] then
+					rockBad = `{p.kind}: vòng chặn ({k[1]},{k[2]}) lấn trảng ({c.x},{c.z})`
+				end
+			end
 		end
 	end
 end
@@ -334,15 +339,23 @@ for _, p in B.props() do
 	end
 end
 check("không cây hay đá nào đứng trong nước", bad == nil, bad)
-check("đủ tre cao ở Rừng Sâu (Old), măng Bìa Rừng (Shoot), đá rêu, hai mốc nhìn xa, rào bản làng", (kindCount.Old or 0) >= 40 and (kindCount.Shoot or 0) >= 60 and (kindCount.Rock or 0) >= 30 and (kindCount.TotemWarm or 0) + (kindCount.TotemPurple or 0) == 2 and (kindCount.Fence or 0) >= 6, "thiếu")
+local groves = 0
+for kind in B.Clumps do
+	groves += kindCount[kind] or 0
+	check(`cụm rừng {kind} có mặt trong rừng`, (kindCount[kind] or 0) >= 10, kindCount[kind])
+end
+-- Mốc 7B gom cây lẻ (Old, Tall, Wall, Rock...) thành cụm nên đếm cụm thay cho đếm từng cây
+check("đủ cụm rừng, cây mốc đường, dải rừng xa, măng, hai tháp đèn, rào bản làng", groves >= 180 and groves <= 230 and (kindCount.Lone or 0) >= 8 and (kindCount.Band or 0) >= 10 and (kindCount.Shoot or 0) >= 20 and (kindCount.TotemWarm or 0) + (kindCount.TotemPurple or 0) == 2 and (kindCount.Fence or 0) >= 6, `{groves} cụm`)
 local narrow
-for _, p in B.props() do -- rồng cưỡi rộng 12 stud: tim đường tới thân cây ít nhất 6, tới bụi (rộng 5) ít nhất 11
-	local d = L.trailDistance(p.x, p.z) + 3 - (if p.kind == "Bush" then 5 else p.solid or 0)
-	if (p.solid or p.kind == "Bush") and p.kind ~= "Banyan" and d < 6 then
-		narrow = `{p.kind} ({p.x // 1},{p.z // 1}) còn {d}`
+for _, p in B.props() do -- rồng cưỡi rộng 12 stud: tim đường tới mép vòng chặn ít nhất 6
+	for _, k in B.solidsOf(p) do
+		local d = L.trailDistance(k[1], k[2]) + 3 - k[3]
+		if p.kind ~= "Banyan" and d < 6 then
+			narrow = `{p.kind} ({k[1] // 1},{k[2] // 1}) còn {d}`
+		end
 	end
 end
-check("đường mòn thông thoáng 12 stud cho rồng cưỡi, bụi cây không khép lối", narrow == nil, narrow)
+check("đường mòn thông thoáng 12 stud cho rồng cưỡi", narrow == nil, narrow)
 print(string.format("       %d vật rải: %s", #B.props(), (function()
 	local out = {}
 	for k, v in kindCount do
@@ -351,6 +364,84 @@ print(string.format("       %d vật rải: %s", #B.props(), (function()
 	table.sort(out)
 	return table.concat(out, ", ")
 end)()))
+
+print("Ngân sách (chạy BambooDress thật, mức Cao đứng ở cổng khu)")
+do
+	local fs = require("@lune/fs")
+	local none = { Connect = function() end }
+	local scene = require("../art/world/tools/scene")({
+		env = { TweenInfo = { new = function() end } },
+		services = { TweenService = { Create = function()
+			return { Play = function() end }
+		end } },
+		modules = { Remotes = { get = function()
+			return { OnClientEvent = none }
+		end } },
+	})
+	local V = require("@lune/roblox").Vector3
+	local D = scene.require(scene.client.World.BambooDress)
+	D.build("High")
+	local folder = scene.Workspace.DBBBamboo
+	local function blocks()
+		local n = 0
+		for _, item in folder:GetDescendants() do
+			n += if item:IsA("BasePart") then 1 else 0
+		end
+		return n
+	end
+	-- mỗi khung hình chỉ dựng, đổi hoặc gỡ vài vật, kể cả khi dịch chuyển đi xa
+	local worst = 0
+	local function go(id)
+		local g = B.Gates[id]
+		for _ = 1, 160 do
+			local before = {}
+			for _, item in folder:GetChildren() do
+				before[item] = true
+			end
+			D.step(0.3, V.new(g.x, 20, g.z))
+			local changed = 0
+			for _, item in folder:GetChildren() do
+				if before[item] then
+					before[item] = nil
+				else
+					changed += 1
+				end
+			end
+			for _ in before do
+				changed += 1
+			end
+			worst = math.max(worst, changed)
+		end
+		return blocks()
+	end
+	local high = {}
+	for id, cap in { BiaRung = 240, SuoiDomDom = 420, RungSau = 490, SanMocTinh = 350 } do -- Mốc 7 trừ 40%
+		high[id] = go(id)
+		check(`{id}: khối rừng không quá {cap}`, high[id] <= cap, high[id])
+	end
+	check("dịch chuyển qua lại: mỗi khung đổi không quá 6 khối (3 vật, mỗi vật một bản cũ một bản mới)", worst <= 6 and worst > 0, worst)
+	for _, q in { { "Light", 0.6, 0.6 }, { "Potato", 0.32, 0.4 } } do
+		D.setQuality({ decor = false, view = q[2], level = q[1] })
+		local bad
+		for id, n in high do
+			local now = go(id)
+			if now > n * q[3] then
+				bad = `{id} {now} / {n}`
+			end
+		end
+		check(`mức {q[1]}: khối rừng dưới {q[3] * 100}% mức Cao`, bad == nil, bad)
+	end
+	local fat
+	for kind in B.Clumps do
+		for _, tail in { "", "Far" } do
+			local n = tonumber(fs.readFile(`src/shared/MeshData/BamClump{kind}{tail}.luau`):match("triangles=(%d+)"))
+			if n > (if tail == "" then 20000 else 1500) then
+				fat = `{kind}{tail} {n}`
+			end
+		end
+	end
+	check("cụm gần dưới 20.000 tam giác, bản gọn dưới 1.500", fat == nil, fat)
+end
 
 print("Ánh sáng")
 do
