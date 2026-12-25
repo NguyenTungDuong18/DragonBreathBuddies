@@ -1260,7 +1260,10 @@ function BossAnimator.new(kind: string, parent: Instance, quality: string): Mob
 			end
 			if NEON[name] then
 				part.Material = Enum.Material.Neon
-			elseif not low and layer.skin then
+			elseif SOLID[name] and kind == "MocTinh" then
+				part.Color = Color3.fromRGB(196, 158, 118) -- màu đỉnh lên hình nhạt hơn ảnh da: ngả nâu cho bằng nhau. Có ảnh da thì không còn tác dụng
+			end
+			if not low and layer.skin then
 				task.spawn(wear, part, layer.skin)
 			end
 			part.Transparency = FADED[name] or 0
