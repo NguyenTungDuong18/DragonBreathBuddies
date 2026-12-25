@@ -83,7 +83,7 @@ function MobSkin.get(skin: Skin): SurfaceAppearance?
 		local ok, result = pcall(build, skin)
 		busy = false
 		if not ok then
-			warn("[DBB] MobSkin: không dựng được ảnh, dùng màu đỉnh:", result)
+			warn("[DBB] MobSkin: không dựng được ảnh, dùng màu đỉnh: " .. tostring(result))
 		end
 		made[skin] = if ok then result else false
 	end
