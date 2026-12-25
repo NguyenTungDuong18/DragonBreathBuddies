@@ -675,6 +675,7 @@ if __name__ == '__main__':
         if f.startswith('Vfx'): os.remove(os.path.join(OUT, f))
     build_funnel(); build_wind(); build_base(); build_drum(); build_hatch(); build_dragon(); build_dragon('VfxShade'); build_breath(); build_small()
     import aura_meshes; aura_meshes.build(sys.modules['__main__'])
+    import spell_meshes; spell_meshes.build(sys.modules['__main__'])
     with open(os.path.join(OUT, 'VfxMeta.luau'), 'w') as fh:
         fh.write('-- Tự sinh bởi art/vfx/build_vfx.py, đừng sửa tay. size/center theo trục Roblox, đơn vị stud\nreturn {\n')
         for k, v in META.items():

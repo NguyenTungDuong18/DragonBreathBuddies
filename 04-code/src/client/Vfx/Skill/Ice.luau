@@ -1,17 +1,18 @@
 --!strict
 --!native
 --!optimize 2
--- Chiêu Băng. Giáo Băng: mảnh pha lê bay vào hợp thành giáo xuyên thẳng. Vườn Băng: hoa băng mọc từ tâm ra, nở đúng giờ rồi vỡ.
+-- Chiêu Băng. Giáo Băng: mảnh pha lê bay vào hợp thành giáo xuyên thẳng. Vườn Băng: hoa băng nhiều cánh nở thành sóng từ tâm ra, khóa chân quái rồi vỡ.
 local AuraChoreo = require(script.Parent.Parent.AuraChoreo)
 local Kit = require(script.Parent.Kit)
 
 local PTS = AuraChoreo.points
 local PX, PY, PZ, NX, NY, NZ = PTS[1], PTS[2], PTS[3], PTS[4], PTS[5], PTS[6]
-local smooth, span, outCubic = Kit.smooth, Kit.span, Kit.outCubic
+local smooth, span, hash, outCubic = Kit.smooth, Kit.span, Kit.hash, Kit.outCubic
 local sin, cos, tau, min, max = math.sin, math.cos, math.pi * 2, math.min, math.max
 
 local Ice = {}
 local FLAT_A, FLAT_B = Vector3.xAxis, -Vector3.zAxis
+local ICE_PLAIN = { 0.88, 0.96, 1 }
 local SATELLITES = { [0] = 0, 0, 2, 3 }
 
 Ice.IceLance = {
@@ -97,74 +98,112 @@ Ice.IceLance = {
 	end,
 }
 
+-- Hoa băng VfxIceBloom: 5 cánh, mỗi cánh một xương ở gốc. Cánh 1 đứng giữa, bốn cánh sau xòe quanh.
+local PETAL_TILT = { 0.08, 0.46, 0.55, 0.78, 0.86 }
+local PETAL_TURN = { 0, 0.3, 3.5, 1.9, 5.1 }
+local PETAL_LONG = { 4.4, 3.3, 2.9, 2.3, 2.0 }
+-- grow: 0 còn dưới đất, 1 đã nở. shatter: số giây kể từ lúc vỡ (0 = chưa)
+local function bloom(scene: Kit.Scene, slot: string, base: Vector3, turn: number, size: number, grow: number, shatter: number, tr: number)
+	local B = Kit.bones
+	for i = 1, 5 do
+		local a = turn + PETAL_TURN[i]
+		local out = Vector3.new(cos(a), 0, sin(a))
+		local side = Vector3.new(-out.Z, 0, out.X)
+		local tilt = PETAL_TILT[i] * min(1.1, grow) + shatter * (3 + i) -- nụ khép, vừa trồi vừa xòe
+		local up = Vector3.yAxis * cos(tilt) + out * sin(tilt)
+		local back = side:Cross(up)
+		local at = base + up * (PETAL_LONG[i] * size * (grow - 1)) + out * (0.22 * size * grow + shatter * (5 + i)) + Vector3.yAxis * (shatter * 7 - 34 * shatter * shatter)
+		local o = (i - 1) * 12
+		B[o + 1], B[o + 2], B[o + 3] = at.X, at.Y, at.Z
+		B[o + 4], B[o + 5], B[o + 6] = side.X, up.X, back.X
+		B[o + 7], B[o + 8], B[o + 9] = side.Y, up.Y, back.Y
+		B[o + 10], B[o + 11], B[o + 12] = side.Z, up.Z, back.Z
+	end
+	scene.skin(slot, "VfxIceBloom", base.X, base.Y + 1.5, base.Z, size, tr, 0.88, 0.96, 1, 5)
+end
+
+-- cụm hoa theo chất lượng: { bán kính vòng / R, số cụm, cỡ }
+local BEDS: { [number]: { { number } } } = {
+	[0] = { { 0.5, 3, 1 } },
+	{ { 0.5, 4, 1 } },
+	{ { 0.4, 2, 0.8 }, { 0.78, 5, 1.1 } },
+	{ { 0.38, 3, 0.8 }, { 0.8, 6, 1.2 } },
+}
+local FEET = { [0] = 2, 4, 6, 8 } -- số quái có băng bám chân
+local SHATTER = 0.38
+
 Ice.IceGarden = {
 	element = "Ice",
-	meshes = { "VfxShard", "VfxAuSigilIce", "VfxFlake" },
+	meshes = { "VfxIceBloom", "VfxIceFoot", "VfxAuSigilIce", "VfxFlake" },
 	start = function(scene: Kit.Scene, P: { [string]: number })
 		local ctx = scene.ctx
 		local center = Vector3.new(ctx.origin.X, (Kit.ground(ctx.origin)), ctx.origin.Z)
 		local R, delay = P.radius, P.delay
-		local hold = P.freezeTime * 0.8
-		local tEnd = delay + hold + 0.5
-		local detail, seed = scene.detail, scene.seed
-		-- hoa băng: vòng trong to, vòng ngoài nhỏ, mọc theo thứ tự từ tâm ra
-		local RINGS = { { 0.3, 6, 1 }, { 0.62, 10, 2 }, { 0.92, 14, 3 } }
-		local SIZE = { { 1.1, 1.1, 1.1 }, { 1.3, 1.3, 1.5 }, { 1.5, 1.5, 1.9 } } -- giữa thấp, mép cao: không che người đứng trong
-		local crystals: { { number } } = {}
-		for ring, info in RINGS do
-			local count = info[2]
-			if detail == 2 and ring == 3 then
-				count = 0
-			elseif detail == 1 then
-				count = if ring == 1 then 6 elseif ring == 2 then 5 else 0
-			elseif detail == 0 then
-				count = if ring == 1 then 4 else 0
-			end
-			for i = 1, count do
-				local a = i / info[2] * tau + ring * 0.5 + seed
-				table.insert(crystals, { a, info[1] * R, info[3], (i * 7 + ring * 3) % 5 / 40, 0 })
+		local tBreak = delay + P.freezeTime
+		local tEnd = tBreak + SHATTER
+		local seed = scene.seed
+		type Bud = { at: Vector3, turn: number, size: number, from: number }
+		local buds: { Bud } = {}
+		for ring, bed in BEDS[scene.detail] do
+			for i = 1, bed[2] do
+				local a = (i + 0.35 * hash(i, ring)) / bed[2] * tau + ring * 0.8 + seed
+				local r = bed[1] * R * (0.92 + 0.16 * hash(i, ring + 5))
+				local spot = center + Vector3.new(cos(a) * r, 0, sin(a) * r)
+				local y = Kit.ground(spot + Vector3.new(0, 2, 0), 2)
+				local camera = workspace.CurrentCamera
+				local near = camera ~= nil and (camera.CFrame.Position - spot).Magnitude < 15 -- cụm sát ống kính thì nhỏ lại, không choán màn hình
+				-- sóng chạy từ tâm ra, cụm ngoài cùng nở xong đúng lúc đóng băng
+				table.insert(buds, { at = Vector3.new(spot.X, y - 0.25, spot.Z), turn = a, size = bed[3] * (if near then 0.5 elseif i % 2 == 0 then 0.85 else 1.1), from = r / R * (delay - 0.13) })
 			end
 		end
-		local burst, popOk = false, false
+		local feet: { Vector3 } = {}
+		local frozen, broken, popOk = false, false, false
 
 		return function(t: number): boolean
 			if t >= tEnd then
 				return false
 			end
-			local melt = smooth(t, delay + hold, tEnd)
+			local shatter = max(0, t - tBreak)
+			local melt = smooth(shatter, 0, SHATTER)
 			scene.disc("ground", "VfxAuSigilIce", center + Vector3.new(0, 0.1, 0), FLAT_A, FLAT_B, R * (0.15 + 0.85 * outCubic(span(t, 0, delay))), t * 0.7, 1 - 0.7 * smooth(t, 0, 0.12) * (1 - melt))
-			for i, c in crystals do
-				local grown = smooth(t - c[2] / R * delay * 0.9 - c[4], 0, 0.17) * (1 - smooth(t, delay + hold + c[4] * 2, tEnd)) -- tan thì tụt xuống đất, không làm mờ (mesh có viền mực)
-				if grown > 0.01 then
-					local s = SIZE[c[3]]
-					local height = s[3] * 2.45
-					local out = Vector3.new(cos(c[1]), 0, sin(c[1]))
-					local fwd = (Vector3.yAxis + out * (0.18 + c[4] * 2)).Unit
-					local base = center + out * c[2]
-					local at = base + fwd * (height * (0.62 * grown - 0.5)) -- chân cắm dưới đất
-					scene.solid("c" .. i, "VfxShard", at, fwd, out, c[1], s[1], s[2], s[3], 0)
+			for i, bud in buds do
+				local grow = Kit.spring(t - bud.from, 13, 17) -- trồi vọt quá một chút rồi đứng lại
+				if grow > 0.02 then
+					bloom(scene, "b" .. i, bud.at, bud.turn, bud.size, grow, shatter, smooth(shatter, 0.2, SHATTER))
 				end
 			end
-			if t >= delay and not burst then
-				burst = true
+			if t >= delay and not frozen then
+				frozen = true
+				for _, p in scene.targets() do
+					if #feet < FEET[scene.detail] and Vector3.new(p.X - center.X, 0, p.Z - center.Z).Magnitude <= R + 1 then
+						table.insert(feet, Vector3.new(p.X, (Kit.ground(p)), p.Z))
+					end
+				end
 				for k = 1, 10 do
 					local a = k / 10 * tau + seed
 					scene.spark(center + Vector3.new(0, 0.8, 0), Vector3.new(cos(a), 0.12, sin(a)), 3, R * 1.6, 8)
 				end
-				scene.puff(center + Vector3.new(0, 0.6, 0), Vector3.yAxis, 6, 9, 88)
 				popOk = scene.flash()
 			end
 			if popOk and t < delay + 0.12 then
 				scene.put("pop", "VfxFlake", 1, center.X, center.Y + 2.5, center.Z, 3, t * 9, 0, 3, 3, 3, 0.1, 1, 1, 1)
 			end
-			if t >= delay and t < delay + hold then
-				local a = scene.rng:NextNumber() * tau
-				local r = scene.rng:NextNumber() * R
-				scene.spark(center + Vector3.new(cos(a) * r, 2 + scene.rng:NextNumber() * 4, sin(a) * r), Vector3.yAxis, 0.6, 2.5, 40)
-			elseif t >= delay + hold then
-				local a = scene.rng:NextNumber() * tau
-				local r = scene.rng:NextNumber() * R
-				scene.spark(center + Vector3.new(cos(a) * r, 3, sin(a) * r), -Vector3.yAxis, 2.5, 7, 50)
+			-- lớp băng mỏng khóa chân quái: trồi lên lúc đóng băng, vỡ thì chìm xuống
+			for i, at in feet do
+				local y = 1.1 * (smooth(t, delay, delay + 0.12) - 1 - smooth(shatter, 0, 0.16))
+				scene.solid("ice" .. i, "VfxIceFoot", at + Vector3.new(0, y, 0), Vector3.new(cos(i * 2.4), 0, sin(i * 2.4)), Vector3.yAxis, 0, 1, 1, 1, 0, ICE_PLAIN)
+			end
+			if shatter > 0 and not broken then
+				broken = true
+				for _, bud in buds do
+					scene.spark(bud.at + Vector3.new(0, 2, 0), Vector3.yAxis, 5, 15, 75)
+				end
+				for _, at in feet do
+					scene.spark(at + Vector3.new(0, 0.6, 0), Vector3.yAxis, 4, 12, 80)
+				end
+			elseif frozen and not broken then
+				local a, r = scene.rng:NextNumber() * tau, scene.rng:NextNumber() * R
+				scene.spark(center + Vector3.new(cos(a) * r, 1.5 + scene.rng:NextNumber() * 3, sin(a) * r), Vector3.yAxis, 0.35, 2.5, 40)
 			end
 			scene.glow(center + Vector3.new(0, 3, 0), 0.5 * smooth(t, 0, delay) * (1 - melt))
 			return true

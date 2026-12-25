@@ -269,6 +269,7 @@ rawset(factory, "value", {
 	end,
 	modelOf = function(dragon) return dragon.model end,
 	try = function() end,
+	dress = function() return nil end,
 	setFade = function(_, fade) assert(fade >= 0 and fade <= 1, "mờ sai") end,
 })
 factory.Parent = fake.client
@@ -316,7 +317,95 @@ for pair, elements in PAIRS do
 		end
 	end
 end
-check("rồng phụ không rò", dragons.made - dragons.dead <= 1, `{dragons.made} tạo, {dragons.dead} hủy`)
+check("rồng diễn không rò", dragons.made - dragons.dead <= 2, `{dragons.made} tạo, {dragons.dead} hủy`)
+
+-- Hai con xoắn quanh nhau: animator THẬT, bản diễn thay rồng thật, thân không đâm nhau, trả chỗ đúng lúc
+print("== Hợp Hơi: hai rồng xoắn ==")
+do
+	local LOOK = { Youth = "YouthAnimator", Adult = "AdultAnimator" }
+	local stageLook = "Youth"
+	local built, faded = {}, {}
+	for name, fn in { -- cùng một bảng: FusionScene đã giữ nó từ bài trên
+		isReady = function() return true end,
+		new = function(element, look, parent)
+			local dragon = fake.load(LOOK[stageLook]).new(element, parent, "High")
+			table.insert(built, dragon)
+			return dragon
+		end,
+		modelOf = function(dragon) return dragon.model end,
+		try = function(dragon, method, ...) if dragon[method] then dragon[method](dragon, ...) end end,
+		dress = function() return nil end,
+		setFade = function(dragon, fade) faded[dragon] = fade end,
+	} do
+		rawget(factory, "value")[name] = fn
+	end
+	local player = fake.new("Folder")
+	local Players = fake.players
+	local noPlayer = rawget(Players, "GetPlayerByUserId")
+	rawset(Players, "GetPlayerByUserId", function() return player end)
+	for look in LOOK do
+		stageLook = look
+		player:SetAttribute("Stage", look)
+		player:SetAttribute("CompanionStage", if look == "Adult" then 3 else 2)
+		local FusionScene = fake.load("FusionScene")
+		local pose, hides, mounted = CFrame.new(0, 0, 0), {}, false
+		local function play(at)
+			built, faded, hides = {}, {}, {}
+			return FusionScene.play({ pair = "SteamSpring", mainKey = "p1", getMain = function() return CFrame.new(0, 5, -3) end, main = "Fire", companion = "Ice",
+				aim = Vector3.new(0, 0, -30), at = at or fake.clock, duet = false, quality = "High", reduced = false,
+				getPose = function() return if mounted then nil else pose end,
+				hideMain = function(hidden) table.insert(hides, { fake.clock, hidden }) end })
+		end
+		local t0 = fake.clock
+		play()
+		local gap, most, jump, high, prev = 1e9, 0, 0, 0, {}
+		watch(4, function(t)
+			local list = {}
+			for _, dragon in built do
+				if dragon.model.Parent == fake.folder() then table.insert(list, dragon) end
+			end
+			most = math.max(most, #list)
+			for _, dragon in list do
+				local at = dragon:GetSpine(0.45).Position
+				high = math.max(high, at.Y)
+				local old = prev[dragon]
+				if old and faded[dragon] == 0 and t > 0.95 then jump = math.max(jump, (at - old[1] - (old[1] - (old[2] or old[1]))).Magnitude) end
+				prev[dragon] = { at, old and old[1] }
+			end
+			if #list == 2 and t > 0.8 and (faded[list[1]] or 1) < 0.5 and (faded[list[2]] or 1) < 0.5 then
+				for i = 0, 10 do
+					local a, ra = list[1]:GetSpine(i / 10)
+					for j = 0, 10 do
+						local b, rb = list[2]:GetSpine(j / 10)
+						gap = math.min(gap, (a.Position - b.Position).Magnitude - ra - rb)
+					end
+				end
+			end
+		end)
+		check(look .. " có đủ hai con", most == 2, most)
+		check(look .. " hai thân không đâm nhau", gap > 0, gap)
+		check(look .. " bay lên cao", high > 6, high)
+		check(look .. " đường bay không giật", jump < 1.6, jump)
+		check(look .. " ẩn rồng thật rồi trả đúng một lần", #hides == 2 and hides[1][2] and not hides[2][2] and math.abs(hides[1][1] - t0 - 0.8) < 0.05 and math.abs(hides[2][1] - t0 - 2.9) < 0.05, #hides)
+		check(look .. " dọn sạch", empty(), #fake.folder():GetChildren())
+		-- dừng giữa màn, nhảy lên lưng giữa màn: rồng thật phải hiện lại
+		local h = play()
+		watch(1.2)
+		h:Stop()
+		watch(2)
+		check(look .. " Stop thì rồng thật hiện lại", #hides == 2 and not hides[2][2] and empty(), #hides)
+		play()
+		watch(1.2)
+		mounted = true
+		watch(0.05)
+		check(look .. " leo lên lưng thì trả rồng thật ngay", #hides == 2 and not hides[2][2], #hides)
+		watch(4)
+		play() -- đang cưỡi từ đầu
+		watch(4)
+		check(look .. " đang cưỡi thì không diễn thay", #hides == 0 and empty(), #hides)
+	end
+	rawset(Players, "GetPlayerByUserId", noPlayer)
+end
 
 -- chỉ đo phần tính toán của chiêu: Stage rỗng, vì Instance giả chậm hơn Roblox thật nhiều lần (số thật đo trong Studio)
 print("== 12 chiêu cùng lúc ==")
