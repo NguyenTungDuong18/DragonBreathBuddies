@@ -39,7 +39,7 @@ def mo(path):
     if not (os.path.basename(path).startswith('xem-') and os.path.exists(path)): sys.exit('chi mo file xem-*.rbxlx')
     if not os.path.exists(OK): sys.exit('chua co STUDIO-OK: Studio chua dang nhap, lam viec khac')
     n,ram=ps('(Get-Process RobloxStudioBeta -EA SilentlyContinue).Count; [int]((Get-CimInstance Win32_OperatingSystem).FreePhysicalMemory/1MB)').split()[:2] if ps('(Get-Process RobloxStudioBeta -EA SilentlyContinue).Count') else ('0','99')
-    if int(n)>=6 or int(ram)<5: sys.exit(f'dang co {n} Studio, RAM trong {ram} GB: doi roi thu lai')
+    if int(n)>=7 or int(ram)<5: sys.exit(f'dang co {n} Studio, RAM trong {ram} GB: doi roi thu lai')
     t=time.time()
     while True:
         try: os.mkdir(KHOA); break

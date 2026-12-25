@@ -1,3 +1,14 @@
+# Tiếp tục Mốc 7B: trạng thái tối 25/12/2026 (đọc phần này trước)
+
+- Luật mới của Dương: `../10-CUA-KIEM-THU-VA-MY-THUAT.md`. Luật chung cho đội: `CHUNG.md` (có số đo Studio thật).
+- `b7-ghep` = luat + hud + vfx + quai + rung + am, 24 bài kiểm đạt, đã chạy trong Studio. Chưa vào `main`.
+- 7 đội đang làm: rung3 (b7-rung), canh1 (b7-canh), canh2 (b7-canh2), quai3 (b7-quai), boss3 (b7-boss), vfx2 (b7-vfx), am2 (b7-am). Việc còn lại từng đội: `W7/CAN-XEM/<đội>.md`.
+- Studio đã đăng nhập lại được. Chờ Dương thêm `04-code/art/tai-len` vào Local file access để tải ảnh.
+- luat, hud: còn phải xem trong Studio (`W7/CAN-XEM/luat.md`, `hud.md`).
+
+---
+(bản ghi buổi chiều)
+
 # Tiếp tục Mốc 7B sau khi khởi động lại máy (dừng 25/12/2026 khoảng 14:50)
 
 Dương nói "chạy tiếp" thì làm theo file này. Hướng chung: `../09-HUONG-MOI-MOC-7B.md`.
