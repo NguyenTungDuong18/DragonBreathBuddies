@@ -39,6 +39,11 @@ do
 	end
 end
 local function crowded(x: number, z: number): boolean
+	for _, f in WorldLayout.Fields do
+		if (x - f.x) ^ 2 + (z - f.z) ^ 2 < f.r ^ 2 then
+			return true
+		end
+	end
 	for _, a in bambooAreas do
 		if (x - a.x) ^ 2 + (z - a.z) ^ 2 < (a.radius + 30) ^ 2 then
 			return true

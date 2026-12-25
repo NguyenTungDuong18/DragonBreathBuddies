@@ -217,6 +217,23 @@ do
 		end
 	end
 	check("độ dời chẵn ô Terrain, bờ đảo hạ thành bãi biển", not off, off)
+	local rough
+	for _, f in L.Fields do
+		local lo, hi = math.huge, -math.huge
+		for d = 0, f.r, 10 do
+			for a = 0, 23 do
+				local x, z = f.x + math.cos(a * 0.2618) * d, f.z + math.sin(a * 0.2618) * d
+				local g = L.landHeight(x, z)
+				lo, hi = math.min(lo, g), math.max(hi, g)
+				rough = rough or K.depthAt(x, g + 6, z) > 0 and `({x // 1}, {z // 1}) vướng đá`
+			end
+		end
+		rough = rough or (hi - lo > 2 or lo < SEA + 6) and `({f.x}, {f.z}) chênh {hi - lo}, thấp nhất {lo}`
+		for _, s in L.Structures do
+			rough = rough or flat(f, s) < f.r and s.mesh
+		end
+	end
+	check("Tháp Chăm và Mũi Rồng có bãi trống bán kính 80, phẳng, khô, không công trình", #L.Fields == 2 and not rough, rough)
 	-- Chỗ đặt chân: khô, thoáng, cả cổng phía sau; ai rơi ở đâu cũng có một đảo để lên
 	local bad, count = nil, 0
 	for id, p in L.Arrivals do

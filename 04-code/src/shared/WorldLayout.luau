@@ -265,6 +265,11 @@ pad(0, 440, 40, 40, 25, SEA + 4) -- đầu cầu: mặt cầu y = 0
 pad(950, 595, 62, 62, 40, SEA + 54) -- đỉnh đồi cát: ba Tháp Chăm
 pad(760, -700, 46, 46, 14, SEA + 354) -- sân đền trên đỉnh
 pad(-1085, 430, 36, 36, 20, SEA + 30) -- Mũi Rồng: hải đăng
+-- Bãi trống cho đánh nhau: tròn bán kính 80, san phẳng, không trồng cây (SceneDress). Các đảo lớn khác đã có sẵn chỗ
+WorldLayout.Fields = { { x = 1090, z = 730, r = 80 }, { x = -920, z = 540, r = 80 } } -- chân đồi cát Tháp Chăm, đồng Mũi Rồng
+for _, f in WorldLayout.Fields do
+	pad(f.x, f.z, f.r, f.r, 30, SEA + 10, true)
+end
 
 local function smoothstep(a: number): number
 	a = clamp(a, 0, 1)
@@ -1228,7 +1233,7 @@ WorldLayout.Regions = {
 	{ id = "LangChai", vi = "Làng chài và chợ nổi", en = "Floating Village and Market", x = -500, z = 270, radius = 170 },
 	{ id = "RuongBacThang", vi = "Ruộng bậc thang Mù Cang Chải", en = "Mu Cang Chai Rice Terraces", x = -660, z = 880, radius = 330 },
 	{ id = "LangHoa", vi = "Làng Hoa và rừng già", en = "Flower Village and Old Forest", x = 0, z = 1110, radius = 190 },
-	{ id = "RungTre", vi = "Rừng tre và bản nhà sàn", en = "Bamboo Forest and Stilt Village", x = 720, z = 950, radius = 270 },
+	{ id = "RungTre", vi = "Rừng tre và bản nhà sàn", en = "Bamboo Forest and Stilt Village", x = 720, z = 950, radius = 450 },
 	{ id = "ThapCham", vi = "Tháp Chăm trên đồi cát", en = "Cham Towers on the Dunes", x = 950, z = 590, radius = 150 },
 	{ id = "NuiRongMe", vi = "Núi Rồng Mẹ", en = "Mother Dragon Mountain", x = 255, z = -380, radius = 100 },
 	{ id = "DongNgoc", vi = "Động Ngọc", en = "Jade Cave", x = -36, z = -376, radius = 190 },
@@ -1384,4 +1389,16 @@ end
 local Islands: any = if game
 	then require(game:GetService("ReplicatedStorage").DBB.Islands)
 	else (require :: any)("./Islands")
-return Islands.apply(WorldLayout) :: typeof(WorldLayout)
+-- Phần chỉ có sau khi dời
+export type Isle = { id: string, vi: string, en: string, ox: number, oz: number, x: number, z: number, r: number, land: boolean, dock: boolean? }
+export type Arrival = { x: number, y: number, z: number, yaw: number }
+type Placed = {
+	Source: typeof(WorldLayout),
+	Islands: { Isle },
+	Arrivals: { [string]: Arrival },
+	islandAt: (x: number, z: number, margin: number?) -> Isle?,
+	refuge: (x: number, z: number) -> (string, Arrival?),
+	move: (x: number, z: number) -> (number, number),
+	spots: (list: { { number } }) -> { { number } },
+}
+return Islands.apply(WorldLayout) :: typeof(WorldLayout) & Placed
