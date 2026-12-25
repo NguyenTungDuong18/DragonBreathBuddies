@@ -399,6 +399,7 @@ local collectionService = {
 	GetInstanceRemovedSignal = newSignal,
 }
 method("ParticleEmitter", "Emit", function() end)
+method("Beam", "SetTextureOffset", function() end)
 for _, name in { "Play", "Stop", "Pause" } do method("Sound", name, function() end) end
 method("ParticleEmitter", "Clear", function() end)
 method("Trail", "Clear", function() end)

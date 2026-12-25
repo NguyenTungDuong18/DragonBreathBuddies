@@ -1,115 +1,220 @@
 --!strict
--- Breath: hơi thở thường của rồng, luôn là một dòng chảy liền uốn theo miệng.
--- Giữ bao lâu cũng được: mảnh dùng xoay vòng, không mảnh nào đổi Size, vệt nhớ có hạn.
--- Lửa = lõi nhọn và lưỡi lửa bung ngọn ra ngoài; Gió = dải lụa xoắn quanh một dòng; Băng = dải sương, mảnh băng, hoa tuyết;
--- Sét = tia gấp khúc chạy dọc dòng, cầu điện (độ sáng giữ đều, không chớp).
--- getScale: độ to của dòng hơi, 1 là thường (Cộng Hưởng dùng 1,7 trong 6 giây); đổi giữa chừng được.
--- Bám theo getMouth/getTarget mỗi khung hình. Stop() ngừng phun, phần đang bay chạy nốt rồi tự dọn.
-local Choreo = require(script.Parent.Choreo)
+-- Breath: hơi thở của rồng, dựng từ hạt và dải sáng mềm: mồi (hít vào, sáng miệng), phun, chạm, hết hơi (khói miệng).
+--   Breath.start(element, getMouth, getTarget, quality, reduced, getScale?) -> { Stop }
+-- Hạt mang vận tốc lúc rời miệng nên quay đầu là luồng uốn theo như vòi nước. Miệng đang bay thì hạt mang theo cả vận tốc của miệng.
+-- getScale: độ to của luồng, 1 là thường (Cộng Hưởng 1,7), đổi giữa chừng được.
+-- Stop() ngừng phun; hạt đang bay tan nốt, phun đủ lâu thì miệng còn nhả khói một lúc.
+local Workspace = game:GetService("Workspace")
+
 local Common = require(script.Parent.Common)
+local Kit = require(script.Parent.Skill.Kit)
+local Soft = require(script.Parent.Soft)
 
 local Breath = {}
 
 export type Handle = { Stop: (self: Handle) -> () }
 
+local up = Vector3.yAxis
+local sin, cos, min, max, tau = math.sin, math.cos, math.min, math.max, math.pi * 2
+local smooth = Kit.smooth
+local INHALE = 0.15
+local TIRED = 0.9 -- khói miệng sau khi hết hơi
+
+-- mỗi giây ở mức Cao: core lõi sáng, body thân, bit tàn hoặc mảnh, smoke khói viền. wide: độ loe (độ). reach: giây từ miệng tới đích
+type Look = { reach: number, wide: number, core: number, body: number, bit: number, smoke: number, heart: number, light: Color3, hot: Color3, veil: Color3 }
 local hex = Color3.fromHex
-local COLORS: { [string]: { Color3 } } = {
-	Fire = { hex("FFF1B8"), hex("FFC23D"), hex("FF7A2F"), hex("D93A2B") },
-	Wind = { hex("F4FFFB"), hex("A9F5DC"), hex("4FD8B8") },
-	Ice = { hex("F7FEFF"), hex("BFEFFF"), hex("6FC8F2") },
-	Storm = { hex("FFFBD6"), hex("FFE45C"), hex("C8F04A"), hex("8E6BE8") },
+local LOOK: { [string]: Look } = {
+	Fire = { reach = 0.42, wide = 8, core = 60, body = 80, bit = 40, smoke = 16, heart = 0.4, light = hex("FF9A3C"), hot = hex("FFE7A6"), veil = hex("FF7A24") },
+	Ice = { reach = 0.46, wide = 10, core = 24, body = 84, bit = 46, smoke = 24, heart = 0.72, light = hex("9FDDFF"), hot = hex("EAFBFF"), veil = hex("7CC8F4") },
+	Storm = { reach = 0.36, wide = 6, core = 20, body = 60, bit = 40, smoke = 8, heart = 0.86, light = hex("C9B0FF"), hot = hex("FFFBE0"), veil = hex("8E6BE8") },
+	Wind = { reach = 0.44, wide = 10, core = 8, body = 64, bit = 14, smoke = 18, heart = 0.86, light = hex("BFF5E2"), hot = hex("F0FFF9"), veil = hex("8FDCC4") },
 }
 
-type Rig = { part: Part, sparks: ParticleEmitter }
-local rigs: { Rig } = {}
 local random = Random.new()
-
-local function newRig(): Rig
-	local part = Common.anchorPart("HoiThoHat", Vector3.new(0.8, 0.8, 0.8))
-	local sparks = Instance.new("ParticleEmitter")
-	sparks.Texture = Common.TEXTURE.spark
-	sparks.EmissionDirection = Enum.NormalId.Front
-	sparks.SpreadAngle = Vector2.new(9, 9)
-	sparks.RotSpeed = NumberRange.new(-200, 200)
-	sparks.LightInfluence = 0
-	sparks.Enabled = false
-	sparks.Parent = part
-	return { part = part, sparks = sparks }
-end
-
-local function vec(v: Vector3): Choreo.Vec
-	return { x = v.X, y = v.Y, z = v.Z }
+local rayParams = RaycastParams.new()
+rayParams.FilterType = Enum.RaycastFilterType.Exclude
+-- điểm luồng đập vào đất, đá, cây (quái không cản tia: cú trúng quái do HitFx lo)
+local function wallAt(mouth: Vector3, target: Vector3): (Vector3?, Vector3)
+	local ignore: { Instance } = { Common.getFolder(), Soft.host() }
+	for _, player in game:GetService("Players"):GetPlayers() do
+		if player.Character then
+			table.insert(ignore, player.Character)
+		end
+	end
+	rayParams.FilterDescendantsInstances = ignore
+	local hit = Workspace:Raycast(mouth, (target - mouth) * 1.1, rayParams)
+	if hit then
+		return hit.Position, hit.Normal
+	end
+	return nil, up
 end
 
 function Breath.start(element: string, getMouth: () -> CFrame, getTarget: () -> Vector3, quality: string, reduced: boolean, getScale: (() -> number)?): Handle
-	local name = if Choreo.QUALITY[quality] then quality else "Medium"
-	local level = Choreo.QUALITY[name]
-	local kind = if COLORS[element] then element else "Fire"
-	local options: Choreo.BreathOpts = { element = kind, quality = name, reduced = reduced == true, seed = random:NextNumber(0, 60), stop = nil, scale = 1 }
-	local breath = Choreo.newBreath(options)
-	local stage = Common.newStage("phun" .. kind .. name)
-	local rig = table.remove(rigs) or newRig()
-	local life = Choreo.BREATH[kind]
-	rig.sparks.Color = Common.steps(COLORS[kind])
-	rig.sparks.Size = if kind == "Fire" then Common.sequence({ { 0, 0.4 }, { 0.4, 0.7, 0.3 }, { 1, 0 } }) else Common.sequence({ { 0, 0.2 }, { 0.5, 0.45, 0.2 }, { 1, 0 } })
-	rig.sparks.LightEmission = if reduced then 0 else 0.3
-	rig.sparks.Lifetime = NumberRange.new(life * 0.8, life * 1.1)
-	rig.sparks.Rate = level.breathSparks * (if reduced then 0.5 else 1) / life
-	rig.part.Parent = Common.getFolder()
+	local kind = if LOOK[element] then element else "Fire"
+	local look = LOOK[kind]
+	local level = Kit.LEVEL[quality] or Kit.LEVEL.Medium
+	local soft = Soft.open(level.fx * Kit.particles(), reduced == true)
+	local detail = level.detail
+	local seed = random:NextNumber(0, 50)
 
-	local t = 0
-	local mouth, target = Vector3.zero, Vector3.new(0, 0, -10)
+	local t, blown = 0, 0
+	local stopAt: number? = nil
+	local mouth, target, face = Vector3.zero, Vector3.zero, -Vector3.zAxis
+	local drift = Vector3.zero -- vận tốc của miệng
 	local known = false
-	local aimed = -1
-	Common.need(Choreo.BREATH_MESHES[kind])
+	local scale = 1
+	local wall: Vector3? = nil
+	local normal, looked = up, -1
 
 	Common.run(function(dt: number): boolean
+		dt = min(dt, 0.1)
 		t += dt
-		if not options.stop then
-			-- rồng có thể bị huỷ giữa chừng: khi đó tự dừng, phần đang bay chạy nốt
-			local ok = pcall(function()
-				local newMouth, newTarget = getMouth().Position, getTarget()
-				mouth, target = newMouth, newTarget
-				options.scale = if getScale then getScale() else 1
-			end)
-			if ok then
-				known = true
-			else
-				options.stop = t
+		-- rồng có thể bị huỷ giữa chừng: khi đó tự dừng, hạt đang bay tan nốt
+		local ok = pcall(function()
+			local cf, to = getMouth(), getTarget()
+			if known then
+				drift = drift:Lerp((cf.Position - mouth) / max(dt, 1e-3), 0.3)
+				drift = if drift.Magnitude > 90 then drift.Unit * 90 else drift
 			end
+			mouth, target, face = cf.Position, to, cf.LookVector
+			scale = if getScale then getScale() else 1
+			known = true
+		end)
+		if not ok and not stopAt then
+			stopAt = t
 		end
 		if not known then
-			return options.stop == nil
+			return stopAt == nil
 		end
-		local direction = target - mouth
-		local distance = direction.Magnitude
-		if distance > 0.1 then
-			rig.part.CFrame = CFrame.lookAlong(mouth, direction)
+		local path = target - mouth
+		local dist = max(1, path.Magnitude)
+		local dir = path / dist
+		local right, over = Kit.basis(dir)
+		local function around(angle: number, r: number): Vector3
+			return (right * cos(angle) + over * sin(angle)) * r
 		end
-		if math.abs(distance - aimed) > 0.5 then
-			aimed = distance
-			rig.sparks.Speed = NumberRange.new(distance / life * 0.75, distance / life)
+
+		if stopAt then
+			-- hết hơi: khói miệng bốc lên, nhạt dần
+			local s = t - stopAt
+			if s < TIRED and blown > 0.5 then
+				local fade = 1 - s / TIRED
+				soft.emit(kind .. "Smoke", mouth + face * 0.5, face * 0.6 + up, 20 * dt * fade, 5, 24, 0.42 * scale)
+				soft.emit(kind .. "Bit", mouth + face * 0.4, face + up * 0.6, 12 * dt * fade * fade, 6, 40, 0.8)
+				soft.light(mouth, 0.5 * fade * fade, look.light, 10)
+			end
+			soft.finish()
+			return s < TIRED
 		end
-		rig.sparks.Enabled = options.stop == nil
-		stage.begin(Vector3.zero)
-		local alive = breath.step(t, vec(mouth), vec(target), stage.put, stage.skin)
-		stage.finish()
-		return alive
+
+		if t < INHALE then
+			-- mồi: khí chung quanh bị hút vào, miệng sáng dần
+			local k = t / INHALE
+			for i = 1, if detail >= 2 then 3 else 1 do
+				local a = random:NextNumber(0, tau)
+				local from = mouth + around(a, 2.6 * scale) + dir * 2.4
+				soft.emit(kind .. "Bit", from, mouth - from, 60 * dt, 3.4 / INHALE, 5, 0.8)
+			end
+			soft.emit(kind .. "Core", mouth + dir * 0.3, dir, (30 + 40 * k) * dt, 1, 20, (0.5 + 0.7 * k) * scale)
+			soft.light(mouth + dir, 1.2 * k, look.light, 12)
+			soft.finish()
+			return true
+		end
+
+		-- phun: áp lực dập dình nhẹ theo nhịp cổ họng
+		blown += dt
+		local press = 1 + 0.18 * sin(17 * t + seed) + 0.1 * sin(31 * t)
+		local rush = smooth(blown, 0, 0.12)
+		if t - looked > 0.1 then
+			looked = t
+			wall, normal = wallAt(mouth, target)
+		end
+		local far = if wall then (wall - mouth):Dot(dir) else dist
+		far = max(2, far)
+		local reach = look.reach * (0.75 + 0.25 * min(1.3, far / 24))
+		local speed = far / reach * 1.5 -- bù phần Drag ăn mất
+		local throw = dir * speed + drift
+		local fast = throw.Magnitude
+		local vent = mouth + dir * 0.5
+		-- thân: cụm to dần, chồng nhiều lớp
+		soft.emit(kind .. "Body", vent + around(random:NextNumber(0, tau), 0.25 * scale), throw, look.body * dt * press, fast, look.wide, (0.72 + 0.12 * press) * scale * (if kind == "Wind" then 1.2 else 1))
+		if detail >= 2 then
+			soft.emit(kind .. "Body", vent + dir * far * 0.3, throw, look.body * 0.35 * dt, fast * 0.62, look.wide * 1.5, 0.95 * scale)
+			soft.emit(kind .. "Smoke", vent + dir * far * 0.45 + over * 0.6, throw * 0.3 + up * 4, look.smoke * dt, fast * 0.32, 26, 0.75 * scale)
+		end
+		-- lõi: sáng, nhanh, hẹp
+		soft.emit(kind .. "Core", vent, throw, look.core * dt * press, fast * 1.05, 2.5, 0.95 * scale)
+		soft.emit(kind .. "Bit", vent, throw, look.bit * dt, fast * 0.95, look.wide * 1.7, scale)
+
+		if kind == "Fire" then
+			if detail >= 1 then -- lưỡi lửa bong khỏi thân, bốc lên
+				soft.emit("FireLick", vent + dir * far * random:NextNumber(0.35, 0.95), throw * 0.4 + up * 6, 16 * dt, fast * 0.35, 25, 0.85 * scale)
+			end
+		elseif kind == "Storm" then
+			-- luồng điện: nhiều nhánh tách rồi nhập, mỗi 1/20 giây đổi dáng một lần
+			local beat = math.floor(t * 20)
+			local tip = vent + dir * far * rush
+			for i = 1, if detail >= 2 then 3 else 1 do
+				local h1, h2, h3 = Kit.hash(beat, i), Kit.hash(beat + 7, i * 3), Kit.hash(beat, i + 20)
+				local swing = (if i == 1 then 0.8 else 2.6) * scale
+				soft.beam("bolt" .. i, vent, tip + around(h2 * tau, 1.3 * (i - 1)), {
+					tex = "Bolt", w0 = (if i == 1 then 2 else 1.1) * scale, w1 = (if i == 1 then 5.2 else 3.2) * scale, clear = if i == 1 then 0.02 else 0.2 + 0.4 * h3,
+					color = if i == 1 then look.hot else look.veil, bright = 3, repeats = 26, offset = h1,
+					bow0 = dir * far / 3 + around(h1 * tau, swing), bow1 = dir * far / 3 + around(h3 * tau, swing),
+				})
+			end
+			for _ = 1, if detail >= 2 then 2 else 1 do
+				local u = random:NextNumber(0.1, 1)
+				soft.emit("StormArc", vent + dir * far * u + around(random:NextNumber(0, tau), 1.4 * u), dir, 26 * dt, 1, 180, (0.6 + 0.7 * u) * scale)
+			end
+		elseif kind == "Wind" then
+			-- ống xoáy: vệt gió nằm ngang luồng, vừa bay vừa quay
+			soft.emit("WindGust", vent, throw, 60 * dt, fast, 3, 1.15 * scale)
+			if detail >= 2 then
+				local a = 15 * t + seed
+				soft.emit("WindBit", vent + dir * 2 + around(a, 1.6), throw + around(a + 1.6, fast * 0.3), 16 * dt, fast * 0.9, 6, scale)
+			end
+		elseif detail >= 1 then
+			soft.emit("IceGlint", vent + dir * far * random:NextNumber(0.2, 1), throw * 0.5, 34 * dt, fast * 0.4, 30, scale)
+		end
+		-- dải sáng nối liền trong lòng luồng: áp lực, không đứt quãng
+		soft.beam("heart", vent, vent + dir * far * (0.7 * rush), {
+			tex = "Stream", w0 = 0.9 * scale, w1 = (if kind == "Storm" then 2.4 else 3.4) * scale, clear = look.heart, color = look.hot, bright = 1.6, repeats = 14, offset = -t * 4.2, soft1 = true, z = 0.4,
+		})
+		if detail >= 2 then
+			soft.beam("veil", vent, vent + dir * far * rush, {
+				tex = "Stream", w0 = 1.3 * scale, w1 = 7 * scale, clear = 0.5 + look.heart * 0.42, color = look.veil, bright = 1.2, repeats = 20, offset = -t * 2.9 + 0.4, soft1 = true,
+			})
+		end
+		-- đầu luồng bung ra khi đập vào đất, đá
+		if wall and blown > reach * 0.8 then
+			local at = wall + normal * 0.6
+			local splash = (dir - normal * dir:Dot(normal) * 1.6)
+			soft.emit(kind .. "Body", at, splash, 26 * dt, 13, 60, 1.05 * scale)
+			soft.emit(kind .. "Bit", at, splash + normal * 0.5, 30 * dt, 22, 60, scale)
+			if detail >= 2 then
+				soft.emit("Dust", at, normal, 5 * dt, 9, 70, 0.9 * scale)
+			end
+		end
+		soft.light(vent + dir * far * 0.45, (1.5 + 0.35 * sin(23 * t) + 0.2 * sin(41 * t)) * rush, look.light, 24)
+		soft.finish()
+		return true
 	end, function()
-		stage.destroy()
-		rig.sparks.Enabled = false
-		rig.sparks:Clear()
-		rig.part.Parent = nil
-		table.insert(rigs, rig)
+		soft.close()
 	end)
 
 	local handle = {}
 	function handle.Stop(_self: Handle)
-		if not options.stop then
-			options.stop = t
-		end
+		stopAt = stopAt or t
 	end
 	return handle :: Handle
+end
+
+-- vòi hạt dựng sẵn lúc vào game
+function Breath.warm(element: string)
+	if LOOK[element] then
+		Soft.warm({ element .. "Core", element .. "Body", element .. "Bit", element .. "Smoke" })
+	end
 end
 
 return Breath
