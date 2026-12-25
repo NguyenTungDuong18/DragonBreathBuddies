@@ -1,7 +1,7 @@
 """Dựng 4 quái Rừng tre: blender -b --python build_mobs.py -- [MangTinh CuMoc TreGay TreTramDot] [--fast]
 Mỗi con ra src/shared/MeshData/Mob<Tên>.luau gồm: mesh (bản đầy đủ, có UV), lite (bản gọn tô màu đỉnh), xương, meta;
 Ba con thường dùng chung tờ ảnh MobNho, tinh anh có tờ riêng MobTreTramDot (SHEETS). Mỗi tờ ra Tex<Tờ>.luau: bản nhúng dự phòng 512, có mã ảnh trong
-ImageIds thì xóa được bằng một lệnh: rm src/shared/MeshData/TexMob*.luau; và art/tai-len/<Tờ>{,N,R,E}.png 1024 để tải lên. Dựng một con là dựng cả tờ.
+ImageIds thì xóa được bằng một lệnh: rm src/shared/MeshData/TexMob*.luau; và art/tai-len/<Tờ>.png 1024 và <Tờ>E.png 512 để tải lên. Dựng một con là dựng cả tờ.
 --fast: chỉ đếm tam giác. Hạn: 7.000 tam giác (tinh anh 12.000), bản gọn dưới một phần ba."""
 import os, sys, time
 from types import SimpleNamespace
@@ -31,15 +31,15 @@ def build(kind):
     return ms, scaled(mod), all(a <= b for a, b in zip(tri, BUDGET[kind]))
 
 def skin_bytes(B):
-    """ảnh thô xếp theo lớp để nén gọn: R, G, B, pháp tuyến x, y, phát sáng, nhám (mỗi lớp S×S byte, hiệu với điểm bên trái)"""
-    q = lambda a, bits: (np.round(np.clip(a, 0, 1) * (2 ** bits - 1)) * (255 / (2 ** bits - 1))).astype(np.uint8); lay = [q(B['col'][..., i], 5) for i in range(3)] + [np.round(np.clip(B[k], -1, 1) * 21).astype(int) * 6 + 127 for k in ('nx', 'ny')] + [q(B['emi'], 4), q(B['rgh'], 4)]
+    """ảnh thô xếp theo lớp để nén gọn: R, G, B, phát sáng (mỗi lớp S×S byte, hiệu với điểm bên trái)"""
+    q = lambda a, bits: (np.round(np.clip(a, 0, 1) * (2 ** bits - 1)) * (255 / (2 ** bits - 1))).astype(np.uint8); lay = [q(B['col'][..., i], 5) for i in range(3)] + [q(B['emi'], 4)]
     return b''.join(np.diff(l.astype(np.int16), axis=1, prepend=0).astype(np.uint8).tobytes() for l in lay)
 
 def sheet(name, small, big):
     import base64, zstandard
     z = zstandard.ZstdCompressor(level=19).compress(skin_bytes(small)); open(os.path.join(K.ROOT, 'src', 'shared', 'MeshData', f'Tex{name}.luau'), 'w', encoding='utf-8', newline='\n').write(f'-- Tự sinh bởi art/mobs/build_mobs.py, đừng sửa tay\nreturn {{size={small["S"]},data="{base64.b64encode(z).decode()}"}}\n')
-    out = lambda k, a: K.png(os.path.join(K.ROOT, 'art', 'tai-len', name + k + '.png'), a); gray = lambda a: np.repeat(a[..., None], 3, 2); nz = np.sqrt(np.clip(1 - big['nx'] ** 2 - big['ny'] ** 2, 0, 1))
-    out('', big['col']); out('N', np.dstack([big['nx'], big['ny'], nz]) * .5 + .5); out('R', gray(big['rgh'])); out('E', gray(big['emi'])); print(name, 'bản nhúng', len(z) // 1024, 'KB')
+    out = lambda k, a: K.png(os.path.join(K.ROOT, 'art', 'tai-len', name + k + '.png'), a)
+    out('', big['col']); out('E', np.repeat(small['emi'][..., None], 3, 2)); print(name, 'bản nhúng', len(z) // 1024, 'KB')
 
 def export(kind, name, ms, mod, B):
     sys.path.insert(0, os.path.join(K.ROOT, 'art', 'lib')); import meshpack

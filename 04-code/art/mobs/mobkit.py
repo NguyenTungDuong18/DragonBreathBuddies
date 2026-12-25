@@ -165,7 +165,7 @@ def spread(mask, arrs, it):
         mask |= new
     return mask
 
-def layout(Ms, S, base=1024, pad=4):
+def layout(Ms, S, base=1024, pad=8):
     """xếp ô của nhiều con vào chung một ảnh, ở cỡ base rồi co về S nên ảnh cỡ nào cũng dùng chung một UV. Trả về mỗi con một bảng ô"""
     own = [(m, p) for m, M in enumerate(Ms) for p in M.parts if p['chart'] == p['id']]; d, pos, rot = pack([p['size'] for _, p in own], base, pad); k = S / base; out = [{} for _ in Ms]
     for i, (m, p) in enumerate(own): out[m][p['id']] = ((pos[i][0] * k, pos[i][1] * k), rot[i], p['size'])
@@ -174,7 +174,7 @@ def to_px(p, lay):
     d, table = lay; (x, y), r, (w, h) = table[p['chart']]; uv = p['UV'] * d; uv = np.stack([uv[:, 1], w * d - uv[:, 0]], 1) if r else uv; return uv + [x, y]
 
 def bake(M, S, reach=1.2, lay=None):
-    """nướng ảnh S×S: màu sRGB, pháp tuyến tiếp tuyến (x, y), phát sáng, nhám. reach: tầm dò AO (stud)"""
+    """nướng ảnh S×S: màu sRGB và phát sáng (không pháp tuyến, không nhám: ở góc người chơi không thấy khác). reach: tầm dò AO (stud)"""
     from mathutils.bvhtree import BVHTree
     from mathutils import Vector
     parts = M.corners(); lay = lay or layout([M], S)[0]; tri_id = np.full((S, S), -1); own = [p for p in parts if p['chart'] == p['id']]
@@ -205,25 +205,24 @@ def bake(M, S, reach=1.2, lay=None):
             small[y, x] = 1 - o / n; sm[y, x] = True
     spread(sm, [small], 3); yy, xx = np.mgrid[0:S, 0:S]; fy, fx = np.clip((yy + .5) / g - .5, 0, small.shape[0] - 1.01), np.clip((xx + .5) / g - .5, 0, small.shape[1] - 1.01); iy, ix = fy.astype(int), fx.astype(int); fy -= iy; fx -= ix
     ao = (small[iy, ix] * (1 - fx) + small[iy, ix + 1] * fx) * (1 - fy) + (small[iy + 1, ix] * (1 - fx) + small[iy + 1, ix + 1] * fx) * fy; ao = np.clip(ao, 0, 1)
-    shared = {v[0] for v in M.shared.values()}; col = np.zeros((S, S, 3)); H = np.zeros((S, S)); emi = np.zeros((S, S)); rgh = np.ones((S, S))
+    shared = {v[0] for v in M.shared.values()}; col = np.zeros((S, S, 3)); emi = np.zeros((S, S))
     for k, p in enumerate(own):
         m = pid == k
         if not m.any(): continue
         if p['id'] in shared: ao[m] = np.maximum(ao[m], .6)  # ô dùng chung cho nhiều khối: hốc tối của khối đầu không đúng cho các khối kia
         c = Ctx(); c.P, c.N, c.s, c.c, c.t, c.x, c.ao, c.seed = att['P'][m], N[m], att['s'][m], att['c'][m], att['t'][m], att['x'][m], ao[m], p['seed']; c.w, c.h = p['size']; c.k = p['seed'] * 61.7
-        C, h, e, r = p['paint'](c); col[m] = C; H[m] = h; emi[m] = e; rgh[m] = r
+        C, _, e, _ = p['paint'](c); col[m] = C; emi[m] = e
     # gộp AO: hốc ngả tím lạnh, chỗ hở ngả sáng; ánh trời nhẹ từ trên
     k = np.clip(ao, 0, 1) ** 1.25; sky = .84 + .2 * (N[..., 2] * .5 + .5); shade = 1.28 * (.24 + .76 * k)[..., None] * sky[..., None]; cold = np.array([.80, .84, 1.0]); col = col * shade * (cold + (1 - cold) * k[..., None]) * (1 - emi[..., None]) + col * emi[..., None]
     # Studio tương phản gắt hơn Blender: nâng vùng tối (giữ sắc độ), chân hơi chìm vào đất
     lum = np.maximum(col.max(-1), .004); z = att['P'][..., 2]; low, top = z[mask].min(), z[mask].max(); lift = 1.04 * lum ** -.2 * (.86 + .14 * step(0, .4, (z - low) / (top - low))); col = np.clip(col * (lift * (1 - emi) + emi)[..., None], 0, 1)
-    spread(mask, [H], 3); d = lay[0]; gy, gx = np.gradient(H); nx, ny = -gx * d, gy * d; ln = np.sqrt(nx ** 2 + ny ** 2 + 1); nx, ny = nx / ln, ny / ln
-    nx[~mask] = ny[~mask] = 0; full = spread(mask, [col, nx, ny, emi, rgh], 5); avg = col[mask].mean(0); col[~full] = avg
-    return dict(S=S, lay=lay, col=col, nx=nx, ny=ny, emi=emi, rgh=rgh, density=d, used=mask.mean(), parts=parts, mask=mask, full=full)
+    full = spread(mask, [col, emi], S // 128); avg = col[mask].mean(0); col[~full] = avg
+    return dict(S=S, lay=lay, col=col, emi=emi, density=lay[0], used=mask.mean(), parts=parts, mask=mask, full=full)
 
 def merge(Bs):
     """gộp ảnh của các con cùng nằm trên một tờ; mép loang không được đè lên ô của con khác"""
     out = dict(Bs[0]); taken = np.any([B['mask'] for B in Bs], 0)
-    for k in ('col', 'nx', 'ny', 'emi', 'rgh'):
+    for k in ('col', 'emi'):
         a = out[k] = Bs[0][k].copy()
         for B in Bs[1:]: a[B['full'] & ~taken] = B[k][B['full'] & ~taken]
         for B in Bs: a[B['mask']] = B[k][B['mask']]

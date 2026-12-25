@@ -1,9 +1,8 @@
 --!strict
 --!native
--- MobSkin: ảnh nướng sẵn (màu, pháp tuyến, nhám, phát sáng) -> SurfaceAppearance, dùng chung cho quái và boss.
--- Có đủ mã <tên>, <tên>N, <tên>R, <tên>E trong ImageIds thì dùng ảnh đã tải; thiếu thì dựng từ bản nhúng `skin` trong MeshData.
--- skin = { size = S, data = base64(zstd(R, G, B, nx, ny, sáng, nhám)) }: mỗi lớp S×S byte, từng hàng là hiệu với điểm bên trái;
--- nx, ny: 127 là phẳng, lên trên và sang phải là dương. Dữ liệu do art/mobs/build_mobs.py (skin_bytes) xuất.
+-- MobSkin: ảnh nướng sẵn (màu, phát sáng) -> SurfaceAppearance, dùng chung cho quái và boss.
+-- Có đủ mã <tên>, <tên>E trong ImageIds thì dùng ảnh đã tải; thiếu thì dựng từ bản nhúng `skin` trong MeshData.
+-- skin = { size = S, data = base64(zstd(R, G, B, sáng)) }: mỗi lớp S×S byte, từng hàng là hiệu với điểm bên trái. Dữ liệu do art/mobs/build_mobs.py (skin_bytes) xuất.
 export type Skin = { size: number, data: string }
 
 local MobSkin = {}
@@ -14,33 +13,26 @@ local function service(name: string): any
 	return game:GetService(name)
 end
 
--- Tách lớp thô thành ba ảnh RGBA: màu, pháp tuyến, và (sáng, nhám) ở hai kênh riêng. rest: gọi sau mỗi 64 hàng để nhường khung hình.
-function MobSkin.unpack(raw: buffer, size: number, rest: (() -> ())?): (buffer, buffer, buffer, buffer)
+-- Tách lớp thô thành hai ảnh RGBA: màu và phát sáng. rest: gọi sau mỗi 64 hàng để nhường khung hình.
+function MobSkin.unpack(raw: buffer, size: number, rest: (() -> ())?): (buffer, buffer)
 	local n = size * size
-	local color, normal, glow, rough = buffer.create(n * 4), buffer.create(n * 4), buffer.create(n * 4), buffer.create(n * 4)
+	local color, glow = buffer.create(n * 4), buffer.create(n * 4)
 	local band = bit32.band
 	for y = 0, size - 1 do
-		local r, g, b, nx, ny, e, q = 0, 0, 0, 0, 0, 0, 0
+		local r, g, b, e = 0, 0, 0, 0
 		for x = y * size, y * size + size - 1 do
 			r = band(r + buffer.readu8(raw, x), 255)
 			g = band(g + buffer.readu8(raw, x + n), 255)
 			b = band(b + buffer.readu8(raw, x + 2 * n), 255)
-			nx = band(nx + buffer.readu8(raw, x + 3 * n), 255)
-			ny = band(ny + buffer.readu8(raw, x + 4 * n), 255)
-			e = band(e + buffer.readu8(raw, x + 5 * n), 255)
-			q = band(q + buffer.readu8(raw, x + 6 * n), 255)
-			local u, v = (nx - 127) / 127, (ny - 127) / 127
-			local nz = math.floor(127 + 127 * math.sqrt(math.max(1 - u * u - v * v, 0)))
+			e = band(e + buffer.readu8(raw, x + 3 * n), 255)
 			buffer.writeu32(color, x * 4, r + g * 256 + b * 65536 + 4278190080)
-			buffer.writeu32(normal, x * 4, nx + ny * 256 + nz * 65536 + 4278190080)
 			buffer.writeu32(glow, x * 4, e * 65793 + 4278190080)
-			buffer.writeu32(rough, x * 4, q * 65793 + 4278190080)
 		end
 		if rest and y % 64 == 63 then
 			rest()
 		end
 	end
-	return color, normal, glow, rough
+	return color, glow
 end
 
 local function build(skin: Skin): SurfaceAppearance
@@ -55,18 +47,16 @@ local function build(skin: Skin): SurfaceAppearance
 		image:WritePixelsBuffer(Vector2.zero, size, pixels)
 		maps[name] = Content.fromObject(image) -- CreateSurfaceAppearanceAsync chỉ nhận EditableImage, không nhận bản đóng băng
 	end
-	local color, normal, glow, rough = MobSkin.unpack(raw, skin.size, function()
+	local color, glow = MobSkin.unpack(raw, skin.size, function()
 		task.wait()
 	end)
 	add("ColorMap", color)
-	add("NormalMap", normal)
 	add("EmissiveMask", glow)
-	add("RoughnessMap", rough)
 	return assets:CreateSurfaceAppearanceAsync(maps)
 end
 
--- Ảnh đã tải lên; nil khi chưa khai đủ bốn mã
-local MAPS: { [string]: string } = { ColorMap = "", NormalMap = "N", RoughnessMap = "R", EmissiveMaskContent = "E" }
+-- Ảnh đã tải lên; nil khi chưa khai đủ hai mã
+local MAPS: { [string]: string } = { ColorMap = "", EmissiveMaskContent = "E" }
 function MobSkin.uploaded(name: string, ids: { [string]: string }): SurfaceAppearance?
 	for _, suffix in MAPS do
 		if (ids[name .. suffix] or "") == "" then
@@ -82,7 +72,7 @@ function MobSkin.uploaded(name: string, ids: { [string]: string }): SurfaceAppea
 	return look
 end
 
--- Chờ cả bốn ảnh về máy. Sai: có ảnh không tải được (chưa duyệt, mất mạng).
+-- Chờ đủ ảnh về máy. Sai: có ảnh không tải được (chưa duyệt, mất mạng).
 local function arrived(name: string, ids: { [string]: string }): boolean
 	local list: { any } = {}
 	for _, suffix in MAPS do

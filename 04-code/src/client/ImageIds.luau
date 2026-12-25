@@ -25,13 +25,9 @@ return {
 	LightShaft = "", -- vệt nắng, cho Beam (dự phòng: ảnh khói có sẵn)
 	LeafFall = "", -- 2x2 khung lá rơi, cho ParticleEmitter (thiếu thì không có lá rơi)
 	-- Quái: art/tai-len/<tên>.png, xuất bằng art/mobs/build_mobs.py. MobNho: Măng Tinh, Cú Mộc, Tre Gãy chung một tờ.
-	-- Điền đủ cả tám mã thì xóa bản nhúng: rm src/shared/MeshData/TexMob*.luau
+	-- Điền đủ cả bốn mã thì xóa bản nhúng: rm src/shared/MeshData/TexMob*.luau
 	MobNho = "",
-	MobNhoN = "", -- pháp tuyến
-	MobNhoR = "", -- nhám
 	MobNhoE = "", -- phát sáng
 	MobTreTramDot = "",
-	MobTreTramDotN = "", -- pháp tuyến
-	MobTreTramDotR = "", -- nhám
 	MobTreTramDotE = "", -- phát sáng
 } :: { [string]: string }

@@ -101,19 +101,19 @@ end
 
 print("== Ảnh da đã tải ==")
 do
-	-- đủ bốn mã mới dùng ảnh đã tải; thiếu một mã thì trả nil để dựng từ bản nhúng
+	-- đủ hai mã mới dùng ảnh đã tải; thiếu một mã thì trả nil để dựng từ bản nhúng
 	local look = {}
 	local kit = luau.load(luau.compile(fs.readFile(R .. "client/Mobs/MobSkin.luau")), {
 		environment = { Instance = { new = function() return look end }, Content = { fromUri = function(uri: string) return { Uri = uri } end } }, injectGlobals = true, debugName = "skin2",
 	})()
-	local ids = { MobX = "11", MobXN = "rbxassetid://12", MobXR = "13", MobXE = "" }
+	local ids = { MobX = "rbxassetid://11", MobXE = "" }
 	check("thiếu một mã ảnh: chưa dùng ảnh đã tải", kit.uploaded("MobX", ids) == nil)
 	ids.MobXE = "14"
-	check("đủ bốn mã: gán đúng ảnh vào đúng lớp", kit.uploaded("MobX", ids) == look and look.ColorMap == "rbxassetid://11" and look.NormalMap == "rbxassetid://12" and look.RoughnessMap == "rbxassetid://13" and look.EmissiveMaskContent.Uri == "rbxassetid://14")
+	check("đủ hai mã: gán đúng ảnh vào đúng lớp", kit.uploaded("MobX", ids) == look and look.ColorMap == "rbxassetid://11" and look.EmissiveMaskContent.Uri == "rbxassetid://14")
 	local listed = luau.load(luau.compile(fs.readFile(R .. "client/ImageIds.luau")), { debugName = "ids" })()
 	local missing = ""
 	for _, k in KINDS do
-		for _, s in { "", "N", "R", "E" } do if listed[data[k].meta.skin .. s] == nil then missing ..= " " .. data[k].meta.skin .. s end end
+		for _, s in { "", "E" } do if listed[data[k].meta.skin .. s] == nil then missing ..= " " .. data[k].meta.skin .. s end end
 	end
 	check("ImageIds có đủ khóa ảnh của bốn loài", missing == "", missing)
 end
@@ -124,20 +124,19 @@ for _, k in KINDS do
 	local lim = LIMIT[k]
 	check(k .. " tam giác thân <= " .. lim[1], d.mesh.triangles <= lim[1], d.mesh.triangles)
 	check(k .. " bản gọn <= " .. lim[2], d.lite.triangles <= lim[2], d.lite.triangles)
-	-- ảnh nướng: giải nén ra đúng 7 lớp, có màu, có chỗ phát sáng, MobSkin tách ra ảnh đặc (alpha 255)
+	-- ảnh nướng: giải nén ra đúng 4 lớp, có màu, có chỗ phát sáng, MobSkin tách ra ảnh đặc (alpha 255)
 	do
 		local size = tex[k].size
 		local raw = buffer.fromstring(serde.decompress("zstd", base64(tex[k].data)))
-		check(k .. " ảnh nướng đủ 7 lớp", buffer.len(raw) == size * size * 7, size)
-		local color, normal, glow = skins.unpack(raw, size)
-		local lit, dark, solid, flat, n = 0, 0, true, 0, size * size
+		check(k .. " ảnh nướng đủ 4 lớp", buffer.len(raw) == size * size * 4, size)
+		local color, glow = skins.unpack(raw, size)
+		local lit, dark, solid, n = 0, 0, true, size * size
 		for i = 0, n - 1 do
 			if buffer.readu8(glow, i * 4) > 120 then lit += 1 end
 			if buffer.readu8(color, i * 4) + buffer.readu8(color, i * 4 + 1) + buffer.readu8(color, i * 4 + 2) < 60 then dark += 1 end
 			solid = solid and buffer.readu8(color, i * 4 + 3) == 255
-			flat += buffer.readu8(normal, i * 4 + 2)
 		end
-		check(k .. " ảnh nướng: đặc, có vết sáng (0,2-20%), không chìm trong đen (dưới 25%)", solid and lit / n > 0.002 and lit / n < 0.2 and dark / n < 0.25 and flat / n > 200, string.format("sáng %.1f%%, đen %.1f%%", lit / n * 100, dark / n * 100))
+		check(k .. " ảnh nướng: đặc, có vết sáng (0,2-20%), không chìm trong đen (dưới 25%)", solid and lit / n > 0.002 and lit / n < 0.2 and dark / n < 0.25, string.format("sáng %.1f%%, đen %.1f%%", lit / n * 100, dark / n * 100))
 	end
 	check(k .. " có ít nhất 10 xương", #d.bones >= 10, #d.bones)
 	for _, part in { "mesh", "lite" } do
@@ -446,7 +445,8 @@ do
 		for part, s in sizes do
 			if part.Size ~= s then same = false end
 		end
-		check(k .. " 600 khung: không đổi Size MeshPart, không thêm vật thể", same and count(root) == n0, count(root) - n0)
+		-- 25/12: hộp đom đóm chỉ dựng khi con quái bị hạ lần đầu (hộp + nguồn hạt = 2), để con sống nhẹ bớt một khối
+		check(k .. " 600 khung: không đổi Size MeshPart, chỉ thêm hộp đom đóm một lần", same and count(root) - n0 == 2, count(root) - n0)
 		mob:Destroy()
 	end
 	-- Flash theo lực: nhịp phun chỉ ửng nhẹ và tắt sớm hơn; hết Highlight thì nhịp nhẹ không được dùng Neon
@@ -521,6 +521,32 @@ do
 	coroutine.resume(waiting, look)
 	check("ảnh về sau khi quái đã hủy: không gắn", next(seen) == nil)
 	T.setDeps({ veil = veil, loader = loader, data = { WaitForChild = function(_, n: string) return data[string.sub(n, 4)] end } })
+end
+
+print("== Bóng đổ: chỉ khối đơn giản, tắt khi xa ==")
+do
+	-- 25/12: 27 quái ở Suối tốn khoảng 0,9 triệu tam giác bóng vì thân và bản gọn đều đổ bóng
+	local root, kept = holder(), ws.CurrentCamera
+	for _, k in KINDS do
+		local m = newMob(k, root)
+		local casters, blocks = 0, 0
+		for _, x in root:GetDescendants() do
+			if x:IsA("BasePart") then
+				blocks += 1
+				if x.CastShadow then casters += 1 end
+			end
+		end
+		local want = if k == "TreTramDot" then 2 else 1
+		check(k .. ` chỉ {want} khối đổ bóng, không phải thân; cả con {want + 4} khối`, casters == want and m.shades[1].part.CastShadow and blocks == want + 4, `{casters} / {blocks}`)
+		ws.CurrentCamera = { CFrame = CF.new(0, 7, 30) }
+		m:Update(H)
+		local near = m.shades[1].part.Transparency
+		ws.CurrentCamera = { CFrame = CF.new(0, 7, 70) }
+		m:Update(H)
+		check(k .. " cách 30 stud có bóng, 70 stud không", near == 0 and m.shades[1].part.Transparency == 1)
+		m:Destroy()
+	end
+	ws.CurrentCamera = kept
 end
 
 print("== Hiệu năng: 16 con mỗi khung ==")
