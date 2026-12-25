@@ -29,32 +29,12 @@ for i, p in WorldLayout.Rings do
 	WorldBuilder.RINGS[i] = Vector3.new(p.x, p.y, p.z)
 end
 
--- Biển rộng hơn vùng chơi để bay cao không thấy mép: chia ô 720 stud, ô giữa trước, ghi dần để server không khựng
-local SEA_SIZE, SEA_CHUNK = 3600, 720
-local function fillSea()
-	local terrain = Workspace.Terrain
-	local chunks: { { number } } = {}
-	local count = SEA_SIZE // SEA_CHUNK
-	for i = 0, count - 1 do
-		for j = 0, count - 1 do
-			local x, z = (i - (count - 1) / 2) * SEA_CHUNK, (j - (count - 1) / 2) * SEA_CHUNK
-			table.insert(chunks, { x, z })
-		end
-	end
-	table.sort(chunks, function(a: { number }, b: { number })
-		return a[1] * a[1] + a[2] * a[2] < b[1] * b[1] + b[2] * b[2]
-	end)
-	for _, c in chunks do
-		terrain:FillBlock(CFrame.new(c[1], SEA - 4, c[2]), Vector3.new(SEA_CHUNK, 8, SEA_CHUNK), Enum.Material.Water)
-		task.wait()
-	end
-end
-
 -- Đất rừng tre: vật liệu Terrain tùy biến, mỗi loại một slot riêng (23-27) nên không đổi màu nơi khác.
 -- variant: tên MaterialVariant trong MaterialService (ảnh ForestFloor); chưa có thì dùng vật liệu gốc nhuốm màu.
+-- Không dùng LeafyGrass: ảnh gốc của nó có sẵn cánh hoa hồng, nhuốm nâu vẫn ra đốm tím hồng.
 local FOREST: { [string]: { slot: number, base: Enum.Material, color: Color3, variant: string? } } = {
-	ForestLitter = { slot = 23, base = Enum.Material.LeafyGrass, color = Color3.fromRGB(112, 92, 62), variant = "RungLaMuc" },
-	ForestMoss = { slot = 24, base = Enum.Material.LeafyGrass, color = Color3.fromRGB(74, 96, 48) },
+	ForestLitter = { slot = 23, base = Enum.Material.Ground, color = Color3.fromRGB(96, 84, 58), variant = "RungLaMuc" },
+	ForestMoss = { slot = 24, base = Enum.Material.Grass, color = Color3.fromRGB(70, 88, 44) },
 	ForestMud = { slot = 25, base = Enum.Material.Mud, color = Color3.fromRGB(84, 68, 52) },
 	ForestPath = { slot = 26, base = Enum.Material.Cobblestone, color = Color3.fromRGB(132, 128, 112) },
 	ForestStone = { slot = 27, base = Enum.Material.Cobblestone, color = Color3.fromRGB(112, 114, 108) },
@@ -66,6 +46,7 @@ local function setupForest()
 	end
 end
 
+-- Biển không dùng nước Terrain (client World/SeaView dựng mặt phẳng); các số Water dưới đây chỉ cho suối trong rừng.
 local function setupTerrain()
 	local terrain = Workspace.Terrain
 	terrain:SetMaterialColor(Enum.Material.Limestone, Color3.fromRGB(150, 154, 150))
@@ -89,8 +70,8 @@ end
 
 local MATERIAL: { [string]: Enum.Material } = {
 	-- WriteVoxels chỉ nhận vật liệu gốc; slot rừng được tô đè ngay sau đó (paintForest)
-	ForestLitter = Enum.Material.LeafyGrass,
-	ForestMoss = Enum.Material.LeafyGrass,
+	ForestLitter = Enum.Material.Ground,
+	ForestMoss = Enum.Material.Grass,
 	ForestMud = Enum.Material.Mud,
 	ForestPath = Enum.Material.Cobblestone,
 	ForestStone = Enum.Material.Cobblestone,
@@ -132,8 +113,8 @@ local function writeIslet(islet: KarstShape.Islet)
 					my[k] = MATERIAL[KarstShape.material(islet, x, y, z, depth)]
 					oy[k] = fill
 				else
-					my[k] = if y < SEA then Enum.Material.Water else Enum.Material.Air
-					oy[k] = if y < SEA then 1 else 0
+					my[k] = Enum.Material.Air
+					oy[k] = 0
 				end
 			end
 			mx[j], ox[j] = my, oy
@@ -231,8 +212,8 @@ local function writeLand(islet: KarstShape.Islet)
 					end
 					oy[k] = fill
 				else
-					my[k] = if y < SEA then Enum.Material.Water else Enum.Material.Air
-					oy[k] = if y < SEA then 1 else 0
+					my[k] = Enum.Material.Air
+					oy[k] = 0
 				end
 			end
 			mx[j], ox[j] = my, oy
@@ -418,7 +399,6 @@ function WorldBuilder.build(yard: Model): Result
 	end
 
 	task.spawn(function()
-		fillSea()
 		local order = table.clone(KarstShape.ISLETS)
 		table.sort(order, function(a: KarstShape.Islet, b: KarstShape.Islet)
 			return a.x * a.x + a.z * a.z < b.x * b.x + b.z * b.z
