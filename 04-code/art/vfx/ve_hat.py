@@ -314,21 +314,33 @@ def scorch():
         save("scorch", np.dstack([C, np.maximum(soot, e) * (1 - ss(.86, .98, r))]))
     return go
 def frost():
+    """mat bang nhin tu tren: mang tinh the nhieu mat, vet nut manh ben trong, suong gia long to vien ngoai"""
     def go(p):
-        s = 1024; x, y = grid(s); r = np.hypot(x, y); n = look(field((256, 256), 2.9, 65, 2), y * 90 + 128, x * 90 + 128)
-        # mat bang nut: o Voronoi meo, nut lon toa ra tu tam
         from scipy.spatial import cKDTree
-        g = rng(9); w1, w2 = (look(field((256, 256), 3.4, k, 2), y * 90 + 128, x * 90 + 128) * .03 for k in (71, 72))
-        q = np.dstack([x + w1, y + w2]).reshape(-1, 2); e = np.zeros_like(r)
-        for m, wide, k in ((70, .010, .95), (420, .0045, .42)):
-            t = np.sqrt(g.uniform(0, 1, m)) * 1.05; a = g.uniform(0, 2 * np.pi, m); f = cKDTree(np.c_[t * np.cos(a), t * np.sin(a)]).query(q, 2)[0]
-            e = np.maximum(e, np.exp(-((f[:, 1] - f[:, 0]).reshape(r.shape) / wide) ** 1.2) * k * np.clip(.75 + .35 * n, .1, 1))
-        e = np.maximum(e, strokes(s, cracks(s, 12, 9, 7), [(0, .8), (3, .8), (12, .8)]) * .9)
-        e = np.maximum(e, np.clip(gaussian_filter(e, 7) * 1.1, 0, 1))
-        body = (1 - ss(.25, .92, r + .12 * n)) * np.clip(.42 + .16 * n, 0, 1)
-        A = np.clip(1 - (1 - body) * (1 - e * (1 - ss(.7, .96, r))), 0, 1)
-        C = ramp(np.clip(e * 1.1 + .15 * n, 0, 1), [(0, (.62, .82, .95)), (1, (.97, 1, 1))])
-        save("frost", np.dstack([C, A * (1 - ss(.88, .98, r))]))
+        s = 1024; x, y = grid(s); r, a = np.hypot(x, y), np.arctan2(y, x); g = rng(9)
+        F = lambda pw, sd, lo, k: look(field((256, 256), pw, sd, lo), y * k + 128, x * k + 128)
+        n, fine = F(2.9, 65, 2, 90), F(2.2, 66, 6, 120)
+        rim = .74 + .07 * look(field((256, 256), 2.4, 67, 2), r * 0 + 3, a / (2 * np.pi) * 256) + .03 * n # mep loi lom
+        q = np.dstack([x + .012 * n, y + .012 * F(3, 68, 2, 90)]).reshape(-1, 2)
+        C, crack = np.zeros((s, s, 3)), np.zeros((s, s)); tone = np.zeros((s, s))
+        for m, k in ((34, .55), (190, .45)): # mang lon roi mat nho: moi mat nghieng mot kieu, sang mot ben
+            t = np.sqrt(g.uniform(0, 1, m)); w = g.uniform(0, 2 * np.pi, m); pts = np.c_[t * np.cos(w), t * np.sin(w)]
+            f, i = cKDTree(pts).query(q, 2); i = i[:, 0]; tilt = g.uniform(0, 2 * np.pi, m)[i]; rel = q - pts[i]
+            tone += k * (g.uniform(-.55, .55, m)[i] + 3.2 * (rel[:, 0] * np.cos(tilt) + rel[:, 1] * np.sin(tilt))).reshape(s, s)
+            if m < 100: crack = np.exp(-((f[:, 1] - f[:, 0]).reshape(s, s) / .006) ** 1.3)
+        crack *= np.clip(.55 + .45 * n, .08, 1)
+        tone = np.clip(.52 + .42 * tone + .04 * fine, 0, 1)
+        feather = np.zeros((s, s)) # long suong moc ra ngoai mep
+        A_ = a / (2 * np.pi) * 256
+        hair = look(field((256, 256), 2.2, 69, 5), r * 14, A_ * 5)
+        feather = ss(-.2, 1.4, hair + 1.2 * (1 - (r - rim) / .15)) * (1 - ss(.0, .15, r - rim - .02 * hair)) * ss(-.16, .03, r - rim)
+        body = 1 - ss(-.02, .03, r - rim)
+        C = ramp(tone, [(0, (.16, .34, .50)), (.45, (.42, .66, .80)), (.8, (.76, .91, .97)), (1, (.97, 1, 1))])
+        C = C * (1 - .8 * crack[..., None]) + np.array([.90, .97, 1]) * .8 * crack[..., None]
+        rime = np.clip(ss(-.30, 0, r - rim) * .75 + .18 * np.clip(fine, 0, 2), 0, 1)[..., None]
+        C = C * (1 - rime) + np.array([.90, .96, 1]) * rime
+        A = np.maximum(body * np.clip(.60 + .28 * tone + .3 * crack + .2 * rime[..., 0], 0, .95), gaussian_filter(feather, 1.5) * .7)
+        save("frost", np.dstack([C, A * (1 - ss(.93, .995, r))]))
     return go
 
 def drum():
