@@ -547,6 +547,26 @@ local function releaseEggHold()
 	end
 end
 
+-- Nạp trước đúng thứ sắp dùng: máy yếu không giữ gần 300 bản thu. Tiếng ngoài danh sách vẫn tự nạp lúc kêu, chỉ trễ lần đầu
+local ELEMENTS = { "Fire", "Wind", "Ice", "Storm" }
+local loadedFor = ""
+local function preloadFor(groups: { [string]: boolean }, element: string?)
+	local names = {}
+	for _, name in Recipes.names do
+		if groups[Recipes.book[name].group] then
+			local other = false
+			for _, e in ELEMENTS do
+				local its = string.find(name, "^" .. e) or string.find(name, "^Hit" .. e) or string.find(name, "^Breath") and string.find(name, e .. "$")
+				other = other or its ~= nil and e ~= element
+			end
+			if not other then
+				table.insert(names, name)
+			end
+		end
+	end
+	task.spawn(SoundPool.preload, names)
+end
+
 ---------------------------------------------------------------- sự kiện
 local HANDLERS: { [string]: (any) -> () } = {
 	BreathBegan = function(payload)
@@ -607,6 +627,7 @@ local HANDLERS: { [string]: (any) -> () } = {
 		end
 	end,
 	Hatched = function(payload)
+		preloadFor({ Egg = true })
 		active()
 		-- Đã có đội Trứng gọi cue thì chỉ làm phần nhạc nền, không tự đoán tiếng nữa (kẻo kêu đôi)
 		if everEggCue then
@@ -1115,6 +1136,23 @@ local function optional(parent: Instance?, name: string): any
 end
 
 local started = false
+local function preloadStep()
+	local element, area = player:GetAttribute("Element"), player:GetAttribute("Area")
+	local paired = player:GetAttribute("CompanionSpecies") ~= nil
+	local key = `{element}|{area}|{paired}`
+	if key == loadedFor then
+		return
+	end
+	loadedFor = key
+	preloadFor({
+		Ui = true,
+		Egg = element == nil,
+		Roar = true, Wind = element ~= nil, Hit = element ~= nil, Breath = element ~= nil, Skill = element ~= nil, Moment = element ~= nil, ["Bước chân"] = element ~= nil,
+		["Hợp Hơi"] = paired,
+		Mob = area ~= nil, Boss = area == "SanMocTinh",
+	}, element :: string?)
+end
+
 function AudioController.init()
 	if started then
 		return
@@ -1165,9 +1203,6 @@ function AudioController.init()
 	end)
 	setGroups()
 	local names = { "UiClick", "MusicPlazaNen", "MusicPlazaGiaiDieu", "MusicPlazaTrong", "MusicBayNen", "MusicBayGiaiDieu", "MusicBayTrong" }
-	for _, name in Recipes.names do
-		table.insert(names, name)
-	end
 	task.spawn(SoundPool.preload, names)
 end
 
@@ -1202,6 +1237,7 @@ function AudioController.step(dt: number)
 		stepZone(at)
 		ambience(at, root)
 		stepCombat(at)
+		preloadStep()
 	end
 	Music.step(dt)
 end

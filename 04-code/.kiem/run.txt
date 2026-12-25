@@ -1,0 +1,62 @@
+RateLimiter
+  OK   tối đa 5 yêu cầu mỗi giây mỗi người
+RewardRules
+  OK   XP và vàng tăng theo cấp quái, nhân hệ số chênh cấp; rớt đồ theo tỉ lệ
+GrowthRules
+  OK   cộng một lần nhiều XP bằng cộng nhiều lần; XP âm bị bỏ qua
+  OK   chưa tiến hóa thì dừng ở cấp 20, dồn tối đa 2 cấp XP; tiến hóa xong nhận lại
+  OK   cưỡi được từ Thiếu niên, nhận cả số và tên cũ
+StatRules
+  OK   3 điểm mỗi cấp, trần 100, tự cộng chia đều và hết điểm; cộng quá thì bị từ chối
+  OK   pha loãng: 40% đầu trọn, tới 80% còn nửa, sau đó một phần tư
+CombatRules
+  OK   hình trúng đòn: nón, vạch, tròn, vòng có khe; mép tính cả bán kính mục tiêu
+  OK   ngắm: số hỏng, quá xa, trùng gốc đều bị loại
+ZoneRules
+  OK   mép thế giới giữ người chơi bên trong
+MotionRules
+  OK   bay 51 stud/giây (45 ngang + 24 lên) hợp lệ, 120 thì không
+  OK   đi bộ 16 hợp lệ, chạy 60 khi không cưỡi thì không
+  OK   mạng giật từng đợt nửa giây không bị phạt
+  OK   nắn về điểm cũ trong 1 giây, không phạt tiếp sau khi nắn
+  OK   vừa xuống rồng còn đà thì chưa bị phạt; rơi nhanh không bị phạt
+  OK   trần 250 và mép thế giới có nới, vượt thì đưa về trong giới hạn
+RingRules
+  OK   qua đủ vòng theo thứ tự thì có thưởng, bay lại ngay thì không
+  OK   bay nhanh giữa hai nhịp vẫn tính, bay lệch thì không
+  OK   quá giờ thì làm lại từ đầu
+EggRules
+  OK   200.000 lần quay (không bảo hiểm) đúng tỉ lệ 60 / 25 / 11 / 3.5 / 0.5
+  OK   tổng tỉ lệ đúng 100, roll sát mép không lỗi
+  OK   39 quả xui liên tiếp thì quả thứ 40 chắc chắn Huyền thoại trở lên, rồi đếm lại từ đầu
+  OK   ra Huyền thoại sớm thì bảo hiểm đếm lại; trung bình khoảng 20 quả
+DragonRules
+  OK   chỉ thả được rồng trùng, không khóa, không phải rồng chính
+  OK   XP khi thả tăng theo độ hiếm và vùng
+  OK   SizeLadder: đổi cỡ mượt vẫn chỉ ra vài nấc
+  OK   LruCache: đầy thì bỏ món lâu không dùng nhất
+ProfileSchema
+  OK   bản 0 (một con rồng) lên bản mới không mất gì
+  OK   hồ sơ mới, hồ sơ của bản game mới hơn, dữ liệu rác
+  OK   bản 1 lên 2: giai đoạn theo cấp cũ, cài đặt cũ đổi sang khóa mới, giữ nguyên rồng và tiền
+  OK   hồ sơ hỏng kiểu gì cũng không nổ, và ra hồ sơ lưu lại được
+  OK   nâng cấp hai lần vẫn ra cùng kết quả
+Lưu hồ sơ
+  OK   20 lần vào ra, đổi server liên tục, không mất gì
+  OK   vào lại cùng server khi lần lưu cũ chưa xong
+  OK   hai server tranh khóa: server sau phải chờ server trước lưu xong
+  OK   server bị cướp khóa thì ngừng ghi, không đè dữ liệu mới
+  OK   đọc lỗi: chơi bằng hồ sơ tạm và không bao giờ ghi đè dữ liệu tốt
+  OK   hồ sơ của bản game mới hơn: không đọc bừa, không ghi
+  OK   lỗi thoáng qua khi đọc thì tự thử lại
+  OK   lỗi giữa lúc lưu (đã ghi mà vẫn báo lỗi) không mất, không cảnh báo nhầm
+  OK   server sập: mất tối đa một nhịp tự lưu, server sau vẫn vào được
+  OK   khóa quá hạn thì vào ngay, không phải chờ
+  OK   rời đi giữa lúc đang đọc thì trả khóa lại ngay
+  OK   server tắt: 16 người được lưu song song trong 30 giây, kể cả khi kho chậm
+  OK   chưa bật quyền DataStore trong Studio: không chờ thử lại, chơi được ngay
+  OK   việc quan trọng được lưu sớm nhưng không dồn dập
+
+Kết quả hồ sơ: 46 đạt, 0 lỗi
+
+Kết quả luật thuần: 46 đạt, 0 lỗi

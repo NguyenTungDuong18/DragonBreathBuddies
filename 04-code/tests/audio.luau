@@ -1154,23 +1154,33 @@ frames(w, 5, function()
 end)
 check("cuối đoạn cắt thì nhỏ dần", quiet < top * 0.2, `{quiet} / {top}`)
 -- Nạp trước xong phải giữ Sound: hủy thì Roblox dỡ file, tiếng trúng đòn ra trễ 0,3 giây
-local held = {}
-for _, item in w.sounds do
-	if item.Name == "DBB_Giu" then
-		held[item.SoundId] = (held[item.SoundId] or 0) + 1
-	end
-end
-local loose = {}
-for _, name in w.recipes.names do
+local function kept(name: string): boolean -- mọi bản thu của tiếng này đang được giữ, mỗi file đúng một Sound
 	for _, layer in w.recipes.book[name].layers do
 		for _, source in layer.sources do
-			if held[source.id] ~= 1 then
-				table.insert(loose, name)
+			local count = 0
+			for _, item in w.sounds do
+				count += if item.Name == "DBB_Giu" and item.SoundId == source.id then 1 else 0
+			end
+			if count ~= 1 then
+				return false
 			end
 		end
 	end
+	return true
 end
-check("mọi bản thu ngắn nạp trước được giữ sẵn, mỗi file một Sound", #loose == 0, table.concat(loose, ", "))
+w = build()
+w.me:SetAttribute("Element", nil)
+w.me:SetAttribute("Area", nil)
+w.advance(0.3)
+check("chưa có rồng: chỉ nạp trứng và giao diện", kept("EggBurst") and kept("UiClick") and not kept("HitFireLight") and not kept("BossSlam"), "")
+w.me:SetAttribute("Element", "Fire")
+w.advance(0.3)
+check("có rồng Lửa: nạp đòn, chiêu, gầm hệ Lửa, không nạp hệ khác", kept("HitFireHeavy") and kept("FireBallBlast") and kept("AdultRoar") and kept("FlightSwoosh") and not kept("HitIceHeavy") and not kept("StormStepBlast"), "")
+check("chưa vào khu thì chưa nạp quái, boss, Hợp Hơi", not kept("MangStrike") and not kept("BossSlam") and not kept("FusionPair_CrystalRain"), "")
+w.me:SetAttribute("Area", "SanMocTinh")
+w.me:SetAttribute("CompanionSpecies", "x")
+w.advance(0.3)
+check("vào sân Mộc Tinh, có rồng phụ: nạp quái, boss, Hợp Hơi", kept("MangStrike") and kept("BossSlam") and kept("FusionPair_CrystalRain") and kept("HitFireHeavy"), "")
 -- Không còn lướt
 local ghost = {}
 for name in w.book.entries do

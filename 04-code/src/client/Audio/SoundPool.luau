@@ -613,10 +613,9 @@ local kept: { [string]: boolean } = {}
 function SoundPool.preload(names: { string })
 	-- Đưa Sound chứ không đưa chuỗi mã: chuỗi mã bị Roblox nạp như ảnh và báo lỗi "Asset type does not match"
 	local list: { Sound } = {}
-	local seen: { [string]: boolean } = {}
 	local function want(source: Source?)
-		if source and not seen[source.id] and not kept[source.id] then
-			seen[source.id] = true
+		if source and not kept[source.id] then
+			kept[source.id] = true
 			local sound = Instance.new("Sound")
 			sound.SoundId = source.id
 			sound.Parent = home
@@ -641,8 +640,8 @@ function SoundPool.preload(names: { string })
 	for _, sound in list do
 		if sound.IsLoaded and sound.TimeLength < KEEP_UNDER then
 			sound.Name = "DBB_Giu"
-			kept[sound.SoundId] = true
 		else
+			kept[sound.SoundId] = sound.IsLoaded -- chưa nạp được thì lần sau thử lại
 			sound:Destroy()
 		end
 	end

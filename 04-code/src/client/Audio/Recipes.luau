@@ -150,7 +150,7 @@ add("EggCrack3",
 	layer("EggCrunch2", { pitch = 0.62, volume = 0.8, eq = { 2, 3, -8 } }),
 	layer("Shale5", { pitch = 0.75 }),
 	layer("MetalWhomp1", { pitch = 0.9, volume = 0.6 }))
-add("EggHold", layer("EnergyRumble", { pitch = 1.15, volume = 0.9, eq = { 0, 0, -8 } }), layer("MagicFlight", { pitch = 0.5, volume = 0.3, eq = { 0, 2, -14 } }))
+add("EggHold", layer("EnergyRumble", { pitch = 1.15, volume = 0.9, eq = { 0, 0, -8 } }))
 add("EggBurst",
 	layer("Shale1", { pitch = 0.72 }),
 	layer("PowerBoom3", { pitch = 1.05, volume = 0.65, fade = 0.3 }),
@@ -189,7 +189,7 @@ add("LevelUp",
 	layer("Chimes4", { at = 0.08, pitch = 1.05, volume = 0.45, eq = { 0, 0, -6 }, fade = 1 }))
 -- Hai lớp dâng: đỉnh ở giây 2,2 (Thiếu niên hiện ra) và 3,1 (Trưởng thành)
 add("EvolveStart",
-	layer("EnergyRumble", { volume = 0.8, eq = { 2, 0, -8 }, cut = 3.4, fade = 0.5 }),
+	layer("BuildUp1", { pitch = 0.85, volume = 0.8, eq = { 2, 0, -8 }, fade = 0.5 }),
 	layer("Suction2", { at = 0.5, volume = 0.6, eq = { 0, 0, -6 }, cut = 1.9, fade = 0.2 }),
 	layer("CymbalSwell2", { pitch = 1.25, volume = 0.7, eq = { 0, 0, -6 }, fade = 0.2 }))
 add("EvolveReveal",
@@ -323,8 +323,7 @@ add("BossSlam",
 add("BossRoots",
 	layer("QuakeCrack1 QuakeCrack2", { volume = 0.7, vary = 0, cut = 1.3, fade = 0.4 }),
 	layer("DirtBoom2 DirtBoom3 DirtBoom4", { at = 0.9, pitch = 0.75, eq = { 2, 0, -4 }, cut = 1.2, fade = 0.5 }),
-	layer("WoodCrash1 WoodCrash2 WoodCrash3", { at = 0.9, pitch = 0.75, volume = 0.75, eq = { 2, 0, -7 }, cut = 1.6, fade = 0.7 }),
-	layer("Beanstalk1 Beanstalk2", { at = 0.05, pitch = 0.8, volume = 0.45, cut = 1.6, fade = 0.5 }))
+	layer("WoodCrash1 WoodCrash2 WoodCrash3", { at = 0.9, pitch = 0.75, volume = 0.75, eq = { 2, 0, -7 }, cut = 1.6, fade = 0.7 }))
 add("BossThorns",
 	layer("AxeWood4 AxeWood1 AxeWood3", { pitch = 0.9 }),
 	layer("WoodCrack1 WoodCrack2", { pitch = 0.75, volume = 0.6, eq = { 0, 0, -9 } }),
@@ -379,7 +378,7 @@ add("FusionScene",
 	layer("Suction1", { volume = 0.8, vary = 0, eq = { 2, 0, -5 }, cut = 1.75, fade = 0.15 }), -- đỉnh ở giây 1,64
 	layer("CymbalSwell1", { at = 0.4, volume = 0.65, vary = 0, eq = { 0, 0, -6 }, fade = 0.12 }), -- đỉnh ở giây 1,6
 	layer("LionLunge2", { pitch = 0.6, volume = 0.5, eq = { 3, 0, -9 }, cut = 1.1, fade = 0.5 }),
-	layer("EnergyRumble", { volume = 0.6, eq = { 3, 0, -8 }, cut = 1.7, fade = 0.3 }))
+	layer("BuildUp1", { pitch = 1.6, volume = 0.6, eq = { 3, 0, -8 }, fade = 0.3 }))
 add("FusionPair_FireTornado",
 	layer("DirtBoom4", { pitch = 0.75, eq = { 3, 0, -4 }, fade = 0.5 }),
 	layer("SonicBoom2", { pitch = 0.8, volume = 0.8, fade = 0.5 }),
