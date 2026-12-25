@@ -33,7 +33,7 @@ local GAS: { [string]: { { any } } } = {
 
 -- khung của rồng tại u (0 đầu .. 1 chóp đuôi), bán kính thân; rồng thiếu GetSpine thì lấy tạm miệng và yên
 local function spineOf(dragon: any, u: number): (CFrame, number)
-	local read: any = dragon.GetSpine
+	local read: ((any, number) -> (CFrame, number?))? = dragon.GetSpine
 	if read then
 		local cf, r = read(dragon, u)
 		return cf, r or 1
@@ -85,7 +85,7 @@ function Aura.attach(dragon: any, element: string, opts: Options): Handle
 				local a = 2.6 * t + i * tau / 3
 				local at = cf.Position + (cf.UpVector * cos(a) + cf.RightVector * sin(a)) * (r + 1.7)
 				soft.emit(hue .. "Mote", at, -cf.LookVector, 10 * dt * seen, 1.5, 30, 0.9)
-				soft.emit(hue .. "Halo", at, Vector3.yAxis, 75 * dt * seen, 0.3, 90, 0.2)
+				soft.emit(hue .. "Halo", at, Vector3.yAxis, 38 * dt * seen, 0.3, 90, 0.24)
 			end
 		end
 		if opts.mine and level.light then

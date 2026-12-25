@@ -1,6 +1,5 @@
 --!strict
 -- Bursts: các mảnh hiệu ứng nhỏ dùng lại: mảnh văng, vòng lan, tia lấp lánh.
-local Soft = require(script.Parent.Vfx.Soft)
 
 local Bursts = {}
 
@@ -20,9 +19,21 @@ function Bursts.block(name: string, size: Vector3, color: Color3): Part
 end
 
 -- Hiệu ứng nhỏ chạy bằng hạt của Soft: chọn bộ màu có sẵn gần nhất với màu được đưa
-local function spray(color: Color3, draw: (Soft.Soft, string) -> ())
+local soft_: any = nil -- nạp muộn: thiếu thư mục Vfx thì mọi hàm dưới đây không làm gì, game vẫn chạy
+local function spray(color: Color3, draw: (any, string) -> ())
+	if soft_ == nil then
+		local vfx = script.Parent:FindFirstChild("Vfx")
+		local ok, loaded = pcall(function()
+			return (require :: any)((vfx :: any).Soft)
+		end)
+		soft_ = if ok then loaded else false
+	end
+	local Soft = soft_
+	if not Soft then
+		return
+	end
 	local best, hue = math.huge, "Common"
-	for name, colors in Soft.HUE do
+	for name: string, colors: { Color3 } in Soft.HUE do
 		local c = colors[2]
 		local d = (c.R - color.R) ^ 2 + (c.G - color.G) ^ 2 + (c.B - color.B) ^ 2
 		if d < best then

@@ -101,9 +101,9 @@ Bấm R -> CombatInput -> Combat.press("Skill1") -> Aim chọn hướng, hút nh
 | Rồng đi theo, tiến hóa | `src/client/DragonController.luau` |
 | Cưỡi, bay, camera | `RideController`, `FlightModel`, `RideCamera`, `CinemaCamera` |
 | Leo lên rồng, dáng cưỡi | `src/client/Rider/{MountChoreo,RiderPose,RideStyle}.luau` |
-| Hào quang, cảnh tiến hóa | `src/client/Vfx/{Aura,AuraChoreo,Ascend}.luau` |
+| Hào quang, cảnh tiến hóa | `src/client/Vfx/{Aura,FlightTrail,Ascend}.luau` |
 | 20 loài: màu, phụ kiện | `src/shared/Species.luau`, `src/client/Species/*`, `art/species/*` |
-| Cảnh nở trứng | `HatchScene`, `Species/EggView`, `Vfx/{HatchFx,MomentChoreo}` |
+| Cảnh nở trứng | `HatchScene`, `Species/EggView`, `Vfx/HatchFx` |
 
 ### Bản đồ, hình, tiếng
 
@@ -115,7 +115,8 @@ Bấm R -> CombatInput -> Combat.press("Skill1") -> Aim chọn hướng, hút nh
 | Rừng tre, sân Mộc Tinh | `src/client/World/{BambooDress,BamGate}.luau`, mesh `art/bamboo/build_bamboo.py` |
 | Đặt nhà, cây, đá, núi xa | `src/client/World/{SceneList,SceneDress,Scenery,TerraceDress}.luau` |
 | Mẫu công trình | `art/world/*.py`, bảng cỡ `art/world/CONG-TRINH.md` |
-| Mesh quái, boss, hiệu ứng | `art/mobs`, `art/boss`, `art/vfx/{build_vfx,aura_meshes,spell_meshes}.py` |
+| Mesh quái, boss, hiệu ứng | `art/mobs`, `art/boss`, `art/vfx/bang_mesh.py` (băng, vỏ trứng)
+| Chất liệu lửa, khói, sương, điện (công thức hạt, dải sáng) | `Vfx/Soft`; ảnh hạt vẽ bằng `art/vfx/ve_hat.py`, mã ảnh ở `src/client/ImageIds.luau` |
 | Nhạc, tiếng động | `src/client/Audio/*` (`Music` phối lớp, `SoundBook` danh mục), `art/audio/*`. Gọi tiếng: `AudioBridge.cue(tên, cframe)`. Xem `AUDIO-HUONG-DAN.md` |
 
 Bản đồ thế giới: `05-hinh-duyet/moc5/ban-do.png`.
@@ -138,4 +139,4 @@ Tên mesh hay được ghép chuỗi (`"Mob" .. kind`, `"WorldEmblem" .. element
 Danh sách và thời gian chạy ở `00-BAT-DAU-TAI-DAY.md`.
 - `sim` chạy cả server lẫn client trong Roblox giả: không tham số (dùng module dự phòng), `real` (module hình thật), `soak` (chơi dài, canh vật thể và kết nối không tăng dần).
 - `combat`, `story` chạy server thật với remote giả; `boss` chạy trọn trận Mộc Tinh; `balance` mô phỏng cân bằng.
-- `art/vfx/test.luau`: in độ giật của biên đạo hiệu ứng, dùng khi chỉnh `Choreo`.
+- Xem hiệu ứng không cần Studio: `VFX_XEM=1 tools/lune run art/vfx/hat_sim.luau skill ra.json 0.2,0.5 id=FireBall` rồi `python art/vfx/hat_ve.py ra.json ra.jpg`. Kịch bản ở `art/vfx/hat_canh.luau`.
