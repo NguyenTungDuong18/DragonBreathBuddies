@@ -1,5 +1,5 @@
 """Dung hai mesh bang that (khong vien muc): VfxCrystal (mui giao, nhon ve -Z) va VfxIceCluster (cum bang troi tu dat). Chi can numpy.
-Ghi src/shared/MeshData/<ten>.luau va dong tuong ung trong VfxMeta.luau. Chay lai ra dung ket qua cu."""
+Ghi src/shared/MeshData/<ten>.luau va dong tuong ung trong VfxMeta.luau. Chay lai ra dung ket qua cu. Kem VfxShell: manh vo trung cong, mep vo."""
 import base64, os, re
 import numpy as np
 MD = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "src", "shared", "MeshData")
@@ -34,3 +34,10 @@ T = []; crystal(g, np.array([0, -.6, 0]), np.array([.08, 1, -.05]), 6.4, .85, T)
 for i in range(8):
     a = i * 2.39996 + .3; o = np.array([np.cos(a), 0, np.sin(a)]); t = .30 + .09 * i; crystal(g, o * (.45 + .07 * i) + [0, -.5, 0], o * t + [0, 1, 0], 4.9 - .42 * i + g.uniform(-.3, .3), .62 - .035 * i, T, 5 + i % 2)
 write("VfxIceCluster", T)
+# manh vo trung: mieng cong hai lop, mep gay
+T = []; n = 7; ang = np.arange(n) * 2 * np.pi / n + g.uniform(-.25, .25, n); rad = g.uniform(.55, 1.0, n); dome = lambda x, z, y: np.array([x, y - .38 * (x * x + z * z), z])
+top = [dome(np.cos(a) * r, np.sin(a) * r * .8, .10) for a, r in zip(ang, rad)]; low = [q * [.92, 1, .92] - [0, .13, 0] for q in top]; c0, c1 = dome(0, 0, .10), dome(0, 0, -.03)
+for i in range(n):
+    j = (i + 1) % n; w = np.array([.96, .93, .88]) * g.uniform(.9, 1.05); inner = np.array([.62, .56, .52])
+    for p, c in (([c0, top[j], top[i]], w), ([c1, low[i], low[j]], inner), ([top[i], top[j], low[j]], w * .8), ([top[i], low[j], low[i]], w * .8)): T.append((np.array(p), [np.clip(c, 0, 1)] * 3))
+write("VfxShell", T)

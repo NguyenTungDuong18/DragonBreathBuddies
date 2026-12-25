@@ -43,4 +43,29 @@ function M.skill(fake, o, actors)
 		end
 	end
 end
+-- trúng đòn, thanh tẩy, lên cấp, hồi máu
+function M.hitfx(fake, o, actors)
+	local CFrame, Vector3 = fake.roblox.CFrame, fake.roblox.Vector3
+	local d = dragonAt(fake, actors, o.e or "Fire", o.look)
+	for _ = 1, 40 do d:step(1 / 60, 0, false, false, CFrame.new()) end
+	local opts = { quality = o.q or "High", reduced = false, toward = function() return d:GetMouth().Position end }
+	local done = false
+	return function(t, dt)
+		d:step(dt, 0, false, false, CFrame.new())
+		if done or t <= 0.7 then return end
+		done = true
+		local HitFx = fake.load("HitFx")
+		if o.what == "hit" then
+			for i, e in { "Fire", "Ice", "Storm", "Wind" } do
+				for j, kind in { "Breath", "Skill", "Fusion" } do
+					HitFx.hit(e, Vector3.new((i - 2.5) * 7, 3, -8 - j * 7), Vector3.new(0, 0, 1), kind, opts)
+				end
+			end
+		elseif o.what == "purify" then
+			HitFx.purify(Vector3.new(0, 2.6, -24), 5, opts)
+		else
+			HitFx[o.what](function() return d:GetMouth() end, if o.what == "heal" then opts else o.e or "Fire", opts)
+		end
+	end
+end
 return M

@@ -24,7 +24,7 @@ Common.META = META
 -- pháp tuyến của mọi mesh đều hướng lên nên vẫn ra tô phẳng.
 Common.MATERIAL = Enum.Material.Neon :: Enum.Material
 -- Vật rắn thật: chất liệu thật, ăn bóng của cảnh
-local SOLID: { [string]: boolean } = { VfxCrystal = true, VfxIceCluster = true }
+local SOLID: { [string]: Enum.Material } = { VfxCrystal = Enum.Material.Ice, VfxIceCluster = Enum.Material.Ice, VfxShell = Enum.Material.SmoothPlastic }
 Common.NEON_DIM = 0.6 -- đã thử trong Studio: Neon để nguyên thì cam cháy thành vàng, hạ nền để giữ đúng 3 tông
 Common.TEXTURE = {
 	spark = "rbxasset://textures/particles/sparkles_main.dds",
@@ -93,7 +93,7 @@ local function build(name: string)
 	local part = result :: MeshPart
 	part.Name = name
 	part.Size = naturalSize(name)
-	part.Material = if SOLID[name] then Enum.Material.Ice else Common.MATERIAL
+	part.Material = SOLID[name] or Common.MATERIAL
 	part.CastShadow = false
 	part.Massless = true
 	part.Locked = true

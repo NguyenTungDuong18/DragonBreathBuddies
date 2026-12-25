@@ -63,7 +63,7 @@ local RECIPES: { [string]: Recipe } = {
 	FireTrail = { tex = "Fire", size = { { 0, 3.2, 0.5 }, { 0.5, 3, 0.6 }, { 1, 1 } }, clear = { { 0, 0.15 }, { 0.6, 0.35 }, { 1, 1 } }, color = { WHITE, hex("FFC08A"), hex("FF7A3A") }, life = { 0.14, 0.24 }, glow = 0.6, bright = 1.6, drag = 1, rise = 4, spin = 180, turn = 120, play = "OneShot" },
 	FireLick = { tex = "Flame", size = { { 0, 1.6, 0.3 }, { 0.4, 3.4, 0.6 }, { 1, 2.4, 0.4 } }, clear = { { 0, 1 }, { 0.15, 0.08 }, { 0.6, 0.25 }, { 1, 1 } }, color = { WHITE, hex("FFC79A") }, life = { 0.4, 0.7 }, glow = 0.6, bright = 1.5, drag = 2, rise = 7, spin = 12, turn = 20, play = "Loop", rate = 24 },
 	FireSmoke = { tex = "Smoke", size = { { 0, 1.8 }, { 0.5, 4.6, 1 }, { 1, 7, 1 } }, clear = { { 0, 1 }, { 0.2, 0.62 }, { 0.6, 0.78 }, { 1, 1 } }, color = { hex("5A3A2C"), hex("3A3230"), hex("2B2A2B") }, life = { 0.8, 1.3 }, lit = 0.6, drag = 1.6, rise = 7, spin = 180, turn = 35, play = "OneShot", z = -1 },
-	FireBit = { tex = "Glow", size = { { 0, 0.34, 0.14 }, { 0.6, 0.26, 0.1 }, { 1, 0 } }, clear = SPARK, color = { hex("FFF1B8"), hex("FFA53A"), hex("E0401C") }, life = { 0.5, 1.1 }, glow = 1, bright = 3, drag = 1.4, rise = 5, squash = 0.9, along = true },
+	FireBit = { tex = "Glow", size = { { 0, 0.34, 0.14 }, { 0.6, 0.26, 0.1 }, { 1, 0 } }, clear = SPARK, color = { hex("FFF1B8"), hex("FFA53A"), hex("E0401C") }, life = { 0.5, 1.1 }, glow = 1, bright = 1.8, drag = 1.4, rise = 5, squash = 0.9, along = true },
 	-- BĂNG: sương đặc, lõi lạnh, mảnh băng nhỏ, bụi lấp lánh, sương trôi sát đất
 	IceCore = { tex = "Glow", size = { { 0, 0.8 }, { 0.5, 2.2, 0.3 }, { 1, 1 } }, clear = { { 0, 0.4 }, { 0.5, 0.72 }, { 1, 1 } }, color = { hex("EAFBFF"), hex("7FD0FF"), hex("3E95E0") }, life = { 0.22, 0.32 }, glow = 0.95, drag = 1 },
 	IceBody = { tex = "Mist", size = { { 0, 1.4, 0.2 }, { 0.4, 4.6, 0.8 }, { 1, 7.4, 1 } }, clear = { { 0, 0.7 }, { 0.15, 0.2 }, { 0.6, 0.5 }, { 1, 1 } }, color = { hex("E6F7FF"), hex("9CD3F0"), hex("5F9FCB") }, life = { 0.5, 0.75 }, glow = 0.15, bright = 1, drag = 1.2, rise = -3, spin = 180, turn = 50 },
@@ -87,19 +87,24 @@ local RECIPES: { [string]: Recipe } = {
 	Flash = { tex = "Flash", size = { { 0, 2.4 }, { 0.3, 6.4, 1 }, { 1, 7.5, 1 } }, clear = { { 0, 0 }, { 0.35, 0.3 }, { 1, 1 } }, color = { WHITE }, life = { 0.14, 0.2 }, glow = 1, bright = 1.6, spin = 180, z = 1 },
 	GroundRing = { tex = "Ring", size = { { 0, 0.5 }, { 0.3, 1.36 }, { 0.6, 1.85 }, { 1, 2.1 } }, clear = { { 0, 0.15 }, { 0.4, 0.4 }, { 1, 1 } }, color = { WHITE }, life = { 0.5, 0.5 }, glow = 0.9, spin = 180, across = true },
 	Dust = { tex = "Smoke", size = { { 0, 1.4 }, { 0.4, 4.4, 1 }, { 1, 7, 1.4 } }, clear = { { 0, 1 }, { 0.15, 0.5 }, { 0.6, 0.75 }, { 1, 1 } }, color = { hex("8B7A5E"), hex("5F5747") }, life = { 0.8, 1.4 }, lit = 0.8, drag = 3, rise = 1.5, spin = 180, turn = 25, play = "OneShot", z = -0.5 },
-	Pure = { tex = "Glow", size = { { 0, 0.3 }, { 0.4, 0.6, 0.2 }, { 1, 0 } }, clear = SPARK, color = { hex("FFFBE0"), hex("FFE08A"), hex("B9E88A") }, life = { 0.6, 1.2 }, glow = 1, bright = 2, drag = 2, rise = 5 },
-	Night = { tex = "Smoke", size = { { 0, 2 }, { 0.5, 5, 1 }, { 1, 7.5, 1.4 } }, clear = { { 0, 0.6 }, { 0.2, 0.35 }, { 0.6, 0.65 }, { 1, 1 } }, color = { hex("4A2F66"), hex("241A33") }, life = { 0.6, 1 }, lit = 0.2, drag = 2, rise = 6, spin = 180, turn = 50, play = "OneShot" },
+	Mote = { tex = "Glow", size = { { 0, 0.4, 0.15 }, { 0.6, 0.32, 0.12 }, { 1, 0 } }, clear = SPARK, color = { WHITE }, life = { 0.6, 1.2 }, glow = 1, bright = 1.4, drag = 1.8, rise = 4, squash = 0.5, along = true },
+	Haze = { tex = "Mist", size = { { 0, 2 }, { 0.5, 4.6, 0.8 }, { 1, 6.6, 1 } }, clear = { { 0, 1 }, { 0.2, 0.55 }, { 0.6, 0.7 }, { 1, 1 } }, color = { WHITE }, life = { 0.6, 1 }, glow = 0.6, bright = 1.2, drag = 2, rise = 3, spin = 180, turn = 60 },
+	Halo = { tex = "Glow", size = { { 0, 1.5 }, { 0.4, 4 }, { 1, 4.6 } }, clear = { { 0, 0.7 }, { 0.4, 0.45 }, { 1, 1 } }, color = { WHITE }, life = { 0.25, 0.35 }, glow = 1 },
+	Pure = { tex = "Glow", size = { { 0, 0.75, 0.2 }, { 0.3, 0.5, 0.15 }, { 1, 0 } }, clear = SPARK, color = { hex("FFFBE0"), hex("FFE08A"), hex("A9DB7A") }, life = { 0.2, 0.34 }, glow = 1, bright = 2, drag = 3 }, -- đốm sáng thanh tẩy, kéo đuôi
+	Night = { tex = "Smoke", size = { { 0, 2 }, { 0.5, 5, 1 }, { 1, 7.5, 1.4 } }, clear = { { 0, 0.8 }, { 0.2, 0.5 }, { 0.6, 0.72 }, { 1, 1 } }, color = { hex("8A5FC0"), hex("4A3668"), hex("2C2140") }, life = { 0.7, 1.1 }, glow = 0.15, drag = 2, rise = 6, spin = 180, turn = 50, play = "OneShot" },
 }
 Soft.RECIPES = RECIPES
 -- Hạt loé, vòng khí của từng hệ: cùng công thức, khác màu
 local HUE: { [string]: { Color3 } } = {
 	Fire = { hex("FFF4D0"), hex("FFAE45"), hex("E0481E") }, Ice = { hex("F4FDFF"), hex("9FDDFF"), hex("4E9FE0") },
 	Storm = { hex("FFFDE8"), hex("FFE45C"), hex("8E6BE8") }, Wind = { hex("F6FFFB"), hex("A9F0D8"), hex("4FBFA4") },
-	Gold = { hex("FFFBE6"), hex("FFD56B"), hex("E89A2C") },
+	-- màu độ hiếm của trứng
+	Common = { hex("FFFFFF"), hex("FFF3DC"), hex("D8C9A8") }, Rare = { hex("F0F9FF"), hex("6FBEFF"), hex("2F74D8") }, Epic = { hex("FBF4FF"), hex("C48BFF"), hex("7A3BD6") },
+	Legendary = { hex("FFFBE6"), hex("FFD56B"), hex("E89A2C") }, Mythic = { hex("FFF4FA"), hex("FF9AC8"), hex("62C8F0") },
 }
 Soft.HUE = HUE
 for element, colors in HUE do
-	for _, name in { "Flash", "GroundRing" } do
+	for _, name in { "Flash", "GroundRing", "Mote", "Haze", "Halo" } do
 		local copy = table.clone(RECIPES[name])
 		copy.color = colors
 		RECIPES[element .. name] = copy
@@ -346,7 +351,7 @@ function Soft.open(fx: number, reduced: boolean): Soft
 		s.b.WorldCFrame = CFrame.fromMatrix(b, t1.Unit, (if math.abs(t1.Unit.Y) > 0.99 then Vector3.xAxis else t1.Unit:Cross(Vector3.yAxis).Unit))
 		beam.CurveSize0, beam.CurveSize1 = t0.Magnitude, t1.Magnitude
 		beam.FaceCamera = true
-		beam.Segments = if style.bow0 then 14 else 1
+		beam.Segments = if style.bow0 then 14 elseif style.soft0 or style.soft1 then 10 else 1 -- độ trong chỉ đổi tại mép từng đốt
 		beam.TextureMode = Enum.TextureMode.Stretch
 		beam.TextureLength = max(0.2, d.Magnitude / (style.repeats or d.Magnitude))
 		beam.TextureSpeed = 0

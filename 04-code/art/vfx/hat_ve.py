@@ -117,7 +117,7 @@ def laid(s): return s["o"] == "VelocityPerpendicular" and abs(s["v"][1]) > .9 * 
 def frame(F):
     img, dep = BG[0].copy(), BG[1].copy(); P, ok = BG[2], BG[3]
     for l in F["lamps"]:
-        d = np.linalg.norm(P - np.array(l["p"]), axis=2); img += (np.clip(1 - d / l["r"], 0, 1) ** 2 * l["b"] * .55 * ok)[..., None] * np.array(l["c"])[::-1] * (img + .10)
+        d = np.linalg.norm(P - np.array(l["p"]), axis=2); img += (np.clip(1 - d / l["r"], 0, 1) ** 2 * l["b"] * .55 * ok)[..., None] * np.array(l["c"])[::-1] * (img + .03)
     dep0 = np.full_like(dep, 1e6) # hoa van trai dat: ve ngay tren dat, truoc moi vat
     for b in F["beams"]:
         if not b["face"] and abs(b["side"][1]) < .5: beam(img, dep0, b)
