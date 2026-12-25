@@ -939,6 +939,11 @@ do
 	check("núi xa có từ 4 dáng khác nhau và màu đặc (không dùng độ trong suốt)", n >= 4 and fades == 0, `{n} dáng, {fades} vật trong suốt`)
 end
 check("chạy 90 khung hình cử động không lỗi", true)
+do -- vòng bay sát ống kính từng che cả dải màn hình khi cưỡi rồng lớn
+	local at = require("@lune/roblox").CFrame.new(0, 50, 0)
+	local close, mid, far = ambience.ringFade(at, V.new(10, 50, 5), 0.15), ambience.ringFade(at, V.new(10, 50, 16), 0.15), ambience.ringFade(at, V.new(10, 50, 26), 0.15)
+	check("vòng bay tan khi ống kính sát viền, rõ lại từ 25 stud", close == 1 and mid < 1 and mid > 0.15 and math.abs(far - 0.15) < 1e-6, `{close} {mid} {far}`)
+end
 print(string.format("\nKết quả: %d đạt, %d lỗi (bộ nhớ +%d KB)", passed, failed, gcinfo() - before))
 if failed > 0 then
 	error("Có bài kiểm tra lỗi")
