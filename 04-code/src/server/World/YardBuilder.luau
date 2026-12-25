@@ -62,9 +62,9 @@ local function portals(yard: Instance)
 			solid(part(model, "ChanTang", Vector3.new(5.4, 1.4, 5.4), foot * CFrame.new(0, 0.7, 0), C.Stone))
 			solid(post(model, "Cot", p.columnRadius, p.beamY, foot, C.Lacquer))
 			-- vế phải treo bên phải người đứng giữa trống nhìn ra: phía -X của đôi cột
-			local scroll = decor(part(model, "CauDoi", Vector3.new(2, 11, 0.3), at * CFrame.new(side * p.scrollX, p.beamY - 6.4, 0), C.LacquerDark))
+			local scroll = decor(part(model, "CauDoi", Vector3.new(2.8, 11, 0.3), at * CFrame.new(side * p.scrollX, p.beamY - 6.4, 0), C.LacquerDark))
 			for _, y in { -5.7, 5.7 } do
-				decor(part(model, "TrucCauDoi", Vector3.new(2.6, 0.45, 0.6), scroll.CFrame * CFrame.new(0, y, 0), C.Gilt))
+				decor(part(model, "TrucCauDoi", Vector3.new(3.4, 0.45, 0.6), scroll.CFrame * CFrame.new(0, y, 0), C.Gilt))
 			end
 			local words = string.gsub(p.couplets[i][if side < 0 then 1 else 2], " ", "\n")
 			for _, face in { Enum.NormalId.Front, Enum.NormalId.Back } do

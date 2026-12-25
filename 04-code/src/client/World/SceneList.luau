@@ -66,16 +66,18 @@ function SceneList.build(): { Item }
 	end
 
 	-- 1. Mặt trống Đông Sơn: ghép vòng từ các mảnh cung
-	add("WorldDrumStar", CFrame.new(0, 0, 0), 260, 1)
+	-- Nhuộm về màu đồng cho phù điêu chìm vào nền: để nguyên màu kem thì nhìn từ dưới đất như mảnh vụn trắng rải khắp sân
+	local bronze = Color3.fromRGB(236, 196, 134)
+	add("WorldDrumStar", CFrame.new(0, 0, 0), 260, 1, { tint = bronze })
 	for i = 0, 5 do
-		add("WorldDrumLac", CFrame.new(0, 0, 0) * CFrame.Angles(0, -i / 6 * math.pi * 2, 0), 230, 1)
-		add("WorldDrumDeer", CFrame.new(0, 0, 0) * CFrame.Angles(0, -i / 6 * math.pi * 2, 0), 230, 1, { light = false })
+		add("WorldDrumLac", CFrame.new(0, 0, 0) * CFrame.Angles(0, -i / 6 * math.pi * 2, 0), 230, 1, { tint = bronze })
+		add("WorldDrumDeer", CFrame.new(0, 0, 0) * CFrame.Angles(0, -i / 6 * math.pi * 2, 0), 230, 1, { light = false, tint = bronze })
 	end
 	for i = 0, 7 do
-		add("WorldDrumBoat", CFrame.new(0, 0, 0) * CFrame.Angles(0, -i / 8 * math.pi * 2, 0), 230, 1)
+		add("WorldDrumBoat", CFrame.new(0, 0, 0) * CFrame.Angles(0, -i / 8 * math.pi * 2, 0), 230, 1, { tint = bronze })
 	end
 	for i = 0, 11 do
-		add("WorldDrumGeo", CFrame.new(0, 0, 0) * CFrame.Angles(0, -i / 12 * math.pi * 2, 0), 230, 1, { light = false })
+		add("WorldDrumGeo", CFrame.new(0, 0, 0) * CFrame.Angles(0, -i / 12 * math.pi * 2, 0), 230, 1, { light = false, tint = bronze })
 	end
 
 	-- 2. Công trình quanh sân

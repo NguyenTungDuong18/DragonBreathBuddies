@@ -13,7 +13,7 @@ YardLayout.Portal = {
 	columnRadius = 1.9,
 	beamY = 24, -- mặt dưới xà, tính từ mặt sân
 	beamHalf = 21,
-	scrollX = 16.7, -- câu đối treo ở đầu xà đua ra ngoài
+	scrollX = 17.2, -- câu đối treo ở đầu xà đua ra ngoài
 	anglesDeg = { 45, 135, 225, 315 }, -- từ +Z sang +X; 225 là phía Chùa Trứng
 	couplets = { -- { vế phải, vế trái }, mỗi tiếng một dòng
 		{ "NÚI CAO SINH KHÍ LỚN", "BIỂN RỘNG CHỨA LÒNG TRONG" },

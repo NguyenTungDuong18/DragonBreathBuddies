@@ -6,8 +6,8 @@ HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, os.path.jo
 import kit, arch
 from kit import M, V3, unit, lerp, curve, rnd, rotY, export
 from arch import *
-GOLD = [(255, 230, 144), GILT, GILTD]
-TILE_GOLD = [(255, 206, 92), (240, 172, 62), (190, 120, 48)]       # hoàng lưu ly, chỉ cấp 5
+GOLD = [(255, 212, 112), (250, 174, 58), (204, 110, 40)]           # vàng ấm: vàng chanh trong Roblox ngả xanh
+TILE_GOLD = [(255, 184, 62), (238, 150, 42), (190, 94, 34)]       # hoàng lưu ly, chỉ cấp 5
 BAMB = [(214, 214, 122), (172, 184, 92), (118, 140, 70)]
 DARKW = [(176, 116, 70), (132, 84, 54), (88, 56, 42)]
 PI2 = math.pi * 2
@@ -192,14 +192,14 @@ def house3(m, lift=2.6, tile=TILE, orn=False):
     for x in (-4, 0, 4): both(m, swirl(x, 12.15, .5, 1 if x >= 0 else -1), 5.6, 1.1, GOLD[0], GILTD)
     backwall(m, CREAM, GILT, 'round'); rails(m, RED)
     if tile: roof_at(m, 0, EAVE, ZC, 29.5, 25.5, 9.2, 5.8, curl=1.0, lift=lift, tile=tile, rows=5, det=1, orn=orn, dragon_r=.55)
-def stair_dragons(m, cols, r=.62):
+def stair_dragons(m, cols, r=.5):
     """Thềm rồng: hai rồng bò dọc hai bên bậc, đầu ngóc ở chân thềm"""
-    for s in (-1, 1): dragon(m, curve([(s * 5.7, FL + .5, 5.6), (s * 5.7, FL + 1.5, 6.9), (s * 5.7, FL + .7, 8.2), (s * 5.7, 1.2, 9.6), (s * 5.7, 1.3, 10.6), (s * 5.7, 2.6, 11.4), (s * 5.7, 3.6, 12.2)], 16), r, cols=cols, crest=JADE, eye=GILT, detail=1)
+    for s in (-1, 1): dragon(m, curve([(s * 5.7, FL + .5, 5.6), (s * 5.7, FL + 1.5, 6.9), (s * 5.7, FL + .7, 8.2), (s * 5.7, 1.2, 9.6), (s * 5.9, 1.4, 10.8), (s * 6.1, 2.9, 11.6), (s * 6.2, 3.7, 12.8)], 18), r, cols=cols, crest=JADE, eye=WHITE, pearl=False, detail=2, n=6)
 def house4(m):
     house3(m, orn=True, lift=3.0, tile=TILE_JADE); stair_dragons(m, STONE)
     for x in (-8.2, -2.6, 2.6, 8.2): lamp(m, x, 11.0, 7.4, 1.25)
 def house5(m):
-    house3(m, tile=None); stair_dragons(m, GOLD, .7)
+    house3(m, tile=None); stair_dragons(m, GOLD, .55)
     for x in (-8.2, 8.2): lamp(m, x, 11.0, 7.6, 1.5)
     roof_at(m, 0, EAVE, ZC, 30.5, 26.5, 6.4, 8.6, curl=1.05, lift=3.0, tile=TILE_GOLD, rows=4, ridge=False, det=0, colw=3.2)
     block(m, (0, 17.6, ZC), (15.6, 4.6, 11.4), lambda f, j: CREAM)

@@ -15,13 +15,13 @@ local DETAIL, FAR = 130, 1400 -- nhà và cổng: bản kỹ trong 130 stud tín
 
 function YardDress.plaza(add: Add, lantern: (Vector3, number, number, number) -> ())
 	local p = YardLayout.Portal
-	for i, deg in p.anglesDeg do
+	for _, deg in p.anglesDeg do
 		local a = math.rad(deg)
 		-- +Z của mesh nhìn vào giữa trống
 		local at = CFrame.new(math.sin(a) * p.radius, APRON, math.cos(a) * p.radius) * CFrame.Angles(0, a + math.pi, 0)
 		add("YardPortal", at, 900, 1, { shadow = true })
 		for _, x in { -6.6, 6.6 } do
-			lantern((at * CFrame.new(x, 23, 0)).Position, i, 1.7, 300)
+			lantern((at * CFrame.new(x, 23, 0)).Position, 0, 1.4, 300)
 		end
 	end
 	local s = Plaza.Shrine

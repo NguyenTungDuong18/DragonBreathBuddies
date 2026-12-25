@@ -101,7 +101,6 @@ local function paint(nest: Built)
 			end
 		end
 	end
-	nest.light.Color = color or Color3.fromRGB(255, 206, 140)
 end
 
 -- Khối thay theo cấp: ổ ấp, bệ khoe, lò rèn, vườn, hồ sen, tượng, tầng mái trên của cấp 5
@@ -140,7 +139,7 @@ local function buildZone(nest: Built)
 	if nest.level == 5 then
 		solid(part(zone, "MaiTren", Vector3.new(18, 9, 14), at * CFrame.new(0, 24.5, Plan.House.z), C.Gilt))
 	end
-	nest.light.Brightness = 0.7 + nest.level * 0.16
+	nest.light.Brightness = 0.4 + nest.level * 0.08
 	nest.light.Range = 20 + nest.level * 3
 	zone.Parent = nest.model
 	nest.zone = zone
@@ -198,7 +197,7 @@ local function buildNest(parent: Instance, info: WorldLayout.Nest): CFrame
 	-- Hai lá cờ hệ đứng đầu cầu, thấy được từ quảng trường
 	local cloths: { BasePart }, tips: { BasePart } = {}, {}
 	for _, x in { -1, 1 } do
-		local pole = at * CFrame.new(x * 7.5, 0, 37.4)
+		local pole = at * CFrame.new(x * 10.6, 0, 36.2)
 		post(model, "CotCo", 0.32, 17, pole, C.WoodDark)
 		table.insert(cloths, decor(part(model, "LuaHe", Vector3.new(3.6, 10, 0.25), pole * CFrame.new(x * 2.1, 11, 0), EMPTY[1])))
 		table.insert(tips, decor(part(model, "TuaHe", Vector3.new(3.6, 0.5, 0.4), pole * CFrame.new(x * 2.1, 16.2, 0), EMPTY[2])))
@@ -207,6 +206,7 @@ local function buildNest(parent: Instance, info: WorldLayout.Nest): CFrame
 	bulb.Transparency = 1
 	local light = Instance.new("PointLight")
 	light.Shadows = false
+	light.Color = Color3.fromRGB(255, 206, 140) -- luôn ấm: đèn màu hệ làm mái vàng cấp 5 ngả xanh
 	light.Parent = bulb
 	model.Parent = parent
 	built[info.index] = { model = model, frame = at, level = 0, zone = nil, light = light, element = nil, cloths = cloths, tips = tips, names = names }
