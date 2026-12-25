@@ -18,8 +18,8 @@ local entries: { [string]: Entry } = {}
 SoundBook.entries = entries
 
 -- Số tiếng kêu cùng lúc tối đa (không tính nhạc). Đủ số thì tiếng ưu tiên cao giật chỗ tiếng thấp (SoundPool.steal)
--- 32 chứ không phải 24: mỗi tiếng nay là 2-5 lớp, tiếng nền và gió giữ sẵn tới 8 chỗ
-SoundBook.MAX_ACTIVE = 32
+-- Tiếng nền và gió giữ sẵn tới 6 chỗ; đánh dồn cưỡi rồng cạnh boss đo được 18
+SoundBook.MAX_ACTIVE = 24
 
 local function add(name: string, volume: number, near: number, far: number, more: { [string]: any }?)
 	local entry: any = { group = "Sfx", volume = volume, near = near, far = far, voices = 2, vary = 0.04, loop = false, variants = 1, gap = 0.03, priority = 1 }

@@ -18,7 +18,7 @@ for line in (ROOT / "src/client/Audio/Recipes.luau").read_text(encoding="utf8").
         names.append(m[1])
         rows.append((group, m[1], []))
     for keys, opts in re.findall(r'layer\("([^"]+)"(?:, (\{.*?\}))?\)(?=[,)]|$)', line):
-        rows[-1][2].append((keys, opts.strip("{} ")))
+        rows[-1][2].append((keys, opts[1:-1].strip()))
         for key in keys.split():
             used.setdefault(key, []).append(names[-1])
 

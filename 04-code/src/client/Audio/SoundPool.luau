@@ -70,7 +70,7 @@ local function normalise(id: string?): string?
 end
 
 local function logFallback(name: string, state: string)
-	if SoundPool.fallbackLog[name] then
+	if SoundPool.fallbackLog[name] or Recipes.book[name] then -- có công thức mà tới đây là đang nghe bản B, bản cũ vốn không có tiếng này
 		return
 	end
 	SoundPool.fallbackLog[name] = state

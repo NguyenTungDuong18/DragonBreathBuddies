@@ -70,23 +70,19 @@ add("HitWindLight", layer("BambooSwish3 BambooSwish4 BambooSwish6", { pitch = 0.
 add("HitFireHeavy",
 	layer("SharpPunch1 SharpPunch2 SharpPunch3", { pitch = 0.85, eq = { 0, 3, -2 } }),
 	layer("FireBall2 FireBall3 FireBall4", { pitch = 0.9, eq = { -4, 5, 2 }, cut = 1.1, fade = 0.4 }),
-	layer("MetalWhomp1 MetalWhomp2 MetalWhomp3", { pitch = 0.75, volume = 0.4 }),
-	layer("FlameLick1 FlameLick2", { at = 0.1, pitch = 0.85, volume = 0.45, fade = 0.3 }))
+	layer("MetalWhomp1 MetalWhomp2 MetalWhomp3", { pitch = 0.75, volume = 0.4 }))
 add("HitIceHeavy",
 	layer("SharpPunch1 SharpPunch2 SharpPunch3", { pitch = 0.9, eq = { 0, 3, -4 } }),
 	layer("IceShatter2 IceShatter3 IceShatter6", { pitch = 0.82, volume = 0.75, eq = { 0, 0, -5 }, cut = 1 }),
-	layer("MetalWhomp1 MetalWhomp2 MetalWhomp3", { pitch = 0.85, volume = 0.4 }),
-	layer("IceBits1 IceBits2", { at = 0.12, pitch = 0.8, volume = 0.3, eq = { 0, 0, -9 }, cut = 0.9, fade = 0.4 }))
+	layer("MetalWhomp1 MetalWhomp2 MetalWhomp3", { pitch = 0.85, volume = 0.4 }))
 add("HitStormHeavy",
 	layer("SharpPunch1 SharpPunch2 SharpPunch3", { pitch = 0.9, eq = { 0, 3, -4 } }),
 	layer("StaticZap1 StaticZap2", { pitch = 0.8, volume = 0.9, eq = { 0, 0, -4 }, cut = 1, fade = 0.4 }),
-	layer("Flash1 Flash2 Flash3", { pitch = 0.55, volume = 0.35, eq = { 0, 4, -11 }, cut = 0.4 }),
 	layer("MetalWhomp1 MetalWhomp2 MetalWhomp3", { pitch = 0.7, volume = 0.45 }))
 add("HitWindHeavy",
 	layer("SharpPunch1 SharpPunch2 SharpPunch3", { pitch = 0.95, eq = { 0, 3, -3 } }),
 	layer("AiryPass1 AiryPass2 AiryPass4", { pitch = 0.75, volume = 0.75 }),
-	layer("MetalWhomp1 MetalWhomp2 MetalWhomp3", { pitch = 0.9, volume = 0.45 }),
-	layer("BoomPass1 BoomPass2 BoomPass3", { at = 0.04, volume = 0.45, cut = 1.3, fade = 0.5 }))
+	layer("MetalWhomp1 MetalWhomp2 MetalWhomp3", { pitch = 0.9, volume = 0.45 }))
 add("PlayerHurt",
 	layer("PunchThud1 PunchThud2 PunchThud3", { pitch = 0.95 }),
 	layer("BodyFall2 BodyFall3 BodyFall4", { pitch = 1.1, volume = 0.95, cut = 0.35 }),
@@ -95,8 +91,7 @@ add("Heartbeat", layer("Whomp1 Whomp2", { pitch = 0.95 }), layer("Whomp4", { at 
 add("PlayerDown",
 	layer("BodyFall2", { pitch = 0.85 }),
 	layer("SubBoom1", { pitch = 0.8, volume = 0.7, fade = 0.5 }),
-	layer("LionTired4", { at = 0.12, pitch = 0.7, volume = 0.5, eq = { 2, 0, -8 }, fade = 0.6 }),
-	layer("Foliage3", { at = 0.05, pitch = 0.8, volume = 0.25, eq = { 0, 0, -8 } }))
+	layer("LionTired4", { at = 0.12, pitch = 0.7, volume = 0.5, eq = { 2, 0, -8 }, fade = 0.6 }))
 add("PlayerUp",
 	layer("Suck1 Suck3", { pitch = 0.9, volume = 0.7 }),
 	layer("Chimes4", { at = 0.1, pitch = 0.9, volume = 0.45, eq = { 0, 0, -5 }, cut = 1.8, fade = 0.8 }),
@@ -126,25 +121,21 @@ add("BabyChirp",
 add("BabyPeek", layer("CubGrowl1 CubGrowl2 CubGrowl3", { pitch = 1.42, vary = 0.06, cut = 0.8, fade = 0.2 }), layer("Whinny5 Whinny6", { at = 0.1, pitch = 0.7, volume = 0.15, eq = { 0, 0, -9 } }))
 add("BabyShake",
 	layer("FoliageCrunch1 FoliageCrunch3", { pitch = 1.1, volume = 0.45, eq = { 0, 0, -6 }, cut = 0.6 }),
-	layer("CubGrowl2 CubGrowl4", { at = 0.08, pitch = 1.5, volume = 0.9, cut = 0.8, fade = 0.2 }),
-	layer("Shell1 Shell2", { pitch = 1.2, volume = 0.35, eq = { 0, 0, -6 }, cut = 0.7 }))
+	layer("CubGrowl2 CubGrowl4", { at = 0.08, pitch = 1.5, volume = 0.9, cut = 0.8, fade = 0.2 }))
 
 ---------------------------------------------------------------- Gió bay: tầng thấp ù êm, tầng cao lộng; dải cao cắt hẳn để không rít
 group = "Wind"
 add("FlightWindLo", layer("CloudSwirl2", { pitch = 0.82, eq = { 0, 0, -12 } }), layer("Plasma2", { pitch = 0.62, volume = 0.5, eq = { 0, -2, -16 } }))
 add("FlightWindHi",
 	layer("Plasma1", { pitch = 0.82, volume = 0.9, eq = { -2, 0, -10 } }),
-	layer("WaterWake1", { pitch = 0.62, volume = 0.45, eq = { -4, 0, -14 } }),
 	layer("CloudSwirl1", { pitch = 0.95, volume = 0.6, eq = { 2, -3, -18 }, cut = 31 }))
 add("FlightSwoosh",
 	layer("AiryPass1 AiryPass2 AiryPass4", { pitch = 0.72, eq = { 2, 0, -6 }, vary = 0.08, fade = 0.3 }),
-	layer("BoomPass1 BoomPass2 BoomPass3", { volume = 0.5, cut = 1.6, fade = 0.6 }),
-	layer("ClothFlap2 ClothFlap3 ClothFlap4", { at = 0.12, pitch = 0.6, volume = 0.4 }))
+	layer("BoomPass1 BoomPass2 BoomPass3", { volume = 0.5, cut = 1.6, fade = 0.6 }))
 
 ---------------------------------------------------------------- Trứng: rơm, vỏ dày, vụn
 group = "Egg"
 add("EggShake",
-	layer("FoliageCrunch1 FoliageCrunch2 FoliageCrunch3", { pitch = 0.8, volume = 0.5, eq = { 0, 0, -7 }, cut = 0.5, fade = 0.2 }),
 	layer("Shell1 Shell2 Shell3", { pitch = 0.9, volume = 0.8, eq = { 2, 0, -5 }, cut = 0.8, fade = 0.25 }),
 	layer("Whomp1 Whomp2 Whomp3", { pitch = 1.1, volume = 0.6 }))
 add("EggCrack1",
@@ -154,13 +145,11 @@ add("EggCrack1",
 add("EggCrack2",
 	layer("EggCrunch4 EggCrunch3", { pitch = 0.7, volume = 0.8, eq = { 2, 3, -7 } }),
 	layer("Shale2", { pitch = 0.85, volume = 0.8 }),
-	layer("BodyHit2", { pitch = 0.9, volume = 0.6 }),
-	layer("Shell1", { at = 0.12, volume = 0.4, eq = { 0, 0, -5 } }))
+	layer("BodyHit2", { pitch = 0.9, volume = 0.6 }))
 add("EggCrack3",
 	layer("EggCrunch2", { pitch = 0.62, volume = 0.8, eq = { 2, 3, -8 } }),
 	layer("Shale5", { pitch = 0.75 }),
-	layer("MetalWhomp1", { pitch = 0.9, volume = 0.6 }),
-	layer("Shell4", { at = 0.15, pitch = 0.95, volume = 0.45, eq = { 0, 0, -6 }, cut = 1, fade = 0.4 }))
+	layer("MetalWhomp1", { pitch = 0.9, volume = 0.6 }))
 add("EggHold", layer("EnergyRumble", { pitch = 1.15, volume = 0.9, eq = { 0, 0, -8 } }), layer("MagicFlight", { pitch = 0.5, volume = 0.3, eq = { 0, 2, -14 } }))
 add("EggBurst",
 	layer("Shale1", { pitch = 0.72 }),
@@ -175,17 +164,14 @@ add("HatchReveal_Common",
 add("HatchReveal_Rare",
 	layer("MetalWhomp3", { pitch = 0.85, volume = 0.8 }),
 	layer("Chimes4", { pitch = 0.9, volume = 0.5, eq = { 0, 0, -6 }, cut = 2.4, fade = 1 }),
-	layer("Shimmer3", { at = 0.08, pitch = 0.75, volume = 0.3, eq = { 0, 3, -10 }, cut = 2, fade = 1 }),
-	layer("AiryPass2", { pitch = 0.7, volume = 0.5 }))
+	layer("Shimmer3", { at = 0.08, pitch = 0.75, volume = 0.3, eq = { 0, 3, -10 }, cut = 2, fade = 1 }))
 add("HatchReveal_Epic",
 	layer("SubBoom1", { volume = 0.9, fade = 0.5 }),
 	layer("GongWhoosh2", { pitch = 0.85, volume = 0.6, fade = 0.6 }),
-	layer("Shimmer1", { at = 0.1, pitch = 0.65, volume = 0.3, eq = { 0, 3, -11 }, fade = 1 }),
 	layer("Chimes3", { at = 0.2, pitch = 0.85, volume = 0.35, eq = { 0, 0, -7 }, cut = 3.4, fade = 1.2 }))
 add("HatchReveal_Legendary",
 	layer("PowerBoom3", { pitch = 0.85, volume = 0.9, fade = 0.4 }),
 	layer("Gong1", { pitch = 0.85, volume = 0.6, cut = 3.4, fade = 1.8 }),
-	layer("Cymbal3", { pitch = 0.75, volume = 0.35, eq = { 0, 0, -10 }, cut = 3, fade = 1.5 }),
 	layer("Shimmer4", { at = 0.15, pitch = 0.7, volume = 0.3, eq = { 0, 3, -11 }, cut = 2.8, fade = 1.2 }),
 	layer("CrabMonster2", { at = 0.25, pitch = 0.6, volume = 0.3, eq = { 3, -2, -12 }, cut = 1.8, fade = 0.8 }))
 add("HatchReveal_Mythic",
@@ -200,22 +186,18 @@ group = "Moment"
 add("LevelUp",
 	layer("Gong3", { pitch = 1.05, volume = 0.75, eq = { 2, 0, -7 }, fade = 0.5 }),
 	layer("SubBoom2", { pitch = 1.15, volume = 0.7, fade = 0.4 }),
-	layer("Chimes4", { at = 0.08, pitch = 1.05, volume = 0.45, eq = { 0, 0, -6 }, fade = 1 }),
-	layer("Cymbal2", { pitch = 0.75, volume = 0.3, eq = { 0, 0, -10 }, fade = 0.4 }),
-	layer("AiryPass4", { pitch = 0.75, volume = 0.45 }))
+	layer("Chimes4", { at = 0.08, pitch = 1.05, volume = 0.45, eq = { 0, 0, -6 }, fade = 1 }))
 -- Hai lớp dâng: đỉnh ở giây 2,2 (Thiếu niên hiện ra) và 3,1 (Trưởng thành)
 add("EvolveStart",
 	layer("EnergyRumble", { volume = 0.8, eq = { 2, 0, -8 }, cut = 3.4, fade = 0.5 }),
 	layer("Suction2", { at = 0.5, volume = 0.6, eq = { 0, 0, -6 }, cut = 1.9, fade = 0.2 }),
-	layer("CymbalSwell2", { pitch = 1.25, volume = 0.7, eq = { 0, 0, -6 }, fade = 0.2 }),
-	layer("Chimes3", { at = 0.2, pitch = 0.75, volume = 0.25, eq = { 0, 0, -8 }, cut = 2.8, fade = 1 }))
+	layer("CymbalSwell2", { pitch = 1.25, volume = 0.7, eq = { 0, 0, -6 }, fade = 0.2 }))
 add("EvolveReveal",
 	layer("PowerBoom1", { eq = { -1, 2, 0 }, pitch = 0.88, fade = 0.9 }),
 	layer("SonicBoom1", { volume = 0.6, fade = 0.7 }),
 	layer("Cymbal3", { pitch = 0.75, volume = 0.35, eq = { 0, 0, -10 }, cut = 3.2, fade = 1.6 }),
-	layer("Shimmer2", { at = 0.15, pitch = 0.75, volume = 0.28, eq = { 0, 3, -12 }, cut = 3.2, fade = 1.4 }),
 	layer("ThunderLow1", { at = 0.1, pitch = 0.75, volume = 0.5, eq = { 2, -3, -14 }, cut = 3, fade = 1.2 }))
-add("XpTick", layer("TempleSmall1 TempleSmall2 TempleSmall3", { pitch = 0.85, volume = 0.8, vary = 0.01 }), layer("Triangle1", { pitch = 0.5, volume = 0.12, eq = { 0, 0, -8 }, vary = 0.01 }))
+add("XpTick", layer("TempleSmall1 TempleSmall2 TempleSmall3", { pitch = 0.85, volume = 0.8, vary = 0.01 }))
 -- Cao độ leo thang tới gấp 4 lần: bản gốc hạ sẵn để vảy cuối không chói
 add("Gold", layer("Coin1 Coin2 Coin4", { pitch = 0.5, volume = 0.8, eq = { 0, 2, -6 }, vary = 0.02, cut = 0.5, fade = 0.2 }), layer("TempleSoft1 TempleSoft3 TempleSoft5", { pitch = 0.7, volume = 0.45, vary = 0.02 }))
 add("Heart", layer("CubGrowl2", { pitch = 1.35, volume = 0.7, cut = 0.6, fade = 0.2 }), layer("Chimes4", { pitch = 1.05, volume = 0.45, eq = { 0, 0, -6 }, cut = 1.4, fade = 0.7 }))
@@ -226,30 +208,29 @@ add("BreathStartFire",
 	layer("Flame1 Flame2 Flame3", { pitch = 0.78, eq = { 0, 2, 0 } }),
 	layer("FireBall2 FireBall4", { volume = 0.7, eq = { -3, 4, 1 }, cut = 1, fade = 0.4 }),
 	layer("LionBlast1 LionBlast3", { pitch = 0.55, volume = 0.4, eq = { 3, 0, -10 }, cut = 0.6, fade = 0.4 }))
-add("BreathLoopFire", layer("FireWhooshLoop", { pitch = 0.9, eq = { 0, 2, 0 } }), layer("MachoFire", { pitch = 0.95, volume = 0.6, eq = { -5, 5, 2 } }), layer("LavaFire", { pitch = 0.8, volume = 0.35, eq = { 0, 0, -4 } }))
+add("BreathLoopFire", layer("FireWhooshLoop", { pitch = 0.9, eq = { 0, 2, 0 } }), layer("MachoFire", { pitch = 0.95, volume = 0.6, eq = { -5, 5, 2 } }))
 add("BreathEndFire", layer("FlameLick1 FlameLick2", { pitch = 0.82, eq = { -2, 3, 0 }, skip = 0.15, fade = 0.4 }), layer("SteamAir1", { pitch = 0.7, volume = 0.2, eq = { 0, 2, -10 }, cut = 0.7, fade = 0.4 }))
 add("BreathStartIce",
 	layer("Suck1 Suck3", { pitch = 0.95, eq = { 0, 0, -3 } }),
 	layer("IceShatter1 IceShatter3", { pitch = 1.1, volume = 0.6, eq = { 0, 0, -6 }, cut = 0.4 }),
 	layer("LionBlast1 LionBlast3", { pitch = 0.6, volume = 0.35, eq = { 3, 0, -10 }, cut = 0.6, fade = 0.4 }))
-add("BreathLoopIce", layer("WaterWake2", { pitch = 0.95, eq = { -2, 0, -5 } }), layer("MagicFlight", { pitch = 0.6, volume = 0.5, eq = { 0, 2, -12 } }), layer("IceFreeze2", { pitch = 0.85, volume = 0.18, eq = { 0, 0, -10 } }))
+add("BreathLoopIce", layer("WaterWake2", { pitch = 0.95, eq = { -2, 0, -5 } }), layer("IceFreeze2", { pitch = 0.85, volume = 0.18, eq = { 0, 0, -10 } }))
 add("BreathEndIce", layer("SteamAir1", { pitch = 0.8, volume = 0.9, eq = { 0, 3, -10 }, cut = 1, fade = 0.5 }), layer("IceBits1 IceBits2", { at = 0.05, pitch = 0.95, volume = 0.5, eq = { 0, 0, -9 }, cut = 0.7, fade = 0.3 }))
 add("BreathStartStorm",
 	layer("StaticZap2 StaticZap1", { pitch = 0.95, eq = { 0, 0, -4 }, cut = 0.9, fade = 0.4 }),
 	layer("Zap2 Zap5", { pitch = 0.65, volume = 0.4, eq = { 0, 4, -10 } }),
 	layer("LionBlast1 LionBlast3", { pitch = 0.6, volume = 0.35, eq = { 3, 0, -10 }, cut = 0.6, fade = 0.4 }))
-add("BreathLoopStorm", layer("MagicGlow", { pitch = 0.8, volume = 0.85, eq = { 0, 0, -9 } }), layer("ForceField", { volume = 0.75 }), layer("PowerLine", { pitch = 0.75, volume = 0.3, eq = { 0, 3, -12 } }))
+add("BreathLoopStorm", layer("MagicGlow", { pitch = 0.8, volume = 0.85, eq = { 0, 0, -9 } }), layer("ForceField", { volume = 0.75 }))
 add("BreathEndStorm", layer("Zap3 Zap4", { pitch = 0.62, volume = 0.9, eq = { 0, 4, -10 } }), layer("Whomp4", { volume = 0.5 }))
 add("BreathStartWind",
 	layer("BambooSwish3 BambooSwish4", { pitch = 0.65 }),
 	layer("AiryPass1 AiryPass4", { pitch = 0.85, volume = 0.9 }),
 	layer("LionBlast1 LionBlast3", { pitch = 0.6, volume = 0.35, eq = { 3, 0, -10 }, cut = 0.6, fade = 0.4 }))
-add("BreathLoopWind", layer("Plasma1", { pitch = 1.05, eq = { 0, 0, -6 } }), layer("CloudSwirl3", { pitch = 1.2, volume = 0.65, eq = { 0, 0, -10 } }), layer("WaterWake1", { pitch = 0.8, volume = 0.4, eq = { -4, 0, -10 } }))
+add("BreathLoopWind", layer("Plasma1", { pitch = 1.05, eq = { 0, 0, -6 } }), layer("CloudSwirl3", { pitch = 1.2, volume = 0.65, eq = { 0, 0, -10 } }))
 add("BreathEndWind", layer("AiryPass2 AiryPass5", { pitch = 0.8, skip = 0.12, fade = 0.4 }), layer("BoomPass2", { volume = 0.3, cut = 1, fade = 0.4 }))
 add("BreathEmpty",
 	layer("LionTired3 LionTired2", { pitch = 0.8, volume = 0.8, eq = { 2, 0, -8 }, cut = 0.8, fade = 0.3 }),
-	layer("SteamAir1", { pitch = 0.75, volume = 0.3, eq = { 0, 3, -10 }, cut = 0.8, fade = 0.5 }),
-	layer("TempleSmall1", { pitch = 0.55, volume = 0.5 }))
+	layer("SteamAir1", { pitch = 0.75, volume = 0.3, eq = { 0, 3, -10 }, cut = 0.8, fade = 0.5 }))
 add("BreathReady", layer("Suck2 Suck1", { pitch = 1.15, volume = 0.7 }), layer("TempleSmall2", { at = 0.1, pitch = 0.95, volume = 0.6 }))
 
 ---------------------------------------------------------------- Chiêu: tung (Cast) và nổ (Blast)
@@ -261,8 +242,7 @@ add("FireBallCast",
 add("FireBallBlast",
 	layer("DirtBoom2 DirtBoom3 DirtBoom4", { pitch = 0.85, eq = { 0, 2, -3 }, cut = 1.1, fade = 0.4 }),
 	layer("FireBall2 FireBall3 FireBall4", { pitch = 0.75, eq = { -4, 5, 1 }, fade = 0.4 }),
-	layer("SonicBoom1", { volume = 0.45, cut = 1.2, fade = 0.5 }),
-	layer("RockTumble3", { at = 0.2, volume = 0.25, cut = 1.3, fade = 0.6 }))
+	layer("SonicBoom1", { volume = 0.45, cut = 1.2, fade = 0.5 }))
 add("FireCoilCast",
 	layer("Flame2 Flame3 Flame1", { pitch = 0.68, eq = { 0, 3, 0 } }),
 	layer("FireWhoosh2 FireWhoosh4", { volume = 0.8, eq = { -5, 5, 2 }, cut = 1.6, fade = 0.6 }),
@@ -270,8 +250,7 @@ add("FireCoilCast",
 add("FireCoilBlast",
 	layer("PowerBoom3", { pitch = 1, eq = { -2, 4, 0 }, fade = 0.3 }),
 	layer("FireBall4 FireBall2 FireBall3", { pitch = 0.7, eq = { -4, 5, 1 }, fade = 0.5 }),
-	layer("FireWhoosh2 FireWhoosh4", { pitch = 0.8, volume = 0.6, eq = { -4, 5, 2 }, cut = 1.8, fade = 0.8 }),
-	layer("SubBoom1 SubBoom2", { volume = 0.35, fade = 0.4 }))
+	layer("FireWhoosh2 FireWhoosh4", { pitch = 0.8, volume = 0.6, eq = { -4, 5, 2 }, cut = 1.8, fade = 0.8 }))
 add("WindBladeCast",
 	layer("BambooSwish4 BambooSwish3 BambooSwish6", { pitch = 0.75 }),
 	layer("SwordSwish1", { pitch = 0.62, volume = 0.45, eq = { 0, 0, -10 }, vary = 0.08 }),
@@ -279,7 +258,6 @@ add("WindBladeCast",
 add("WindBladeBlast",
 	layer("WoodChop1 WoodChop3 WoodChop4", { pitch = 0.8, eq = { 2, 0, -5 } }),
 	layer("Slash1 Slash2", { pitch = 0.65, volume = 0.45, eq = { 0, 2, -10 } }),
-	layer("AiryPass4 AiryPass1 AiryPass2", { pitch = 0.8, volume = 0.6 }),
 	layer("MetalWhomp1 MetalWhomp2 MetalWhomp3", { pitch = 0.85, volume = 0.6 }))
 add("WindVortexCast",
 	layer("BambooSwish6 BambooSwish4", { pitch = 0.6, volume = 0.8 }),
@@ -288,8 +266,7 @@ add("WindVortexCast",
 add("WindVortexBlast",
 	layer("DirtBoom3 DirtBoom2", { pitch = 0.95, volume = 0.8, eq = { 0, 0, -5 }, cut = 0.9, fade = 0.4 }),
 	layer("SonicBoom2", { pitch = 0.95, volume = 0.7, fade = 0.4 }),
-	layer("AiryPass1 AiryPass2 AiryPass4", { pitch = 0.6, volume = 0.8 }),
-	layer("FoliageCrunch2 FoliageCrunch3", { at = 0.12, pitch = 0.75, volume = 0.25, eq = { 0, 0, -8 }, fade = 0.5 }))
+	layer("AiryPass1 AiryPass2 AiryPass4", { pitch = 0.6, volume = 0.8 }))
 add("IceLanceCast",
 	layer("IceDrop2 IceDrop3 IceDrop4", { pitch = 1.1, volume = 0.8, eq = { 0, 0, -4 } }),
 	layer("AiryPass2 AiryPass4 AiryPass1", { pitch = 1.1, volume = 0.7 }),
@@ -297,25 +274,21 @@ add("IceLanceCast",
 add("IceLanceBlast",
 	layer("IceShatter2 IceShatter3 IceShatter6", { pitch = 0.88, eq = { 0, 0, -4 } }),
 	layer("BodyHit2 BodyHit3", { pitch = 0.85, volume = 0.5 }),
-	layer("MetalWhomp1 MetalWhomp2 MetalWhomp3", { pitch = 0.9, volume = 0.4 }),
-	layer("IceBits1 IceBits2", { at = 0.1, pitch = 0.85, volume = 0.3, eq = { 0, 0, -9 }, cut = 1.1, fade = 0.5 }))
+	layer("MetalWhomp1 MetalWhomp2 MetalWhomp3", { pitch = 0.9, volume = 0.4 }))
 add("IceGardenCast",
 	layer("Whomp1 Whomp4", { pitch = 0.8, volume = 0.8 }),
 	layer("IceCrackle1 IceCrackle2 IceCrackle3", { pitch = 0.75, volume = 0.6, eq = { 2, 0, -9 }, cut = 1.3, fade = 0.5 }),
-	layer("AiryPass5 AiryPass2", { pitch = 0.65, volume = 0.6 }),
-	layer("Shimmer1 Shimmer3", { at = 0.1, pitch = 0.65, volume = 0.18, eq = { 0, 3, -12 }, cut = 1.3, fade = 0.7 }))
+	layer("AiryPass5 AiryPass2", { pitch = 0.65, volume = 0.6 }))
 add("IceGardenBlast",
 	layer("IceShatter6 IceShatter2 IceShatter3", { pitch = 0.75, eq = { -2, 3, 0 } }),
 	layer("SubBoom1 SubBoom2", { pitch = 1.1, volume = 0.5, fade = 0.4 }),
-	layer("IceFreeze1", { pitch = 0.7, volume = 0.35, eq = { 0, 0, -10 }, cut = 1.3, fade = 0.6 }),
-	layer("IceBits1 IceBits2", { at = 0.15, pitch = 0.75, volume = 0.3, eq = { 0, 0, -10 }, fade = 0.5 }))
+	layer("IceFreeze1", { pitch = 0.7, volume = 0.35, eq = { 0, 0, -10 }, cut = 1.3, fade = 0.6 }))
 add("StormChainCast",
 	layer("StaticZap2 StaticZap1", { pitch = 1.05, eq = { 0, 0, -4 }, cut = 0.8, fade = 0.4 }),
 	layer("Flash1 Flash2 Flash5", { pitch = 0.55, volume = 0.4, eq = { 0, 4, -11 }, cut = 0.5 }),
 	layer("BoomPass1 BoomPass3", { pitch = 1.2, volume = 0.45, cut = 1.2, fade = 0.5 }))
 add("StormChainBlast",
 	layer("StaticZap1 StaticZap2", { pitch = 0.9, eq = { 1, 0, -5 }, cut = 0.7, fade = 0.3 }),
-	layer("Zap2 Zap4 Zap5", { pitch = 0.6, volume = 0.45, eq = { 0, 4, -11 } }),
 	layer("MetalWhomp1 MetalWhomp2 MetalWhomp3", { pitch = 0.75, volume = 0.7 }),
 	layer("LightningCrack3 LightningCrack4", { at = 0.02, pitch = 1.1, volume = 0.45, cut = 1.1, fade = 0.5 }))
 add("StormStepCast",
@@ -325,16 +298,14 @@ add("StormStepCast",
 add("StormStepBlast",
 	layer("Thunder2 LightningCrack3 LightningCrack4", { eq = { 2, 0, -4 }, cut = 1.7, fade = 0.8 }),
 	layer("StaticZap1", { pitch = 0.8, volume = 0.6, eq = { 0, 0, -6 }, cut = 0.7, fade = 0.3 }),
-	layer("StormHiss1 StormHiss2 StormHiss3", { pitch = 0.6, volume = 0.3, eq = { 0, 3, -12 }, cut = 0.6 }),
 	layer("SonicBoom1", { volume = 0.65, cut = 1.1, fade = 0.5 }))
 add("NoMana", layer("TempleSmall1 TempleSmall2 TempleSmall4", { pitch = 0.55 }), layer("Whomp1 Whomp2", { pitch = 1.1, volume = 0.6 }))
-add("SkillReady", layer("Suck1 Suck2 Suck3", { pitch = 1.2, volume = 0.6 }), layer("TempleSmall2 TempleSmall3", { at = 0.08, pitch = 0.9, volume = 0.7 }), layer("Triangle1", { at = 0.08, pitch = 0.5, volume = 0.12, eq = { 0, 0, -8 } }))
+add("SkillReady", layer("Suck1 Suck2 Suck3", { pitch = 1.2, volume = 0.6 }), layer("TempleSmall2 TempleSmall3", { at = 0.08, pitch = 0.9, volume = 0.7 }))
 
 ---------------------------------------------------------------- Mộc Tinh
 group = "Boss"
 add("BossRoar",
 	layer("CrabMonster2 BeastMix3 TigerRoar5", { pitch = 0.45, eq = { 0, 4, -8 }, drive = 0.12, cut = 1.9, fade = 0.9 }),
-	layer("WoodDeep1 WoodDeep2", { pitch = 0.62, volume = 0.5, eq = { -4, 4, -4 }, fade = 0.7 }),
 	layer("ElephantRoar1 ElephantRoar5", { at = 0.08, pitch = 0.5, volume = 0.45, eq = { 1, -2, -14 }, cut = 1.9, fade = 1 }),
 	layer("ThunderLow1 ThunderLow2 ThunderLow3", { at = 0.05, pitch = 0.62, volume = 0.4, eq = { 2, -4, -16 }, cut = 2.6, fade = 1.2 }),
 	layer("TreeCrack1", { at = 0.1, pitch = 0.75, volume = 0.45, eq = { -3, 3, -4 }, cut = 2.8, fade = 1.2 }))
@@ -347,72 +318,60 @@ add("BossSlam",
 	layer("FastPass1 FastPass2", { volume = 0.9, vary = 0 }),
 	layer("DirtBoom2 DirtBoom3 DirtBoom4", { at = 0.18, pitch = 0.7, volume = 0.85, eq = { 0, 3, -3 }, cut = 1.3, fade = 0.5 }),
 	layer("SonicBoom1 SonicBoom2", { at = 0.18, pitch = 0.85, volume = 0.65, fade = 0.7 }),
-	layer("AxeWood1 AxeWood2 AxeWood3", { at = 0.18, pitch = 0.65, volume = 0.6, eq = { -2, 3, 0 } }),
-	layer("RockTumble3", { at = 0.4, volume = 0.35, fade = 0.8 }))
+	layer("AxeWood1 AxeWood2 AxeWood3", { at = 0.18, pitch = 0.65, volume = 0.6, eq = { -2, 3, 0 } }))
 -- Ì ầm 0,9 giây dưới đất rồi trồi (AudioController gọi sớm đúng 0,9)
 add("BossRoots",
 	layer("QuakeCrack1 QuakeCrack2", { volume = 0.7, vary = 0, cut = 1.3, fade = 0.4 }),
 	layer("DirtBoom2 DirtBoom3 DirtBoom4", { at = 0.9, pitch = 0.75, eq = { 2, 0, -4 }, cut = 1.2, fade = 0.5 }),
 	layer("WoodCrash1 WoodCrash2 WoodCrash3", { at = 0.9, pitch = 0.75, volume = 0.75, eq = { 2, 0, -7 }, cut = 1.6, fade = 0.7 }),
-	layer("SubBoom1 SubBoom2", { at = 0.9, pitch = 0.9, volume = 0.7, fade = 0.4 }),
 	layer("Beanstalk1 Beanstalk2", { at = 0.05, pitch = 0.8, volume = 0.45, cut = 1.6, fade = 0.5 }))
 add("BossThorns",
 	layer("AxeWood4 AxeWood1 AxeWood3", { pitch = 0.9 }),
 	layer("WoodCrack1 WoodCrack2", { pitch = 0.75, volume = 0.6, eq = { 0, 0, -9 } }),
-	layer("BambooSwish3 BambooSwish4 BambooSwish6", { pitch = 0.6, volume = 0.6 }),
-	layer("Splinter1 Splinter2 Splinter3", { at = 0.08, pitch = 0.75, volume = 0.4, eq = { 0, 0, -8 }, fade = 0.4 }))
+	layer("BambooSwish3 BambooSwish4 BambooSwish6", { pitch = 0.6, volume = 0.6 }))
 add("BossStun",
 	layer("AxeWood2", { pitch = 0.6 }),
 	layer("TreeCrack2", { at = 0.05, volume = 0.7, eq = { 0, 0, -4 }, cut = 3, fade = 1.2 }),
-	layer("ElephantRoar1", { at = 0.15, pitch = 0.5, volume = 0.45, eq = { 4, -2, -14 }, cut = 1.8, fade = 0.9 }),
-	layer("Gong4", { pitch = 0.6, volume = 0.35, eq = { 2, 0, -9 }, fade = 0.6 }))
+	layer("ElephantRoar1", { at = 0.15, pitch = 0.5, volume = 0.45, eq = { 4, -2, -14 }, cut = 1.8, fade = 0.9 }))
 add("BossGong",
 	layer("Gong1 Gong2", { pitch = 0.62, cut = 2.7, fade = 1.8, vary = 0.01 }),
 	layer("Gong3 Gong4", { pitch = 0.6, volume = 0.45, eq = { 3, 0, -10 }, fade = 0.6, vary = 0.01 }),
-	layer("Tibet1 Tibet2", { pitch = 0.9, volume = 0.4, cut = 3.4, fade = 1.6, vary = 0.01 }),
-	layer("MetalWhomp2", { pitch = 0.7, volume = 0.6 }))
+	layer("Tibet1 Tibet2", { pitch = 0.9, volume = 0.4, cut = 3.4, fade = 1.6, vary = 0.01 }))
 add("BossPurify",
 	layer("PowerBoom1", { pitch = 0.8, fade = 1 }),
 	layer("TreeCrack1", { volume = 0.6, cut = 3.6, fade = 1.4 }),
 	layer("Gong1", { pitch = 0.75, volume = 0.45, cut = 3.2, fade = 1.8 }),
-	layer("ElephantRoar5", { at = 0.2, pitch = 0.7, volume = 0.4, eq = { 2, 0, -12 }, cut = 2.6, fade = 1.3 }),
 	layer("Chimes3", { at = 0.5, pitch = 0.8, volume = 0.3, eq = { 0, 0, -8 }, cut = 3, fade = 1.5 }))
 
 ---------------------------------------------------------------- Bốn quái
 group = "Mob"
 add("MangWindup",
 	layer("CubGrowl1 CubGrowl2 CubGrowl3", { pitch = 0.9, volume = 0.8, cut = 0.8, fade = 0.3 }),
-	layer("BowCreak1 BowCreak2 BowCreak3", { pitch = 0.8, volume = 0.4, eq = { 0, 2, -9 }, cut = 0.6 }),
-	layer("Foliage3 Foliage4", { pitch = 0.8, volume = 0.25, eq = { 0, 0, -9 }, cut = 0.6, fade = 0.3 }))
+	layer("BowCreak1 BowCreak2 BowCreak3", { pitch = 0.8, volume = 0.4, eq = { 0, 2, -9 }, cut = 0.6 }))
 add("MangStrike", layer("WoodChop1 WoodChop2 WoodChop4", { pitch = 0.9, eq = { 2, 0, -4 } }), layer("BambooSwish3 BambooSwish4 BambooSwish6", { volume = 0.7 }), layer("BodyHit1 BodyHit2 BodyHit3", { volume = 0.7 }))
 add("MangHurt", layer("CubGrowl2 CubGrowl1 CubGrowl4", { pitch = 1.15, volume = 0.8, cut = 0.45, fade = 0.15 }), layer("TempleSoft1 TempleSoft3 TempleSoft6", { pitch = 0.8, volume = 0.7 }))
 add("CuMocWindup",
 	layer("Owl1 Owl2 Owl3", { pitch = 0.75, volume = 0.8, cut = 0.8, fade = 0.3 }),
-	layer("WingFlap1 WingFlap3 WingFlap4", { pitch = 0.85, volume = 0.6, cut = 0.7, fade = 0.2 }),
-	layer("CoffinCreak2 CoffinCreak3", { pitch = 0.8, volume = 0.35, eq = { 0, 0, -6 } }))
+	layer("WingFlap1 WingFlap3 WingFlap4", { pitch = 0.85, volume = 0.6, cut = 0.7, fade = 0.2 }))
 add("CuMocStrike", layer("WingFlap2 WingFlap3 WingFlap5", { pitch = 0.72, cut = 0.5 }), layer("WoodChop1 WoodChop3 WoodChop4", { pitch = 0.75, volume = 0.8, eq = { 2, 0, -5 } }), layer("Raven1 Raven2 Raven3", { pitch = 0.7, volume = 0.35, eq = { 0, 0, -7 } }))
 add("CuMocHurt", layer("Raven1 Raven2 Raven3", { pitch = 0.78, volume = 0.75, eq = { 0, 0, -6 } }), layer("TempleSoft2 TempleSoft4 TempleSoft5", { pitch = 0.6, volume = 0.7 }))
 add("TreGayWindup",
 	layer("CoffinCreak1 CoffinCreak2 CoffinCreak3", { pitch = 0.85, volume = 0.8, eq = { 0, 0, -6 }, cut = 0.9, fade = 0.3 }),
-	layer("BowCreak4 BowCreak5 BowCreak6", { pitch = 0.65, volume = 0.4, eq = { 0, 2, -10 }, cut = 0.7 }),
 	layer("RulerSwish1 RulerSwish2", { at = 0.1, pitch = 0.8, volume = 0.6 }))
 add("TreGayStrike", layer("WoodBeam1 WoodBeam2 WoodBeam3", { eq = { 0, 2, 0 } }), layer("Whip3 Whip1", { pitch = 0.7, volume = 0.45, eq = { 0, 0, -9 }, cut = 0.4 }), layer("BambooSwish3 BambooSwish4 BambooSwish6", { pitch = 0.9, volume = 0.8 }))
 add("TreGayHurt", layer("TempleSmall1 TempleSmall2 TempleSmall3", { pitch = 0.6, volume = 0.8 }), layer("Stick3 Splinter4", { pitch = 0.7, volume = 0.4, eq = { 0, 2, -10 }, cut = 0.4 }))
 add("TreTramDotWindup",
 	layer("WoodDeep1 WoodDeep2", { pitch = 1.1, eq = { -6, 5, 0 }, cut = 1.2, fade = 0.4 }),
-	layer("CrabMonster2 ElephantRoar5", { pitch = 0.7, volume = 0.45, eq = { 3, 0, -10 }, cut = 1, fade = 0.4 }),
-	layer("CoffinCreak1 CoffinCreak3", { pitch = 0.6, volume = 0.35, eq = { 0, 0, -7 }, cut = 0.8 }))
+	layer("CrabMonster2 ElephantRoar5", { pitch = 0.7, volume = 0.45, eq = { 3, 0, -10 }, cut = 1, fade = 0.4 }))
 add("TreTramDotStrike",
 	layer("AxeWood1 AxeWood2 AxeWood3", { pitch = 0.8 }),
 	layer("WoodCrash1 WoodCrash2 WoodCrash3", { pitch = 0.85, volume = 0.6, eq = { 0, 0, -7 }, cut = 1.3, fade = 0.6 }),
-	layer("SubBoom1 SubBoom2", { pitch = 1.1, volume = 0.65, cut = 0.9, fade = 0.4 }),
-	layer("DirtBoom1 DirtBoom3", { pitch = 0.8, volume = 0.5, eq = { 0, 0, -6 }, cut = 0.8, fade = 0.3 }))
-add("TreTramDotHurt", layer("WoodBeam1 WoodBeam3 WoodBeam2", { pitch = 0.75, volume = 0.8 }), layer("WoodCrack1 WoodCrack2", { pitch = 0.7, volume = 0.35, eq = { 0, 0, -10 }, cut = 0.5 }), layer("CrabMonster2", { pitch = 0.85, volume = 0.35, eq = { 2, 0, -8 }, cut = 0.7, fade = 0.3 }))
+	layer("SubBoom1 SubBoom2", { pitch = 1.1, volume = 0.65, cut = 0.9, fade = 0.4 }))
+add("TreTramDotHurt", layer("WoodBeam1 WoodBeam3 WoodBeam2", { pitch = 0.75, volume = 0.8 }), layer("WoodCrack1 WoodCrack2", { pitch = 0.7, volume = 0.35, eq = { 0, 0, -10 }, cut = 0.5 }))
 add("MobPurify",
 	layer("Whomp4 MetalWhomp1 MetalWhomp3", { pitch = 0.95, volume = 0.7 }),
 	layer("AiryPass1 AiryPass2 AiryPass4", { pitch = 0.9, volume = 0.6 }),
-	layer("Chimes3 Chimes4", { at = 0.08, pitch = 0.95, volume = 0.4, eq = { 0, 0, -7 }, cut = 1.8, fade = 0.9 }),
-	layer("Foliage3 Foliage4", { at = 0.05, pitch = 0.85, volume = 0.25, eq = { 0, 0, -9 }, fade = 0.4 }))
+	layer("Chimes3 Chimes4", { at = 0.08, pitch = 0.95, volume = 0.4, eq = { 0, 0, -7 }, cut = 1.8, fade = 0.9 }))
 
 ---------------------------------------------------------------- Hợp Hơi: cảnh gom 1,6 giây rồi cặp hệ nổ
 group = "Hợp Hơi"
@@ -420,43 +379,36 @@ add("FusionScene",
 	layer("Suction1", { volume = 0.8, vary = 0, eq = { 2, 0, -5 }, cut = 1.75, fade = 0.15 }), -- đỉnh ở giây 1,64
 	layer("CymbalSwell1", { at = 0.4, volume = 0.65, vary = 0, eq = { 0, 0, -6 }, fade = 0.12 }), -- đỉnh ở giây 1,6
 	layer("LionLunge2", { pitch = 0.6, volume = 0.5, eq = { 3, 0, -9 }, cut = 1.1, fade = 0.5 }),
-	layer("ElephantRoar5", { at = 0.45, pitch = 0.75, volume = 0.4, eq = { 3, 0, -12 }, cut = 1.1, fade = 0.5 }),
 	layer("EnergyRumble", { volume = 0.6, eq = { 3, 0, -8 }, cut = 1.7, fade = 0.3 }))
 add("FusionPair_FireTornado",
 	layer("DirtBoom4", { pitch = 0.75, eq = { 3, 0, -4 }, fade = 0.5 }),
 	layer("SonicBoom2", { pitch = 0.8, volume = 0.8, fade = 0.5 }),
 	layer("HowlWind4", { pitch = 0.8, volume = 0.75, cut = 2.6, fade = 1 }),
-	layer("FireWhoosh3", { pitch = 0.9, volume = 0.8, cut = 3, fade = 1 }),
-	layer("LavaFire", { volume = 0.4, cut = 3, fade = 1.2 }))
+	layer("FireWhoosh3", { pitch = 0.9, volume = 0.8, cut = 3, fade = 1 }))
 add("FusionPair_SteamSpring",
 	layer("BigSplash2", { pitch = 0.7, eq = { 3, 0, -5 } }),
 	layer("SonicBoom1", { pitch = 0.85, volume = 0.75, fade = 0.6 }),
 	layer("WaterBoom3", { pitch = 0.85, volume = 0.7, eq = { 2, 0, -9 }, fade = 0.9 }),
-	layer("WaterBoom1", { volume = 0.5, cut = 3.6, fade = 1.4 }),
-	layer("SteamAir2", { at = 0.1, pitch = 0.65, volume = 0.25, eq = { 0, 4, -12 }, fade = 0.8 }))
+	layer("WaterBoom1", { volume = 0.5, cut = 3.6, fade = 1.4 }))
 add("FusionPair_PlasmaCannon",
 	layer("PowerBoom1", { pitch = 0.9, fade = 0.8 }),
 	layer("StaticZap2", { pitch = 0.65, volume = 0.65, fade = 0.6 }),
 	layer("SonicBoom1", { pitch = 0.9, volume = 0.75, fade = 0.6 }),
-	layer("SciBlast1", { at = 0.05, pitch = 0.6, volume = 0.4, eq = { 2, 0, -8 }, fade = 0.6 }),
-	layer("MachoFire", { volume = 0.4, cut = 2.8, fade = 1.2 }))
+	layer("SciBlast1", { at = 0.05, pitch = 0.6, volume = 0.4, eq = { 2, 0, -8 }, fade = 0.6 }))
 add("FusionPair_CrystalRain",
 	layer("IceShatter6", { pitch = 0.62 }),
 	layer("SubBoom1", { volume = 0.85, fade = 0.4 }),
 	layer("IceCrackle3", { at = 0.25, pitch = 0.9, volume = 0.45, eq = { 2, 0, -9 }, cut = 3, fade = 1 }),
-	layer("Shimmer2", { at = 0.1, pitch = 0.8, volume = 0.22, eq = { 0, 3, -12 }, cut = 3, fade = 1.2 }),
-	layer("IceBits2", { at = 0.6, pitch = 0.8, volume = 0.28, eq = { 0, 0, -10 }, fade = 0.6 }))
+	layer("Shimmer2", { at = 0.1, pitch = 0.8, volume = 0.22, eq = { 0, 3, -12 }, cut = 3, fade = 1.2 }))
 add("FusionPair_AuroraSnow",
 	layer("SubBoom2", { pitch = 0.85, volume = 0.9, fade = 0.5 }),
 	layer("HowlWind3", { pitch = 0.85, volume = 0.8, cut = 3.2, fade = 1.2 }),
 	layer("Tibet1", { volume = 0.45, cut = 3.4, fade = 1.6 }),
-	layer("Shimmer4", { at = 0.1, pitch = 0.75, volume = 0.25, eq = { 0, 3, -12 }, cut = 3, fade = 1.2 }),
-	layer("Chimes3", { at = 0.3, pitch = 0.85, volume = 0.25, eq = { 0, 0, -8 }, cut = 3, fade = 1.2 }))
+	layer("Shimmer4", { at = 0.1, pitch = 0.75, volume = 0.25, eq = { 0, 3, -12 }, cut = 3, fade = 1.2 }))
 add("FusionPair_ThunderSpout",
 	layer("Thunder2", { pitch = 0.88, eq = { 3, 0, -4 }, cut = 3.6, fade = 1.4 }),
 	layer("SonicBoom2", { pitch = 0.85, volume = 0.6, fade = 0.5 }),
 	layer("HowlWind1", { pitch = 0.85, volume = 0.6, cut = 3, fade = 1.2 }),
-	layer("StormHiss1", { pitch = 0.55, volume = 0.3, eq = { 0, 3, -12 }, fade = 0.4 }),
 	layer("WaterBoom4", { at = 0.1, pitch = 0.8, volume = 0.45, eq = { 2, 0, -9 }, fade = 0.8 }))
 add("FusionPair_Resonance",
 	layer("PowerBoom2", { cut = 4, fade = 1.6 }),

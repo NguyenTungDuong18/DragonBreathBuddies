@@ -980,7 +980,7 @@ for i = 1, 120 do
 	w.advance(0.01)
 	worst = math.max(worst, w.pool.activeCount())
 end
-check("bão tiếng: không bao giờ quá 32 tiếng cùng lúc", worst <= w.book.MAX_ACTIVE and w.book.MAX_ACTIVE == 32 and worst >= 24, worst)
+check("bão tiếng: không bao giờ quá 24 tiếng cùng lúc", worst <= w.book.MAX_ACTIVE and w.book.MAX_ACTIVE == 24 and worst >= 18, worst)
 local before2 = w.count("BossRoar")
 w.controller.play("BossRoar", Vector3.new(0, 3, -30))
 check("tiếng tối quan trọng (rống) giật chỗ tiếng thường khi đã đầy", w.count("BossRoar") == before2 + 1 and w.pool.activeCount() <= w.book.MAX_ACTIVE, w.pool.activeCount())
