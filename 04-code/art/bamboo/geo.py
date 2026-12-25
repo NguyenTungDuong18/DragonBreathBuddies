@@ -104,6 +104,9 @@ class G:
                     for e, w in ((-1, 0), (1, 0), (1, 1), (-1, 1)):
                         p = np.zeros(3); p[ax] = e * (h[ax] - b); p[u_] = a * (h[u_] - (b if w else 0)); p[v_] = d * (h[v_] - (0 if w else b)); q.append(p)
                     n = np.zeros(3); n[u_] = a; n[v_] = d; quad(q, n, 1.12)
+        for a in (-1, 1):                                                                      # tám góc
+            for d in (-1, 1):
+                for e in (-1, 1): k = np.array([a, d, e], float); quad([k * (h - b * (1 - np.eye(3)[i])) for i in range(3)], k, 1.1)
         return s
     def tris(s): return sum(len(t) for t in s.T)
     def arrays(s): return np.vstack(s.P), np.vstack(s.N), np.vstack(s.C), np.vstack(s.U), np.vstack(s.T)

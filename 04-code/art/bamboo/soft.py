@@ -96,7 +96,7 @@ def shoot():
     """măng khổng lồ: bẹ xếp lớp nâu tím, mép vàng, chóp lá xanh; cao nhất gần bằng hai người"""
     g = G(); cols = [C3(c) for c in ((104, 70, 58), (150, 108, 74), (198, 164, 98), (120, 140, 66))]
     for i, (x, z, h, r) in enumerate(((0, 0, 8.6, 1.5), (3, 1.2, 5.6, 1.05), (-2.5, 1.7, 4.4, .85), (1.1, -2.6, 3.2, .7), (-2.9, -1.6, 2.2, .5))):
-        R0 = lambda t: r * max(0, 1 - t) ** .72 * (1 + .1 * math.sin(t * 9)); ts = np.linspace(0, .97, 6); g.tube([V3(x, -.8 + h * t, z) for t in ts], [max(.04, R0(t)) for t in ts], 9, lambda a, j, p: C3((92, 64, 52)))
+        R0 = lambda t: r * max(0, 1 - t) ** .72 * (1 + .1 * math.sin(t * 9)); ts = np.linspace(0, .97, 6); g.tube([V3(x, -.8 + h * t, z) for t in ts], [max(.04, R0(t)) for t in ts], 9, lambda a, j, p: C3((92, 64, 52)) if a < 4 else C3((120, 140, 66)))
         for k in range(14):
             t = (k // 2) / 7 * .9; a = (k // 2) * 2.4 + (k % 2) * 3.14 + i; H = h * (.36 - .12 * t); rb = R0(t) * 1.08 + .05; P = []; C = []; m = 5; q = 6
             for u in range(q):
@@ -143,11 +143,11 @@ def stump():
     for i in range(m):
         for j in range(n):
             a = j / n * 6.283; y = -.8 + (top(a) + .8) * i / (m - 1); f = math.atan2(math.sin(a), -math.cos(a)); ridge = abs(math.sin(a * 6.5 + y * .22 + .5 * math.sin(a * 3))) ** .6; calm = min(1, abs(f) / .8) ** 2
-            face = old_face(f * 5.8, y - 5.9) if abs(f) < 1 else 0; r = 5.6 + 4.2 * max(0, 1 - y / 4.2) ** 2.2 + (.85 * ridge * (1 + max(0, 1 - y / 4)) - .5) * (.3 + .7 * calm) + .3 * rough(flat3(a) * 6 + UP * y * .6)[0] + face
+            face = old_face(f * 5.8, y - 6.6) if abs(f) < 1 else 0; r = 5.6 + 4.2 * max(0, 1 - y / 4.2) ** 2.2 + (.85 * ridge * (1 + max(0, 1 - y / 4)) - .5) * (.3 + .7 * calm) + .3 * rough(flat3(a) * 6 + UP * y * .6)[0] + face
             V.append(flat3(a) * r + UP * y); k = np.clip(.3 + .6 * ridge * calm + .3 * rough(flat3(a) * 9 + UP * y, 8)[0] + .4 * face, 0, 1); w = np.clip((1.6 - y) * .5 + .7 * rough(flat3(a) * 4 + UP * y * .5, 12)[0], 0, .85) if calm > .5 or y < 1.5 else 0; C.append(lerp(lo, hi, k) * (.6 + .4 * min(1, y / 5 + .3)) * (1 - w) + ms * w)
     g.add(V, grid(m, n), np.array(C).clip(0, 1)); rim = V[-n:]; inner = [p * V3(.72, 1, .72) - UP * (2.2 + 1.2 * rnd(j)) for j, p in enumerate(rim)]
     g.add(rim + inner + [V3(0, 7.2, 0)], grid(2, n) + [(n + j, n + (j + 1) % n, 2 * n) for j in range(n)], np.array([C3((150, 116, 78))] * n + [C3((62, 46, 36))] * n + [C3((30, 24, 22))]))
-    for i in range(9): a = i / 9 * 6.283 + .35; root(g, [flat3(a) * 4.5 + UP * 3.6, flat3(a) * 8.4 + UP * 2, flat3(a + .14) * 12 + UP * .9, flat3(a + .26) * (17 + 3 * rnd(i, 1)) - UP * 1.2], [1.9, 1.5, 1, .4], 80 + i, 12, 8, .5)
+    for i in range(9): a = i / 9 * 6.283; root(g, [flat3(a) * 4.5 + UP * 3.6, flat3(a) * 8.4 + UP * 2, flat3(a + .14) * 12 + UP * .9, flat3(a + .26) * (17 + 3 * rnd(i, 1)) - UP * 1.2], [1.9, 1.5, 1, .4], 80 + i, 12, 8, .5)
     return g
 def ring_steps():
     """bậc đá cổ quanh sân: ba bậc cao 1,2 từ r = 66 tới 75, từng phiến lệch, vài phiến sụp; chừa lối vào ở -Z (rộng 14)"""
@@ -231,11 +231,11 @@ def arena_gate():
         root(g, [(s * 12.5, -2, 0), (s * 11.6, 6, .4), (s * 10, 13, -.3), (s * 5, 18, 0), (-s * 1.5, 19.4, .3)], [2.6, 1.9, 1.7, 1.5, 1], 60 + s, 24, 13, .35); root(g, [(s * 14.6, -1.5, 1.2), (s * 10.4, 5, -1.4), (s * 11.2, 11, 1.3), (s * 6.6, 16.2, -1.1), (0, 20.8, .4)], [1.5, 1.1, 1, .9, .5], 64 + s, 22, 9, .35)
         for i in range(4): c = V3(s * 12.6, 0, 0); o = flat3(i * 1.5 + .4); root(g, [c + UP * 2, c + o * 4 + UP * .8, c + o * 8 - UP], [1.3, .8, .3], 70 + i, 8, 7)
     for i, (p, q) in enumerate((((-10, 12.6), (6, 21.6)), ((10, 12.8), (-6, 21.8)), ((-9.6, 14.6), (9.6, 13.4)), ((-8, 17), (4, 11.4)), ((8, 17.4), (-3.6, 11.2)))):   # rễ quấn quanh và sau mặt gỗ
-        m_ = V3((p[0] + q[0]) / 2, 0, 0); side = 1 if i < 3 else -1; root(g, [V3(p[0], p[1], .2), V3(p[0] * .55, lerp(p[1], q[1], .3) + 2.6 * side, -.9), V3(m_[0] * .5, 17.4 + 5.6 * side, -.9), V3(q[0] * .7, lerp(p[1], q[1], .8) + 1.6 * side, -.6), V3(q[0] * 1.5, q[1] - 1, .4)], [1.4, 1.2, 1.1, .9, .5], 170 + i, 20, 9, .5)
+        m_ = V3((p[0] + q[0]) / 2, 0, 0); side = 1 if i < 3 else -1; root(g, [V3(p[0], p[1], .2), V3(p[0] * .55, lerp(p[1], q[1], .3) + 2.6 * side, -.9), V3(m_[0] * .5, 17.4 + 5.6 * side, -.9), V3(q[0] * .7, lerp(p[1], q[1], .8) + 1.6 * side, -.6), V3(q[0] * 1.5, q[1] - 1, .4)], [.12, 1.2, 1.1, .9, .1], 170 + i, 22, 9, .5)
     n = 40; m = 16; V = []; C = []; hi, lo = C3((172, 138, 98)), C3((44, 34, 30))
     for i in range(m):
         for j in range(n):
-            q = i / (m - 1); a = -j / n * 6.283; x, y = math.sin(a) * q * 4.4, math.cos(a) * q * 5.2; f = old_face(x, y - .1, .92) + .16 * math.sin(x * 5 + y * .7); V.append(V3(x, 17.4 + y, -1.2 - 2.4 * math.sqrt(max(0, 1 - q * q)) - f)); C.append(lerp(lo, hi, np.clip(.55 + .5 * f + .25 * rough(V3(x * 2, y * .7, 0), 3)[0], 0, 1)) * (1 - .4 * q ** 4))
+            q = i / (m - 1); a = -j / n * 6.283; x, y = math.sin(a) * q * 5.8, math.cos(a) * q * 6.2; f = old_face(x, y - .1, 1.08) + .16 * math.sin(x * 5 + y * .7); V.append(V3(x, 17.4 + y, -1.2 - 2.6 * (max(0, 1 - q * q)) ** .7 * 1 + 1.4 * q ** 6 - f)); C.append(lerp(lo, hi, np.clip(.55 + .5 * f + .25 * rough(V3(x * 2, y * .7, 0), 3)[0], 0, 1)) * (1 - .4 * q ** 4))
     T = np.array(grid(m, n)); V = np.array(V); f = np.cross(V[T[:, 1]] - V[T[:, 0]], V[T[:, 2]] - V[T[:, 0]]); g.add(V, T if f[:, 2].sum() < 0 else T[:, ::-1], np.array(C).clip(0, 1)); return g
 def shrine():
     """miếu cổ trong Rừng Sâu: bệ đá ba bậc, bốn cột, mái cong sụp một góc, rễ khổng lồ trùm qua; mặt trước -Z, cao 18"""
@@ -258,8 +258,8 @@ def guardian():
     g = G(); s = (142, 146, 136), (72, 78, 76); R = lambda c, r, sd, d=3: g.rock(c, r, sd, s, MOSSY, d, .12, .62); L = lambda P, Rr, sd: root(g, P, Rr, sd, 12, 11, .75, s)
     g.slab((0, .7, 0), (9, 2, 12), (122, 126, 118), None, 1, .3, MOSSY); g.slab((0, 2.1, 0), (7.8, 1, 10.8), (134, 138, 128), None, 2, .25); L([(0, 3.4, 3.4), (0, 6.4, 2.6), (0, 9.6, -.6), (0, 11, -2)], [2.7, 2.9, 2.3, 1.7], 1)
     for x in (-1, 1):
-        L([(x * 1.5, 8.6, -1.6), (x * 1.8, 5.8, -3), (x * 1.8, 3, -3.4)], [1.2, .9, .85], 3); R((x * 1.8, 2.9, -4), (1, .55, 1.3), 5, 2); L([(x * 1.8, 5.6, 3), (x * 2.7, 5, .6), (x * 2.5, 3, .8)], [1.7, 1.35, .9], 4); R((x * 2.5, 2.9, -.4), (1, .5, 1.6), 6, 2); R((x * 1.3, 13.8, -4.5), (.95, .38, .6), 15 + x, 2)
-        g.tube([(x * 1.2, 12.9, -4.9), (x * 1.25, 13, -5.4)], [.42, .3], 9, lambda i, j, p: C3((40, 40, 44)), None, True)
+        L([(x * 1.5, 8.6, -1.6), (x * 1.8, 5.8, -3), (x * 1.8, 3, -3.4)], [1.2, .9, .85], 3); R((x * 1.8, 2.9, -4), (1, .55, 1.3), 5, 2); L([(x * 1.8, 5.6, 3), (x * 2.7, 5, .6), (x * 2.5, 3, .8)], [1.7, 1.35, .9], 4); R((x * 2.5, 2.9, -.4), (1, .5, 1.6), 6, 2); R((x * 1.15, 13.45, -4.75), (1.05, .42, .72), 15 + x, 2)
+        g.rock((x * 1.02, 12.95, -4.86), (.62, .36, .3), 19, ((44, 46, 46), (26, 28, 30)), MOSSY, 2, .05, 9); g.rock((x * 1.02, 12.95, -5.08), (.2, .17, .14), 19, ((206, 160, 84), (170, 120, 60)), MOSSY, 1, .02, 9)
         for k in range(4): L([(x * 1.8, 12.6 - k * 1.1, -1.4), (x * (2.6 + .3 * k), 12.8 - k * 1.3, .2), (x * (2.3 + .3 * k), 12.2 - k * 1.5, 1.7)], [.75, .55, .12], 20 + k)
     L([(-1.6, 14.2, -2.4), (-2.3, 15.6, -1.6), (-2.2, 16.6, -.6)], [.7, .5, .06], 9); R((0, 12.6, -2.8), (2.5, 2.3, 2.3), 11); R((0, 11.7, -4.9), (1.75, 1.15, 1.4), 12); R((0, 10.4, -4.4), (1.5, .55, 1.3), 13, 2); R((0, 12.6, -6), (.65, .5, .45), 14, 2)
     for k in range(6): x = (k - 2.5) * .45; g.tube([(x, 11, -5.9), (x, 10.6, -5.95)], [.14, .02], 5, lambda i, j, p: C3((176, 176, 160)))
