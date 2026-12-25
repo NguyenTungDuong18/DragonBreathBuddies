@@ -63,7 +63,7 @@ local PETALS = { Color3.fromRGB(255, 150, 190), Color3.fromRGB(255, 232, 120), C
 local PURPLE = Color3.fromRGB(176, 110, 255)
 local LANTERNS = { Color3.fromRGB(255, 190, 70), Color3.fromRGB(255, 132, 100), Color3.fromRGB(255, 226, 150) }
 
-type Prop = { spec: Spec, kind: string, area: string, x: number, y: number, z: number, yaw: number, s: number, solidR: number, tint: Color3?, inst: Instance?, leaf: MeshPart?, far: boolean }
+type Prop = { spec: Spec, kind: string, area: string, x: number, y: number, z: number, yaw: number, s: number, solidR: number, tint: Color3?, inst: Instance?, leaf: MeshPart?, far: boolean, wantFar: boolean }
 
 local folder: Folder? = nil
 local templates: { [string]: MeshPart | false } = {}
@@ -204,18 +204,21 @@ local function makeProp(p: BambooLayout.Prop): Prop?
 		inst = nil,
 		leaf = nil,
 		far = false,
+		wantFar = false,
 	}
 end
 
+-- Bản xa thì phải lại gần thêm 8 stud mới đổi về bản gần, để đứng ngay ranh giới không đổi qua đổi lại
+local slack = 8
 local function isFar(prop: Prop, distance: number): boolean
-	return prop.spec.far ~= nil and distance > (if prop.far then NEAR - 8 else NEAR) * options.view
+	return prop.spec.far ~= nil and distance > (if prop.far then NEAR - slack else NEAR) * options.view
 end
 
 local function spawn(prop: Prop)
 	local spec = prop.spec
 	local dropY = if prop.kind == "Flower" then (blessAmount - 1) * 3.2 else 0
 	local cf = CFrame.new(prop.x, prop.y + dropY, prop.z) * CFrame.Angles(0, prop.yaw, 0)
-	local far = isFar(prop, math.sqrt((prop.x - eyePos.X) ^ 2 + (prop.z - eyePos.Z) ^ 2))
+	local far = prop.wantFar
 	local mesh = place(outfit(if far then spec.far :: string else spec.mesh, spec.skin, spec.material, prop.tint), cf, prop.s)
 	if not mesh then
 		return
@@ -333,7 +336,8 @@ local function refresh()
 			local limit = if prop.inst then range * 1.12 else range
 			want = d2 < limit * limit
 		end
-		if want and (not prop.inst or isFar(prop, math.sqrt((prop.x - ex) ^ 2 + (prop.z - ez) ^ 2)) ~= prop.far) then
+		prop.wantFar = isFar(prop, math.sqrt((prop.x - ex) ^ 2 + (prop.z - ez) ^ 2))
+		if want and (not prop.inst or prop.wantFar ~= prop.far) then
 			table.insert(pending, prop)
 		elseif not want and prop.inst then
 			despawn(prop)
@@ -342,6 +346,7 @@ local function refresh()
 			table.insert(tall, prop)
 		end
 	end
+	slack = 8
 	table.sort(pending, function(a: Prop, b: Prop)
 		return (a.x - ex) ^ 2 + (a.z - ez) ^ 2 > (b.x - ex) ^ 2 + (b.z - ez) ^ 2
 	end)
@@ -710,6 +715,7 @@ function BambooDress.setQuality(opts: { decor: boolean?, view: number?, outlines
 	if opts.level then
 		options.level = opts.level
 	end
+	slack = 0 -- đổi mức đồ họa: xét lại bản gần, bản xa từ đầu
 	lastRefresh = -1
 end
 

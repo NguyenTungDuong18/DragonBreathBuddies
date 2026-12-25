@@ -32,6 +32,12 @@ def leaf(d, x, y, ang, L, W, col, curl=.12):
     d.polygon(up + mid[::-1], fill=ink(col, 1.08) + (255,)); d.polygon(dn + mid[::-1], fill=ink(col, .84) + (255,))
     d.line(mid[:-2], fill=ink(col, 1.3) + (255,), width=max(1, int(W * .16)))
 
+def leaf_h(d, x, y, ang, L, W, z, curl):
+    """hình chiếc lá đó trên ảnh độ cao, tô phẳng mức z"""
+    c, s = math.cos(ang), math.sin(ang); up = []; dn = []
+    for i in range(13): t = i / 12; w = W * (math.sin(math.pi * min(1, t * .985 + .015) ** .55)) ** .9 * (1 - t ** 5); b = curl * L * t * t; px = t * L; up.append((x + px * c - (b - w) * s, y + px * s + (b - w) * c)); dn.append((x + px * c - (b + w) * s, y + px * s + (b + w) * c))
+    d.polygon(up + dn[::-1], fill=z)
+
 GREEN = [(142, 172, 82), (122, 158, 72), (98, 138, 66), (164, 184, 92), (84, 122, 62), (110, 148, 70), (92, 130, 70), (186, 186, 100)]
 DRY = [(176, 138, 86), (148, 108, 66), (196, 164, 106), (122, 88, 58), (160, 128, 88), (104, 76, 52)]
 
@@ -59,18 +65,21 @@ def spray(S, side):
     return im
 
 def fern(S):
-    im = Image.new('RGBA', (S, S), (0, 0, 0, 0)); d = ImageDraw.Draw(im)
-    P = [(S * (.5 + .05 * math.sin(t / 60 * 2.2)), S * (.995 - .97 * t / 60)) for t in range(61)]
-    for i in range(4, 60, 2):
-        t = i / 60; L = S * .34 * math.sin(math.pi * min(1, .1 + t * .9) ** .7) ** .9; x, y = P[i]
+    """lá dương xỉ: cuống giữa, mỗi bên 17 lá chét thon tách rời nhau, mép lá chét xẻ răng cưa"""
+    im = Image.new('RGBA', (S, S), (0, 0, 0, 0)); d = ImageDraw.Draw(im); N = 17
+    P = lambda t: (S * (.5 + .035 * math.sin(t * 2.4)), S * (.995 - .965 * t))
+    for i in range(N):
+        t = .1 + .86 * (i / N) ** .92; L = S * .4 * math.sin(math.pi * min(1, .16 + t * .82)) ** .85 * (1 - .15 * t); x, y = P(t); gap = S * .86 / N
         for sg in (-1, 1):
-            a = (-math.pi / 2) + sg * (1.25 - .45 * t); n = 13; col = ink(GREEN[1 + (i + (sg > 0)) % 4], .72 + .3 * t)
-            for k in range(1, n):
-                q = k / n; px, py = x + math.cos(a) * L * q, y + math.sin(a) * L * q + S * .03 * q * q; w = S * .0145 * (1 - q * .7)
-                for s2 in (-1, 1):
-                    b = a + s2 * 1.1; d.polygon([(px - math.cos(a) * w, py - math.sin(a) * w), (px + math.cos(b) * w * 2.1, py + math.sin(b) * w * 2.1), (px + math.cos(a) * w, py + math.sin(a) * w)], fill=ink(col, 1.08 if s2 < 0 else .9) + (255,))
-            d.line([(x, y), (x + math.cos(a) * L, y + math.sin(a) * L + S * .03)], fill=ink(col, .8) + (255,), width=max(1, int(S * .004)))
-    d.line(P, fill=(104, 96, 54, 255), width=int(S * .011)); return im
+            a = -math.pi / 2 + sg * (1.28 - .5 * t + u(-.05, .05)); L1 = L * u(.88, 1.06); W = min(gap * .43, L1 * .16); col = ink(GREEN[int(R.integers(1, 6))], .66 + .36 * t); n = 11; ax = []; up = []; dn = []
+            for k in range(n + 1):
+                q = k / n; droop = S * .05 * q * q * (L1 / (S * .4)); ax.append((x + math.cos(a) * L1 * q, y + math.sin(a) * L1 * q + droop))
+            nx, ny = -math.sin(a), math.cos(a)
+            for k in range(n):                                                                      # mỗi đoạn một răng nhọn chĩa về phía ngọn
+                q = k / n; w = W * (1 - q) ** .7 * (.55 if k == 0 else 1); (x0, y0), (x1, y1) = ax[k], ax[k + 1]; tx, ty = x0 + (x1 - x0) * .85, y0 + (y1 - y0) * .85; bx, by = x0 + (x1 - x0) * .12, y0 + (y1 - y0) * .12
+                for lst, s2 in ((up, 1), (dn, -1)): lst += [(bx + nx * s2 * w * .38, by + ny * s2 * w * .38), (tx + nx * s2 * w, ty + ny * s2 * w)]
+            d.polygon(up + [ax[-1]] + ax[::-1], fill=ink(col, 1.1) + (255,)); d.polygon(dn + [ax[-1]] + ax[::-1], fill=ink(col, .84) + (255,)); d.line(ax, fill=ink(col, 1.35) + (255,), width=max(1, int(S * .0025)))
+    d.line([P(k / 40) for k in range(41)], fill=(112, 102, 58, 255), width=int(S * .009)); return im
 
 def litter(S, n=150, margin=.12):
     im = Image.new('RGBA', (S, S), (0, 0, 0, 0)); d = ImageDraw.Draw(im)
@@ -106,14 +115,15 @@ def bark(W=512, H=1024):
 def floor(S=1024):
     a = noise(S, S, 5, 5, 6, 11); b = noise(S, S, 40, 40, 3, 12); soil = np.array([116, 94, 70.]) * (.55 + .6 * a)[..., None] * (.75 + .5 * b)[..., None]
     moss = np.clip((noise(S, S, 4, 4, 5, 13) - .55) * 5, 0, 1)[..., None]; soil = soil * (1 - moss * .8) + np.array([104, 124, 62.]) * (.7 + .5 * b)[..., None] * moss * .8
-    big = Image.fromarray(np.uint8(soil.clip(0, 255))).convert('RGBA'); hh = Image.new('L', (S, S), 0)
+    big = Image.fromarray(np.uint8(soil.clip(0, 255))).convert('RGBA'); K = 2; hh = Image.new('F', (S * K, S * K), 0.0); dc = ImageDraw.Draw(big); dh = ImageDraw.Draw(hh)
     for i in range(1300):
-        k = i / 1300; x, y, an, L, W = u(0, S), u(0, S), u(0, 6.283), S * u(.04, .085), S * u(.005, .0095); col = ink(DRY[int(R.integers(len(DRY)))], .52 + .42 * k); cu = u(-.25, .25)
+        k = i / 1300; x, y, an, L, W, cu = u(0, S), u(0, S), u(0, 6.283), S * u(.04, .085), S * u(.005, .0095), u(-.25, .25); col = ink(DRY[int(R.integers(len(DRY)))], .52 + .42 * k)
         for ox in (-S, 0, S):
             for oy in (-S, 0, S):
                 if -100 < x + ox < S + 100 and -100 < y + oy < S + 100:
-                    leaf(ImageDraw.Draw(big), x + ox, y + oy, an, L, W, col, cu); g = int(60 + 190 * k); ImageDraw.Draw(hh).line([(x + ox, y + oy), (x + ox + math.cos(an) * L, y + oy + math.sin(an) * L)], fill=g, width=int(W * 2))
-    h = nd.gaussian_filter(np.asarray(hh).astype(float) / 255 * 2 + a * 2 + b * .6, 1.1, mode='wrap'); return big.convert('RGB'), normal(h, 1.8)
+                    leaf(dc, x + ox, y + oy, an, L, W, col, cu)
+                    for r in range(5): f = 1 - r * .2; leaf_h(dh, (x + ox) * K, (y + oy) * K, an, L * K, W * K * f, .7 * k + .75 * math.sqrt(1 - f * f + .02), cu)       # cùng chiếc lá, vồng dần vào gân giữa
+    h = np.asarray(hh.resize((S, S), Image.BOX)); h = nd.gaussian_filter(h + a * 1.4 + b * .5, .9, mode='wrap'); return big.convert('RGB'), normal(h, 1.5)
 
 def shaft(W=256, H=512):
     x = np.linspace(-1, 1, W)[None]; y = np.linspace(0, 1, H)[:, None]; st = noise(1, W, 1, 14, 3, 21)
