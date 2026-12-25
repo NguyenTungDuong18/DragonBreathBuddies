@@ -37,9 +37,11 @@ local function dummy(pos, h)
 	b.Size = Vector3.new(h or 5, 4.5, 4.5)
 	b.CFrame = CFrame.new(pos + Vector3.new(0, (h or 5) / 2, 0)) * CFrame.Angles(0, 0, math.pi / 2)
 	b.Color, b.Material = Color3.fromRGB(110, 140, 90), Enum.Material.SmoothPlastic
+	b.CanQuery = false -- như quái thật: tia dò đất đi xuyên qua
 	b.Parent = stage
 	local eye = Instance.new("Part")
 	eye.Anchored, eye.CanCollide, eye.Size, eye.Color = true, false, Vector3.new(2.6, 0.6, 0.6), Color3.new(0.1, 0.1, 0.1)
+	eye.CanQuery = false
 	eye.Position = pos + Vector3.new(0, (h or 5) * 0.7, 2.2)
 	eye.Parent = stage
 end
@@ -130,7 +132,6 @@ function handlers.breath(c)
 end
 function handlers.hits(c)
 	local HitFx = require(Vfx.HitFx)
-	local Kit = require(Vfx.Skill.Kit)
 	local names = { "Fire", "Wind", "Ice", "Storm" }
 	for _, e in names do HitFx.hit(e, Vector3.new(0, -50, 0), Vector3.zAxis, "Breath", { quality = "High", reduced = false }) end
 	task.wait(3)
@@ -142,7 +143,6 @@ function handlers.hits(c)
 			HitFx.hit(e, p + Vector3.new(0, 3, 2.4), Vector3.zAxis, kind, { quality = "High", reduced = false })
 		end
 	end
-	local _ = Kit
 end
 function handlers.fx(c) -- purify, dash, levelUp, heal
 	local HitFx = require(Vfx.HitFx)
