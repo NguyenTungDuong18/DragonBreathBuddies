@@ -38,6 +38,11 @@ function DragonCard.paint(target: Instance, rarity: string)
 	end
 end
 
+-- Chữ mang màu độ hiếm (Thần thoại lấy màu hồng của nó, chữ không tô cầu vồng cho dễ đọc)
+function DragonCard.paintText(label: TextLabel, rarity: string)
+	label.TextColor3 = (if Palette.safe() then C.Text else Species.rarityColor[rarity]) or C.Text
+end
+
 -- Mặt rồng của một loài. known = false thì chỉ còn bóng đen để tò mò.
 function DragonCard.face(parent: Instance, species: string, known: boolean, pixels: number, position: UDim2): ImageLabel
 	local image = UiKit.icon(parent, species, pixels, position, Vector2.new(0.5, 0.5))

@@ -14,6 +14,11 @@ local Screen = require(script.Parent.Screen)
 
 local AdminPanel = {}
 
+local C = Palette.Ui
+local AUDIO: { [string]: string } = {
+	Roar = "Gầm", Wind = "Gió bay", Egg = "Trứng nở", Breath = "Hơi thở", Hit = "Trúng đòn", Skill = "Chiêu",
+	Mob = "Quái", Boss = "Mộc Tinh", Moment = "Lên cấp", Ui = "Giao diện",
+}
 local player = Players.LocalPlayer
 local window: PanelKit.Window? = nil
 local opener: TextButton? = nil
@@ -33,11 +38,11 @@ local function number(box: TextBox, default: number): number
 end
 
 local function build()
-	local built = PanelKit.window(gui, "BangAdmin", "AdminTitle", 600, 330)
+	local built = PanelKit.window(gui, "BangAdmin", "AdminTitle", 600, 330, 600, 330)
 	window = built
 	local body = built.body
 	local function button(key: string, x: number, y: number, w: number, color: Color3?): TextButton
-		local new = UiKit.button(body, "", 17, UDim2.fromOffset(w, 48), UDim2.fromOffset(x, y), color or Palette.Sand, Palette.Brown)
+		local new = UiKit.button(body, "", 17, UDim2.fromOffset(w, 48), UDim2.fromOffset(x, y), color or C.Button, if color == C.Gold then C.Ink else C.Text)
 		Strings.bind(new, key)
 		return new
 	end
@@ -45,16 +50,16 @@ local function build()
 		local box = Instance.new("TextBox")
 		box.Size = UDim2.fromOffset(w, 48)
 		box.Position = UDim2.fromOffset(x, y)
-		box.BackgroundColor3 = Palette.Cream
+		box.BackgroundColor3 = C.Ink
 		box.Text = text
 		box.ClearTextOnFocus = false
 		box.PlaceholderText = "0"
 		box.TextSize = 18
-		box.TextColor3 = Palette.Brown
-		box.FontFace = Font.fromEnum(Enum.Font.Nunito)
+		box.TextColor3 = C.Text
+		box.FontFace = Font.fromEnum(Enum.Font.BuilderSans)
 		box.Parent = body
-		UiKit.corner(box, 12)
-		UiKit.stroke(box, Palette.Brown, 2)
+		UiKit.corner(box, 4)
+		UiKit.stroke(box, C.Line, 1)
 		return box
 	end
 	-- Hàng 1: cấp và vàng
@@ -74,11 +79,11 @@ local function build()
 		materialIndex = materialIndex % #MATERIALS + 1
 		kind.Text = Strings.get("Item_" .. MATERIALS[materialIndex])
 	end)
-	button("AdminAddItem", 290, 54, 278, Palette.Gold).Activated:Connect(function()
+	button("AdminAddItem", 290, 54, 278, C.Gold).Activated:Connect(function()
 		send("AddItem", { id = MATERIALS[materialIndex], value = number(amount, 1) })
 	end)
 	-- Hàng 3: gọi boss, gọi quái
-	button("AdminSpawnBoss", 0, 108, 268, Palette.Elements.Fire.light).Activated:Connect(function()
+	button("AdminSpawnBoss", 0, 108, 268, C.Bad).Activated:Connect(function()
 		send("SpawnBoss", { kind = "MocTinh" })
 	end)
 	local mob = button("", 290, 108, 134)
@@ -87,26 +92,47 @@ local function build()
 		mobIndex = mobIndex % #MOBS + 1
 		mob.Text = Data.mobName(MOBS[mobIndex])
 	end)
-	button("AdminSpawnMob", 430, 108, 138, Palette.Elements.Wind.light).Activated:Connect(function()
+	button("AdminSpawnMob", 430, 108, 138, C.Good).Activated:Connect(function()
 		send("SpawnMob", { kind = MOBS[mobIndex], count = 3 })
 	end)
-	-- Hàng 4: bất tử và vùng va chạm
-	local god = button("AdminGodOff", 0, 162, 268)
+	-- Hàng 4: bất tử, vùng va chạm, tiếng A/B
+	local god = button("AdminGodOff", 0, 162, 137)
 	god.Activated:Connect(function()
 		godOn = not godOn
 		Strings.bind(god, if godOn then "AdminGodOn" else "AdminGodOff")
 		send("God", { value = godOn })
 	end)
-	local boxes = button("AdminBoxesOff", 300, 162, 268)
+	local boxes = button("AdminBoxesOff", 143, 162, 137)
 	boxes.Activated:Connect(function()
 		boxesOn = not boxesOn
 		Strings.bind(boxes, if boxesOn then "AdminBoxesOn" else "AdminBoxesOff")
 		send("ShowHitboxes", { value = boxesOn })
 	end)
+	-- Cùng hàng: nghe thử hai phương án của từng nhóm tiếng, chỉ trên máy mình
+	local groupIndex = 0
+	local groupButton, pickButton = button("", 287, 162, 137), button("", 430, 162, 138)
+	local function showAudio(group: string?)
+		groupButton.Text = Strings.format("AdminAudio", if group then AUDIO[group] or group else Strings.get("AdminAudioNone"))
+		pickButton.Text = Strings.format("AdminAudioPick", if group then AudioBridge.abGet(group) else "-")
+		UiKit.enable(pickButton, group ~= nil)
+	end
+	groupButton.Activated:Connect(function()
+		local groups = AudioBridge.abGroups() -- hỏi lúc bấm: lúc dựng bảng tiếng có thể chưa nạp xong
+		groupIndex = if #groups > 0 then groupIndex % #groups + 1 else 0
+		showAudio(groups[groupIndex])
+	end)
+	pickButton.Activated:Connect(function()
+		local group = AudioBridge.abGroups()[groupIndex]
+		if group then
+			AudioBridge.abSet(group, if AudioBridge.abGet(group) == "A" then "B" else "A")
+			showAudio(group)
+		end
+	end)
+	showAudio(nil)
 	-- Hàng 5: tới khu
 	for i, area in Data.areas() do
 		local width = 134
-		local go = UiKit.button(body, Strings.get("Area_" .. area.id), 16, UDim2.fromOffset(width, 48), UDim2.fromOffset((i - 1) * 144, 216), Palette.Elements.Ice.light, Palette.Brown)
+		local go = UiKit.button(body, Strings.get("Area_" .. area.id), 16, UDim2.fromOffset(width, 48), UDim2.fromOffset((i - 1) * 144, 216), C.Cool, C.Text)
 		go.TextWrapped = true
 		go.Activated:Connect(function()
 			send("Teleport", { area = area.id })
@@ -118,7 +144,7 @@ local function sync()
 	local admin = player:GetAttribute("IsAdmin") == true
 	if admin and not opener then
 		build()
-		local pill = UiKit.button(gui, "", 16, UDim2.fromOffset(48, 48), UDim2.new(), Palette.Elements.Storm.light, Palette.Brown)
+		local pill = UiKit.button(gui, "", 16, UDim2.fromOffset(48, 48), UDim2.new(), C.Panel, C.Gold)
 		pill.Name = "NutAdmin"
 		UiKit.icon(pill, "Flask", 28, UDim2.fromScale(0.5, 0.5), Vector2.new(0.5, 0.5))
 		pill.Activated:Connect(AdminPanel.toggle)

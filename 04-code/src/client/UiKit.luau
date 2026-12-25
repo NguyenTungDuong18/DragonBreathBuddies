@@ -194,7 +194,7 @@ function UiKit.feedback(button: GuiButton, stroke: UIStroke?, tint: UIGradient?)
 			return
 		end
 		over = true
-		(AudioBridge.ui :: any)("Hover")
+		AudioBridge.ui("Hover")
 		if stroke then
 			idleColor, idleThickness = stroke.Color, stroke.Thickness
 			stroke.Color, stroke.Thickness = C.Flash, 2
@@ -395,6 +395,14 @@ function UiKit.icon(parent: Instance, name: Icon, pixels: number, position: UDim
 	Icons.set(label, name)
 	label.Parent = parent
 	return label
+end
+
+-- Trứng của một hệ: hình trứng nhuộm màu hệ, vuông theo cạnh ngắn, treo ở giữa mép trên
+function UiKit.egg(parent: Instance, element: string, size: UDim2, position: UDim2)
+	local egg = UiKit.icon(parent, "Egg", 0, position, Vector2.new(0.5, 0))
+	egg.Size = size
+	egg.ScaleType = Enum.ScaleType.Fit
+	egg.ImageColor3 = Palette.of(element).light:Lerp(Color3.new(1, 1, 1), 0.35)
 end
 
 -- Icon lấp đầy khung vuông `parent`

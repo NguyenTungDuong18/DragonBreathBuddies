@@ -6,6 +6,7 @@ local UserInputService = game:GetService("UserInputService")
 local Palette = require(script.Parent.Parent.Palette)
 local UiKit = require(script.Parent.Parent.UiKit)
 
+local C = Palette.Ui
 local Controls = {}
 
 export type Item = { frame: GuiObject, update: () -> () }
@@ -22,10 +23,9 @@ function Controls.snap(value: number, min: number, max: number, step: number): n
 end
 
 local function row(parent: Instance, order: number, label: string, height: number?): (Frame, Frame)
-	local frame = UiKit.frame(parent, UDim2.new(1, -10, 0, height or ROW), UDim2.new(), Palette.Sand, 14)
+	local frame = UiKit.row(parent, UDim2.new(1, -10, 0, height or ROW), UDim2.new())
 	frame.LayoutOrder = order
-	UiKit.stroke(frame, Palette.Brown, 2)
-	local text = UiKit.label(frame, label, 18, Palette.Brown, UDim2.new(LABEL_FRACTION, -14, 1, 0), UDim2.fromOffset(14, 0))
+	local text = UiKit.label(frame, label, 18, C.Text, UDim2.new(LABEL_FRACTION, -14, 1, 0), UDim2.fromOffset(14, 0))
 	text.TextXAlignment = Enum.TextXAlignment.Left
 	local area = Instance.new("Frame")
 	area.BackgroundTransparency = 1
@@ -36,20 +36,20 @@ local function row(parent: Instance, order: number, label: string, height: numbe
 end
 
 local function smallButton(parent: Instance, text: string, size: UDim2, position: UDim2): TextButton
-	local button = UiKit.button(parent, text, 20, size, position, Palette.Cream, Palette.Brown)
+	local button = UiKit.button(parent, text, 20, size, position, C.Button, C.Text)
 	button.AnchorPoint = Vector2.new(0, 0.5)
 	return button
 end
 
 function Controls.header(parent: Instance, order: number, text: string): Item
-	local label = UiKit.label(parent, text, 22, Palette.Brown, UDim2.new(1, -10, 0, 36), UDim2.new())
+	local label = UiKit.title(parent, text, 22, C.Gold, UDim2.new(1, -10, 0, 36), UDim2.new())
 	label.LayoutOrder = order
 	label.TextXAlignment = Enum.TextXAlignment.Left
 	return { frame = label, update = function() end }
 end
 
 function Controls.note(parent: Instance, order: number, text: () -> string): Item
-	local label = UiKit.label(parent, text(), 16, Palette.Brown, UDim2.new(1, -10, 0, 28), UDim2.new())
+	local label = UiKit.label(parent, text(), 16, C.Dim, UDim2.new(1, -10, 0, 28), UDim2.new())
 	label.LayoutOrder = order
 	label.TextXAlignment = Enum.TextXAlignment.Left
 	return {
@@ -74,7 +74,7 @@ function Controls.slider(parent: Instance, order: number, o: SliderOptions): Ite
 	local frame, area = row(parent, order, o.label)
 	local minus = smallButton(area, "-", UDim2.fromOffset(BTN, BTN), UDim2.new(0, 0, 0.5, 0))
 	local plus = smallButton(area, "+", UDim2.fromOffset(BTN, BTN), UDim2.new(1, -BTN - 58, 0.5, 0))
-	local value = UiKit.label(area, "", 18, Palette.Brown, UDim2.fromOffset(56, BTN), UDim2.new(1, -56, 0.5, -BTN / 2))
+	local value = UiKit.label(area, "", 18, C.Text, UDim2.fromOffset(56, BTN), UDim2.new(1, -56, 0.5, -BTN / 2))
 	-- Vùng bắt chuột và chạm cao 40 để dễ trúng; thanh thật chỉ dày 12
 	local hit = Instance.new("TextButton")
 	hit.Text = ""
@@ -83,12 +83,12 @@ function Controls.slider(parent: Instance, order: number, o: SliderOptions): Ite
 	hit.Size = UDim2.new(1, -2 * BTN - 66, 0, 40)
 	hit.Position = UDim2.new(0, BTN + 4, 0.5, -20)
 	hit.Parent = area
-	local track = UiKit.frame(hit, UDim2.new(1, -16, 0, 12), UDim2.new(0, 8, 0.5, -6), Palette.Cream, -1)
-	UiKit.stroke(track, Palette.Brown, 2)
-	local fill = UiKit.frame(track, UDim2.fromScale(0, 1), UDim2.new(), Palette.Elements.Wind.mid, -1)
-	local thumb = UiKit.frame(track, UDim2.fromOffset(28, 28), UDim2.fromScale(0, 0.5), Palette.Gold, -1)
+	local track = UiKit.frame(hit, UDim2.new(1, -16, 0, 12), UDim2.new(0, 8, 0.5, -6), C.Ink, -1)
+	UiKit.stroke(track, C.Line, 1)
+	local fill = UiKit.frame(track, UDim2.fromScale(0, 1), UDim2.new(), C.Gold, -1)
+	local thumb = UiKit.frame(track, UDim2.fromOffset(28, 28), UDim2.fromScale(0, 0.5), C.Text, -1)
 	thumb.AnchorPoint = Vector2.new(0.5, 0.5)
-	UiKit.stroke(thumb, Palette.Brown, 3)
+	UiKit.stroke(thumb, C.Ink, 2)
 
 	local function update()
 		local now = o.get()
@@ -152,7 +152,7 @@ function Controls.toggle(parent: Instance, order: number, label: string, get: ()
 	local function update()
 		local on = get()
 		button.Text = if on then onText else offText
-		button.BackgroundColor3 = if on then Palette.Elements.Wind.light else Palette.Cream
+		button.BackgroundColor3 = if on then C.Good else C.Button
 	end
 	button.Activated:Connect(function()
 		set(not get())
@@ -170,7 +170,7 @@ function Controls.choice(parent: Instance, order: number, label: string, options
 	local function update()
 		local current = get()
 		for i, option in options do
-			buttons[i].BackgroundColor3 = if option.value == current then Palette.Elements.Wind.light else Palette.Cream
+			UiKit.choose(buttons[i], option.value == current)
 		end
 	end
 	for i, option in options do
@@ -203,17 +203,17 @@ end
 
 -- Nút lớn kèm một dòng giải thích (Máy yếu)
 function Controls.big(parent: Instance, order: number, title: () -> string, info: string, active: () -> boolean, onClick: () -> ()): Item
-	local button = UiKit.button(parent, "", 22, UDim2.new(1, -10, 0, 88), UDim2.new(), Palette.Cream, Palette.Brown)
+	local button = UiKit.button(parent, "", 22, UDim2.new(1, -10, 0, 88), UDim2.new(), C.Button, C.Text)
 	button.LayoutOrder = order
-	local head = UiKit.label(button, "", 24, Palette.Brown, UDim2.new(1, -24, 0, 34), UDim2.fromOffset(12, 6))
-	local line = UiKit.label(button, info, 16, Palette.Brown, UDim2.new(1, -24, 0, 40), UDim2.fromOffset(12, 42))
+	local head = UiKit.title(button, "", 24, C.Text, UDim2.new(1, -24, 0, 34), UDim2.fromOffset(12, 6))
+	local line = UiKit.label(button, info, 16, C.Dim, UDim2.new(1, -24, 0, 40), UDim2.fromOffset(12, 42))
 	for _, label in { head, line } do
 		label.TextXAlignment = Enum.TextXAlignment.Left
 		label.TextYAlignment = Enum.TextYAlignment.Top
 	end
 	local function update()
 		head.Text = title()
-		button.BackgroundColor3 = if active() then Palette.Elements.Wind.light else Palette.Cream
+		button.BackgroundColor3 = if active() then C.Good else C.Button
 	end
 	button.Activated:Connect(function()
 		onClick()
@@ -225,7 +225,7 @@ end
 
 -- Nút một dòng (Về mặc định)
 function Controls.button(parent: Instance, order: number, text: () -> string, onClick: () -> ()): Item
-	local button = UiKit.button(parent, text(), 20, UDim2.new(1, -10, 0, BTN + 4), UDim2.new(), Palette.Cream, Palette.Brown)
+	local button = UiKit.button(parent, text(), 20, UDim2.new(1, -10, 0, BTN + 4), UDim2.new(), C.Button, C.Text)
 	button.LayoutOrder = order
 	button.Activated:Connect(function()
 		onClick()

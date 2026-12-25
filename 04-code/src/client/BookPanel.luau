@@ -17,6 +17,7 @@ local Strings = require(script.Parent.Strings)
 local UiKit = require(script.Parent.UiKit)
 local Data = require(script.Parent.Ui.Data)
 
+local C = Palette.Ui
 local BookPanel = {}
 
 local MOBS = { "MangTinh", "CuMoc", "TreGay", "TreTramDot", "MocTinh" }
@@ -28,8 +29,7 @@ local scroll: ScrollingFrame
 local preview: DragonPreview.DragonPreview
 local nameLabel: TextLabel
 local infoLabel: TextLabel
-local progressLabel: TextLabel
-local progressFill: Frame
+local progress: UiKit.Meter
 local mobPage: Frame
 local pictures: { any } = {} -- quái đang dựng trong trang 2
 local selected = Species.list[1].id
@@ -52,7 +52,7 @@ local function refreshDetail()
 		.. (if known then Strings.format("Power", info.basePower) else Strings.format("BookHint", Strings.get(info.element)))
 	for level, button in stageButtons do
 		button.Visible = known
-		button.BackgroundColor3 = if level == stageLevel then Palette.Gold else Palette.Sand
+		UiKit.choose(button, level == stageLevel)
 	end
 end
 
@@ -67,7 +67,8 @@ end
 -- Hình quái thật trong khung nhỏ, đứng yên; không dựng được thì khung trống
 local function picture(parent: Instance, kind: string, boss: boolean)
 	local view = Instance.new("ViewportFrame")
-	view.Size = UDim2.fromOffset(52, 48)
+	view.Size = UDim2.new(1, -4, 1, -4)
+	view.SizeConstraint = Enum.SizeConstraint.RelativeYY
 	view.Position = UDim2.fromOffset(6, 2)
 	view.BackgroundTransparency = 1
 	view.Ambient = Color3.fromRGB(190, 186, 200)
@@ -106,7 +107,12 @@ local function showMobs(view: Types.ProfileView)
 	for i, kind in MOBS do
 		local mob = (Mobs :: any)[kind]
 		local boss = mob.tier == "boss"
-		local row = UiKit.frame(mobPage, UDim2.new(1, 0, 0, 52), UDim2.fromOffset(0, (i - 1) * 58), if boss then Palette.Gold else Palette.Sand, 12)
+		local step = if window.wide then 98 else 58
+		local row = UiKit.row(mobPage, UDim2.new(1, 0, 0, step - 6), UDim2.fromOffset(0, (i - 1) * step))
+		local left = step + 8
+		if boss then
+			(row:FindFirstChildOfClass("UIStroke") :: UIStroke).Color = C.Gold
+		end
 		picture(row, kind, boss)
 		local names: { string } = {}
 		for _, drop in Items.mobDrops[kind] or {} do
@@ -116,14 +122,11 @@ local function showMobs(view: Types.ProfileView)
 			table.insert(names, Strings.get("Seal_RenThieng"))
 			table.insert(names, Strings.get("Item_NhuaThieng"))
 		end
-		local name = UiKit.label(row, Data.mobName(kind), 19, Palette.Brown, UDim2.new(1, -220, 0, 26), UDim2.fromOffset(66, 2))
-		name.TextXAlignment = Enum.TextXAlignment.Left
+		UiKit.oneLine(UiKit.title(row, Data.mobName(kind), 20, if boss then C.Gold else C.Text, UDim2.new(1, -left - 130, 0, 26), UDim2.new(0, left, 0.5, -25)))
 		local note = `{Data.levels(mob.level.min, mob.level.max)} · {Strings.format("Drops", table.concat(names, ", "))}`
-		local sub = UiKit.label(row, note, 16, Palette.Brown, UDim2.new(1, -190, 0, 22), UDim2.fromOffset(66, 27))
-		sub.TextXAlignment = Enum.TextXAlignment.Left
-		sub.TextWrapped = false
+		UiKit.oneLine(UiKit.label(row, note, 16, C.Dim, UDim2.new(1, -left - 126, 0, 22), UDim2.new(0, left, 0.5, 2)))
 		local right = if boss then Strings.format("BossKills", view.bossKills[kind] or 0) else Strings.get(if mob.tier == "elite" then "TierElite" else "TierNormal")
-		local extra = UiKit.label(row, right, 16, Palette.Brown, UDim2.fromOffset(110, 52), UDim2.new(1, -122, 0, 0))
+		local extra = UiKit.label(row, right, 16, C.Text, UDim2.new(0, 110, 1, 0), UDim2.new(1, -122, 0, 0))
 		extra.TextXAlignment = Enum.TextXAlignment.Right
 	end
 end
@@ -156,8 +159,8 @@ local function refresh()
 			refreshDetail()
 		end)
 	end
-	progressLabel.Text = Strings.format("BookProgress", found, #Species.list)
-	progressFill.Size = UDim2.new(found / #Species.list, -6 * found / #Species.list, 1, -6)
+	progress.text.Text = Strings.format("BookProgress", found, #Species.list)
+	progress.set(found / #Species.list)
 	refreshDetail()
 	if page == 2 then
 		showMobs(view)
@@ -165,14 +168,9 @@ local function refresh()
 end
 
 function BookPanel.init(gui: ScreenGui)
-	window = PanelKit.window(gui, "BangSoTay", "BookTitle", 640, 358)
+	window = PanelKit.window(gui, "BangSoTay", "BookTitle", 640, 358, 960, 560)
 	for i = 1, 2 do
-		local frame = Instance.new("Frame")
-		frame.Name = "Trang" .. i
-		frame.BackgroundTransparency = 1
-		frame.Size = UDim2.fromScale(1, 1)
-		frame.Parent = window.body
-		pages[i] = frame
+		pages[i] = PanelKit.page(window, i)
 	end
 	showPage = PanelKit.tabs(window, { "TabSpecies", "TabMobs" }, 150, pages, function(index)
 		page = index
@@ -183,13 +181,12 @@ function BookPanel.init(gui: ScreenGui)
 		end
 	end)
 	local body = pages[1]
-	scroll = PanelKit.grid(body, UDim2.fromOffset(330, 286), UDim2.new(), Vector2.new(98, 104), 8)
-	local x = 342
-	preview = DragonPreview.new(body, UDim2.fromOffset(266, 116), UDim2.fromOffset(x, 0))
-	nameLabel = UiKit.label(body, "", 22, Palette.Brown, UDim2.fromOffset(266, 28), UDim2.fromOffset(x, 120))
-	infoLabel = UiKit.label(body, "", 16, Palette.Brown, UDim2.fromOffset(266, 44), UDim2.fromOffset(x, 148))
-	for i, stage in Config.Growth.Stages do
-		local button = UiKit.button(body, "", 17, UDim2.fromOffset(84, 48), UDim2.fromOffset(x + (i - 1) * 91, 194), Palette.Sand, Palette.Brown)
+	scroll = PanelKit.grid(body, Vector2.new(98, 110), 8)
+	preview = DragonPreview.new(body)
+	nameLabel = UiKit.title(body, "", 24, C.Text, UDim2.new(), UDim2.new())
+	infoLabel = UiKit.label(body, "", 16, C.Dim, UDim2.new(), UDim2.new())
+	for _, stage in Config.Growth.Stages do
+		local button = UiKit.button(body, "", 17, UDim2.new(), UDim2.new(), C.Button, C.Text)
 		Strings.bind(button, "Level", stage.from)
 		stageButtons[stage.from] = button
 		button.Activated:Connect(function()
@@ -198,9 +195,27 @@ function BookPanel.init(gui: ScreenGui)
 			refreshDetail()
 		end)
 	end
-	progressLabel = UiKit.label(body, "", 17, Palette.Brown, UDim2.fromOffset(266, 24), UDim2.fromOffset(x, 246))
-	local bar = UiKit.frame(body, UDim2.fromOffset(266, 20), UDim2.fromOffset(x, 270), Palette.Brown, -1)
-	progressFill = UiKit.frame(bar, UDim2.new(0, 0, 1, -6), UDim2.fromOffset(3, 3), Palette.Gold, -1)
+	progress = UiKit.meter(body, C.Xp, 16)
+	PanelKit.arrange(window, function(wide)
+		local tall = if wide then 488 else 286
+		local x = if wide then 540 else 342
+		local room = (if wide then 928 else 608) - x
+		UiKit.place(scroll, 0, 0, x - 12, tall)
+		local layout = scroll:FindFirstChildOfClass("UIGridLayout") :: UIGridLayout
+		layout.CellSize = if wide then UDim2.fromOffset(96, 112) else UDim2.fromOffset(98, 110) -- bản rộng: mỗi hệ một hàng năm con
+		local viewTall = tall - 170
+		preview.frame.Position, preview.frame.Size = UDim2.fromOffset(x, 0), UDim2.fromOffset(room, viewTall)
+		UiKit.place(nameLabel, x, viewTall + 4, room, 30)
+		UiKit.place(infoLabel, x, viewTall + 34, room, 44)
+		local cell = math.floor((room - 12) / 3)
+		for i, stage in Config.Growth.Stages do
+			UiKit.place(stageButtons[stage.from], x + (i - 1) * (cell + 6), viewTall + 82, cell, 48)
+		end
+		UiKit.place(progress.root, x, tall - 26, room, 24)
+		if page == 2 and PanelKit.isOpen(window) then
+			refresh()
+		end
+	end)
 	mobPage = pages[2]
 	window.onOpen = function()
 		showPage(1)
