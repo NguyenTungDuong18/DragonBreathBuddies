@@ -26,6 +26,7 @@ local STEP = 15 -- độ mỗi múi
 type Strip = { a: Attachment, b: Attachment, beam: Beam }
 type Board = { part: Part, strips: { Strip }, used: number }
 local boards: { Board } = {}
+local MAX_IDLE = 8 -- giữ lại tối đa chừng này bảng rảnh, nhiều hơn thì bỏ hẳn
 
 local function strip(board: Board, color: Color3, transparency: NumberSequence, order: number): Strip
 	board.used += 1
@@ -275,7 +276,11 @@ function Telegraph.show(act: Act, opts: { strong: boolean, reduced: boolean }): 
 		for i = 1, own.used do
 			own.strips[i].beam.Enabled = false
 		end
-		table.insert(boards, own)
+		if #boards < MAX_IDLE then
+			table.insert(boards, own)
+		else
+			own.part:Destroy()
+		end
 	end)
 
 	local handle = {}

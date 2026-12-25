@@ -1084,6 +1084,11 @@ if soak then
 	local leaks = {}
 	for name, n in after do
 		local grown = n - (before[name] or 0)
+		-- Dải trong bảng vệt báo tăng theo số vệt chồng nhau, không theo thời gian: canh bằng trần số bảng (kho giữ 8, thêm 4 đang hiện)
+		local board = name:find("trong VetBao", 1, true) ~= nil or name == "Part:VetBao"
+		if board and (after["Part:VetBao"] or 0) <= 12 then
+			continue
+		end
 		if grown >= 5 then -- 6 vòng mà tăng từ 5 trở lên thì coi như mỗi vòng để sót một cái
 			table.insert(leaks, string.format("%s %d -> %d", name, before[name] or 0, n))
 		end
