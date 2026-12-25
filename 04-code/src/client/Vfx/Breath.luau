@@ -195,6 +195,13 @@ function Breath.start(element: string, getMouth: () -> CFrame, getTarget: () -> 
 		soft.beam("heart", vent, vent + dir * far * (0.7 * rush), {
 			tex = "Stream", w0 = 0.9 * scale, w1 = (if kind == "Storm" then 2.4 else 3.4) * scale, clear = look.heart, color = look.hot, bright = 1.1, repeats = 14, offset = -t * 4.2, soft1 = true, z = 0.4,
 		})
+		-- vệt áp lực xoắn quanh vỏ luồng: nhìn từ sau lưng rồng vẫn thấy luồng đang lao đi
+		for i = 1, if detail < 3 then 0 elseif kind == "Storm" then 2 else 4 do
+			local a = i * tau / 4 + 3 * t + seed
+			soft.beam("rush" .. i, vent + around(a, 0.5 * scale), vent + dir * far * rush + around(a + 1.1, 2.3 * scale), {
+				tex = "Stream", w0 = 0.4 * scale, w1 = 2 * scale, clear = 0.3, color = look.hot, glow = 0.7, bright = 1.1, repeats = 18, offset = i * 0.27 - t * 6, soft0 = true, soft1 = true, z = 1.5,
+			})
+		end
 		if detail >= 2 then
 			soft.beam("veil", vent, vent + dir * far * rush, {
 				tex = "Stream", w0 = 1.3 * scale, w1 = 7 * scale, clear = 0.5 + look.heart * 0.42, color = look.veil, bright = 0.9, repeats = 20, offset = -t * 2.9 + 0.4, soft1 = true,

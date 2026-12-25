@@ -8,7 +8,7 @@ local smooth, span, outCubic = Kit.smooth, Kit.span, Kit.outCubic
 local sin, cos, tau, min, floor = math.sin, math.cos, math.pi * 2, math.min, math.floor
 local UP = Vector3.yAxis
 local hex = Color3.fromHex
-local PALE, JADE, EARTH = hex("EAFFF6"), hex("8FE0C6"), hex("1E1A12")
+local PALE, JADE, TEAL, EARTH = hex("EAFFF6"), hex("8FE0C6"), hex("1FA08E"), hex("1E1A12")
 
 local Wind = {}
 
@@ -63,8 +63,8 @@ Wind.WindBlade = {
 					local lead0, lead1 = (dir * 1.3 - axis * 0.55) * half * 0.75, (-dir * 1.3 - axis * 0.55) * half * 0.75
 					-- lưỡi: lõi trắng mảnh, thân khí đặc, quầng ngọc dày phía sau
 					scene.soft.beam("edge" .. i, tipA, tipB, { tex = "Stream", w0 = 1.8, w1 = 1.8, clear = 1 - vis * scene.fade, color = PALE, bright = 1.5, repeats = 12, offset = t * 5, bow0 = lead0, bow1 = lead1, soft0 = true, soft1 = true, z = 0.3 })
-					scene.soft.beam("body" .. i, tipA - dir * 0.6, tipB - dir * 0.6, { tex = "Stream", w0 = 5, w1 = 5, clear = 1 - 0.85 * vis * scene.fade, color = PALE, bright = 1, repeats = 10, offset = t * 4, bow0 = lead0, bow1 = lead1, soft0 = true, soft1 = true })
-					scene.soft.beam("haze" .. i, tipA - dir * 1.8, tipB - dir * 1.8, { tex = "Stream", w0 = 10, w1 = 10, clear = 1 - 0.75 * vis * scene.fade, color = JADE, bright = 0.9, repeats = 9, offset = t * 3, bow0 = lead0, bow1 = lead1, soft0 = true, soft1 = true })
+					scene.soft.beam("body" .. i, tipA - dir * 0.6, tipB - dir * 0.6, { tex = "Stream", w0 = 5, w1 = 5, clear = 1 - 0.85 * vis * scene.fade, color = JADE, glow = 0.4, bright = 1.1, repeats = 10, offset = t * 4, bow0 = lead0, bow1 = lead1, soft0 = true, soft1 = true })
+					scene.soft.beam("haze" .. i, tipA - dir * 1.8, tipB - dir * 1.8, { tex = "Stream", w0 = 10, w1 = 10, clear = 1 - 0.75 * vis * scene.fade, color = TEAL, glow = 0.1, bright = 1, repeats = 9, offset = t * 3, bow0 = lead0, bow1 = lead1, soft0 = true, soft1 = true })
 					if low then -- rãnh đất sẫm, bụi hất lên hai bên
 						local side = (i - (blades + 1) / 2) * 1.6
 						local gone = 1 - smooth(lt, fly + 0.25, fly + 0.6)

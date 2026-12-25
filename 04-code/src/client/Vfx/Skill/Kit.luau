@@ -55,6 +55,9 @@ Kit.PALETTE = {
 	Ice = { hex("F7FEFF"), hex("BFEFFF"), hex("6FC8F2"), hex("C9C2FF") },
 	Storm = { hex("FFFBD6"), hex("FFE45C"), hex("C8F04A"), hex("8E6BE8") },
 } :: { [string]: { Color3 } }
+-- đèn hắt lên cảnh; Sét tím nhạt vì vàng hắt lên tre ra màu chanh
+local VEIL = { Storm = hex("6A3FE0") } :: { [string]: Color3 } -- màu đậm ngoài tia sét, để nổi cả trên nền rừng sáng
+local LAMP: { [string]: Color3 } = { Fire = hex("FFA24A"), Wind = hex("BFF5E4"), Ice = hex("A8DCFF"), Storm = hex("C9B6FF") }
 local WHITE = Color3.new(1, 1, 1)
 
 ----------------------------------------------------------------- cài đặt hạt
@@ -250,7 +253,7 @@ function Kit.run(ctx: Ctx, spec: Spec, cleanup: (() -> ())?): Handle
 		end
 		soft.beam(slot, a, b, { tex = "Bolt", w0 = width, w1 = width, clear = 1 - alpha * fade * (0.7 + 0.3 * hash(beat, id + 5)), color = color or colors[1], bright = 1.8, repeats = 24,
 			offset = hash(beat, id + 9), bow0 = d / 3 + kink(1), bow1 = d / 3 + kink(2) })
-		soft.beam(slot .. "h", a, b, { tex = "Stream", w0 = width * 0.7, w1 = width * 0.7, clear = 1 - 0.3 * alpha * fade, color = colors[4], bright = 0.9, repeats = 18, offset = scene.t * 3 + id, bow0 = d / 3 + kink(1) * 0.5, bow1 = d / 3 + kink(2) * 0.5 })
+		soft.beam(slot .. "h", a, b, { tex = "Stream", w0 = width * 1.4, w1 = width * 1.4, clear = 1 - 0.6 * alpha * fade, color = VEIL[element] or colors[4], glow = 0.25, bright = 1.1, repeats = 18, offset = scene.t * 3 + id, bow0 = d / 3 + kink(1) * 0.5, bow1 = d / 3 + kink(2) * 0.5 })
 	end
 	-- Phễu: nhiều vòng khí xoáy xếp từ gốc lên ngọn, thành phễu là sương và bụi, vài dải khí cuộn quanh làm nét xoáy liền
 	scene.funnel = function(base: Vector3, height: number, r0: number, r1: number, alpha: number, t: number, lean: Vector3?, tint: Color3?)
@@ -277,7 +280,7 @@ function Kit.run(ctx: Ctx, spec: Spec, cleanup: (() -> ())?): Handle
 			local p, d0, r = at(h0, a0)
 			local q, d1 = at(h1, a0 + 2.3)
 			local pull = r * 1.1
-			soft.beam("coil" .. k, p, q, { tex = "Stream", w0 = 1.6 + 2 * h0, w1 = 1.8 + 2.6 * h1, clear = 1 - 0.75 * alpha * fade * sin(pi * lap), color = tint or colors[1], bright = 1.2, repeats = 12, offset = -t * 3 + k * 0.3, bow0 = d0 * pull, bow1 = d1 * pull, soft0 = true, soft1 = true, z = 1 })
+			soft.beam("coil" .. k, p, q, { tex = "Stream", w0 = 1.6 + 2 * h0, w1 = 1.8 + 2.6 * h1, clear = 1 - 0.75 * alpha * fade * sin(pi * lap), color = tint or colors[1], glow = 0.5, bright = 1.1, repeats = 12, offset = -t * 3 + k * 0.3, bow0 = d0 * pull, bow1 = d1 * pull, soft0 = true, soft1 = true, z = 1 })
 		end
 	end
 	scene.pillar = function(slot: string, base: Vector3, height: number, radius: number, alpha: number, hues: { Color3 })
@@ -288,7 +291,7 @@ function Kit.run(ctx: Ctx, spec: Spec, cleanup: (() -> ())?): Handle
 	end
 	scene.glow = function(pos: Vector3, power: number, range: number?)
 		if level.light then
-			soft.light(pos, 1.7 * power * fade, colors[2], range or 22)
+			soft.light(pos, 1.7 * power * fade, LAMP[element], range or 22)
 		end
 	end
 	scene.flash = function(): boolean
