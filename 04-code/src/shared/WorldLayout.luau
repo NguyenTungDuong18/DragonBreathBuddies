@@ -767,7 +767,7 @@ WorldLayout.Zones = {
 } :: { Zone }
 
 -- Cầu ván từ bến Tam quan vào Động Ngọc cho người chưa bay được: dốc thoải đều, luồn dưới đường bay
-WorldLayout.CaveBridge = { z0 = -128, y0 = -1.7, z1 = -302, y1 = 3.2, width = 8, spans = 6 }
+WorldLayout.CaveBridge = { z0 = -128, y0 = -1.7, z1 = -302, y1 = 2.2, width = 8, spans = 6 }
 
 -- Màn sương chắn cửa động khi chưa mở
 WorldLayout.MistGates = {} :: { { zone: string, x: number, y: number, z: number, width: number, height: number } } -- bỏ cổng 800 vàng nên không còn màn sương
