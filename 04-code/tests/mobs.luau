@@ -20,7 +20,7 @@ local player = { GetAttribute = function(_, k: string) return attrs[k] end }
 local mock = { GetService = function(_, name: string) return if name == "Players" then { LocalPlayer = player } else {} end }
 local ws = { CurrentCamera = nil :: any }
 local mod = luau.load(luau.compile(fs.readFile(R .. "client/Mobs/MobAnimator.luau")), {
-	environment = { game = mock, workspace = ws, require = function(x: any) return x end, CFrame = CF, Vector3 = V3, Color3 = roblox.Color3, Enum = roblox.Enum, Instance = Instance, NumberRange = roblox.NumberRange, NumberSequence = roblox.NumberSequence, NumberSequenceKeypoint = roblox.NumberSequenceKeypoint, ColorSequence = roblox.ColorSequence, Vector2 = roblox.Vector2, warn = warn, print = print },
+	environment = { task = require("@lune/task"), game = mock, workspace = ws, require = function(x: any) return x end, CFrame = CF, Vector3 = V3, Color3 = roblox.Color3, Enum = roblox.Enum, Instance = Instance, NumberRange = roblox.NumberRange, NumberSequence = roblox.NumberSequence, NumberSequenceKeypoint = roblox.NumberSequenceKeypoint, ColorSequence = roblox.ColorSequence, Vector2 = roblox.Vector2, warn = warn, print = print },
 	injectGlobals = true, debugName = "anim",
 })()
 local T = mod._test
@@ -28,10 +28,13 @@ local KINDS = mod.KINDS
 local serde = require("@lune/serde")
 local skins = luau.load(luau.compile(fs.readFile(R .. "client/Mobs/MobSkin.luau")), { debugName = "skin" })()
 local LIMIT = { MangTinh = { 7000, 2300 }, CuMoc = { 7000, 2300 }, TreGay = { 7000, 2300 }, TreTramDot = { 12000, 3900 } }
-local HEIGHT = { MangTinh = { 2.6, 4 }, CuMoc = { 3, 5 }, TreGay = { 6.5, 8.5 }, TreTramDot = { 12, 15 } }
-local data = {}
+-- nới trần ngày 25/12: Dương chê quái "con nít", nhìn từ 40 stud không đọc ra hình, nên phóng to 1,2-1,5 lần (META.scale)
+local HEIGHT = { MangTinh = { 5.5, 6.5 }, CuMoc = { 6.5, 7.5 }, TreGay = { 9, 10 }, TreTramDot = { 17, 19 } }
+local data, tex = {}, {}
 for _, k in KINDS do
 	data[k] = luau.load(luau.compile(fs.readFile(R .. "shared/MeshData/Mob" .. k .. ".luau")), { debugName = k })()
+	local sheet = data[k].meta.skin
+	tex[k] = tex[k] or luau.load(luau.compile(fs.readFile(R .. "shared/MeshData/Tex" .. sheet .. ".luau")), { debugName = sheet })()
 end
 
 -- ---- MeshLoader giả: MeshPart có cây Bone như thật
@@ -96,28 +99,57 @@ local function base64(text: string): string
 	return string.sub(buffer.tostring(out), 1, #text // 4 * 3 - #string.match(text, "=*$") :: string)
 end
 
+print("== Ảnh da đã tải ==")
+do
+	-- mẫu phải có mã và ảnh tải được mới dùng; không thì trả nil để dựng từ bản nhúng. Không bao giờ ghi vào mẫu (game không có quyền)
+	local fetched, asked = "Success", {}
+	local kit = luau.load(luau.compile(fs.readFile(R .. "client/Mobs/MobSkin.luau")), {
+		environment = {
+			Enum = { AssetFetchStatus = { Success = "Success" } },
+			Instance = { new = function(class: string) return { ClassName = class } end },
+			game = { GetService = function() return { PreloadAsync = function(_, list: any, done: any)
+				for _, item in list do table.insert(asked, item.ClassName .. item.Image) done(item.Image, fetched) end
+			end } end },
+		}, injectGlobals = true, debugName = "skin2",
+	})()
+	-- đọc hay ghi ColorMap là lỗi, như script thật trong game (đo 25/12: "cannot read 'ColorMap' (lacking capability Plugin)")
+	local function template(maps: string?): any
+		local deny = function(_, key) error("lacking capability Plugin: " .. key) end
+		return setmetatable({ GetAttribute = function(_, name: string) return if name == "Maps" then maps else nil end }, { __index = deny, __newindex = deny })
+	end
+	check("thiếu mẫu, mẫu chưa có mã: chưa dùng ảnh đã tải", kit.uploaded(nil) == nil and kit.uploaded(template(nil)) == nil and kit.uploaded(template("")) == nil)
+	local full = template("rbxassetid://1 rbxassetid://2")
+	check("đủ hai mã: nạp trước qua ImageLabel rồi trả mẫu", kit.uploaded(full) == full and table.concat(asked, " ") == "ImageLabelrbxassetid://1 ImageLabelrbxassetid://2", table.concat(asked, " "))
+	fetched = "Failure"
+	check("ảnh không tải được: không dùng", kit.uploaded(full) == nil)
+	local missing = ""
+	for _, k in KINDS do
+		local path = R .. "client/World/Skins/" .. data[k].meta.skin .. ".model.json"
+		local item = if fs.isFile(path) then serde.decode("json", fs.readFile(path)) else nil
+		if not item or item.attributes.Maps ~= item.properties.ColorMap .. " " .. item.properties.EmissiveMaskContent then missing ..= " " .. data[k].meta.skin end
+	end
+	check("có mẫu ảnh cho bốn loài, mã trong thuộc tính khớp mã của ảnh", missing == "", missing)
+end
+
 print("== Mô hình ==")
 for _, k in KINDS do
 	local d = data[k]
 	local lim = LIMIT[k]
 	check(k .. " tam giác thân <= " .. lim[1], d.mesh.triangles <= lim[1], d.mesh.triangles)
 	check(k .. " bản gọn <= " .. lim[2], d.lite.triangles <= lim[2], d.lite.triangles)
-	-- ảnh nướng: giải nén ra đúng 7 lớp, có màu, có chỗ phát sáng, MobSkin tách ra ảnh đặc (alpha 255)
+	-- ảnh nướng: giải nén ra đúng 4 lớp, có màu, có chỗ phát sáng, MobSkin tách ra ảnh đặc (alpha 255)
 	do
-		local size = d.skin.size
-		local raw = buffer.fromstring(serde.decompress("zstd", base64(d.skin.data)))
-		check(k .. " ảnh nướng đủ 7 lớp", buffer.len(raw) == size * size * 7, size)
-		local color, normal, glow = skins.unpack(raw, size)
-		local lit, dark, solid, flat, n = 0, 0, true, 0, size * size
+		local size = tex[k].size
+		local raw = buffer.fromstring(serde.decompress("zstd", base64(tex[k].data)))
+		check(k .. " ảnh nướng đủ 4 lớp", buffer.len(raw) == size * size * 4, size)
+		local color, glow = skins.unpack(raw, size)
+		local lit, dark, solid, n = 0, 0, true, size * size
 		for i = 0, n - 1 do
 			if buffer.readu8(glow, i * 4) > 120 then lit += 1 end
 			if buffer.readu8(color, i * 4) + buffer.readu8(color, i * 4 + 1) + buffer.readu8(color, i * 4 + 2) < 60 then dark += 1 end
 			solid = solid and buffer.readu8(color, i * 4 + 3) == 255
-			flat += buffer.readu8(normal, i * 4 + 2)
 		end
-		check(k .. " ảnh nướng: đặc, có vết sáng (0,2-20%), không chìm trong đen (dưới 25%)", solid and lit / n > 0.002 and lit / n < 0.2 and dark / n < 0.25 and flat / n > 200, string.format("sáng %.1f%%, đen %.1f%%", lit / n * 100, dark / n * 100))
-		local white = skins.white(d)
-		check(k .. " mesh đi với ảnh có màu đỉnh trắng, đủ số đỉnh", #decode(white.mesh.col) >= d.mesh.vertices * 4 and string.find(white.mesh.col, "[^/]") == nil and white.mesh.pos == d.mesh.pos)
+		check(k .. " ảnh nướng: đặc, có vết sáng (0,2-20%), không chìm trong đen (dưới 25%)", solid and lit / n > 0.002 and lit / n < 0.2 and dark / n < 0.25, string.format("sáng %.1f%%, đen %.1f%%", lit / n * 100, dark / n * 100))
 	end
 	check(k .. " có ít nhất 10 xương", #d.bones >= 10, #d.bones)
 	for _, part in { "mesh", "lite" } do
@@ -426,7 +458,8 @@ do
 		for part, s in sizes do
 			if part.Size ~= s then same = false end
 		end
-		check(k .. " 600 khung: không đổi Size MeshPart, không thêm vật thể", same and count(root) == n0, count(root) - n0)
+		-- 25/12: hộp đom đóm chỉ dựng khi con quái bị hạ lần đầu (hộp + nguồn hạt = 2), để con sống nhẹ bớt một khối
+		check(k .. " 600 khung: không đổi Size MeshPart, chỉ thêm hộp đom đóm một lần", same and count(root) - n0 == 2, count(root) - n0)
 		mob:Destroy()
 	end
 	-- Flash theo lực: nhịp phun chỉ ửng nhẹ và tắt sớm hơn; hết Highlight thì nhịp nhẹ không được dùng Neon
@@ -453,6 +486,80 @@ do
 	check("Flash khi giảm hiệu ứng: tối đa 3 lần/giây", mob.flashCount == 3, mob.flashCount)
 	attrs.ReducedEffects = false
 	mob:Destroy()
+end
+
+print("== Vết sáng: không ghi EmissiveStrength khi thở, gồng, trúng đòn ==")
+do
+	-- mỗi lần ghi là Roblox dựng lại cụm mesh có xương (FastCluster::updateGeometry, đo trong Studio 25/12)
+	local writes = 0
+	local fake = {
+		get = function() return setmetatable({}, { __newindex = function(_, key: string) if string.find(key, "Emissive") then writes += 1 end end }) end,
+	}
+	T.setDeps({ veil = veil, loader = loader, skin = fake, data = { WaitForChild = function(_, n: string) return data[string.sub(n, 4)] end, FindFirstChild = function() return nil end } })
+	local root = holder()
+	local m = newMob("MangTinh", root)
+	writes = 0
+	for i = 1, 300 do
+		if i == 60 or i == 180 then m:Act("Attack", 0.6) end
+		if i % 50 == 0 then m:Hurt(V3.new(0, 0, 1), 1) end
+		m:Update(H)
+	end
+	check("5 giây thở, hai đòn, sáu lần trúng: 0 lần ghi", writes == 0, writes)
+	m:SetState("Purify")
+	for _ = 1, 80 do m:Update(H) end
+	check("tan: chỉ ghi một lượt (độ sáng và màu)", writes == 2, writes)
+	m:Destroy()
+	T.setDeps({ veil = veil, loader = loader, data = { WaitForChild = function(_, n: string) return data[string.sub(n, 4)] end } })
+end
+
+print("== Chờ ảnh da: thân mang màu đỉnh, không gắn ảnh chưa về ==")
+do
+	-- lỗi 25/12: ColorMap chưa tải xong thì cả con hiện thành khối nhạt gần như trắng
+	local waiting: any, used: any = nil, nil
+	local fake = { get = function() waiting = coroutine.running() return coroutine.yield() end }
+	local plain = { create = function(d: any, part: string) if part == "mesh" then used = d end return loader.create(d, part) end }
+	T.setDeps({ veil = veil, loader = plain, skin = fake, data = { WaitForChild = function(_, n: string) return data[string.sub(n, 4)] end, FindFirstChild = function() return nil end } })
+	local root = holder()
+	local m = newMob("MangTinh", root)
+	m:Update(H)
+	check("ảnh chưa về: con quái đã dựng, chưa có SurfaceAppearance, mesh còn nguyên màu đỉnh", waiting ~= nil and m.parts[1].skin == nil and used == data.MangTinh)
+	local seen: any = {}
+	local look = setmetatable({}, { __newindex = function(_, key, value) seen[key] = value end })
+	coroutine.resume(waiting, look)
+	check("ảnh về: gắn vào thân, nhuộm theo màu đang có", m.parts[1].skin == look and seen.Parent == m.parts[1].part and seen.Color == m.parts[1].part.Color)
+	m:Destroy()
+	local late = newMob("MangTinh", root)
+	late:Destroy()
+	table.clear(seen)
+	coroutine.resume(waiting, look)
+	check("ảnh về sau khi quái đã hủy: không gắn", next(seen) == nil)
+	T.setDeps({ veil = veil, loader = loader, data = { WaitForChild = function(_, n: string) return data[string.sub(n, 4)] end } })
+end
+
+print("== Bóng đổ: chỉ khối đơn giản, tắt khi xa ==")
+do
+	-- 25/12: 27 quái ở Suối tốn khoảng 0,9 triệu tam giác bóng vì thân và bản gọn đều đổ bóng
+	local root, kept = holder(), ws.CurrentCamera
+	for _, k in KINDS do
+		local m = newMob(k, root)
+		local casters, blocks = 0, 0
+		for _, x in root:GetDescendants() do
+			if x:IsA("BasePart") then
+				blocks += 1
+				if x.CastShadow then casters += 1 end
+			end
+		end
+		local want = if k == "TreTramDot" then 2 else 1
+		check(k .. ` chỉ {want} khối đổ bóng, không phải thân; cả con {want + 4} khối`, casters == want and m.shades[1].part.CastShadow and blocks == want + 4, `{casters} / {blocks}`)
+		ws.CurrentCamera = { CFrame = CF.new(0, 7, 30) }
+		m:Update(H)
+		local near = m.shades[1].part.Transparency
+		ws.CurrentCamera = { CFrame = CF.new(0, 7, 70) }
+		m:Update(H)
+		check(k .. " cách 30 stud có bóng, 70 stud không", near == 0 and m.shades[1].part.Transparency == 1)
+		m:Destroy()
+	end
+	ws.CurrentCamera = kept
 end
 
 print("== Hiệu năng: 16 con mỗi khung ==")
@@ -484,7 +591,7 @@ do
 	check("hủy hết: không còn vật thể", count(root) == 0, count(root))
 end
 
--- ---- Tre Trăm Đốt chen giữa camera và người: mờ đi, viền và mắt giấu sau camera; thoáng thì hiện lại; loài nhỏ không đổi
+-- ---- Tre Trăm Đốt chen giữa camera và người: mờ đi, viền và mắt giấu sau camera; thoáng thì hiện lại; loài nhỏ cũng vậy
 do
 	local root = holder()
 	local hero = { Position = V3.new(0, 3, 8) }
@@ -527,7 +634,11 @@ do
 	check("mức Nhẹ: chỉ dựng bản gọn, vẫn hiện khi ở gần", #cheap.parts == 1 and shown(cheap) == "lite", shown(cheap))
 	cheap:Destroy()
 	local small, plain = run("TreGay", V3.new(0, 7, -5))
-	check("quái nhỏ không mờ", plain.clear == 0)
+	-- đổi 25/12 theo điều phối: quái đã to gấp rưỡi, vài con vây sau lưng là che kín người chơi nên phải mờ
+	check("quái nhỏ che đường nhìn: mờ", math.abs(plain.clear - 0.75) < 0.01, plain.clear)
+	ws.CurrentCamera = { CFrame = CF.lookAt(V3.new(0, 7, 24), hero.Position) }
+	for _ = 1, 90 do small:Update(H) end
+	check("quái nhỏ đứng trước mặt người chơi: không mờ", small.parts[1].part.Transparency == 0)
 	m:Destroy()
 	small:Destroy()
 	veilPlayer.LocalPlayer, ws.CurrentCamera = nil, kept

@@ -4,32 +4,39 @@ local PartKit = {}
 local FONT = Font.fromEnum(Enum.Font.Nunito) -- Nunito có đủ dấu tiếng Việt
 FONT.Weight = Enum.FontWeight.ExtraBold
 
--- Bảng màu chung của thế giới: ba tông, ấm, hợp mặt trống đồng và biển ngọc
-PartKit.COLOR = {
-	Bronze = Color3.fromRGB(232, 180, 106),
-	BronzeLight = Color3.fromRGB(250, 214, 150),
-	BronzeDark = Color3.fromRGB(168, 110, 68),
-	BronzeInk = Color3.fromRGB(92, 56, 44),
-	Stone = Color3.fromRGB(232, 220, 198),
-	StoneMid = Color3.fromRGB(200, 188, 170),
-	StoneDark = Color3.fromRGB(150, 140, 136),
-	Brick = Color3.fromRGB(204, 118, 84), -- gạch Bát Tràng
-	BrickDark = Color3.fromRGB(170, 88, 68),
-	Lacquer = Color3.fromRGB(196, 52, 44), -- sơn son
-	LacquerDark = Color3.fromRGB(140, 34, 40),
-	Gilt = Color3.fromRGB(255, 200, 88), -- thếp vàng
-	Cream = Color3.fromRGB(255, 240, 210),
-	Wood = Color3.fromRGB(158, 102, 64),
-	WoodDark = Color3.fromRGB(104, 66, 46),
-	WoodLight = Color3.fromRGB(214, 164, 106),
-	Jade = Color3.fromRGB(94, 188, 156),
-	JadeDark = Color3.fromRGB(44, 128, 118),
-	Pond = Color3.fromRGB(62, 168, 170),
-	Grass = Color3.fromRGB(128, 196, 96),
-	GrassDark = Color3.fromRGB(86, 156, 84),
-	Straw = Color3.fromRGB(240, 206, 120),
-	Glow = Color3.fromRGB(255, 206, 120),
+-- Bảng màu chung của thế giới và vật liệu đi kèm: đồng cũ, đá rêu, gỗ ẩm, sơn son bạc màu
+local METAL, SLATE, WOOD, PLANKS = Enum.Material.Metal, Enum.Material.Slate, Enum.Material.Wood, Enum.Material.WoodPlanks
+local PALETTE: { [string]: { any } } = {
+	Bronze = { Color3.fromRGB(168, 130, 78), METAL },
+	BronzeLight = { Color3.fromRGB(196, 160, 104), METAL },
+	BronzeDark = { Color3.fromRGB(112, 82, 54), METAL },
+	BronzeInk = { Color3.fromRGB(58, 48, 40), METAL },
+	Stone = { Color3.fromRGB(168, 164, 152), SLATE },
+	StoneMid = { Color3.fromRGB(142, 138, 128), SLATE },
+	StoneDark = { Color3.fromRGB(104, 104, 98), SLATE },
+	Brick = { Color3.fromRGB(150, 94, 70), Enum.Material.Brick }, -- gạch Bát Tràng
+	BrickDark = { Color3.fromRGB(118, 70, 54), Enum.Material.Brick },
+	Lacquer = { Color3.fromRGB(146, 42, 34), WOOD }, -- sơn son
+	LacquerDark = { Color3.fromRGB(98, 28, 28), WOOD },
+	Gilt = { Color3.fromRGB(206, 160, 78), METAL }, -- thếp vàng
+	Cream = { Color3.fromRGB(206, 190, 158), Enum.Material.Plaster },
+	Wood = { Color3.fromRGB(116, 80, 54), PLANKS },
+	WoodDark = { Color3.fromRGB(76, 54, 40), WOOD },
+	WoodLight = { Color3.fromRGB(146, 110, 74), PLANKS },
+	Jade = { Color3.fromRGB(78, 134, 116), SLATE },
+	JadeDark = { Color3.fromRGB(38, 88, 80), SLATE },
+	Pond = { Color3.fromRGB(44, 84, 82), Enum.Material.Glass },
+	Grass = { Color3.fromRGB(96, 116, 64), Enum.Material.Grass },
+	GrassDark = { Color3.fromRGB(72, 94, 54), Enum.Material.Grass },
+	Straw = { Color3.fromRGB(176, 148, 88), WOOD },
+	Glow = { Color3.fromRGB(255, 190, 104), Enum.Material.SmoothPlastic },
 }
+PartKit.COLOR = {} :: { [string]: Color3 }
+local materialOf: { [string]: Enum.Material } = {} -- khối tô màu nào thì mang vật liệu của màu đó
+for name, v in PALETTE do
+	PartKit.COLOR[name] = v[1]
+	materialOf[v[1]:ToHex()] = v[2]
+end
 
 function PartKit.part(parent: Instance, name: string, size: Vector3, cf: CFrame, color: Color3, className: string?): BasePart
 	local p = Instance.new((className or "Part") :: any) :: BasePart
@@ -37,7 +44,7 @@ function PartKit.part(parent: Instance, name: string, size: Vector3, cf: CFrame,
 	p.Size = size
 	p.CFrame = cf
 	p.Color = color
-	p.Material = Enum.Material.SmoothPlastic
+	p.Material = materialOf[color:ToHex()] or Enum.Material.SmoothPlastic
 	p.TopSurface = Enum.SurfaceType.Smooth
 	p.BottomSurface = Enum.SurfaceType.Smooth
 	p.Anchored = true
@@ -51,6 +58,7 @@ function PartKit.disc(parent: Instance, name: string, radius: number, topY: numb
 	local cf = CFrame.new(c.X, topY - height / 2, c.Z) * CFrame.Angles(0, 0, math.pi / 2)
 	local p = PartKit.part(parent, name, Vector3.new(height, radius * 2, radius * 2), cf, color) :: Part
 	p.Shape = Enum.PartType.Cylinder
+	p.CastShadow = false -- đĩa nằm sát đất, đổ bóng chỉ tốn lệnh vẽ
 	return p
 end
 
@@ -89,6 +97,93 @@ function PartKit.glow(p: BasePart): BasePart
 	p.Material = Enum.Material.Neon
 	p.CastShadow = false
 	return p
+end
+
+-- Gộp nhiều khối đứng yên cùng vật liệu thành MỘT khối ghép (UnionAsync), chạy nền; màu và va chạm từng khối giữ nguyên.
+-- key, frame: nhóm giống hệt nhau (16 chuồng) chỉ ghép một lần rồi nhân bản theo frame. Máy không ghép được thì giữ khối rời.
+local shared: { [string]: any } = {} -- { made, at }, hoặc false khi đang ghép
+local warned = false
+PartKit.saved = 0 -- số khối bớt được khi ghép xong hết (bài kiểm tra đọc)
+function PartKit.merge(name: string, parts: { BasePart }, key: string?, frame: CFrame?)
+	local first, share = parts[1], key or ""
+	if #parts < 2 then
+		return
+	end
+	PartKit.saved += #parts - 1
+	task.spawn(function()
+		while key and shared[share] == false do
+			task.wait()
+		end
+		local known = if key then shared[share] else nil
+		local made: any = nil
+		if known and frame then
+			made = known.made:Clone()
+			made.CFrame = frame * known.at
+		else
+			if key then
+				shared[share] = false
+			end
+			for _ = 1, 600 do -- UnionAsync đòi khối đã nằm trong Workspace; nhóm được gắn vào cảnh sau khi dựng xong
+				if first:IsDescendantOf(game:GetService("Workspace")) then
+					break
+				end
+				task.wait()
+			end
+			local ok, result = pcall(function()
+				return (first :: any):UnionAsync(table.move(parts, 2, #parts, 1, {}), Enum.CollisionFidelity.PreciseConvexDecomposition, Enum.RenderFidelity.Automatic)
+			end)
+			if key then
+				shared[share] = nil
+			end
+			if not ok then
+				if not warned then
+					warned = true
+					print("[DBB] Không ghép được khối " .. name .. ": " .. tostring(result))
+				end
+				return
+			end
+			made = result
+			made.Name = name
+			made.Anchored = true
+			made.UsePartColor = false
+			made.Material, made.Transparency, made.CastShadow = first.Material, first.Transparency, first.CastShadow
+			made.CanCollide, made.CanQuery, made.CanTouch = first.CanCollide, first.CanQuery, false
+			if key and frame then
+				shared[share] = { made = made:Clone(), at = frame:ToObjectSpace(made.CFrame) }
+			end
+		end
+		if first.Parent then
+			for _, tag in first:GetTags() do
+				made:AddTag(tag)
+			end
+			made.Parent = first.Parent
+			for _, p in parts do
+				p:Destroy()
+			end
+		else
+			made:Destroy() -- nhóm đã bị gỡ (đổi cấp chuồng) trong lúc ghép
+		end
+	end)
+end
+
+-- Ghép mọi khối trơn (không mang chữ, đèn, điểm gắn) ngay dưới `parent` theo từng nhóm cùng vật liệu, độ trong và va chạm
+function PartKit.pack(parent: Instance)
+	local groups: { [string]: { BasePart } } = {}
+	local order: { string } = {}
+	for _, p in parent:GetChildren() do
+		if p.ClassName == "Part" and #p:GetChildren() == 0 then
+			local b = p :: BasePart
+			local key = if b.Transparency == 1 then `an {b.CanCollide} {b.CanQuery}` else `{b.Material} {b.Transparency} {b.CanCollide} {b.CanQuery} {b.CastShadow}`
+			if not groups[key] then
+				groups[key] = {}
+				table.insert(order, key)
+			end
+			table.insert(groups[key], b)
+		end
+	end
+	for _, key in order do
+		PartKit.merge(groups[key][1].Name, groups[key])
+	end
 end
 
 -- Chữ trên một mặt khối. Trả về TextLabel để đổi chữ sau.

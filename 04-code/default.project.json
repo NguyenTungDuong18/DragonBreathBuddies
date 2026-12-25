@@ -26,6 +26,17 @@
     "PrioritizeLightingQuality": true
    }
   },
+  "MaterialService": {
+   "RungLaMuc": {
+    "$className": "MaterialVariant",
+    "$properties": {
+     "BaseMaterial": "Ground",
+     "ColorMap": "rbxassetid://109489158737283",
+     "NormalMap": "rbxassetid://80632859119429",
+     "StudsPerTile": 14
+    }
+   }
+  },
   "Workspace": {
    "Terrain": {
     "$className": "Terrain",

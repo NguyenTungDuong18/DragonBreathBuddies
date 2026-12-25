@@ -11,12 +11,12 @@ def lin(c): c = np.clip(c, 0, 1); return np.where(c <= .04045, c / 12.92, ((c + 
 def image(name, a, data):
     h, w = a.shape[:2]; im = bpy.data.images.new(name, w, h, is_data=data); im.pixels.foreach_set(np.dstack([a, np.ones((h, w))])[::-1].astype(np.float32).ravel()); im.update(); return im
 def material(B, lite):
-    m = bpy.data.materials.new('M'); m.use_nodes = True; t = m.node_tree; b = next(n for n in t.nodes if n.type == 'BSDF_PRINCIPLED'); new = t.nodes.new; L = t.links.new; b.inputs['Roughness'].default_value = .85
+    m = bpy.data.materials.new('M'); m.use_nodes = True; m.use_backface_culling = True; t = m.node_tree; b = next(n for n in t.nodes if n.type == 'BSDF_PRINCIPLED'); new = t.nodes.new; L = t.links.new; b.inputs['Roughness'].default_value = .85
     if 'Specular IOR Level' in b.inputs: b.inputs['Specular IOR Level'].default_value = .35
     if lite: a = new('ShaderNodeVertexColor'); a.layer_name = 'Col'; L(a.outputs[0], b.inputs['Base Color']); return m
     S = B['S']
     def tex(n, a, data): x = new('ShaderNodeTexImage'); x.image = image(n, a, data); return x.outputs[0]
-    L(tex('col', B['col'], False), b.inputs['Base Color']); nz = np.sqrt(np.clip(1 - B['nx'] ** 2 - B['ny'] ** 2, 0, 1)); nm = new('ShaderNodeNormalMap'); L(tex('nrm', np.dstack([B['nx'], B['ny'], nz]) * .5 + .5, True), nm.inputs['Color']); L(nm.outputs[0], b.inputs['Normal']); L(tex('rgh', np.dstack([B['rgh']] * 3), True), b.inputs['Roughness'])
+    L(tex('col', B['col'], False), b.inputs['Base Color'])
     L(tex('emi', B['col'] * B['emi'][..., None], False), b.inputs['Emission Color']); b.inputs['Emission Strength'].default_value = 2.6; return m
 
 def area(name):
@@ -59,7 +59,7 @@ def eye(p, size, tilt, rot, color, power):
 
 def main(a):
     arg = lambda k, d=None: a[a.index(k) + 1] if k in a else d; kind, out = a[0], a[1]; lite = '--lite' in a; ms, mod, ok = D.build(kind); B = K.bake(ms[0], D.SIZE[kind], D.REACH[kind]); print('mật độ', round(B['density']), 'dùng', round(B['used'], 2))
-    if '--tex' in a: K.png(os.path.join(arg('--tex'), kind + '-mau.png'), B['col']); K.png(os.path.join(arg('--tex'), kind + '-phaptuyen.png'), np.dstack([B['nx'], B['ny'], np.sqrt(1 - np.clip(B['nx'] ** 2 + B['ny'] ** 2, 0, 1))]) * .5 + .5)
+    if '--tex' in a: K.png(os.path.join(arg('--tex'), kind + '-mau.png'), B['col'])
     res = int(arg('--res', 560)); stage = tuple(map(float, arg('--stage').split(','))) if '--stage' in a else None; s = scene((res, res), arg('--area', 'BiaRung'), stage); mat = material(B, lite); P, N, C, U, W = K.flatten(ms[lite], B, True); h = mod.META['height']; far = max(h * 2.3, mod.META['radius'] * 4.6)
     views = [tuple(map(float, v.split(','))) for v in arg('--views', f'0,8,{far},{h * .5};38,14,{far},{h * .5};90,8,{far},{h * .5};155,18,{far},{h * .5};-20,6,{far * .45},{h * .62};0,62,{far},{h * .5}').split(';')]
     frames = json.load(open(arg('--poses'))) if '--poses' in a else None; jobs = [(f, views[0]) for f in frames] if frames else [(None, v) for v in views]; files = []; objs = []; last = 0

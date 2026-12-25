@@ -1,4 +1,4 @@
-"""Nhóm công trình cao và lớn: tháp chùa 9 tầng, cổng thành, tường thành, chòi góc, tháp Chăm, hải đăng, tượng rồng, trống đồng đứng, đèn đá, cây thông."""
+"""Nhóm công trình cao và lớn: tháp chùa bảy tầng, cổng thành, tường thành, chòi góc, tháp Chăm, hải đăng, tượng rồng, trống đồng đứng, đèn đá, cây thông."""
 import arch
 from arch import *
 import drum
@@ -36,23 +36,46 @@ def merlons(m, P, step, w, h, d, cols=BRICK, y=0.0, trim=STONE, slit=True):
     for i in range(n):
         c = a + t * (L * (i + .5) / n); merlon(m, c[0], y, c[2], w, h, d, abs(t[0]) > .5, cols, trim, slit)
 
-# ---------------- tháp chùa 9 tầng ----------------
+# ---------------- tháp chùa Hoa Lư: bảy tầng thân đặc ----------------
+PAG_W = (27.0, 24.6, 22.2, 19.8, 17.6, 15.6, 13.8); PAG_H = (15.0, 12.8, 11.6, 10.6, 9.8, 9.0, 8.4)
 def pagoda(lod=0):
-    arch.set_lod(lod); m = M(); y = plinth(m, (0, 0, 0), 34, 34, [(1.6, 0), (1.6, 1.4), (1.6, 1.4)], STONE, .2, 1)      # bệ: mặt y = 4.8
-    for i in range(9):
-        rw = 27.0 - i * 2.35; bw = rw * .66; hb = 7.4 - i * .22; hr = 4.9 - i * .17
-        brick_block(m, 0, 0, y, bw, bw, hb, BRICK, 4.6 - i * .25, 2.2 - i * .06, STONE, .35 if lod == 0 else 0, i, 'fblr' if lod == 0 else 'fb')
-        if lod == 0:
-            for sx in (-1, 1):
-                for sz in (-1, 1): block(m, (sx * (bw / 2 - .1), y, sz * (bw / 2 - .1)), (1.0, hb, 1.0), stone_cols(STONE), .12, 1)      # trụ ốp góc
-            for d, nrm in (((0, 1), (0, 0, 1)), ((0, -1), (0, 0, -1)), ((1, 0), (1, 0, 0)), ((-1, 0), (-1, 0, 0))):
-                c = V3(d[0] * (bw / 2 + .06), y + hb * .56, d[1] * (bw / 2 + .06))
-                if i == 0: door(m, V3(d[0] * (bw / 2 + .04), y, d[1] * (bw / 2 + .04)), (d[1] or 1, 0, -d[0]) if d[0] == 0 else (0, 0, d[0]), nrm, bw * .3, hb * .74, 2, RED) if d == (0, 1) else None
-                if i > 0 or d != (0, 1): round_window(m, c, bw * .17, nrm, ring=GILT)
-        ya, _ = roof(m, rw, rw, hr, 0, y0=y + hb - .2, curl=1.0, tile=TILE, colw=3.4 if lod == 0 else 9, rows=3 if lod == 0 else 1, seed=i, horns=True, ridge=False)
-        y = ya + .3
-    finial(m, (0, y - .2, 0), 15.5, 1.5)
-    return norm(finish(m, 3.8, .6, 2, .0), h=110)
+    arch.set_lod(lod); m = M(); CH = quad4([(-.84, 0), (.84, 0)])
+    ybase = 7.0; loft(m, CH, [(1, 0), (1, 1.6), (.97, 2.0), (.95, 2.0), (.95, 4.0), (.98, 4.6), (.98, 5.0), (.93, 5.2), (.9, 5.2), (.9, 6.4), (.92, 6.6), (.92, 7.0)], lambda i, j, y: STONE[0 if i in (4, 5, 10) else 1 if (i + j) % 3 else 2], 21.5, dy=9, dx=8, jit=.35, seed=4)
+    g = M(); steps(g, (0, 0, 27), 9.0, 8.0, ybase, 9, toward=(0, 0, -1))                               # thềm bốn mặt, má rồng cuộn
+    for sx in (-1, 1): g.tube(curve([(sx * 5.2, .8, 27.4), (sx * 5.2, 2.6, 26.2), (sx * 5.2, 4.4, 23.0), (sx * 5.2, 8.0, 19.4)], 6), [1.3, 1.0, .95, .9, .85, .5], lambda i, j: STONE[(i + j) % 2], 5); g.blob((sx * 5.2, 1.4, 27.2), (1.5, 1.5, 1.5), STONE, sx, .02, 9, 6)
+    for q in range(4):
+        for sx in (-1, 1):
+            x = sx * (7.6 + q * 3.1); block(g, (x, ybase, 18.6), (.8, 2.5, .8), stone_cols(STONE), .15, 1)
+            if q: block(g, (x - sx * 1.55, ybase + .5, 18.6), (2.4, 1.3, .35), lambda f, j: STONE[1] if f != 't' else STONE[0], .08, 1)
+    four(m, g); y = ybase
+    plan = quad4([(-1, 0), (-.8, 0), (-.8, -.07), (-.42, -.07), (-.42, 0), (.42, 0), (.42, -.07), (.8, -.07), (.8, 0)])
+    for i, (w, h) in enumerate(zip(PAG_W, PAG_H)):
+        hw = w / 2; n2 = PAG_W[i + 1] / 2 if i < 6 else .9; top = h * .64
+        wallc = lambda k, j, yy, i=i: STONE[1] if k == 0 else STONE[0] if k in (1, 2) else RED[1 + int(yy) % 2] if j % 9 in (0, 8, 1, 3, 5, 7) else pick(BRICK, i, j, int(yy * .5))
+        loft(m, plan, [(1.07, y), (1.07, y + .9), (1.02, y + 1.3), (1, y + 1.3), (1, y + top + 1.0)], wallc, hw, dy=99, dx=99, seed=i, cap=False)
+        f = M(); zc = hw * .96
+        if i < 6: arch_door(f, 0, y + (1.3 if i else .2), zc, w * .2, top * (.62 if i else .8), .8 - i * .06, .55, STONE, INK if i else INK, leaf=None if i else RED)
+        for sx in (-1, 1) if i < 2 else ():                                                        # mặt gốm tròn khảm sen ở hai gian bên
+            c = V3(sx * hw * .61, y + top * .5, hw * .93 + .02); R0 = w * .078
+            for q in range(8):
+                a0, a1 = q / 8 * 6.2832, (q + 1) / 8 * 6.2832; P = lambda r, a, e: c + V3(math.cos(a) * r, math.sin(a) * r, e)
+                face(f, [P(R0, a0, .4), P(R0, a1, .4), P(R0 * .76, a1, .32), P(R0 * .76, a0, .32)], GILTD if q % 2 else GILT, (0, 0, 1))
+                face(f, [P(R0 * .76, a0, .1), P(R0 * .76, a1, .1), P(R0 * .2, (a0 + a1) / 2, .36)], (58, 110, 104) if q % 2 else (92, 150, 138), (0, 0, 1))
+        k = max(.62, .92 - i * .05); nb = 3 if i < 2 else 2 if i < 5 else 0
+        for q in range(nb): dougong(f, (-1 + 2 * (q + .5) / nb) * hw * .98, y + top - 1.3 * k - .1, hw - .1, k)
+        if i:                                                                                      # hành lang lan can quanh tầng
+            e = hw + 1.5; block(f, (0, y - .35, hw + .8), (2 * e, .9, 1.7), lambda ff, j: STONE[0] if ff == 't' else STONE[1], .12, 1)
+            np_ = 3 if i < 2 else 0
+            for q in range(np_): block(f, (-e + .3 + q * (2 * e - .6) / np_, y + .5, e - .25), (.45, 2.0, .45), lambda ff, j: RED[1] if ff != 't' else GILT, 0, 1)
+            for yy, th in ((y + 2.0, .3), (y + 1.1, .22))[:1]: block(f, (0, yy, e - .25), (2 * e, th, .28), lambda ff, j: RED[0] if ff == 't' else RED[1], 0, 1, bottom=True)
+        four(m, f)
+        E = hw + 7.4 - i * .55; skirt(m, y + top + .3, E, n2 + (1.0 if i < 6 else 0), hw * .98, h - top - .3 if i < 6 else 8.4, 2.7 - i * .16, TILE if i % 2 == 0 else [(206, 96, 66), (178, 72, 56), (128, 46, 48)], rows=2, colw=5.0 - i * .2, seed=i, raft=i < 1)
+        y += h if i < 6 else top + 8.4
+    rr = [(2.2, y - .6), (2.9, y + .2), (2.6, y + 1.2), (1.3, y + 1.7)]                             # chóp: đài sen, chín vành, ngọc
+    for q in range(8): a = 1.9 - q * .17; b = y + 2.0 + q * 1.25; rr += [(a * .62, b), (a, b + .35), (a, b + .7), (a * .62, b + .95)]
+    b = y + 12.4; m.lathe(rr + [(.3, b), (.95, b + .8), (.9, b + 1.6), (.2, b + 2.4), (.04, b + 5.2)], 9, lambda i, j: GILT if i % 4 in (1, 2) else GILTD)
+    for i in range(9): a = i / 9 * 6.2832; o = V3(math.sin(a), 0, math.cos(a)); m.blade(o * 1.4 + V3(0, y - .4, 0), o * 3.6 + V3(0, y + 1.7, 0), 1.3, .3, [GILTD, GILT], side=np.cross(o, (0, 1, 0)), bend=o * .8, n=2)
+    return norm(finish(m, 5.0, .5, 2, .05), w=54, h=110, d=54)
 # ---------------- cổng thành ----------------
 def gate_grand(lod=0):
     arch.set_lod(lod); m = M(); D = 22.0; hd = D / 2; H = 32.0
@@ -101,11 +124,11 @@ def gate_grand(lod=0):
     return norm(finish(m, 4.6, .55, 3, .0), w=90, h=60)
 # ---------------- tường thành ----------------
 def wall_seg(lod=0):
-    arch.set_lod(lod); m = M(); L = 40.0; hw = 4.0; ytop = 16.2
+    arch.set_lod(lod); m = M(); L = 60.0; hw = 4.0; ytop = 16.2
     for sd in (-1, 1):                                                                                                                          # mặt ngoài / trong: chân đá, thân gạch
         z = sd * hw; o = V3(-L / 2, 0, z); out = V3(0, 0, sd)
-        for i in range(10 if lod == 0 else 2):
-            xa = -L / 2 + i * L / (10 if lod == 0 else 2); xb = xa + L / (10 if lod == 0 else 2); c = STONE[i % 2] if lod == 0 else STONE[0]
+        for i in range(15 if lod == 0 else 2):
+            xa = -L / 2 + i * L / (15 if lod == 0 else 2); xb = xa + L / (15 if lod == 0 else 2); c = STONE[i % 2] if lod == 0 else STONE[0]
             face(m, [V3(xa, 0, z), V3(xb, 0, z), V3(xb, 3.2, z - sd * .4), V3(xa, 3.2, z - sd * .4)], c if i % 3 else STONE[1], out)
         brick(m, V3(-L / 2, 3.2, z - sd * .4), (1, 0, 0), (0, 1, 0), L, 12.0, 2.4, 1.2, BRICK, (0, 0, sd), 3 + sd)
         face(m, [V3(-L / 2, 15.2, z - sd * .4), V3(L / 2, 15.2, z - sd * .4), V3(L / 2, 16.2, z + sd * .5), V3(-L / 2, 16.2, z + sd * .5)], STONE[0], V3(0, 1, sd * .5))        # gờ mái đua
@@ -114,18 +137,18 @@ def wall_seg(lod=0):
     for sd in (-1, 1):                                                                                                                          # lan can: bên ngoài có răng cưa, bên trong thấp
         z = sd * (hw - .55)
         if sd > 0:
-            for i in range(10): merlon(m, -18 + i * 4, 16.2, z, 2.6, 2.6, 1.2, True)
+            for i in range(15): merlon(m, -28 + i * 4, 16.2, z, 2.6, 2.6, 1.2, True)
             block(m, (0, 16.2, z), (L, 1.0, 1.1), lambda f, j: BRICK[1] if f in 'fb' else STONE[0], 0, 1)
         else: block(m, (0, 16.2, z), (L, 1.1, 1.1), lambda f, j: BRICK[1] if f in 'fb' else STONE[0], .15, 1)
     if lod == 0:
-        for xc in (-10, 10):                                                                                                                    # khe bắn tên
+        for xc in (-20, 0, 20):                                                                                                                    # khe bắn tên
             face(m, [V3(xc - .3, 6.6, hw + .02 - .4), V3(xc + .3, 6.6, hw + .02 - .4), V3(xc + .3, 10.4, hw + .02 - .4), V3(xc - .3, 10.4, hw + .02 - .4)], INK, (0, 0, 1))
             m.blob((xc, 12.4, hw + .5), (.8, .6, 1.2), STONE, 3, .06, 5, 2); m.tube([V3(xc, 12.0, hw - .2), V3(xc, 11.6, hw + 1.6)], [.45, .35], STONE[1], 5)   # máng thoát nước đầu thú
-        block(m, (0, 3.2, hw + .1), (3.6, 12.6, 1.0), lambda f, j: STONE[0] if f in 'ft' else STONE[1], .15, 1)                                # trụ ốp giữa đoạn
-        block(m, (0, 3.2, -hw - .1), (3.6, 12.6, 1.0), lambda f, j: STONE[0] if f in 'bt' else STONE[1], .15, 1)
+        for xt in (-10, 10): block(m, (xt, 3.2, hw + .1), (3.6, 12.6, 1.0), lambda f, j: STONE[0] if f in 'ft' else STONE[1], .15, 1)                                # trụ ốp giữa đoạn
+        for xt in (-10, 10): block(m, (xt, 3.2, -hw - .1), (3.6, 12.6, 1.0), lambda f, j: STONE[0] if f in 'bt' else STONE[1], .15, 1)
     if lod == 0:
-        for sd in (-1, 1): grass(m, [V3(-18 + k * 4.2 + rnd(k, sd) * 1.5, 0, sd * (hw + .45)) for k in range(10)], 1.5, 3 + sd)
-        for k, xv in enumerate((-14.5, -3.8, 7.2, 16.6)): vine(m, V3(xv, 15.2, hw - .4), 6 + 4 * rnd(k, 1), k)
+        for sd in (-1, 1): grass(m, [V3(-28 + k * 4.2 + rnd(k, sd) * 1.5, 0, sd * (hw + .45)) for k in range(14)], 1.5, 3 + sd)
+        for k, xv in enumerate((-25.5, -14.5, -3.8, 7.2, 16.6, 26)): vine(m, V3(xv, 15.2, hw - .4), 6 + 4 * rnd(k, 1), k)
     return finish(m, 6.5, .75, 4, .0)
 def wall_tower(lod=0):
     arch.set_lod(lod); m = M(); S = 16.0
@@ -184,40 +207,78 @@ def cham_tower(lod=0):
     lathe_open(m, prof, 8, lambda i, j: B[0] if j % 2 else B[1], (0, 0, 0))
     m.lathe([(1.1, y + 4.6), (1.5, y + 5.0), (1.0, y + 6.0), (.7, y + 7.2), (1.0, y + 7.8), (.05, y + 10.8)], 8, lambda i, j: GILT if i else GILTD)
     return norm(finish(m, 3.8, .55, 6, .15), w=20, h=58, d=20)
+SAND = [(226, 186, 136), (200, 160, 112), (150, 118, 86)]
+def cham_great(lod=0):
+    """Tháp chính cụm Tháp Chăm: thân giật cấp nhiều trụ ốp, vòm nhọn chồng lớp, phù điêu, tháp góc, tiền sảnh"""
+    arch.set_lod(lod); m = M(); B = BRICKC + [(120, 56, 44)]
+    loft(m, quad4([(-1, 0), (-.7, 0), (-.7, .04), (.7, .04), (.7, 0)]), [(1, 0), (1, 1.6), (.96, 2.0), (.93, 2.0), (.93, 4.2), (.96, 4.8), (.96, 5.4), (.88, 5.6), (.86, 5.6), (.86, 7.6), (.88, 8.0)], lambda i, j, y: SAND[0 if i in (5, 9) else 1 if (i * 3 + j) % 4 else 2], 21, dy=99, dx=99, jit=.12, seed=3); y = 8.0
+    slim = quad4([(-1, 0), (-.8, 0), (-.8, -.07), (-.42, -.07), (-.42, .08), (.42, .08), (.42, -.07), (.8, -.07), (.8, 0)]); side = [(-1, 0), (-.83, 0), (-.83, -.07), (-.72, -.07), (-.72, -.01), (-.56, -.01), (-.56, -.08), (-.42, -.08), (-.42, .08), (-.3, .08), (-.3, .02), (.3, .02), (.3, .08), (.42, .08), (.42, -.08), (.56, -.08), (.56, -.01), (.72, -.01), (.72, -.07), (.83, -.07), (.83, 0)]; plan = quad4(side)
+    tiers = ((28.0, 33.0), (20.6, 18.5), (15.0, 13.0), (10.6, 9.0))
+    def cornice(yy, k, s): return [(k * a, yy + b * s) for a, b in ((1, 0), (1.05, .2), (1.05, 1.1), (1.12, 1.4), (1.12, 2.4), (1.05, 2.7), (.98, 3.4))]
+    def turret(x, z, yy, s):
+        q = [(-1, -1), (-1, 1), (1, 1), (1, -1)]; R = [(1, 0), (1, 1.5), (1.18, 1.6), (1.18, 2.0), (.74, 2.1), (.74, 3.1), (.9, 3.2), (.9, 3.5), (.5, 3.6), (.5, 4.3), (.62, 4.4), (.12, 5.8)]
+        loft(m, q, [(k, yy + h * s) for k, h in R], lambda i, j, y: SAND[0] if i in (2, 6, 9) else B[(i + j) % 3], s * .95, dy=20, dx=20, c=(x, z), jit=.05, seed=int(x + yy))
+    for i, (w, h) in enumerate(tiers):
+        hw = w / 2; s = (1, .8, .62, .46)[i]
+        rings = [(1.09, y), (1.09, y + 1.3 * s), (1.04, y + 1.8 * s), (1.04, y + 2.5 * s), (1, y + 2.8 * s), (1, y + h - 3.4 * s)] + cornice(y + h - 3.4 * s, 1, s)[1:]
+        loft(m, plan if i < 1 else slim, rings, lambda k, j, yy, i=i: SAND[(k + j) % 2] if k in (0, 2, 6, 8) else B[3] if j % (21 if i < 1 else 9) in (2, 6, 14, 18) else pick(B[:3], i, j, int(yy / 1.6)), hw, dy=99, dx=99, seed=i)
+        f = M(); z = hw * 1.02; ah = h * .62; aw = w * .2
+        for q in range(1, 3) if i < 2 else (2,):                                                    # hai lớp vòm nhọn chồng lên nhau
+            arch_door(f, 0, y + 2.6 * s, z + (.9 - q * .35) * s, aw * (1.0 - q * .0) + (2 - q) * -.0 + q * 2.0 * s, ah + q * 2.0 * s, 1.0 * s, .7 * s, SAND if q % 2 == 0 else [B[0], B[1], B[3]], (70, 34, 30) if q == (1 if i < 2 else 2) else B[1], point=.75, n=8)
+        for q in range(5): a = (q - 2) * .5; b = V3(math.sin(a) * aw * .72, y + 2.6 * s + ah + (math.cos(a) - 1) * aw * .5 + 1.4 * s, z + .9 * s); f.blade(b, b + V3(math.sin(a) * 2.2 * s, 3.4 * s * (1.25 - abs(a) * .5), .2), 1.3 * s, .5 * s, [B[1], SAND[1], SAND[0]], bend=(math.sin(a) * .8 * s, 0, .3 * s), n=3)      # lá lửa trên trán vòm
+        if i < 2:                                                                                  # phù điêu thần đứng chắp tay trong vòm
+            u = ah / 11; zz = z + .9 * s; yy = y + 2.6 * s; G = SAND
+            f.blob((0, yy + 6.9 * u, zz + .35), (.75 * u, .95 * u, .5), G, 1, .03, 7, 4); f.lathe([(.7 * u, yy + 7.5 * u), (.8 * u, yy + 7.8 * u), (.45 * u, yy + 8.5 * u), (.05, yy + 9.5 * u)], 6, G[0], c=(0, 0, zz + .3), k=(1, 1, .6)); f.blob((0, yy + 4.9 * u, zz + .25), (1.15 * u, 1.35 * u, .55), G, 2, .03, 7, 4)
+            for sx in (-1, 1): f.tube([(sx * .55 * u, yy + 3.9 * u, zz + .3), (sx * .6 * u, yy + 1.9 * u, zz + .35), (sx * .55 * u, yy + .2, zz + .3)], [.62 * u, .5 * u, .42 * u], G[1], 5); f.tube(curve([(sx * 1.1 * u, yy + 5.8 * u, zz + .3), (sx * 1.5 * u, yy + 4.6 * u, zz + .5), (0, yy + 5.2 * u, zz + .9)], 5), .3 * u, G[0], 5)
+        ye = y + h
+        for q in range(5 if i < 2 else 0): n_ = 5; x = (-1 + 2 * (q + .5) / n_) * hw * .98; b = V3(x, ye - .8 * s, hw * 1.06); f.blade(b, b + V3(0, 2.6 * s, .15), 1.0 * s, .35 * s, [B[1], SAND[1], SAND[0]], n=2)      # diềm lá nhọn trên gờ
+        four(m, f)
+        if i < 3:
+            for sx in (-1, 1):
+                for sz in (-1, 1): turret(sx * (hw * .84), sz * (hw * .84), ye - .1, 1.75 - i * .36)
+        y = ye - .1
+    n = 10; m.lathe([(4.9, y - .2), (5.6, y + .9), (5.9, y + 2.4), (5.2, y + 4.4), (3.8, y + 5.9), (3.2, y + 6.2)], n, lambda i, j: B[(i + j) % 3])                                                        # chóp: bầu lá sen, linga
+    for q in range(12): a = q / 12 * 6.2832; o = V3(math.sin(a), 0, math.cos(a)); m.blade(o * 5.2 + V3(0, y + .4, 0), o * 4.6 + V3(0, y + 5.6, 0), 2.0, .6, [SAND[2], SAND[1], SAND[0]], side=np.cross(o, (0, 1, 0)), bend=o * 1.6, n=3)
+    m.lathe([(3.2, y + 6), (3.7, y + 6.8), (2.4, y + 7.8), (1.9, y + 8.4), (2.3, y + 9.4), (2.0, y + 11.4), (.9, y + 12.8), (.1, y + 13.6)], 10, lambda i, j: SAND[(i + j) % 2])
+    p = M(); pl = quad4([(-1, 0), (-.8, 0), (-.8, -.08), (.8, -.08), (.8, 0)])                       # tiền sảnh có cửa vòm thật
+    loft(p, pl, [(1.08, 5.0), (1.08, 9.4), (1, 9.8), (1, 20.5), (1.06, 20.7), (1.06, 21.5), (1.14, 21.7), (1.14, 22.8), (.86, 23), (.8, 25.4), (.92, 25.6), (.92, 26.5), (.55, 26.8), (.45, 29.4), (.1, 32)], lambda k, j, yy: SAND[(k + j) % 2] if k in (0, 5, 7, 11) else pick(B[:3], 9, j, int(yy / 1.6)), 6.4, dy=99, dx=99, seed=9, c=(0, 17.0))
+    for q in range(2): arch_door(p, 0, 8.0, 23.3 + .6 - q * .3, 5.6 + q * 2.0, 11 + q * 1.8, 1.0, .8, SAND if q == 0 else B, INK if q == 0 else B[1], point=.7)
+    steps(p, (0, 0, 31), 8.0, 9.0, 8.0, 12, toward=(0, 0, -1)); m.join(p)
+    for sx in (-1, 1): block(m, (sx * 4.9, 0, 26.6), (1.5, 5.5, 8.6), lambda f, j: SAND[1 if f != 't' else 0], .3, 1); m.blob((sx * 4.9, 7.0, 29.0), (1.1, 1.6, 1.2), SAND, 5, .02, 9, 6)
+    V = np.array(m.V); return norm(finish(m, 7.0, .45, 6, .1), h=112, keep_xz=True)
 # ---------------- hải đăng ----------------
 def lighthouse(lod=0):
-    arch.set_lod(lod); m = M(); n = 8
-    block(m, (0, 0, 0), (19.0, 1.8, 19.0), stone_cols(STONE), .4, 1)
-    lathe_open(m, [(8.6, 1.8), (8.6, 4.2), (7.6, 4.6)], 8, lambda i, j: STONE[1 + j % 2], phase=.5)
-    prof = [(7.4, 4.6), (6.6, 20), (5.9, 38), (5.4, 52), (5.0, 60.0)]
-    for band in range(len(prof) - 1):
-        (r0, y0), (r1, y1) = prof[band], prof[band + 1]; nb = 3 if lod == 0 else 1
-        for q in range(nb):
-            ya, yb = y0 + (y1 - y0) * q / nb, y0 + (y1 - y0) * (q + 1) / nb; ra, rb = r0 + (r1 - r0) * q / nb, r0 + (r1 - r0) * (q + 1) / nb
-            c = BRICK[0] if (band + q) % 2 else (250, 240, 220)
-            for j in range(n):
-                a0, a1 = (j + .5) / n * 6.2832, (j + 1.5) / n * 6.2832; P = [V3(math.sin(a0) * ra, ya, math.cos(a0) * ra), V3(math.sin(a1) * ra, ya, math.cos(a1) * ra), V3(math.sin(a1) * rb, yb, math.cos(a1) * rb), V3(math.sin(a0) * rb, yb, math.cos(a0) * rb)]
-                face(m, P, c if j % 2 == 0 else sh(c, .93), V3(math.sin((a0 + a1) / 2), 0, math.cos((a0 + a1) / 2)))
-    if lod == 0:
-        for k, yy in enumerate((11, 24, 37, 50)):
-            r = 7.4 - (yy - 4.6) * .0475
-            for j in range(0, n, 2):
-                a = (j + 1) / n * 6.2832; c = V3(math.sin(a) * (r + .05), yy, math.cos(a) * (r + .05)); nn = V3(math.sin(a), 0, math.cos(a)); e = unit(np.cross(V3(0, 1, 0), nn))
-                face(m, [c - e * .55 - V3(0, 1.2, 0), c + e * .55 - V3(0, 1.2, 0), c + e * .55 + V3(0, 1.0, 0), c - e * .55 + V3(0, 1.0, 0)], INK, nn)
-        door(m, V3(0, 4.2, 7.4), (1, 0, 0), (0, 0, 1), 3.4, 5.6, 2, RED)
-    lathe_open(m, [(6.6, 59.0), (7.6, 60.0), (8.4, 60.8), (8.4, 61.2)], 16 if lod == 0 else 8, lambda i, j: STONE[0] if i else STONE[2], phase=.5, caps=False)     # ban công
-    face(m, [V3(math.sin(i / 16 * 6.2832) * 8.4, 61.2, math.cos(i / 16 * 6.2832) * 8.4) for i in range(16)], STONE[1], (0, 1, 0))
-    if lod == 0:
-        for i in range(16): a = i / 16 * 6.2832; block(m, (math.sin(a) * 8.2, 61.2, math.cos(a) * 8.2), (.5, 2.0, .5), stone_cols(STONE), 0, 1)
-        m.tube([V3(math.sin(i / 16 * 6.2832) * 8.2, 63.1, math.cos(i / 16 * 6.2832) * 8.2) for i in range(17)], .2, RED[1], 4)
-    for j in range(n):                                                                                                      # phòng đèn sáng
-        a0, a1 = (j + .5) / n * 6.2832, (j + 1.5) / n * 6.2832; r = 5.2
-        P = [V3(math.sin(a0) * r, 61.2, math.cos(a0) * r), V3(math.sin(a1) * r, 61.2, math.cos(a1) * r), V3(math.sin(a1) * r, 68.6, math.cos(a1) * r), V3(math.sin(a0) * r, 68.6, math.cos(a0) * r)]
-        face(m, P, (255, 240, 170), V3(math.sin((a0 + a1) / 2), 0, math.cos((a0 + a1) / 2)))
-        m.tube([V3(math.sin(a0) * (r + .15), 61.2, math.cos(a0) * (r + .15)), V3(math.sin(a0) * (r + .15), 68.6, math.cos(a0) * (r + .15))], .28, GILTD, 4)
-    m.lathe([(8.0, 68.6), (6.2, 69.4), (3.4, 74.0), (1.2, 77.4), (.2, 78.4)], 8, lambda i, j: RED[j % 2 and 1 or 0] if i < 3 else GILT, phase=.5)
-    m.lathe([(.3, 78.0), (.9, 78.6), (.2, 79.4)], 6, GILT); m.tube([V3(0, 78.4, 0), V3(0, 81.0, 0)], .12, GILTD, 4)
-    return norm(finish(m, 3.6, .5, 7, .0), h=80)
+    """Hải đăng Mũi Rồng: tháp đá mười sáu cạnh cao 140, rồng đá quấn hai vòng rưỡi, đầu ngẩng ra biển"""
+    arch.set_lod(lod); m = M(); n = 16; WH = [(244, 236, 218), (222, 212, 194), (190, 182, 170)]
+    m.lathe([(16.6, 0), (16.2, 2.4), (15.2, 3.0), (15.0, 7.6), (15.8, 8.4), (15.8, 9.4), (13.4, 9.6), (13.0, 10.2)], n, lambda i, j: STONE[(i + j) % 2 + (1 if i in (0, 3) else 0)], phase=.5)
+    for i in range(16): a = i / 16 * 6.2832; block(k := M(), (0, 9.4, 15.1), (3.2, 2.3, 1.2), stone_cols(STONE), .25, 1); m.join(k, rotY(a))        # răng cưa pháo đài
+    rad = lambda y: 10.6 - 4.2 * min(1, max(0, (y - 10) / 94)) ** .8; prof = []; Y = np.linspace(10, 104, 13)
+    for q, y in enumerate(Y): prof += [(rad(y) + 0, y)]
+    lathe_open(m, prof, n, lambda i, j: sh((BRICK if (i // 2) % 2 else WH)[(i * 7 + j * 3) % 3 if (i // 2) % 2 else (i * 5 + j * 3) % 3 // 2], .96 + .08 * rnd(i, j)), phase=.5, caps=False)
+    for q in range(1, 6): y = 10 + q * 94 / 6; r = rad(y); m.lathe([(r - .2, y - 1.0), (r + .7, y - .7), (r + .7, y + .3), (r - .2, y + .8)], n, lambda i, j: STONE[i % 2], phase=.5)
+    d = M(); arch_door(d, 0, 9.8, 10.3, 5.0, 9.0, 1.1, .9, STONE, INK, leaf=RED); m.join(d)
+    for q in range(1, 6): y = 14.5 + q * 94 / 6; k = M(); arch_door(k, 0, y, rad(y) * .985 - .1, 1.8, 4.2, .6, .6, STONE, INK, n=5); m.join(k, rotY(math.pi / 2 * q + .39 * (q % 2) * 0))
+    T = 2.35; P = []
+    for q in range(46):
+        t = q / 45; y = 10 + 79 * t; a = 1.1 + t * T * 6.2832; r = rad(y) + 2.0 + .5 * math.sin(t * 60); P.append(V3(math.sin(a) * r, y + 1.0 * math.sin(t * 47), math.cos(a) * r))
+    a = 1.1 + T * 6.2832; o = V3(math.sin(a), 0, math.cos(a)); tn = V3(math.cos(a), 0, -math.sin(a)); e = P[-1]
+    P += list(curve([e + tn * 2.6 + V3(0, 1.4, 0), e + tn * 7 + o * 2.0 + V3(0, 5.5, 0), e + tn * 8.5 + o * 6 + V3(0, 9.5, 0), e + tn * 7.0 + o * 12 + V3(0, 9.0, 0)], 9))
+    R = 2.25; dragon(m, P, R, up=(0, 1, 0), cols=[(206, 214, 206), (170, 182, 178), (118, 134, 140)], crest=JADE[::-1], eye=GILT, n=8, detail=2, pearl=True)
+    for q, s in ((11, 1), (21, 1), (31, 1), (40, 1)):                                              # vuốt bám vào thân tháp
+        p = P[q]; h = V3(p[0], 0, p[2]); h /= np.linalg.norm(h); t = unit(P[q + 1] - P[q - 1]); g = h * (rad(p[1] - 6) + .5) + V3(0, p[1] - 5.8, 0) + t * 2.5
+        m.tube(curve([p, lerp(p, g, .5) + h * 1.8, g], 5), [1.3, 1.15, .9, .75, .8], (170, 182, 178), 6)
+        for c in (-1, 0, 1): m.blade(g, g + V3(0, -1.6, 0) + t * c * 1.2 - h * .5, .5, .35, [STONE[0], WHITE], n=2, side=t)
+    for i in range(16): a = i / 16 * 6.2832; k = M(); dougong(k, 0, 101.6, 6.2, .95, (STONE[1], STONE[0], STONE[1])); m.join(k, rotY(a))
+    m.lathe([(6.2, 103), (9.4, 103.6), (10.2, 104.4), (10.2, 105.4), (9.6, 105.6)], n, lambda i, j: STONE[0 if i > 1 else 1], phase=.5)
+    for i in range(16):
+        a0, a1 = i / 16 * 6.2832, (i + 1) / 16 * 6.2832; q0 = V3(math.sin(a0) * 9.7, 105.5, math.cos(a0) * 9.7); q1 = V3(math.sin(a1) * 9.7, 105.5, math.cos(a1) * 9.7)
+        block(m, tuple(q0), (.6, 2.8, .6), stone_cols(STONE), .1, 1); m.tube([q0 + V3(0, 2.5, 0), q1 + V3(0, 2.5, 0)], .24, RED[1], 4); m.tube([q0 + V3(0, 1.3, 0), q1 + V3(0, 1.3, 0)], .16, RED[2], 3)
+    m.lathe([(6.6, 105.4), (6.6, 107.4), (6.0, 107.6), (5.7, 107.8), (5.7, 118.6), (6.4, 118.8), (6.4, 119.8)], 12, lambda i, j: (255, 236, 164) if i == 3 else STONE[i % 2], phase=.5)
+    for i in range(12): a = (i + .5) / 12 * 6.2832; o = V3(math.sin(a), 0, math.cos(a)); m.tube([o * 5.8 + V3(0, 107.6, 0), o * 5.8 + V3(0, 118.8, 0)], .34, GILTD, 4)
+    m.lathe([(6.0, 113.0), (6.0, 113.5), (5.6, 113.6)], 12, GILTD, phase=.5)
+    t = M(); skirt(t, 119.6, 9.2, 1.2, 6.0, 8.2, 2.4, TILE, rows=4, colw=2.4, seed=8, raft=True); m.join(t)                                       # mái đao che đèn
+    y = 127.6; m.lathe([(1.6, y), (2.3, y + .9), (2.0, y + 2.0), (1.0, y + 2.6), (1.5, y + 3.6), (.9, y + 4.8), (1.1, y + 5.8), (.3, y + 7.2), (.05, y + 12.4)], 9, lambda i, j: GILT if i % 2 else GILTD)
+    return norm(finish(m, 6.0, .45, 7, .03), h=140, keep_xz=True)
 # ---------------- tượng rồng Lý/Trần ----------------
 def dragon_statue(lod=0):
     arch.set_lod(lod); m = M()
@@ -289,24 +350,10 @@ def stone_lantern(lod=0):
     m.lathe([(.5, 8.1), (.7, 8.6), (.2, 9.0)], 6, GILT)
     return norm(finish(m, .8, .5, 10, .0), h=9)
 # ---------------- cây thông ----------------
-def pine(lod=0):
-    arch.set_lod(lod); m = M(); D = [(74, 150, 94), (46, 112, 82), (28, 78, 66)]; BK = [(150, 104, 72), (112, 76, 56), (76, 52, 44)]
-    P = curve([(0, -1, 0), (1.0, 6, .4), (-.8, 12, -.2), (1.4, 19, .5), (.2, 25, 0), (.6, 28.4, 0)], 14)
-    m.tube(P, lambda t: 1.35 * (1 - t * .8) + .2, lambda i, j: BK[(i // 2 + j) % 3], 7 if lod == 0 else 5)
-    for k, (y, ang, L, s) in enumerate(((6.5, .4, 7.4, 1.0), (10.6, 2.6, 8.4, 1.05), (14.6, 4.7, 7.4, 1.0), (18.6, 1.3, 7.0, .96), (22.4, 3.6, 5.8, .9), (25.6, 5.4, 4.2, .8), (28.2, 0, 3.0, .8))):
-        o = V3(math.sin(ang), 0, math.cos(ang)); b = V3(.4 * math.sin(y * .5), y, .2); e = b + o * L + V3(0, 1.5, 0)
-        m.tube(curve([b, lerp(b, e, .5) + V3(0, -.5, 0), e], 4), [.5, .4, .3, .24], BK[1], 5)
-        c = e + o * 1.2 + V3(0, .6, 0)
-        for q in range(2):                                                                                # mảng tán dẹt, nhiều lớp
-            dx = o * (q * 2 - 1) * 1.8 + np.cross(o, (0, 1, 0)) * (q - .4) * 1.4; m.blob(c + dx + V3(0, q * .4, 0), (3.6 * s, 1.15 * s, 3.2 * s), D, k * 7 + q, .16, 7, 2)
-        m.blob(c + V3(0, 1.0, 0), (2.5 * s, .8, 2.3 * s), [D[0], D[0], D[1]], k * 3, .14, 6, 2)
-    m.blob(V3(.6, 29.6, 0), (2.4, 1.2, 2.2), [D[0], D[0], D[1]], 77, .14, 7, 3)
-    for a in range(5): o = V3(math.sin(a * 1.26), 0, math.cos(a * 1.26)); m.tube([o * .9 + V3(0, -1, 0), o * 1.5 + V3(0, .2, 0)], [.5, .3], BK[1], 4)
-    return norm(finish(m, 1.6, .4, 11, .0), h=30)
 
 JOBS = {
     'WorldPagodaTower': (pagoda, {}), 'WorldGateGrand': (gate_grand, {}),
-    'WorldWallSeg': (lambda: norm(wall_seg(), w=40, h=18, d=8), {}), 'WorldWallTower': (wall_tower, {}), 'WorldChamTower': (cham_tower, {}),
+    'WorldWallSeg': (lambda: norm(wall_seg(), w=60, h=22, d=9), {}), 'WorldWallTower': (wall_tower, {}), 'WorldChamTower': (cham_tower, {}), 'WorldChamGreat': (cham_great, {}),
     'WorldLighthouse': (lighthouse, {}), 'WorldDragonStatue': (dragon_statue, {}),
-    'WorldDrumMonument': (lambda: norm(drum_monument(), w=46, d=46), {}), 'WorldStoneLantern': (stone_lantern, {}), 'WorldPineTree': (pine, {}),
+    'WorldDrumMonument': (lambda: norm(drum_monument(), w=46, d=46), {}), 'WorldStoneLantern': (stone_lantern, {}), 
 }

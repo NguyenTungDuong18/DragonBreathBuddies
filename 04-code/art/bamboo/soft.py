@@ -1,97 +1,162 @@
 """Tre khổng lồ, lá, đá, rễ, đấu trường, cổng, miếu: mesh mềm có UV dựng bằng geo.py. build_bamboo.py gọi SOFT."""
+import re
 from geo import *
-ROCK = ((150, 154, 146), (74, 80, 80)); MOSSY = (74, 94, 48); BROWN = ((112, 101, 82), (50, 46, 41)); W1 = np.ones(3); INK = (36, 28, 44)
+WHITE = lambda i, j, p: np.ones(3)
+ROCK = ((150, 154, 146), (74, 80, 80)); MOSSY = (74, 94, 48); BROWN = ((112, 101, 82), (50, 46, 41)); INK = (36, 28, 44)
 def flat3(a): return V3(math.sin(a), 0, math.cos(a))
 
-def culm(g, x, z, h, r0, lean, yaw, seed, sides=10, fine=True, wrap=2, seg0=4.0, seg1=7.5):
-    """một cây tre: gốc to, lóng dài dần rồi ngắn lại, mắt gồ, ngọn cong về hướng yaw (0 = -Z). Trả về hàm vị trí và bán kính theo t"""
+def culm(g, x, z, h, r0, lean, yaw, seed, sides=12, lod=0, seg0=4.0, seg1=7.5, foot=11, dim=40, side=0.0):
+    """một cây tre: gốc to, lóng dài dần rồi ngắn lại, mắt gồ, ngọn cong về hướng yaw (0 = -Z). Gốc rêu, khoảng giữa khuất nắng, trên cao sáng: ba cột vỏ của atlas, đổi cột ngay mắt tre.
+    lod 0 gần, 1 xa. Trả về hàm vị trí và bán kính theo t"""
     d = V3(-math.sin(yaw), 0, -math.cos(yaw)); w = V3(d[2], 0, -d[0])
-    at = lambda t: V3(x, -1, z) + UP * (h * (t - .16 * max(0, t - .55) ** 2 / .45 ** 2)) + d * (lean * t ** 3) + w * (h * .012 * math.sin(t * 5 + seed))
+    at = lambda t: V3(x, 0, z) + UP * (h * (t - .16 * max(0, t - .55) ** 2 / .45 ** 2)) + d * (lean * t ** 3) + w * (h * .012 * math.sin(t * 5 + seed) + side * t)
     rad = lambda t: r0 * (1 + .22 * max(0, 1 - t * 14)) * (1 - .3 * t) * (1 if t < .6 else max(.12, 1 - ((t - .6) / .4) ** 1.4 * .88))
-    P, R, U = [], [], []; y = 0.0; k = 0
+    parts = []; P = [V3(x, -7, z)]; R = [r0 * 1.3]; U = [.7]; y = 0.0; k = 0; cell = FOOT
     while y < h - 1:
-        L = min(h - y, (seg0 + (seg1 - seg0) * min(1, y / (h * .3))) * (1 if y < h * .7 else .75) * (.9 + .2 * rnd(seed, k))); r = rad(y / h); v = -k * .5
-        P.append(at(y / h)); R.append(r * (1.07 if fine else 1)); U.append(v)
-        if fine and L > 1.5: P += [at((y + .16 * r0) / h), at((y + L * .5) / h), at((y + L - .13 * r0) / h)]; R += [r * .99, r * .965, r * .985]; U += [v - .02, v - .25, v - .482]
+        L = min(h - y, (seg0 + (seg1 - seg0) * min(1, y / (h * .3))) * (1 if y < h * .7 else .75) * (.9 + .2 * rnd(seed, k))); r = rad(y / h); v = -k * .5; big = lod == 0 and r > .55
+        want = FOOT if y < foot * (.7 + .6 * rnd(seed, 1)) else DIM if y < dim * (.7 + .6 * rnd(seed, 2)) else SUN
+        if lod == 0 or k % 3 == 0 or want is not cell:
+            P.append(at(y / h)); R.append(r * (1.09 if lod == 0 else 1)); U.append(v)
+            if want is not cell: parts.append((P, R, U, cell)); P, R, U, cell = [P[-1]], [R[-1]], [v], want
+            if big and L > 1.5:
+                P += [at((y + .14 * r0) / h)]; R += [r * .985]; U += [v - .02]
+                if y < 46: P += [at((y + L * .5) / h), at((y + L - .2 * r0) / h)]; R += [r * .955, r * .985]; U += [v - .25, v - .48]
         y += L; k += 1
-    P.append(at(1)); R.append(rad(1) * .4); U.append(-k * .5); hs = np.array([p[1] for p in P])
-    def col(i, j, p):                                                       # gốc sẫm, rêu bò lên
-        m = min(1, max(0, 1 - hs[i] / (5 * r0 + 3)) * 1.5 * (.5 + .6 * rnd(seed, j, i))); return W1 * (.62 + .38 * min(1, hs[i] / 9 + .15)) * (1 - m) + np.array([.46, .6, .32]) * m * .9
-    g.tube(P, R, sides, col, (wrap, U)); return at, rad
+    P.append(at(1)); R.append(rad(1) * .4); U.append(-k * .5); parts.append((P, R, U, cell)); nw = 4 if sides >= 8 else 2
+    for P, R, U, c in parts: g.tube(P, R, sides, WHITE, (nw, U, c))
+    return at, rad
 def limb(at, rad, seed, lo, n, L0, i):
     """cành thứ i: gốc, hướng, dài, đường võng"""
     t = lo + (1 - lo) * ((i + rnd(seed, i)) / n) ** .8; b = at(min(t, .995)); a = i * 2.39996 + seed; o = flat3(a); L = L0 * (1.15 - .65 * t) * (.75 + .5 * rnd(seed, i, 1)); up = .5 + .3 * rnd(seed, i, 2)
     return a, o, L, lambda s: b + o * (rad(t) * .7 + L * s) + UP * (L * (up * s - 1.05 * s * s))
-def crown(g, at, rad, seed, lo, n, L0, card=9.0, drop=.35):
-    """thẻ lá dọc các cành; lá trong sẫm, lá ngoài sáng"""
+def crown(g, at, rad, seed, lo, n, L0, card=9.0, drop=.35, lod=0):
+    """cành mảnh và thẻ lá; lá trong lấy ô khuất nắng, lá ngoài lấy ô sáng. Bản xa: mỗi cành một thẻ to"""
     for i in range(n):
-        a, o, L, q = limb(at, rad, seed, lo, n, L0, i); k = max(2, int(round(L / (card * .42))))
+        a, o, L, q = limb(at, rad, seed, lo, n, L0, i)
+        if g.keep and not g.keep([q(.6) - UP * 10]): continue  # cành mà lá sẽ bị bỏ thì bỏ luôn, khỏi trơ que
+        if lod: p = q(.12); d = unit(q(.75) - p); g.side(p, d, UP * .9 + unit(np.cross(d, UP)) * (rnd(seed, i, 4) - .5), max(L * 1.15, card * 1.5), card * 1.35, SHADY if i % 5 < 2 else SPRAY, unit(UP * .8 + o * .6), True); continue
+        k = max(2, int(round(L / (card * .42)))); g.tube([q(0), q(.45), q(.85)], [.2, .12, .04], 3, WHITE, (2, [.1, .3, .45], DIM))
         for j in range(k):
-            s0 = .1 + .8 * j / k; p = q(s0); e = a + (rnd(seed, i, j, 3) - .5) * 1.7; d = unit(unit(q(s0 + .12) - p) + flat3(e) * .7); c = np.array([1, 1, .94]) * (.58 + .42 * (j / k) ** .7) * (.86 + .22 * rnd(seed, i, j)); side = unit(np.cross(d, UP)); roll = (rnd(seed, i, j, 4) - .5) * 1.5
-            g.side(p, d, UP * math.cos(roll) + side * math.sin(roll), card * (.8 + .45 * rnd(seed, i, j, 5)), card * .85, SPRAY, c, unit(UP * .8 + o * .6))
-            if rnd(seed, i, j, 6) < drop: g.card(p - UP * card * 1.05, V3(math.cos(e), 0, -math.sin(e)) * card * .42, UP * card * 1.1, HANG, c * .94, unit(UP * .6 + o * .6))
-def branches(g, at, rad, seed, lo, n, L0):
-    for i in range(n): q = limb(at, rad, seed, lo, n, L0, i)[3]; g.tube([q(s) for s in (0, .4, .85)], [.2, .13, .05], 3, lambda i, j, p: W1 * .8, (1, [.1, .3, .45]))
-
-GIANTS = {'A': (134, 2.35, 17, 40, 18), 'B': (112, 1.85, 20, 34, 16)}      # cao, bán kính gốc, độ ngả ngọn, số cành, dài cành
-def giant(v, part):
-    h, r, lean, n, L = GIANTS[v]; s = ord(v); g = G(); body = G(); at, rad = culm(body, 0, 0, h, r, lean, 0, s, 12 if part == 'near' else 6, part == 'near', 2)
-    if part == 'leaf': crown(g, at, rad, s, .4, n, L, 9.5); return g
-    if part == 'near': branches(body, at, rad, s, .4, n, L)
-    return body
-WALL = ((-2.6, .4, 86, 1.25, 17), (1.1, -1.2, 70, .95, 14), (3.4, 1.2, 58, .72, 12), (-.6, 2.4, 47, .5, 9), (4.9, -.9, 38, .38, 8))
-def wall(part):
-    g = G()
-    for i, (x, z, h, r, lean) in enumerate(WALL):
-        b = G(); at, rad = culm(b, x, z, h, r, lean, (rnd(i, 3) - .5) * 1.3, 40 + i, (9, 8, 7, 6, 6)[i] if part == 'near' else 4, part == 'near', 1, 3, 6)
-        if part == 'leaf': crown(g, at, rad, 40 + i, max(.34, 22 / h), 15 - i, 11 - i, 8.4 - i * .5, .4); continue
-        if part == 'near': branches(b, at, rad, 40 + i, max(.34, 22 / h), 15 - i, 11 - i)
-        g.join(b)
-    return g
-def bush(part):
-    """tre non, tre lùn: khóm thân mảnh cao 7-15, lá dày sát đất"""
-    g = G()
-    for i in range(9):
-        a = i * 2.4; o = flat3(a) * (.5 + 2.2 * rnd(i, 1)); h = 7 + 8 * rnd(i, 2); b = G(); at, rad = culm(b, o[0], o[2], h, .16, h * .42, a + math.pi, i, 4, False, 1, 1.6, 2.2)
-        if part == 'leaf': crown(g, at, rad, i, .16, 7, 3.6, 4.4, .5)
-        else: g.join(b)
-    return g
-def fern():
-    g = G()
-    for i in range(11):
-        o = flat3(i * 2.39996); L = 3.6 + 2 * rnd(i, 1); g.card(o * .15 - UP * .3, V3(o[2], 0, -o[0]) * L * .42, o * L * .75 + UP * L * (.95 - .5 * i / 11), FERN, W1 * (.7 + .4 * rnd(i, 2)), unit(UP + o * .4), -.22)
-    return g
-def grass():
+            s0 = .1 + .8 * j / k; p = q(s0); e = a + (rnd(seed, i, j, 3) - .5) * 1.7; d = unit(unit(q(s0 + .12) - p) + flat3(e) * .7); sd = unit(np.cross(d, UP)); roll = (rnd(seed, i, j, 4) - .5) * 1.5
+            g.side(p, d, UP * math.cos(roll) + sd * math.sin(roll), card * (.85 + .45 * rnd(seed, i, j, 5)), card * .74, SHADY if j / k < .3 + .25 * rnd(seed, i, j, 7) else SPRAY, unit(UP * .8 + o * .6))
+            if rnd(seed, i, j, 6) < drop: g.card(p - UP * card * 1.05, V3(math.cos(e), 0, -math.sin(e)) * card * .3, UP * card * 1.1, HANG, soft=unit(UP * .6 + o * .6))
+def sheath(g, at, rad, h, y, a, H):
+    """bẹ tre khô ôm nửa thân ở mắt tre, ngọn nhọn vểnh ra"""
+    P = []; U = []; m, q = 5, 5; r = rad(y / h)
+    for u_ in range(q):
+        f = u_ / (q - 1)
+        for v_ in range(m): e = a + 1.35 * (1 - f ** 2) * (v_ / (m - 1) - .5); P.append(at((y + H * f) / h) + flat3(e) * (r * (1.05 + .04 * abs(v_ - 2)) + .06 + .45 * r * f ** 5)); U.append((lerp(HUSK[0], HUSK[2], v_ / (m - 1)), lerp(HUSK[3], HUSK[1], f)))
+    g.add(P, [t3 for u_ in range(q - 1) for v_ in range(m - 1) for t3 in ((u_ * m + v_, u_ * m + v_ + 1, (u_ + 1) * m + v_ + 1), (u_ * m + v_, (u_ + 1) * m + v_ + 1, (u_ + 1) * m + v_))], WHITE(0, 0, 0), U)
+def stalk(g, x, z, h, r, lean, yaw, seed, lod, lo=.4, n=30, L=16, card=9.5, sides=12):
+    """cây tre trọn vẹn: thân, cành lá, bẹ khô và mấy cành cụt ở mắt thấp"""
+    at, rad = culm(g, x, z, h, r, lean, yaw, seed, sides if lod == 0 else 5, lod); crown(g, at, rad, seed, lo, n if lod == 0 else max(4, int(n * .55)), L, card, .35, lod)
+    if lod == 0 and r > .7:
+        for i in range(2): sheath(g, at, rad, h, 1 + 7 * i + 5 * rnd(seed, i, 8), rnd(seed, i, 9) * 6.28, 3.4 + 1.3 * r * rnd(seed, i, 10))
+        for i in range(4): t = (9 + 7 * i + 3 * rnd(seed, i, 11)) / h; o = flat3(seed + i * 2.4); b = at(t) + o * rad(t) * .9; g.tube([b, b + o * (1 + 1.6 * rnd(seed, i, 12)) + UP * .9], [.17, .05], 4, WHITE, (2, [.1, .3], HUSK))
+    return at, rad
+def stone(g, c, r, seed, detail=2, amp=.3):
+    """tảng đá của atlas: ảnh chiếu quanh thân, mặt ngửa lấy ô rêu"""
+    q = G(); q.rock(c, r, seed, ROCK, MOSSY, detail, amp); P, N, _, _, T = q.arrays(); s = 1 / 7; turn = 2 * max(1, round(np.mean(r) * .45)); up = N[T].mean(1)[:, 1] + .3 * rough(P[T].mean(1) * .35, seed) > .42
+    a = np.arctan2(P[:, 0] - c[0], P[:, 2] - c[2]) / (2 * math.pi) * turn
+    for m, box in ((~up, STONE), (up, MOSSED)):
+        if not m.any(): continue
+        ids, inv = np.unique(T[m], return_inverse=True); X = P[ids]; u_ = a[ids] if box is STONE else X[:, 0] * s; v_ = (X[:, 1] if box is STONE else X[:, 2]) * s * .32
+        g.add(X, inv.reshape(-1, 3), (1, 1, 1), np.c_[box[0] + (box[2] - box[0]) * (1 - np.abs(u_ % 2 - 1)), box[1] + (box[3] - box[1]) * (1 - np.abs(v_ % 2 - 1))], N[ids])
+def creep(g, pts, R, seed, m=9, sides=6):
+    """rễ bò: rêu của cột gốc tre"""
+    P = curve(pts, m); R = np.interp(np.linspace(0, 1, m), np.linspace(0, 1, len(R)), R); g.tube(P, R, sides, WHITE, (2, [i * .13 for i in range(m)], HUSK if seed % 3 == 0 else FOOT) if seed % 3 else (2, [lerp(HUSK[1], HUSK[3], tri(i * .4)) for i in range(m)], HUSK), False, lambda t, a, p: .14 * fbm(p * .8, seed)[0])
+def fern(g, x, z, k, seed, n=9):
+    for i in range(n):
+        o = flat3(i * 2.39996 + seed); L = k * (3.6 + 2 * rnd(seed, i, 1)); g.card(V3(x, -.6, z) + o * .15, V3(o[2], 0, -o[0]) * L * .36, o * L * .75 + UP * L * (.95 - .5 * i / n), FERN, (1, 1, 1), unit(UP + o * .4), -.22)
+def tuft(g, x, z, k, seed, n=4):
     """cỏ lá tre mọc bụi: thẻ chùm lá lật ngược"""
-    g = G()
-    for i in range(6): o = flat3(i * 2.4) * .8; g.card(o + UP * 2.9, V3(math.cos(i * 1.05), 0, math.sin(i * 1.05)) * 1.5, UP * -3.2 + o * .1, HANG, W1 * (.72 + .3 * rnd(i, 4)), UP)
-    return g
-def litter():
-    g = G()
-    for i in range(5): a = i * 1.7; o = flat3(a) * (3.2 if i else 0) + UP * (.34 + .03 * i); y = flat3(-a) * 6.8; g.card(o - y / 2, V3(math.cos(a), 0, math.sin(a)) * 3.4, y, LITTER, W1 * (.7 + .25 * rnd(i, 1)), UP)
-    return g
+    for i in range(n): a = seed + i * 1.05; o = flat3(seed + i * 2.4) * .8 * k; g.card(V3(x, 2.9 * k, z) + o, V3(math.cos(a), 0, math.sin(a)) * 1.2 * k, UP * -4 * k + o * .1, HANG, (1, 1, 1), UP)
+def bush(g, x, z, k, seed, n=5, lod=0):
+    """tre non, tre lùn: thân mảnh cao 7-15, lá dày sát đất"""
+    for i in range(n if lod == 0 else 2):
+        a = i * 2.4 + seed; o = flat3(a) * (.4 + 1.6 * rnd(seed, i, 1)); h = k * (7 + 7 * rnd(seed, i, 2)); at, rad = culm(g, x + o[0], z + o[2], h, .15, h * .42, a + math.pi, seed + i, 3, 1, 1.6, 2.2, 0, 99); crown(g, at, rad, seed + i, .16, 6 if lod == 0 else 3, 3.6 * k, 4.6 * k, .3, lod)
+
 def splinter(g, p, d, r, seed, n=9):
     """chỗ gãy: nan tre tua tủa"""
-    d = unit(d); s = unit(np.cross(d, V3(.3, .2, 1))); u = np.cross(s, d); UVS = [(.4, .3), (.5, .3), (.45, .2)]
+    d = unit(d); s = unit(np.cross(d, V3(.3, .2, 1))); u = np.cross(s, d)
     for i in range(n):
         a = i / n * 6.283; o = s * math.cos(a) + u * math.sin(a); L = r * (1 + 2.6 * rnd(seed, i)); w = np.cross(d, o) * r * .34; b = p + o * r * .92 - d * r * .4; e = b + d * (L + r * .4) + o * r * .25 * rnd(seed, i, 2)
-        for q, k in (([b - w, b + w, e], .95), ([b + w, b - w, e], .7)): g.add(q, [(0, 1, 2)], C3((226, 206, 154)) * k, UVS)
-def pole(g, a, b, r, seed, sides=10, seg=4.0, bow=0.0, taper=.15, dead=False, moss=0.0):
+        g.add([b - w, b + w, e], [(0, 1, 2)], (1, 1, 1), [(HUSK[0], .8), (HUSK[2], .8), (.93, .6)])
+def pole(g, a, b, r, seed, sides=10, seg=4.0, bow=0.0, taper=.15, cell=DIM):
     """thân tre thẳng hoặc võng từ a tới b"""
-    a, b = np.asarray(a, float), np.asarray(b, float); n = max(2, int(np.linalg.norm(b - a) / seg)); Q = []; R = []; U = []; base = np.array([.9, .77, .53] if dead else [.95, .9, .7])
+    a, b = np.asarray(a, float), np.asarray(b, float); n = max(2, int(np.linalg.norm(b - a) / seg)); Q = []; R = []; U = []
     for i in range(n):
         for s in (0, .05, .5, .95): t = (i + s) / n; Q.append(lerp(a, b, t) + UP * bow * math.sin(math.pi * t)); R.append(r * (1.08 if s == 0 else .98) * (1 - taper * t)); U.append(-(i + s) * .5)
-    def col(i, j, p): m = min(1, max(0, (p[1] - Q[i][1]) / R[i] - .3) * 1.7 * (.6 + .5 * rnd(i, j))) * moss; return base * (.66 + .34 * min(1, max(0, p[1]) / 5 + .1)) * (.86 + .2 * rnd(seed, j, i // 4)) * (1 - m) + np.array([.42, .58, .28]) * m
-    g.tube(Q, R, sides, col, (max(1, round(r)), U), True); return Q
-def broken():
-    """tre khổng lồ gãy: gốc còn đứng 26 stud, phần ngọn gục chống xuống đất, quanh gốc là mấy thân khô"""
-    g = G(); pole(g, (0, -1, 0), (.8, 26, .4), 1.95, 1, 11, 8, 0, .2, True); splinter(g, V3(.8, 25.6, .4), UP, 1.55, 3); a, b = V3(1.6, 24.8, .8), V3(33, .8, 9)
-    pole(g, a, b, 1.5, 2, 9, 5, -3, .65, True, .8); splinter(g, a, a - b, 1.35, 5)
-    for i, (x, z, h) in enumerate(((-3.4, 1.8, 11), (-2.2, -2.6, 7), (3.2, -2.4, 5))): r = .8 - .12 * i; pole(g, (x, -1, z), (x * 1.1, h, z), r, 5 + i, 7, 3, 0, .1, True); splinter(g, V3(x * 1.1, h - .2, z), UP, r, i + 11, 6)
+    g.tube(Q, R, sides, WHITE, (4 if sides >= 8 else 2, U, cell), True); return Q
+
+# ===== Cụm rừng: mỗi cụm một mesh =====
+CLUMPS = {k: [tuple(map(float, re.findall(r'-?[\d.]+', c))) for c in re.findall(r'\{([^{}]+)\}', v)] for k, v in re.findall(r'^\t(\w+) = \{ (\{.*\}) \},', open(os.path.join(ROOT, 'src', 'shared', 'BambooLayout.luau'), encoding='utf8').read().split('BambooLayout.Clumps = {')[1].split('\n} ::')[0], re.M)}
+LOW, OUT = 48, 4  # lá thấp hơn LOW chỉ được nằm trong vòng chặn nới OUT stud: lòng trảng, đường mòn luôn thoáng cho rồng lớn và camera (tests/bamboo canh)
+def tidy(C):
+    def keep(P):
+        P = np.asarray(P); return P[:, 1].min() > LOW or P[:, 1].max() < 6 or all(any(math.hypot(p[0] - x, p[2] - z) < rc + OUT for x, z, rc in C) for p in P)
+    return keep
+def grove(g, x, z, rc, seed, lod, back=False):
+    """khóm trong một vòng chặn: một thân khổng lồ, một thân vừa, một thân mảnh"""
+    lean = lambda i: (rnd(seed, i, 3) - .5) * 1.1; a = rnd(seed, 1) * 6.283; o = flat3(a)
+    stalk(g, x - o[0] * rc * .22, z - o[2] * rc * .22, 106 + 34 * rnd(seed, 2), rc * (.44 + .1 * rnd(seed, 3)), 15 + 8 * rnd(seed, 4), lean(0), seed, lod, .42, 22 if back else 30, 17, 9.8, 8 if back else 12)
+    stalk(g, x + o[0] * rc * .62, z + o[2] * rc * .62, 62 + 26 * rnd(seed, 5), rc * .24, 13, lean(1), seed + 1, lod, .34, 12, 11, 8.8, 6 if back else 8)
+    if back: return
+    b = flat3(a + 1.9) * rc * .7; stalk(g, x + b[0], z + b[2], 36 + 16 * rnd(seed, 6), .5, 9, lean(2), seed + 2, lod, .4, 9, 8, 7.4, 6)
+def clump(name, lod=0):
+    g = G(); C = CLUMPS[name]; g.keep = tidy(C); sd = sum(map(ord, name)) * 7 % 97; w = max(abs(c[0]) + c[2] for c in C); near = lod == 0
+    for i, (x, z, rc) in enumerate(C):
+        s = sd + i * 11
+        if name == 'Gay' and i != 1:                                                                       # gốc cụt cao và ngọn gục xuống đất
+            if i == 0:
+                n = 10 if near else 5; pole(g, (x, -6, z), (x + .6, 27, z + .3), 2, s, n, 7 if near else 16, 0, .2, FOOT); near and splinter(g, V3(x + .6, 26.6, z + .3), UP, 1.6, 3); a, b = V3(x + 1.5, 25.6, z), V3(13.5, -.6, -2.4)
+                pole(g, a, b, 1.6, s + 1, n, 5 if near else 12, -2, .3, DIM); near and splinter(g, a, a - b, 1.4, 5); stalk(g, x - 2.6, z + 1.5, 78, .8, 10, .4, s + 2, lod, .35, 12, 9, 8, 8); stalk(g, x + 1, z + 3, 88, 1.3, 14, -.5, s + 3, lod, .4, 20, 13, 9, 10)
+            else: stone(g, (x, .4, z), (3, 2.2, 2.6), s, 2 if near else 0); near and creep(g, [(x - 4, 1.6, z), (x, 2.8, z + 1), (x + 3, 1, z - 1), (x + 5, -1.4, z - 2)], [.3, .6, .5, .2], s)
+            continue
+        if name == 'Da' and i == 0:                                                                        # tảng đá lớn, rễ ôm, tre mọc sau lưng
+            stone(g, (0, 5, 0), (7.6, 9, 6.8), 21, 3 if near else 1, .34); stone(g, (5.4, 2.2, -2.6), (4.4, 4.2, 4.2), 22, 2 if near else 0); stone(g, (-5.6, 1.2, -3), (3.2, 2.8, 2.8), 23, 2 if near else 0)
+            if near:
+                for k in range(3): a = k * 1.7 + 2.6; creep(g, [flat3(a) * 2 + UP * 13.4, flat3(a) * 6 + UP * 11, flat3(a + .2) * 8 + UP * 4.6, flat3(a + .1) * 10 - UP * 2], [.4, .8, .7, .4], 30 + k, 12, 7)
+            stalk(g, 1, 7, 96, 1.7, 17, .2, s, lod, .4, 24, 15, 9.5, 10); continue
+        grove(g, x, z, rc, s, lod, i > 2)
+        if near and i < 3:
+            for k in range(3): a = 2.2 + k * .95 + rnd(s, k); o = flat3(a); creep(g, [V3(x, 1.6, z) + o * rc * .3, V3(x, .7, z) + o * rc * .75, V3(x, -.9, z) + o * rc * 1.3], [.9, .6, .2], s + k, 6)
+    # tầng thấp: trước mặt dày, sau lưng thưa
+    front = lambda x: min(c[1] - c[2] for c in sorted(C, key=lambda c: abs(c[0] - x))[:1]) - 1
+    dense = {'Thua': 1.8, 'Da': 1.3, 'Hep': .8}.get(name, 1); m = int(w * .34 * dense) + 1
+    for k in range(m):
+        x = (-1 + 2 * (k + .5) / m) * w * .95 + 1.4 * (rnd(sd, k, 1) - .5); z = front(x) + 1.6 * rnd(sd, k, 2); fern(g, x, z, .75 + .5 * rnd(sd, k, 3), k + sd, 8) if near else None
+        if near and k % 2 == 0: tuft(g, x + 1.8, z - .6, .9 + .4 * rnd(sd, k, 4), k)
+    for k in range(max(1, int(w / 6.5))): x = (-1 + 2 * rnd(sd, k, 5)) * w * .8; bush(g, x, front(x) + 2 if k % 2 == 0 else max(c[1] + c[2] for c in C), .8 + .35 * rnd(sd, k, 6), sd + k * 9, 4, lod)
+    if name in ('Vach2', 'Thua', 'Hep'): x = w * .3 if name != 'Hep' else -2; stone(g, (x, .3, front(x) + .8), (2.6, 1.9, 2.1), sd, 2 if near else 0); near and stone(g, (x + 3, 0, front(x) + .4), (1.4, 1, 1.3), sd + 1, 1)
+    return g
+def skirt(v):
+    """dải bụi thấp viền trảng và đường mòn, rộng 15 sâu 5: dương xỉ, cỏ, đá con, rễ nổi"""
+    g = G()
+    for k in range(5): fern(g, -6.4 + 3.2 * k, 1.6 * (rnd(v, k, 1) - .5), .6 + .45 * rnd(v, k, 2), k + v * 5, 7)
+    for k in range(5): tuft(g, -5.6 + 2.9 * k, -1.3 + 2.4 * rnd(v, k, 3), .7 + .4 * rnd(v, k, 4), k + v, 3)
+    if v != 2: stone(g, (-3 + 5 * v, .1, .6), (1.7, 1.2, 1.4), 60 + v, 2)
+    creep(g, [(-8, -.8, 1), (-3, .4, .2), (2, .5, 1.2), (8, -.9, .4)], [.25, .6, .5, .2], 70 + v, 10); return g
+def lone(lod=0):
+    """cây tre thần đứng một mình làm mốc đường: cao 190, gốc rộng 9, rễ bạnh ra"""
+    g = G(); g.keep = tidy([(0, 0, 6.4)]); stalk(g, 0, 0, 190, 4.2, 26, 0, 5, lod, .42, 64, 27, 15, 16); stalk(g, 5.4, 2, 84, 1.3, 14, -.9, 8, lod, .35, 18, 12, 9, 8); stalk(g, -4.6, 3, 66, 1, 11, .8, 9, lod, .35, 14, 10, 8.6, 8)
+    if lod == 0:
+        for i in range(9): a = i * .7; o = flat3(a); creep(g, [o * 2.6 + UP * 5, o * 5 + UP * 2, o * 7.6 + UP * .8, flat3(a + .15) * 11 - UP * 1.2], [1.3, 1.1, .8, .3], 40 + i, 9, 8)
+        for i in range(5): fern(g, *(flat3(i * 1.26 + .3) * 7.4)[[0, 2]], 1, i)
+        stone(g, (6.6, .6, -4), (3, 2.3, 2.6), 81); stone(g, (-6.8, .4, -3), (2.2, 1.6, 2), 82)
+    return g
+def band():
+    """dải rừng xa rộng 130, cao 120: bít khoảng trời giữa các thân. Ba lớp thân, tán chồng nhau từ đất lên ngọn"""
+    g = G()
+    for i in range(26):
+        x = -62 + 124 * (i + .5 * rnd(i, 1)) / 26; z = (i % 3) * 7 - 7; h = 84 + 44 * rnd(i, 2); r = 1.3 + 1.1 * rnd(i, 3); g.tube([V3(x, -10, z), V3(x + 1, h * .5, z), V3(x + 3 * rnd(i, 4), h, z - 6)], [r * 1.1, r, r * .3], 4, WHITE, (2, [0, -3.5, -7], FOOT if i % 3 == 2 else DIM))
+        for k in range(7): y = 4 + (h - 8) * (k + rnd(i, k, 5)) / 7; s = -1 if (i + k) % 2 else 1; g.side(V3(x - s * 9, y, z - 2 + 3 * rnd(i, k, 6)), V3(s, .1 - .3 * rnd(i, k, 7), .25), UP, 23, 17, SHADY if k < 5 or i % 3 == 2 else SPRAY, V3(0, .7, -.7), True)
     return g
 def log():
     """thân tre đổ dài 46 dọc trục X, bắc qua suối, lưng phủ rêu"""
-    g = G(); a, b = V3(-23, 2.1, 0), V3(23, 1.6, 1.4); pole(g, a, b, 2.1, 3, 12, 6.6, .9, .24, True, 1); splinter(g, a, a - b, 2, 1, 11); splinter(g, b, b - a, 1.5, 2, 9); return g
+    g = G(); a, b = V3(-23, 2.1, 0), V3(23, 1.6, 1.4); pole(g, a, b, 2.1, 3, 12, 6.6, .9, .24, FOOT); splinter(g, a, a - b, 2, 1, 11); splinter(g, b, b - a, 1.5, 2, 9)
+    for i in range(6): fern(g, -16 + 6 * i, (-1) ** i * 2.4, .5, i, 6)
+    return g
 def shoot():
     """măng khổng lồ: bẹ xếp lớp nâu tím, mép vàng, chóp lá xanh; cao nhất gần bằng hai người"""
     g = G(); cols = [C3(c) for c in ((104, 70, 58), (150, 108, 74), (198, 164, 98), (120, 140, 66))]
@@ -106,10 +171,6 @@ def shoot():
     return g
 
 # ===== Đá, rễ, sân =====
-def rocks():
-    g = G()
-    for i, (x, z, rx, ry, rz) in enumerate(((0, 0, 3.3, 2.9, 2.9), (3.5, 1.3, 2, 1.6, 2.1), (-2.7, 2.1, 1.7, 1.3, 1.5), (-1.2, -2.8, 1.1, .8, 1.2))): g.rock((x, ry * .42, z), (rx, ry, rz), 3 + i, ROCK, MOSSY, 3 if i < 1 else 2)
-    return g
 def root(g, pts, R, seed, m=14, sides=10, moss=.55, cols=BROWN):
     """rễ già: thớ vặn dọc thân, u bướu, rêu bám mặt trên"""
     P = curve(pts, m); R = np.interp(np.linspace(0, 1, m), np.linspace(0, 1, len(R)), R); hi, lo, ms = C3(cols[0]), C3(cols[1]), C3(MOSSY)
@@ -126,11 +187,11 @@ def arch():
     g = G(); root(g, [(-10, -2, 0), (-8.6, 3, .3), (-3.4, 7, -.4), (3, 7.2, .4), (8.4, 3.2, -.2), (10, -2, 0)], [2.9, 2.2, 1.7, 1.6, 2.2, 3], 1, 24, 14, .4); root(g, [(-9.4, 1.4, .8), (-4, 4.6, 1.8), (1.5, 8.8, .2), (6, 5, -1.7), (9, .5, -1.6)], [.9, .7, .6, .6, .8], 2, 20, 7, .4)
     for i, (s, z) in enumerate(((-1, 2.2), (-1, -2), (1, 2.4), (1, -1.8), (-1, .4), (1, .3))): root(g, [(s * 8.8, 1.2, z * .3), (s * 12, .5, z), (s * (15 + i % 3), -1.2, z * 1.9)], [1.4, .8, .35], 5 + i, 8, 7)
     return g
-def root_low():
-    """rễ nổi viền trảng: chùm rễ thấp bò trên đất dài 14"""
-    g = G()
-    for i in range(5): z = (i - 2) * 1.5; root(g, [(-7, -.7, z * .3), (-3, .35, z * .7 + .8 * math.sin(i * 2)), (2, .5, z + .9 * math.sin(i * 3)), (6, .1, z * 1.6), (8.5, -.9, z * 2)], [.3, .75, .6, .42, .2], 30 + i, 11, 7, .5)
-    for i in range(4): g.rock((-4 + 3 * i, .1, 2.2 * math.sin(i * 2.6)), (.9, .55, .8), 60 + i, ROCK, MOSSY, 1)
+def root_ring():
+    """một phần ba vành rễ khổng lồ quanh sân Mộc Tinh (gốc ở tâm sân, trải 106 độ quanh hướng +Z): vòng trong thấp sát bậc đá, vòng ngoài cao 18-24 thành khán đài gỗ"""
+    g = G(); a = arch()
+    for r, n, k, y in ((81, 5, 1.15, -.5), (93, 4, 2.3, -.5)):
+        for i in range(n): e = ((i + .5) / n - .5) * 1.85; g.join(a, rotY(e), flat3(e) * r + UP * y, k * (1 + .18 * (i * 2 % 3)))
     return g
 def grid(m, n): return [t for i in range(m - 1) for j in range(n) for t in ((i * n + j, i * n + (j + 1) % n, (i + 1) * n + (j + 1) % n), (i * n + j, (i + 1) * n + (j + 1) % n, (i + 1) * n + j))]
 def old_face(x, y, k=1.0):
@@ -191,17 +252,17 @@ def thorn_glow():
     return g
 
 # ===== Cổng, miếu =====
-def lash(g, c, d, r, n=4, seed=0):
+def lash(g, c, d, r, n=4):
     """dây mây quấn chỗ buộc"""
     d = unit(d)
-    for i in range(n): g.tube([c + d * (.32 * (i - n / 2)), c + d * (.32 * (i - n / 2) + .26)], [r, r], 12, lambda i, j, p: C3((120, 92, 58)) * (.75 + .3 * rnd(i, j, seed)), None, True)
+    for i in range(n): g.tube([c + d * (.32 * (i - n / 2)), c + d * (.32 * (i - n / 2) + .26)], [r, r], 12, WHITE, (4, [.62, .66], HUSK), True)
 def portal():
     """cổng dịch chuyển rộng 12, cao 11: hai trụ bó ba thân tre, xà cong; ô giữa để trống cho mặt cổng sáng"""
     g = G()
     for s in (-1, 1):
         for k, (dx, dz, h) in enumerate(((0, 0, 12.5), (.95, .45, 11), (.3, -.95, 9.8))): pole(g, (s * (6.2 + dx), -1, dz), (s * (6 + dx * .8), h, dz), .55 - .06 * k, k, 9, 2.6)
         for y in (2.2, 6.4, 10.2): lash(g, V3(s * 6.6, y, 0), UP, 1.45)
-        g.rock((s * 7, .3, .2), (1.9, 1.2, 1.7), 6 + s, ROCK, MOSSY, 2); m = M(); m.tube([(0, 0, 0), (0, -1.4, 0)], .07, INK, 4); m.lathe([(.12, 0), (.62, -.35), (.72, -1), (.62, -1.6), (.15, -1.95)], 8, (255, 176, 78), c=(0, -1.3, 0)); g.flat(m, t=(s * 8.1, 10.4, 0))
+        stone(g, (s * 7, .3, .2), (1.9, 1.2, 1.7), 6 + s); q = G(); m = M(); m.tube([(0, 0, 0), (0, -1.4, 0)], .07, INK, 4); m.lathe([(.12, 0), (.62, -.35), (.72, -1), (.62, -1.6), (.15, -1.95)], 8, (255, 176, 78), c=(0, -1.3, 0)); q.flat(m, t=(s * 8.1, 10.4, 0)); q.U = [u_ * 0 + (.93, .6) for u_ in q.U]; g.join(q)
     pole(g, (-8.6, 10.7, 0), (8.6, 10.7, 0), .5, 4, 9, 2.6, 1.2); pole(g, (-7.6, 11.7, .2), (7.6, 11.7, .2), .36, 5, 8, 2.4, 1.6); return g
 def great_gate():
     """cổng Bìa Rừng: hai bó tre khổng lồ chụm vào nhau trên cao 62, chân cách nhau 34; đá và rễ ôm chân"""
@@ -212,17 +273,15 @@ def great_gate():
             n = 11; Q = []; R = []; U = []; C0 = curve([V3(s * (17 + dx), -1.5, dz), V3(s * (15 + dx * .7), 34, dz * .7), V3(s * 7, 54 + 2 * k, dz * .5), V3(-s * (6 + 3 * k), 60 + 3 * k - 5 * (k == 3), dz * .5)], 60)
             for i in range(n):
                 for u in (0, .04, .5, .96): t = (i + u) / n; j = t * 59; a = int(j); Q.append(lerp(C0[a], C0[min(59, a + 1)], j - a)); R.append(r * (1.07 if u == 0 else .98) * (1 - .55 * t ** 1.6)); U.append(-(i + u) * .5)
-            g.tube(Q, R, 11, lambda i, j, p: np.array([.96, .97, .86]) * (.6 + .4 * min(1, max(0, p[1]) / 9 + .1)), (2, U)); stems.append((C0, r))
+            stems.append((C0, r))
+            for a, b, cell in ((0, 9, FOOT), (8, 21, DIM), (20, 44, SUN)): g.tube(Q[a:b], R[a:b], 12, WHITE, (4, U[a:b], cell))
         for y in (7, 19, 32):                                                                              # vòng mây ôm vừa khít bó thân ở độ cao đó
             pts = [(C[np.argmin(np.abs(C[:, 1] - y))], r) for C, r in stems]; c = np.mean([p for p, _ in pts], 0); lash(g, V3(c[0], y, c[2]), V3(-s * .06, 1, 0), max(math.hypot(p[0] - c[0], p[2] - c[2]) + r * (1 - .4 * y / 60) for p, r in pts) * .97, 6)
-        g.rock((s * 24, 2.2, 1), (5, 4.4, 4.6), 41 + s, ROCK, MOSSY, 3); g.rock((s * 21, .8, -5.4), (3, 2.2, 2.6), 44 + s, ROCK, MOSSY, 2)
-        for i in range(5): a = i * 1.2; c = V3(s * 19, 0, 0); root(g, [c + flat3(a) * 4 + UP * 4.5, c + flat3(a) * 7 + UP * 1.4, c + flat3(a + .2) * 11 - UP], [1.1, .9, .3], 140 + i, 9, 8)
-    return g
-def great_gate_leaf():
-    g = G()
+        stone(g, (s * 24, 2.2, 1), (5, 4.4, 4.6), 41 + s, 3); stone(g, (s * 21, .8, -5.4), (3, 2.2, 2.6), 44 + s); fern(g, s * 15, -5, .9, 2); fern(g, s * 27, -4, 1.1, 3)
+        for i in range(5): a = i * 1.2; c = V3(s * 19, 0, 0); creep(g, [c + flat3(a) * 4 + UP * 4.5, c + flat3(a) * 7 + UP * 1.4, c + flat3(a + .2) * 11 - UP], [1.1, .9, .3], 140 + i, 9, 8)
     for i in range(46):
-        s = -1 if i % 2 else 1; t = rnd(i, 1); p = V3(s * (13 - 22 * t), 50 + 13 * t + 3 * rnd(i, 2), (rnd(i, 3) - .5) * 8); a = rnd(i, 4) * 6.283; o = flat3(a); k = .62 + .4 * rnd(i, 5); g.side(p, o, UP, 13, 11, SPRAY, W1 * k, unit(UP + o * .5))
-        if i % 3 == 0: g.card(p - UP * 14, V3(math.cos(a), 0, -math.sin(a)) * 5.4, UP * 14, HANG, W1 * k * .92, unit(UP * .5 + o))
+        s = -1 if i % 2 else 1; t = rnd(i, 1); p = V3(s * (13 - 22 * t), 50 + 13 * t + 3 * rnd(i, 2), (rnd(i, 3) - .5) * 8); a = rnd(i, 4) * 6.283; o = flat3(a); g.side(p, o, UP, 13, 9, SPRAY if i % 3 else SHADY, unit(UP + o * .5))
+        if i % 3 == 0: g.card(p - UP * 14, V3(math.cos(a), 0, -math.sin(a)) * 4, UP * 14, HANG, soft=unit(UP * .5 + o))
     return g
 def arena_gate():
     """cổng sân Mộc Tinh rộng 22: rễ già xoắn vào nhau thành vòm, giữa vòm là mặt gỗ ngủ"""
@@ -265,7 +324,7 @@ def guardian():
     for k in range(6): x = (k - 2.5) * .45; g.tube([(x, 11, -5.9), (x, 10.6, -5.95)], [.14, .02], 5, lambda i, j, p: C3((176, 176, 160)))
     L([(0, 5, 5), (0, 8, 6), (0, 11, 5)], [.9, .9, .15], 17); root(g, [(-5, -1, 5), (-3.4, 5, 3.4), (.4, 8.6, 3), (3.2, 5.4, -.6), (4.6, 1.4, -3), (6.4, -1, -4)], [.9, .7, .6, .5, .45, .2], 18, 18, 8, .3); return g
 
-SOFT = {'BamWall': lambda: wall('near'), 'BamWallFar': lambda: wall('far'), 'BamWallLeaf': lambda: wall('leaf'), 'BamBush': lambda: bush('near'), 'BamBushLeaf': lambda: bush('leaf'), 'BamFern': fern, 'BamGrass': grass, 'BamLitter': litter, 'BamBroken': broken, 'BamLog': log, 'BamShoot': shoot,
-        'BamRock': rocks, 'BamBoulder': boulder, 'BamRoot': arch, 'BamRootLow': root_low, 'BamStump': stump, 'BamRing': ring_steps, 'BamThorn': thorn, 'BamThornGlow': thorn_glow, 'BamGate': portal, 'BamGreatGate': great_gate, 'BamGreatGateLeaf': great_gate_leaf, 'BamArenaGate': arena_gate, 'BamShrine': shrine, 'BamGuardian': guardian, 'BamPillar': pillar}
-for _v in GIANTS:
-    for _p, _n in (('near', ''), ('far', 'Far'), ('leaf', 'Leaf')): SOFT['BamGiant' + _v + _n] = lambda v=_v, p=_p: giant(v, p)
+SOFT = {'BamLog': log, 'BamShoot': shoot, 'BamBoulder': boulder, 'BamRootRing': root_ring, 'BamStump': stump, 'BamRing': ring_steps, 'BamThorn': thorn, 'BamThornGlow': thorn_glow, 'BamGate': portal, 'BamGreatGate': great_gate, 'BamArenaGate': arena_gate, 'BamShrine': shrine, 'BamGuardian': guardian, 'BamPillar': pillar,
+        'BamLone': lone, 'BamLoneFar': lambda: lone(1), 'BamBand': band}
+for _i in range(3): SOFT[f'BamSkirt{_i + 1}'] = lambda v=_i: skirt(v)
+for _k in CLUMPS: SOFT['BamClump' + _k] = lambda k=_k: clump(k); SOFT[f'BamClump{_k}Far'] = lambda k=_k: clump(k, 1)

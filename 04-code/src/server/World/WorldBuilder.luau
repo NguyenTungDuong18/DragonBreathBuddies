@@ -6,12 +6,12 @@ local ServerScriptService = game:GetService("ServerScriptService")
 local CollectionService = game:GetService("CollectionService")
 local Workspace = game:GetService("Workspace")
 
-local Config = require(ReplicatedStorage.DBB.Config)
 local WorldLayout = require(ReplicatedStorage.DBB.WorldLayout)
 local KarstShape = require(ServerScriptService.DBB.World.KarstShape)
 local NestKit = require(ServerScriptService.DBB.World.NestKit)
 local PartKit = require(ServerScriptService.DBB.World.PartKit)
 local StructureKit = require(ServerScriptService.DBB.World.StructureKit)
+local VillageKit = require(ServerScriptService.DBB.World.VillageKit)
 local YardBuilder = require(ServerScriptService.DBB.World.YardBuilder)
 
 local WorldBuilder = {}
@@ -29,32 +29,12 @@ for i, p in WorldLayout.Rings do
 	WorldBuilder.RINGS[i] = Vector3.new(p.x, p.y, p.z)
 end
 
--- Biển rộng hơn vùng chơi để bay cao không thấy mép: chia ô 720 stud, ô giữa trước, ghi dần để server không khựng
-local SEA_SIZE, SEA_CHUNK = 3600, 720
-local function fillSea()
-	local terrain = Workspace.Terrain
-	local chunks: { { number } } = {}
-	local count = SEA_SIZE // SEA_CHUNK
-	for i = 0, count - 1 do
-		for j = 0, count - 1 do
-			local x, z = (i - (count - 1) / 2) * SEA_CHUNK, (j - (count - 1) / 2) * SEA_CHUNK
-			table.insert(chunks, { x, z })
-		end
-	end
-	table.sort(chunks, function(a: { number }, b: { number })
-		return a[1] * a[1] + a[2] * a[2] < b[1] * b[1] + b[2] * b[2]
-	end)
-	for _, c in chunks do
-		terrain:FillBlock(CFrame.new(c[1], SEA - 4, c[2]), Vector3.new(SEA_CHUNK, 8, SEA_CHUNK), Enum.Material.Water)
-		task.wait()
-	end
-end
-
 -- Đất rừng tre: vật liệu Terrain tùy biến, mỗi loại một slot riêng (23-27) nên không đổi màu nơi khác.
 -- variant: tên MaterialVariant trong MaterialService (ảnh ForestFloor); chưa có thì dùng vật liệu gốc nhuốm màu.
+-- Không dùng LeafyGrass: ảnh gốc của nó có sẵn cánh hoa hồng, nhuốm nâu vẫn ra đốm tím hồng.
 local FOREST: { [string]: { slot: number, base: Enum.Material, color: Color3, variant: string? } } = {
-	ForestLitter = { slot = 23, base = Enum.Material.LeafyGrass, color = Color3.fromRGB(112, 92, 62), variant = "RungLaMuc" },
-	ForestMoss = { slot = 24, base = Enum.Material.LeafyGrass, color = Color3.fromRGB(74, 96, 48) },
+	ForestLitter = { slot = 23, base = Enum.Material.Ground, color = Color3.fromRGB(96, 84, 58), variant = "RungLaMuc" },
+	ForestMoss = { slot = 24, base = Enum.Material.Grass, color = Color3.fromRGB(70, 88, 44) },
 	ForestMud = { slot = 25, base = Enum.Material.Mud, color = Color3.fromRGB(84, 68, 52) },
 	ForestPath = { slot = 26, base = Enum.Material.Cobblestone, color = Color3.fromRGB(132, 128, 112) },
 	ForestStone = { slot = 27, base = Enum.Material.Cobblestone, color = Color3.fromRGB(112, 114, 108) },
@@ -66,31 +46,32 @@ local function setupForest()
 	end
 end
 
+-- Biển không dùng nước Terrain (client World/SeaView dựng mặt phẳng); các số Water dưới đây chỉ cho suối trong rừng.
 local function setupTerrain()
 	local terrain = Workspace.Terrain
-	terrain:SetMaterialColor(Enum.Material.Limestone, Color3.fromRGB(186, 196, 200))
-	terrain:SetMaterialColor(Enum.Material.LeafyGrass, Color3.fromRGB(116, 188, 92))
-	terrain:SetMaterialColor(Enum.Material.Grass, Color3.fromRGB(238, 208, 64)) -- lúa chín
-	terrain:SetMaterialColor(Enum.Material.Glacier, Color3.fromRGB(110, 188, 228)) -- ruộng nước phản chiếu trời
-	terrain:SetMaterialColor(Enum.Material.Sand, Color3.fromRGB(250, 228, 178))
-	terrain:SetMaterialColor(Enum.Material.Sandstone, Color3.fromRGB(190, 132, 90)) -- đất đỏ bậc thang, vách đồi và cát đá
-	terrain:SetMaterialColor(Enum.Material.Slate, Color3.fromRGB(130, 142, 198)) -- vách động xanh tím
-	terrain:SetMaterialColor(Enum.Material.Ground, Color3.fromRGB(112, 194, 162)) -- nền động phủ rêu ngọc
-	terrain:SetMaterialColor(Enum.Material.Mud, Color3.fromRGB(96, 128, 72)) -- ruộng nước
-	terrain:SetMaterialColor(Enum.Material.Rock, Color3.fromRGB(150, 156, 160))
-	terrain:SetMaterialColor(Enum.Material.Cobblestone, Color3.fromRGB(206, 190, 164))
+	terrain:SetMaterialColor(Enum.Material.Limestone, Color3.fromRGB(150, 154, 150))
+	terrain:SetMaterialColor(Enum.Material.LeafyGrass, Color3.fromRGB(92, 116, 62))
+	terrain:SetMaterialColor(Enum.Material.Grass, Color3.fromRGB(168, 144, 70)) -- lúa chín
+	terrain:SetMaterialColor(Enum.Material.Glacier, Color3.fromRGB(86, 116, 122)) -- ruộng nước phản chiếu trời
+	terrain:SetMaterialColor(Enum.Material.Sand, Color3.fromRGB(196, 178, 140))
+	terrain:SetMaterialColor(Enum.Material.Sandstone, Color3.fromRGB(136, 98, 70)) -- đất đỏ bậc thang, vách đồi và cát đá
+	terrain:SetMaterialColor(Enum.Material.Slate, Color3.fromRGB(92, 104, 138)) -- vách động xanh tím
+	terrain:SetMaterialColor(Enum.Material.Ground, Color3.fromRGB(78, 118, 98)) -- nền động phủ rêu ngọc
+	terrain:SetMaterialColor(Enum.Material.Mud, Color3.fromRGB(78, 84, 54)) -- ruộng nước
+	terrain:SetMaterialColor(Enum.Material.Rock, Color3.fromRGB(108, 112, 110))
+	terrain:SetMaterialColor(Enum.Material.Cobblestone, Color3.fromRGB(144, 134, 116))
 	setupForest()
-	terrain.WaterColor = Color3.fromRGB(38, 176, 172)
-	terrain.WaterTransparency = 0.45
-	terrain.WaterReflectance = 0.25
-	terrain.WaterWaveSize = 0.12
+	terrain.WaterColor = Color3.fromRGB(22, 88, 92)
+	terrain.WaterTransparency = 0.35
+	terrain.WaterReflectance = 0.6
+	terrain.WaterWaveSize = 0.2
 	terrain.WaterWaveSpeed = 8
 end
 
 local MATERIAL: { [string]: Enum.Material } = {
 	-- WriteVoxels chỉ nhận vật liệu gốc; slot rừng được tô đè ngay sau đó (paintForest)
-	ForestLitter = Enum.Material.LeafyGrass,
-	ForestMoss = Enum.Material.LeafyGrass,
+	ForestLitter = Enum.Material.Ground,
+	ForestMoss = Enum.Material.Grass,
 	ForestMud = Enum.Material.Mud,
 	ForestPath = Enum.Material.Cobblestone,
 	ForestStone = Enum.Material.Cobblestone,
@@ -132,8 +113,8 @@ local function writeIslet(islet: KarstShape.Islet)
 					my[k] = MATERIAL[KarstShape.material(islet, x, y, z, depth)]
 					oy[k] = fill
 				else
-					my[k] = if y < SEA then Enum.Material.Water else Enum.Material.Air
-					oy[k] = if y < SEA then 1 else 0
+					my[k] = Enum.Material.Air
+					oy[k] = 0
 				end
 			end
 			mx[j], ox[j] = my, oy
@@ -231,8 +212,8 @@ local function writeLand(islet: KarstShape.Islet)
 					end
 					oy[k] = fill
 				else
-					my[k] = if y < SEA then Enum.Material.Water else Enum.Material.Air
-					oy[k] = if y < SEA then 1 else 0
+					my[k] = Enum.Material.Air
+					oy[k] = 0
 				end
 			end
 			mx[j], ox[j] = my, oy
@@ -276,87 +257,27 @@ local function fillBrooks()
 	end
 end
 
-local RING_SEGMENTS = 8
+-- Vòng bay: server chỉ giữ dữ liệu (Index, Center); hình là mesh YardRing phía client (SceneList), tính vòng ở MotionService
 local function buildRings(parent: Instance)
 	local rings = WorldBuilder.RINGS
 	for i, center in rings do
-		local before, after = rings[math.max(1, i - 1)], rings[math.min(#rings, i + 1)]
-		local direction = after - before
-		local frame = CFrame.lookAt(center, center + Vector3.new(direction.X, 0, direction.Z))
 		local model = Instance.new("Model")
 		model.Name = "Vong" .. i
 		model.ModelStreamingMode = Enum.ModelStreamingMode.Persistent
 		model:SetAttribute("Index", i)
 		model:SetAttribute("Center", center)
-		local radius = Config.Rings.Radius
-		local length = 2 * radius * math.tan(math.pi / RING_SEGMENTS) + 0.25
-		for s = 1, RING_SEGMENTS do
-			local cf = frame * CFrame.Angles(0, 0, s / RING_SEGMENTS * math.pi * 2) * CFrame.new(0, radius, 0)
-			glow(decor(part(model, "Doan", Vector3.new(length, 0.9, 0.9), cf, Color3.fromRGB(255, 196, 84))))
-		end
 		model.Parent = parent
 	end
 end
 
-local WALLS = { Color3.fromRGB(112, 190, 204), Color3.fromRGB(250, 214, 140), Color3.fromRGB(236, 150, 122) }
-local function buildVillage(parent: Instance)
-	local model = Instance.new("Model")
-	model.Name = "LangChai"
-	local houses = WorldLayout.RaftHouses
-	for _, house in houses do
-		local base = CFrame.new(house.x, SEA, house.z) * CFrame.Angles(0, house.yaw, 0)
-		for _, x in { -7, 0, 7 } do
-			local float = part(model, "Phao", Vector3.new(22, 2.6, 2.6), base * CFrame.new(x, 0, 0) * CFrame.Angles(0, math.pi / 2, 0), Color3.fromRGB(72, 128, 168)) :: Part
-			float.Shape = Enum.PartType.Cylinder
-		end
-		part(model, "San", Vector3.new(20, 0.8, 24), base * CFrame.new(0, 1.5, 0), C.Wood)
-		part(model, "Nha", Vector3.new(11, 7, 12), base * CFrame.new(-2.5, 5.4, 2), WALLS[house.tint])
-		part(model, "Cua", Vector3.new(3, 5, 0.4), base * CFrame.new(-2.5, 4.4, -4.1), C.WoodDark)
-		part(model, "CuaSo", Vector3.new(0.4, 2.4, 4), base * CFrame.new(3.1, 6, 2), C.Glow)
-		solid(part(model, "Mai", Vector3.new(14, 3, 15), base * CFrame.new(-2.5, 10.2, 2), C.Straw))
-		for _, z in { -11, 11 } do
-			post(model, "CocDen", 0.28, 6, base * CFrame.new(9, 1.9, z), C.WoodDark)
-		end
-		part(model, "Thung", Vector3.new(2.4, 2.2, 2.4), base * CFrame.new(6, 3, 4) * CFrame.Angles(0, 0.4, 0), C.Jade)
-	end
-	-- Cầu ván nối các nhà thành một xóm
-	for i = 2, #houses do
-		local b = houses[i]
-		local a = houses[1]
-		for j = 2, i - 1 do -- nối vào nhà gần nhất đã có
-			if (houses[j].x - b.x) ^ 2 + (houses[j].z - b.z) ^ 2 < (a.x - b.x) ^ 2 + (a.z - b.z) ^ 2 then
-				a = houses[j]
-			end
-		end
-		local p0, p1 = Vector3.new(a.x, SEA + 1.4, a.z), Vector3.new(b.x, SEA + 1.4, b.z)
-		local away = (p1 - p0).Unit
-		local length = (p1 - p0).Magnitude - 22
-		if length > 2 then
-			part(model, "CauVan", Vector3.new(3.4, 0.6, length), CFrame.lookAt(p0:Lerp(p1, 0.5), p0:Lerp(p1, 0.5) + away), C.WoodLight)
-		end
-	end
-	-- Chợ nổi: bè lớn, sạp mái (mesh phía client), ván nối vào làng
-	local m = WorldLayout.Market
-	local at = CFrame.new(m.x, SEA, m.z) * CFrame.Angles(0, m.yaw, 0)
-	for _, x in { -m.width / 3, 0, m.width / 3 } do
-		local float = part(model, "PhaoCho", Vector3.new(m.depth + 4, 3, 3), at * CFrame.new(x, 0, 0) * CFrame.Angles(0, math.pi / 2, 0), Color3.fromRGB(72, 128, 168)) :: Part
-		float.Shape = Enum.PartType.Cylinder
-	end
-	part(model, "SanCho", Vector3.new(m.width, 0.8, m.depth), at * CFrame.new(0, 1.6, 0), C.Wood)
-	part(model, "ThamCho", Vector3.new(m.width - 6, 0.2, 6), at * CFrame.new(0, 2.05, 0), C.Brick)
-	local v = WorldLayout.Village
-	local link0, link1 = Vector3.new(v.x - 20, SEA + 1.4, v.z + 60), Vector3.new(m.x + 16, SEA + 1.4, m.z - m.depth / 2)
-	local link = (link1 - link0)
-	part(model, "CauVanCho", Vector3.new(3.4, 0.6, link.Magnitude), CFrame.lookAt(link0:Lerp(link1, 0.5), link1), C.WoodLight)
-	model.Parent = parent
-end
-
 -- Thuyền buồm neo: khối va chạm vô hình, client dựng thuyền thật nhấp nhô ngay tại đó
 local function buildJunks(parent: Instance)
+	local merge = PartKit.merge
 	for _, junk in WorldLayout.Junks do
 		local base = CFrame.new(junk.x, SEA, junk.z) * CFrame.Angles(0, junk.yaw, 0)
-		solid(part(parent, "Thuyen", Vector3.new(9, 6, 32), base * CFrame.new(0, 0.6, 0), C.Wood))
-		solid(part(parent, "ThuyenDuoi", Vector3.new(8, 4, 8), base * CFrame.new(0, 5.4, 12), C.Wood))
+		local hull = solid(part(parent, "Thuyen", Vector3.new(9, 6, 32), base * CFrame.new(0, 0.6, 0), C.Wood))
+		local stern = solid(part(parent, "ThuyenDuoi", Vector3.new(8, 4, 8), base * CFrame.new(0, 5.4, 12), C.Wood))
+		merge("Thuyen", { hull, stern }, "Thuyen", base)
 	end
 	-- Đá biển: vị trí nằm trong WorldLayout.Stacks (client đặt hình ở cùng chỗ)
 	for _, s in WorldLayout.Stacks do
@@ -370,7 +291,8 @@ function WorldBuilder.motherCoil(t: number): (number, number, number, number)
 	local a = -0.5 + t * math.pi * 2 * 1.18
 	local r = 56 - 22 * t
 	local body = 3 + 11 * math.min(1, t * 1.9) ^ 0.7
-	return math.sin(a) * r, SEA + body * 0.45, math.cos(a) * r, body
+	local k = WorldLayout.Mother.scale
+	return math.sin(a) * r * k, SEA + body * 0.45 * k, math.cos(a) * r * k, body * k
 end
 local function buildMother(parent: Instance)
 	local m = WorldLayout.Mother
@@ -381,15 +303,17 @@ local function buildMother(parent: Instance)
 		local x, y, z, body = WorldBuilder.motherCoil(i / 22)
 		solid(ball(model, "Than", body * 1.9, (base * CFrame.new(x, y, z)).Position, C.Jade))
 	end
-	solid(part(model, "Dau", Vector3.new(22, 14, 40), base * CFrame.new(0, 24, 40), C.Jade))
+	local k = m.scale
+	solid(part(model, "Dau", Vector3.new(22, 14, 40) * k, base * CFrame.new(0, SEA + (24 - SEA) * k, 40 * k), C.Jade))
+	-- không ghép: UnionAsync 22 quả cầu chồng nhau mất gần 5 phút và chặn mọi khối ghép sau nó
 	model.Parent = parent
 end
 
 local function buildPools(parent: Instance)
 	for i, pool in WorldLayout.Cave.pools do
 		local at = Vector3.new(pool.x, 0, pool.z)
-		disc(parent, "BoHoNgoc", pool.radius, pool.y, 6, Color3.fromRGB(150, 176, 190), at)
-		disc(parent, "GoHoNgoc", pool.radius - 0.8, pool.y + 0.05, 1, Color3.fromRGB(196, 232, 222), at)
+		disc(parent, "BoHoNgoc", pool.radius, pool.y, 6, C.StoneMid, at)
+		disc(parent, "GoHoNgoc", pool.radius - 0.8, pool.y + 0.05, 1, C.Stone, at)
 		glow(disc(parent, "HoNgoc" .. i, pool.radius - 1.5, pool.y + 0.12, 0.6, Color3.fromRGB(64, 196, 176), at))
 	end
 end
@@ -431,6 +355,7 @@ local function buildCaveBridge(parent: Instance)
 			decor(post(model, "Coc", 0.5, 13, edge * CFrame.new(0, -10, length / 2), C.WoodDark))
 		end
 	end
+	PartKit.pack(model)
 	model.Parent = parent
 end
 
@@ -457,7 +382,7 @@ function WorldBuilder.build(yard: Model): Result
 	world.Parent = Workspace
 	local nests = NestKit.build(world)
 	buildRings(world)
-	buildVillage(world)
+	VillageKit.build(world)
 	buildJunks(world)
 	StructureKit.build(world)
 	StructureKit.viewpoints(world)
@@ -474,7 +399,6 @@ function WorldBuilder.build(yard: Model): Result
 	end
 
 	task.spawn(function()
-		fillSea()
 		local order = table.clone(KarstShape.ISLETS)
 		table.sort(order, function(a: KarstShape.Islet, b: KarstShape.Islet)
 			return a.x * a.x + a.z * a.z < b.x * b.x + b.z * b.z
