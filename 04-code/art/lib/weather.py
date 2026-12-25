@@ -3,12 +3,13 @@ bóng khuất (AO), mòn cạnh, vệt nước chảy, chân ẩm, rêu. Tọa �
 import math
 import numpy as np
 # phát sáng, trong suốt hoặc nhuộm màu lúc chạy: giữ nguyên
-SKIP = ('WorldLantern', 'WorldFlame', 'WorldCluster', 'WorldShroom', 'WorldLotus', 'WorldCaveEyes', 'WorldShaft', 'WorldEmblem', 'WorldFall', 'WorldCloud', 'WorldBird', 'WorldBanner', 'WorldRice', 'WorldFar', 'WorldTerrace', 'WorldPaddy')
+SKIP = ('WorldLantern', 'WorldFlame', 'WorldCluster', 'WorldShroom', 'WorldLotus', 'WorldCaveEyes', 'WorldShaft', 'WorldEmblem', 'WorldFall', 'WorldCloud', 'WorldBird', 'WorldBanner', 'WorldRice', 'WorldFar', 'WorldTerrace', 'WorldPaddy', 'YardRingGlow')
 # tên -> (rêu 0..1, bẩn 0..1, số lần tam giác được tăng); không có thì DEFAULT
 DEFAULT = (.35, .8, 1.25)
 TUNE = {
     'WorldVillage': (.25, 1, 1), 'WorldLiftNet': (.15, 1, 1), 'WorldTerrace': (0, 0, 1), 'WorldPaddy': (0, 0, 1),
-    'WorldWallSeg': (.8, 1, 1.15), 'WorldWallTower': (.8, 1, 1.3), 'WorldGateGrand': (.7, 1, 1.1), 'WorldGateRuin': (1, 1, 2.5), 'WorldChamTower': (.6, 1, 2), 'WorldTemple': (.5, .9, 1.2), 'WorldPagodaTower': (.3, .6, 1), 'WorldChamGreat': (.35, .7, 1), 'YardHouse': (.3, .8, 1.15), 'YardHouse1': (.3, .8, 1),
+    'WorldWallSeg': (.6, .8, 1), 'WorldWallTower': (.6, .8, 1), 'WorldGateGrand': (.5, .8, 1), 'WorldGateRuin': (.8, 1, 1.5), 'WorldChamTower': (.5, .8, 1.3), 'WorldTemple': (.4, .8, 1), 'WorldCommunalHouse': (.3, .7, 1), 'WorldWaterPavilion': (.3, .7, 1), 'WorldDrumMonument': (0, .7, 1), 'WorldPagodaTower': (.3, .6, 1), 'WorldChamGreat': (.35, .7, 1), 'YardHouse': (.3, .8, 1.15), 'YardHouse1': (.3, .8, 1),
+    'YardPlaza': (.45, 1, 1), 'YardTamQuan': (.45, 1, 1), 'YardDragonPillar': (.15, .8, 1), 'YardRing': (0, .6, 1),
     'WorldMother': (.85, .8, 1), 'WorldCaveMouth': (.7, 1, 1.3), 'WorldStack': (.7, 1, 1), 'WorldNestRock': (.8, 1, 1), 'WorldFar': (0, .3, 1), 'WorldDragonStatue': (.6, 1, 1.2), 'WorldStoneLantern': (.7, 1, 1.4), 'WorldStoneBridge': (.7, 1, 1),
     'WorldLighthouse': (.25, .7, 1), 'WorldCliffStairs': (.8, 1, 1.4), 'YardIsle': (.8, 1, 1), 'YardBridge': (.2, 1, 1), 'YardPortal': (.12, .8, 1), 'YardPedestal': (.5, 1, 1), 'WorldDrum': (0, .7, 1), 'WorldJunk': (.1, 1, 1), 'WorldSampan': (.1, 1, 2), 'WorldRaftRoof': (.3, 1, 3), 'WorldBuffalo': (0, .5, 1.2),
 }
@@ -143,7 +144,7 @@ def bake(m, name, bones=None, smooth=False, rays=20):
     rust = np.repeat(band == METAL, 3) * np.clip((fbm(X * .5, 31) * 1.5 + 1.1 * (1 - ao) - 1.02) * 2.6, 0, .75) * dirt; c = c * (1 - rust[:, None]) + np.array([.34, .47, .40]) * (.55 + .6 * ao)[:, None] * rust[:, None]
     M = np.clip((fbm(X * .22, 21) + .32 * (1 - ao) + .22 * up - .62 + .16 * moss) * 6, 0, 1) * np.clip(up * 1.8 + .25, 0, 1) * moss
     moss_c = np.array([.31, .36, .16]) * (.6 + .8 * b)[:, None] * (.55 + .5 * ao)[:, None]; c = c * (1 - M[:, None] * .85) + moss_c * M[:, None] * .85
-    return _out(X, SN, np.clip(c * (1 if far else 1.22), 0, 1), W, T, bones, None if far else UV)      # 1.22: bù độ xám trung bình của SceneTrim
+    return _out(X, SN, np.clip(c * (1 if far else 1.08), 0, 1), W, T, bones, None if far else UV)      # SceneTrim chỉ còn pháp tuyến và nhám, không làm tối màu đỉnh nữa
 
 def _out(X, N, K, W, T, bones, UV=None):
     n = len(X); K4 = np.ones((n, 4), np.float32); K4[:, :3] = K; w = W[T.reshape(-1)]; o = np.argsort(-w, axis=1)[:, :4]; B = np.zeros((n, 4), np.uint8); Q = np.zeros((n, 4), np.float32)

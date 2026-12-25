@@ -48,7 +48,7 @@ local workerRunning = false
 Scenery.moving = moving
 Scenery.ready = false
 
--- Mesh khai skin thì khoác ảnh chung: "SceneTrim" (ngói, gạch, gỗ, đá), "TreeLeaf" (lá có nền trong)
+-- Mesh khai skin thì khoác ảnh chung: "SceneTrim" (ngói, gạch, gỗ, đá), "DrumFace" (mặt trống), "TreeLeaf" (lá có nền trong)
 local function make(data: any): MeshPart?
 	local made = MeshLoader.create(data)
 	if data.skin and not (LeafSkin.load(data.skin) and LeafSkin.put(made, data.skin)) and data.skin == "TreeLeaf" then
@@ -149,7 +149,7 @@ local function build(prop: Prop): boolean
 	elseif item.tint then
 		part.Color = item.tint
 		local skin = part:FindFirstChildOfClass("SurfaceAppearance")
-		if skin then
+		if skin and skin.AlphaMode == Enum.AlphaMode.Transparency then -- ảnh lá có màu riêng; mesh tô màu đỉnh đã nhuộm bằng part.Color
 			skin.Color = item.tint
 		end
 	end

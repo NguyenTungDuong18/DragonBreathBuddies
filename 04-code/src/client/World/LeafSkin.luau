@@ -1,6 +1,7 @@
 --!strict
--- LeafSkin: khoác ảnh (có nền trong) lên MeshPart bằng SurfaceAppearance: lá, vỏ cây, cỏ.
+-- LeafSkin: khoác ảnh lên MeshPart bằng SurfaceAppearance: lá, vỏ cây, cỏ, ngói, gỗ, đá, mặt trống đồng.
 -- Ưu tiên ảnh đã tải lên Roblox (ImageIds). Chưa có mã hoặc tải hỏng thì dựng từ bản nhỏ nhúng trong MeshData (do art/bamboo/paint_tex.py và art/world/paint_scene.py ghi).
+-- CHÚ Ý: SurfaceAppearance có ColorMap thì màu đỉnh của mesh mất hẳn (đo trong Studio), nên mesh tô màu đỉnh chỉ được khoác NormalMap, RoughnessMap.
 local AssetService = game:GetService("AssetService")
 local ContentProvider = game:GetService("ContentProvider")
 local EncodingService = game:GetService("EncodingService")
@@ -10,18 +11,20 @@ local ImageIds: { [string]: string } = require(script.Parent.Parent.ImageIds)
 
 local LeafSkin = {}
 
--- small: module dự phòng trong MeshData; normal: khóa ảnh pháp tuyến; cut: ảnh có nền trong
-type Info = { small: string, normal: string?, cut: boolean }
+-- color, normal, rough, metal: khóa trong ImageIds; small: module dự phòng của ảnh màu; cut: ảnh có nền trong
+type Info = { color: string?, small: string?, normal: string?, rough: string?, metal: string?, cut: boolean }
 local SKINS: { [string]: Info } = {
-	BambooLeaf = { small = "TexLeaf", cut = true },
-	TreeLeaf = { small = "TexTree", cut = true },
-	SceneTrim = { small = "TexTrim", normal = "SceneTrimN", cut = false },
-	BambooBark = { small = "TexBark", normal = "BambooBarkN", cut = false },
+	BambooLeaf = { color = "BambooLeaf", small = "TexLeaf", cut = true },
+	TreeLeaf = { color = "TreeLeaf", small = "TexTree", cut = true },
+	SceneTrim = { normal = "SceneTrimN", rough = "SceneTrimR", cut = false },
+	DrumFace = { color = "DrumFace", normal = "DrumFaceN", rough = "DrumFaceR", metal = "DrumFaceM", cut = false },
+	BambooBark = { color = "BambooBark", small = "TexBark", normal = "BambooBarkN", cut = false },
 }
+LeafSkin.SKINS = SKINS
 local ready: { [string]: SurfaceAppearance | false } = {}
 local loading: { [string]: boolean } = {}
 
-local function uploaded(key: string?): any
+local function uploaded(key: string?): string?
 	local id = if key then ImageIds[key] else nil
 	if not id or id == "" then
 		return nil
@@ -33,7 +36,7 @@ local function uploaded(key: string?): any
 			good = status == Enum.AssetFetchStatus.Success
 		end)
 	end)
-	return if good then Content.fromUri(uri) else nil
+	return if good then uri else nil
 end
 
 -- Bản nhúng: 15 màu và một ô trong suốt, mỗi byte hai điểm ảnh
@@ -73,7 +76,21 @@ function LeafSkin.load(name: string): boolean
 		loading[name] = true
 		local info = SKINS[name]
 		local ok, made = pcall(function()
-			local skin = AssetService:CreateSurfaceAppearanceAsync({ ColorMap = uploaded(name) or embedded(info.small), NormalMap = uploaded(info.normal) })
+			local color = uploaded(info.color)
+			local skin: any
+			if color or not info.small then
+				skin = Instance.new("SurfaceAppearance") -- mã đã tải: gán thẳng, không tốn bộ nhớ ảnh
+				local any = false
+				for map, uri in { ColorMap = color, NormalMap = uploaded(info.normal), RoughnessMap = uploaded(info.rough), MetalnessMap = uploaded(info.metal) } do
+					skin[map] = uri
+					any = true
+				end
+				if not any or (info.color and not color) then
+					return false -- chưa có ảnh: mesh giữ màu đỉnh
+				end
+			else
+				skin = AssetService:CreateSurfaceAppearanceAsync({ ColorMap = embedded(info.small :: string) })
+			end
 			skin.AlphaMode = if info.cut then Enum.AlphaMode.Transparency else Enum.AlphaMode.Overlay
 			return skin
 		end)

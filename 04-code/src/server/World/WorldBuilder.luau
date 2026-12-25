@@ -6,7 +6,6 @@ local ServerScriptService = game:GetService("ServerScriptService")
 local CollectionService = game:GetService("CollectionService")
 local Workspace = game:GetService("Workspace")
 
-local Config = require(ReplicatedStorage.DBB.Config)
 local WorldLayout = require(ReplicatedStorage.DBB.WorldLayout)
 local KarstShape = require(ServerScriptService.DBB.World.KarstShape)
 local NestKit = require(ServerScriptService.DBB.World.NestKit)
@@ -277,34 +276,27 @@ local function fillBrooks()
 	end
 end
 
-local RING_SEGMENTS = 8
+-- Vòng bay: server chỉ giữ dữ liệu (Index, Center); hình là mesh YardRing phía client (SceneList), tính vòng ở MotionService
 local function buildRings(parent: Instance)
 	local rings = WorldBuilder.RINGS
 	for i, center in rings do
-		local before, after = rings[math.max(1, i - 1)], rings[math.min(#rings, i + 1)]
-		local direction = after - before
-		local frame = CFrame.lookAt(center, center + Vector3.new(direction.X, 0, direction.Z))
 		local model = Instance.new("Model")
 		model.Name = "Vong" .. i
 		model.ModelStreamingMode = Enum.ModelStreamingMode.Persistent
 		model:SetAttribute("Index", i)
 		model:SetAttribute("Center", center)
-		local radius = Config.Rings.Radius
-		local length = 2 * radius * math.tan(math.pi / RING_SEGMENTS) + 0.25
-		for s = 1, RING_SEGMENTS do
-			local cf = frame * CFrame.Angles(0, 0, s / RING_SEGMENTS * math.pi * 2) * CFrame.new(0, radius, 0)
-			glow(decor(part(model, "Doan", Vector3.new(length, 0.9, 0.9), cf, Color3.fromRGB(226, 160, 74)))).Transparency = 0.45
-		end
 		model.Parent = parent
 	end
 end
 
 -- Thuyền buồm neo: khối va chạm vô hình, client dựng thuyền thật nhấp nhô ngay tại đó
 local function buildJunks(parent: Instance)
+	local merge = PartKit.merge
 	for _, junk in WorldLayout.Junks do
 		local base = CFrame.new(junk.x, SEA, junk.z) * CFrame.Angles(0, junk.yaw, 0)
-		solid(part(parent, "Thuyen", Vector3.new(9, 6, 32), base * CFrame.new(0, 0.6, 0), C.Wood))
-		solid(part(parent, "ThuyenDuoi", Vector3.new(8, 4, 8), base * CFrame.new(0, 5.4, 12), C.Wood))
+		local hull = solid(part(parent, "Thuyen", Vector3.new(9, 6, 32), base * CFrame.new(0, 0.6, 0), C.Wood))
+		local stern = solid(part(parent, "ThuyenDuoi", Vector3.new(8, 4, 8), base * CFrame.new(0, 5.4, 12), C.Wood))
+		merge("Thuyen", { hull, stern }, "Thuyen", base)
 	end
 	-- Đá biển: vị trí nằm trong WorldLayout.Stacks (client đặt hình ở cùng chỗ)
 	for _, s in WorldLayout.Stacks do
@@ -318,7 +310,8 @@ function WorldBuilder.motherCoil(t: number): (number, number, number, number)
 	local a = -0.5 + t * math.pi * 2 * 1.18
 	local r = 56 - 22 * t
 	local body = 3 + 11 * math.min(1, t * 1.9) ^ 0.7
-	return math.sin(a) * r, SEA + body * 0.45, math.cos(a) * r, body
+	local k = WorldLayout.Mother.scale
+	return math.sin(a) * r * k, SEA + body * 0.45 * k, math.cos(a) * r * k, body * k
 end
 local function buildMother(parent: Instance)
 	local m = WorldLayout.Mother
@@ -329,7 +322,9 @@ local function buildMother(parent: Instance)
 		local x, y, z, body = WorldBuilder.motherCoil(i / 22)
 		solid(ball(model, "Than", body * 1.9, (base * CFrame.new(x, y, z)).Position, C.Jade))
 	end
-	solid(part(model, "Dau", Vector3.new(22, 14, 40), base * CFrame.new(0, 24, 40), C.Jade))
+	local k = m.scale
+	solid(part(model, "Dau", Vector3.new(22, 14, 40) * k, base * CFrame.new(0, SEA + (24 - SEA) * k, 40 * k), C.Jade))
+	PartKit.pack(model)
 	model.Parent = parent
 end
 
@@ -379,6 +374,7 @@ local function buildCaveBridge(parent: Instance)
 			decor(post(model, "Coc", 0.5, 13, edge * CFrame.new(0, -10, length / 2), C.WoodDark))
 		end
 	end
+	PartKit.pack(model)
 	model.Parent = parent
 end
 

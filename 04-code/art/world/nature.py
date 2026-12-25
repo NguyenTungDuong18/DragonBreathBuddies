@@ -28,8 +28,13 @@ def broad(h, w, lobes, seed, n, size, tone=.95, tint=(1, 1, 1), lean=.4):
         limb(g, curve([top * [1, .8, 1], lerp_(top, e, .5) + V3(0, -.2, 0), e], 3), [h * .026, h * .018, h * .008], 4); leaves(g, e, (w * .3, h * .22, w * .3), n // lobes, size, tone=tone * u(.88, 1.05), tint=tint)
     return g
 def lerp_(a, b, t): return np.asarray(a) * (1 - t) + np.asarray(b) * t
-def tree_a(): return broad(6.6, 10.5, 3, 1, 30, 4.0, tint=(1, 1, .92))
-def tree_b(): return broad(11.6, 9.5, 4, 2, 44, 4.4, tone=.9, tint=(.92, .98, .92))
+def cluster(parts):
+    """cụm cây chung gốc: nhiều thân nghiêng ra từ một bụi rễ, tán chồng lớp; mỗi cụm thay 3-4 cây lẻ"""
+    g = G()
+    for x, z, h, w, lobes, seed, n, size, tone, tint in parts: g.join(broad(h, w, lobes, seed, n, size, tone, tint, .16), t=(x, 0, z))
+    return g
+def tree_a(): return cluster([(0, 0, 8.6, 11, 4, 1, 40, 4.4, .95, (1, 1, .92)), (3.4, 1.8, 6.4, 8.5, 3, 5, 24, 3.8, .9, (1, .98, .88)), (-3.0, 2.2, 5.0, 7.5, 3, 7, 21, 3.4, .86, (.96, 1, .86))])
+def tree_b(): return cluster([(0, 0, 14.5, 11, 5, 2, 50, 4.8, .9, (.92, .98, .92)), (-3.6, 1.6, 10.6, 9, 4, 6, 32, 4.2, .86, (.94, 1, .9)), (3.2, -2.4, 8.4, 8, 3, 8, 24, 3.9, .84, (1, 1, .88))])
 def banyan():
     """đa cổ thụ: thân nhiều múi, bạnh rễ, rễ phụ rủ thành cột"""
     global rng; rng = np.random.default_rng(4); g = G(); hub = V3(0, 10, 0)
@@ -89,8 +94,8 @@ def nest_rock():
     for i, (x, z, a, h) in enumerate(((0, 0, 11, 6.5), (-12, -8, 8.5, 5), (12.5, -6, 8, 5.2), (4, -14, 8, 5), (-8, 8, 8, 5), (10, 8, 8.5, 5.2), (-17, 1, 5, 4), (17, 2, 5, 4))): boulder(m, (x, -4.4, z), (a, h, a * .85), i + 3, 2 if i < 3 else 1)
     return m
 def stack():
-    """đá biển: cột đá vôi chân thót vì sóng, đỉnh có rêu"""
-    m = M(); karst(m, 0, 0, 3.9, 11.5, 3, 14, 10, base=-5); boulder(m, (-3, -2.4, 1.4), (2.3, 3, 2.1), 4, 1); boulder(m, (3.4, -2.6, -1), (2.4, 2.6, 2), 5, 1); return m
+    """đá biển: cụm ba trụ đá vôi chân thót vì sóng, vách nứt dọc, đỉnh có rêu"""
+    m = M(); karst(m, 0, 0, 3.7, 12.4, 3, 20, 15, base=-5); karst(m, 3.3, -1.6, 1.9, 7.6, 8, 12, 8, base=-5); karst(m, -2.9, 1.9, 1.6, 4.6, 5, 10, 6, base=-5); boulder(m, (-3.6, -2.2, -1.6), (2.2, 2.6, 2.0), 4, 1); return m
 def karst(m, cx, cz, r, h, seed, n, k, base=-8, col=(186, 196, 200), squash=1.0):
     """trụ đá vôi: vách dựng, rãnh mưa dọc, gờ lớp đá, chân thót, đỉnh gồ ghề lệch tâm"""
     y = np.linspace(0, 1, k + 1); V = []

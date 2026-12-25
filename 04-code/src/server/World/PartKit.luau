@@ -98,6 +98,83 @@ function PartKit.glow(p: BasePart): BasePart
 	return p
 end
 
+-- Gộp nhiều khối đứng yên cùng vật liệu thành MỘT khối ghép (UnionAsync), chạy nền; màu và va chạm từng khối giữ nguyên.
+-- key, frame: nhóm giống hệt nhau (16 chuồng) chỉ ghép một lần rồi nhân bản theo frame. Máy không ghép được thì giữ khối rời.
+local shared: { [string]: { made: any, at: CFrame } | false } = {}
+PartKit.saved = 0 -- số khối bớt được khi ghép xong hết (bài kiểm tra đọc)
+function PartKit.merge(name: string, parts: { BasePart }, key: string?, frame: CFrame?)
+	local first = parts[1]
+	if #parts < 2 then
+		return
+	end
+	PartKit.saved += #parts - 1
+	task.spawn(function()
+		while key and shared[key] == false do
+			task.wait()
+		end
+		local known = if key then shared[key] else nil
+		local made: any = nil
+		if known and frame then
+			made = known.made:Clone()
+			made.CFrame = frame * known.at
+		else
+			if key then
+				shared[key] = false
+			end
+			local ok, result = pcall(function()
+				return (first :: any):UnionAsync(table.move(parts, 2, #parts, 1, {}), Enum.CollisionFidelity.PreciseConvexDecomposition, Enum.RenderFidelity.Automatic)
+			end)
+			if key then
+				shared[key] = nil
+			end
+			if not ok then
+				return
+			end
+			made = result
+			made.Name = name
+			made.Anchored = true
+			made.UsePartColor = false
+			made.SmoothingAngle = 40
+			made.Material, made.Transparency, made.CastShadow = first.Material, first.Transparency, first.CastShadow
+			made.CanCollide, made.CanQuery, made.CanTouch = first.CanCollide, first.CanQuery, false
+			if key and frame then
+				shared[key] = { made = made:Clone(), at = frame:ToObjectSpace(made.CFrame) }
+			end
+		end
+		if first.Parent then
+			for _, tag in first:GetTags() do
+				made:AddTag(tag)
+			end
+			made.Parent = first.Parent
+			for _, p in parts do
+				p:Destroy()
+			end
+		else
+			made:Destroy() -- nhóm đã bị gỡ (đổi cấp chuồng) trong lúc ghép
+		end
+	end)
+end
+
+-- Ghép mọi khối trơn (không mang chữ, đèn, điểm gắn) ngay dưới `parent` theo từng nhóm cùng vật liệu, độ trong và va chạm
+function PartKit.pack(parent: Instance)
+	local groups: { [string]: { BasePart } } = {}
+	local order: { string } = {}
+	for _, p in parent:GetChildren() do
+		if p.ClassName == "Part" and #p:GetChildren() == 0 then
+			local b = p :: BasePart
+			local key = if b.Transparency == 1 then `an {b.CanCollide} {b.CanQuery}` else `{b.Material} {b.Transparency} {b.CanCollide} {b.CanQuery} {b.CastShadow}`
+			if not groups[key] then
+				groups[key] = {}
+				table.insert(order, key)
+			end
+			table.insert(groups[key], b)
+		end
+	end
+	for _, key in order do
+		PartKit.merge(groups[key][1].Name, groups[key])
+	end
+end
+
 -- Chữ trên một mặt khối. Trả về TextLabel để đổi chữ sau.
 function PartKit.text(on: BasePart, face: Enum.NormalId, content: string, color: Color3, stroke: Color3): TextLabel
 	local gui = Instance.new("SurfaceGui")
