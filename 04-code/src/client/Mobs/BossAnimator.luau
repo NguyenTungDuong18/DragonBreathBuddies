@@ -1,34 +1,44 @@
 --!strict
--- Mộc Tinh (boss, cao 33 stud), Gốc Tre Ma và Rễ Trói. Cùng giao diện MobAnimator:
+-- Mộc Tinh (boss, thân cao 43 stud, sừng tới 53), Gốc Tre Ma và Rễ Trói. Cùng giao diện MobAnimator:
 --   new(kind, parent, quality) -> Mob; SetPose, SetState, SetSpeed, Act, Hurt, Flash, GetAnchor, Update, Destroy
 -- Thêm cho boss: SetHpRatio(0..1) (dưới 0,5 giận hơn), SetShield(bool), SetFrozen qua SetState("Frozen"), onStep, onImpact.
 --  * mob.onStep(position, strength 0..1, legIndex): chân rễ vừa đặt xuống đất (gắn rung camera, tiếng, bụi)
 --  * mob.onImpact(position, strength 0..1, kind): tay đập đất, tiếng gầm... đúng lúc trúng đòn
 -- Hệ trục mesh = hệ trục model: trước -Z, trên +Y, trái của boss là -X, gốc (0,0,0) nằm dưới chân.
 -- Ý chính:
+--  * KINDS.scale phóng to cả con: mọi số trong tư thế, tay, chân tính ở cỡ gốc (dữ liệu mesh), chỉ nhân `S` khi ra thế giới (toWorld, sink, bước chân).
 --  * Mọi xương xoay quanh đầu xương, trục song song nhau lúc nghỉ, nên tư thế = một CFrame xoay cho mỗi xương.
 --  * Tay và chân giải bằng IK hai đoạn (aim từng xương), chân bám đất theo nhịp đi hai nhóm ba chân, không trượt.
 --  * Đòn đánh là đường cong theo thời gian: gồng đến đúng `seconds` thì tay ở giữa vòng quét, rồi quất tiếp và thu về.
---  * Tóc, râu, ngón: lò xo tắt dần, bị đẩy bởi gia tốc thân và bước chân.
+--  * Tóc, râu, ngón: lò xo tắt dần, bị đẩy bởi gia tốc thân và bước chân. Dưới nửa máu: hai cành gãy gục (SnapL, SnapR), mạch tím hiện trong khe nứt.
+--  * Lớp lưới (art/boss/build_boss.py): mesh, limbs, crown = thân (ảnh màu ở World/Skins, chưa có mã thì màu đỉnh); dark = dây gai ác mộng; eyes, cracks = Neon; bloom = hoa.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("DBB")
 local MeshLoader = require(Shared:WaitForChild("MeshLoader") :: any) :: any
 local Veil = require(script.Parent.Veil)
+local BossMesh = require(script.Parent.BossMesh)
 
 local sin, cos, exp, abs, sqrt, atan2, acos, clamp, max, min, pi, floor = math.sin, math.cos, math.exp, math.abs, math.sqrt, math.atan2, math.acos, math.clamp, math.max, math.min, math.pi, math.floor
 local V3, CF, ANG = Vector3.new, CFrame.new, CFrame.Angles
 local ZERO, UP = Vector3.zero, Vector3.yAxis
 
-local KINDS: { [string]: { data: string, height: number, radius: number } } = {
-	MocTinh = { data = "BossMocTinh", height = 33, radius = 9 },
-	GocTreMa = { data = "BossStump", height = 9.6, radius = 3.6 },
-	ReTroi = { data = "BossRoot", height = 14.4, radius = 1.8 },
+local KINDS: { [string]: { data: string, height: number, radius: number, scale: number } } = {
+	MocTinh = { data = "BossMocTinh", height = 33, radius = 9, scale = 1.3 },
+	GocTreMa = { data = "BossStump", height = 9.6, radius = 3.6, scale = 1 },
+	ReTroi = { data = "BossRoot", height = 14.4, radius = 1.8, scale = 1 },
 }
 local ACT_TAIL: { [string]: number } = { Sweep = 0.75, Roots = 0.9, Slam = 1.2 } -- thời gian thu tay sau cú trúng
 local ACT_TIME: { [string]: number } = { Sweep = 0.9, Roots = 1.1, Slam = 1.0, Roar = 1.6, Rage = 2.4, Dazed = 6, Appear = 4, Defeat = 5, Ring = 0.7 }
 local QUICK: { [string]: { [string]: number } } = { GocTreMa = { Appear = 1, Defeat = 1.2 }, ReTroi = { Appear = 0.25, Defeat = 0.8 } }
 local HIT_ACT: { [string]: boolean } = { Sweep = true, Roots = true, Slam = true }
 local NEON_DIM = 0.6 -- Neon nhân 0,6 để không cháy trắng
+local SOLID: { [string]: boolean } = { mesh = true, limbs = true, crown = true } -- lớp gỗ: che camera thì trong bớt; lớp khác thì dời đi
+local LAYERS = { "mesh", "limbs", "crown", "dark", "eyes", "cracks", "bloom" }
+local NEON: { [string]: boolean } = { eyes = true, cracks = true }
+-- Lớp hiện rồi tắt: độ trong không bao giờ chạm 0 hay 1 (chạm là Roblox dựng lại cụm mesh), tắt hẳn thì dời ra sau camera
+local FADED: { [string]: number } = { cracks = 0.98, bloom = 0.98 }
+local HIDE = 80 -- sau lưng camera bao xa
+local RISE = 42 -- chìm sâu bao nhiêu thì khuất cả sừng
 local FLASH_GAP = 0.34 -- chớp trắng tối đa 3 lần mỗi giây
 
 ---------------------------------------------------------------------- toán
@@ -132,6 +142,11 @@ local function worldOf(self: any, i: number): CFrame
 	return if p > 0 then worldOf(self, p) * here else here
 end
 
+-- Chỗ trong hệ model cỡ gốc -> thế giới
+local function toWorld(self: any, cf: CFrame): CFrame
+	return self.worldCF * (cf + cf.Position * (self.S - 1))
+end
+
 local function newState(kind: string, bones: { any }): any
 	local n = #bones
 	local self: any = {
@@ -142,7 +157,8 @@ local function newState(kind: string, bones: { any }): any
 		seed = 0, owed = 0, sweepSide = 1, impacted = false, parts = {}, extra = {}, ch = {},
 	}
 	local cfg = KINDS[kind]
-	self.height, self.radius, self.reach = cfg.height, cfg.radius, 0
+	local S = cfg.scale
+	self.S, self.height, self.radius, self.reach, self.out = S, cfg.height * S, cfg.radius * S, 0, {} -- out: tư thế đã nhân S của xương có dời chỗ
 	for i, b in bones do
 		self.names[i], self.index[b.name], self.parent[i] = b.name, i, b.parent
 		self.rest[i] = V3(b.pos[1], b.pos[2], b.pos[3])
@@ -202,14 +218,14 @@ function moc.init(self: any)
 		self.armData[side] = a
 	end
 	local L = self.armData.L
-	self.reach = L.l1 + L.l2 + 7
+	self.reach = (L.l1 + L.l2 + 7) * self.S
 	self.legData = {}
 	for k, name in LEGS do
 		local h, kn, an = I["Leg" .. name:sub(1, 1) .. (name:sub(2, 2)) .. "1"], I["Leg" .. name .. "2"], I["Leg" .. name .. "3"]
 		local out = V3(R[h].X, 0, R[h].Z - zc).Unit
-		self.legData[k] = { h = h, k = kn, a = an, l1 = (R[kn] - R[h]).Magnitude, l2 = (R[an] - R[kn]).Magnitude, home = V3(R[an].X, 0, R[an].Z), out = out, pole = (out * 0.45 + UP).Unit, group = GROUP[k] }
+		self.legData[k] = { h = h, k = kn, a = an, l1 = (R[kn] - R[h]).Magnitude, l2 = (R[an] - R[kn]).Magnitude, home = V3(R[an].X, 0, R[an].Z) * self.S, out = out, pole = (out * 0.45 + UP).Unit, group = GROUP[k] }
 	end
-	self.ankleH = R[self.legData[1].a].Y
+	self.ankleH = R[self.legData[1].a].Y * self.S
 	self.gait = { init = false, planted = {}, plantYaw = {}, from = {}, to = {}, pos = {}, group = nil, t = 0, dur = 0.4, last = 0, phase = 0, stretch = 0 } :: Gait
 	self.sec = {}
 	for _, name in MANE do
@@ -217,7 +233,7 @@ function moc.init(self: any)
 	end
 	self.headPrev, self.headVel = nil, ZERO
 	self.acc = ZERO
-	self.leanF = { x = 0, v = 0 }
+	self.snap = { L = { x = 0, v = 0 }, R = { x = 0, v = 0 } }
 	self.core = ZERO
 end
 
@@ -228,9 +244,9 @@ local function baseChannels(self: any, dt: number)
 	local rate = 1 + anger * 0.5
 	local breath = sin(t * 1.25 * rate)
 	local walk = clamp(self.speedS / 6, 0, 1)
-	ch.dy, ch.pitch, ch.roll, ch.yaw = breath * 0.12, anger * 0.05, 0, 0
+	ch.dy, ch.pitch, ch.roll, ch.yaw = breath * 0.12, anger * 0.05, sin(self.gait.phase + 0.6) * 0.035 * walk, 0
 	ch.tp, ch.ty, ch.tr = breath * 0.012 + anger * 0.05, sin(t * 0.55) * 0.02 + sin(self.gait.phase) * 0.07 * walk, sin(t * 0.7) * 0.012
-	ch.hp, ch.hy, ch.hr = sin(t * 0.8) * 0.015 + anger * 0.06, sin(t * 0.37) * 0.06, sin(t * 0.5 + 1) * 0.01
+	ch.hp, ch.hy, ch.hr = 0.1 + sin(t * 0.8) * 0.015 + anger * 0.04, sin(t * 0.37) * 0.06, sin(t * 0.5 + 1) * 0.01
 	ch.jaw = 0.02 + breath * 0.01 + anger * 0.03
 	ch.brow = 0.35 + anger * 0.6 -- 1 = giận, âm = hiền
 	ch.lid = 0.0
@@ -303,6 +319,7 @@ local function emitImpact(self: any, pos: Vector3, strength: number, kind: strin
 		f(pos, strength, kind)
 	end
 	self:Dust(pos, strength)
+	self:Shed(self:GetAnchor("Head").Position, strength * 0.4)
 end
 
 local ACTS: { [string]: (any, number, number) -> any } = {}
@@ -310,11 +327,11 @@ local ACTS: { [string]: (any, number, number) -> any } = {}
 function ACTS.Sweep(self: any, t: number, T: number): any
 	local side = if self.act.side == 1 then "R" else "L"
 	local f = if side == "R" then 1 else -1 -- tay phải quét từ bên phải sang trái, tay trái ngược lại
-	local a = armCurve(self, side, t, T, -1.55, 13, 27, -0.2, 19.5, 6.4, 1.75, f)
+	local a = armCurve(self, side, t, T, -1.55, 13, 27, -0.2, 18.8, 7.6, 1.75, f)
 	local tw, te = T - 0.22, T + 0.2
 	local wind, swingU, recover = smooth(t / tw), smooth((t - tw) / (te - tw)), smooth((t - te) / 0.55)
 	local twist = if t < tw then lerp(0, -0.5, wind) elseif t < te then lerp(-0.5, 0.5, smooth((t - tw) / (T + 0.05 - tw))) else lerp(0.5, 0, recover)
-	local r: any = { arm = { [side] = a }, ty = twist * f, dz = 1.2 * wind * (1 - swingU) - 3.2 * smooth((t - tw) / 0.2) * (1 - recover), tp = 0.05 + 0.16 * smooth(1 - abs(t - T) / 0.3), dy = -0.5 * wind * (1 - swingU) - 0.3 * smooth(1 - abs(t - T) / 0.25), hy = twist * f * 0.5, jaw = 0.35 * swingU * (1 - recover), brow = 1, glow = 0.6, eye = 0.9 }
+	local r: any = { arm = { [side] = a }, ty = twist * f, dz = 1.2 * wind * (1 - swingU) - 3.2 * smooth((t - tw) / 0.2) * (1 - recover), tp = 0.05 + 0.16 * smooth(1 - abs(t - T) / 0.3), dy = -0.5 * wind * (1 - swingU) - 0.3 * smooth(1 - abs(t - T) / 0.25), hy = twist * f * 0.5, jaw = 0.35 * swingU * (1 - recover), brow = 1, shake = 0.6 * smooth(1 - abs(t - T - 0.12) / 0.3), glow = 0.6, eye = 0.9 }
 	local other = if side == "R" then "L" else "R"
 	local o = self.armData[other]
 	r.arm[other] = { th = o.th0 * (1 + 0.35 * wind), r = o.r0 + 1.5 * wind, y = o.y0 + 2.5 * wind, hs = 1, curl = 0.5 }
@@ -339,7 +356,7 @@ function ACTS.Roots(self: any, t: number, T: number): any
 	local L = self.armData.L
 	return {
 		arm = { R = a, L = { th = L.th0 * (1 + 0.8 * wind), r = L.r0 + 3 * wind, y = L.y0 - 1 * wind, hs = 0.8, curl = 0.4 } },
-		tp = 0.4 * smooth((t - tw + 0.1) / 0.2) * (1 - smooth((t - T - 0.3) / 0.6)) - 0.12 * wind * (1 - smooth((t - tw) / 0.15)), dy = -1.5 * hit - 0.4 * wind, hp = 0.35 * hit, jaw = 0.4 * hit, brow = 1, shake = hit * 0.8, glow = 0.6, eye = 1,
+		tp = 0.4 * smooth((t - tw + 0.1) / 0.2) * (1 - smooth((t - T - 0.3) / 0.6)) - 0.12 * wind * (1 - smooth((t - tw) / 0.15)), dy = -1.5 * hit - 0.4 * wind, hp = 0.1 * hit, jaw = 0.4 * hit, brow = 1, shake = hit * 0.8, glow = 0.6, eye = 1,
 	}
 end
 
@@ -362,7 +379,7 @@ function ACTS.Slam(self: any, t: number, T: number): any
 		r.arm[side] = o
 	end
 	local wind = smooth(t / tw) * (1 - smooth((t - T) / 0.9))
-	r.tp, r.dy, r.hp, r.jaw, r.brow, r.shake, r.glow, r.eye = -0.15 * wind * (1 - smooth((t - tw) / 0.2)) + 0.42 * smooth((t - tw + 0.1) / 0.2) * (1 - smooth((t - T - 0.45) / 0.7)), -2.0 * hit - 0.4 * wind, 0.4 * hit, 0.5 * hit, 1, hit * 1.2, 0.7, 1
+	r.tp, r.dy, r.hp, r.jaw, r.brow, r.shake, r.glow, r.eye = -0.15 * wind * (1 - smooth((t - tw) / 0.2)) + 0.42 * smooth((t - tw + 0.1) / 0.2) * (1 - smooth((t - T - 0.45) / 0.7)), -2.0 * hit - 0.4 * wind, 0.12 * hit, 0.5 * hit, 1, hit * 1.2, 0.7, 1
 	return r
 end
 
@@ -416,7 +433,7 @@ function ACTS.Appear(self: any, t: number, T: number): any
 	local rise = 0.3 * smooth(seg(t, 0, 1.2 * k)) + 0.7 * outq(seg(t, 1.35 * k, 2.6 * k)) -- tán nhô lên trước, khựng, rồi cả thân bật dậy
 	local stand = smooth(seg(t, 2.6 * k, 3.6 * k))
 	local roar = smooth(seg(t, 3.3 * k, 3.6 * k)) * (1 - smooth(seg(t, 3.85 * k, T)))
-	local r: any = { arm = {}, sink = -(KINDS.MocTinh.height + 4) * (1 - rise) , tp = 0.5 * (1 - stand), hp = 0.4 * (1 - stand) - 0.35 * roar, jaw = 0.7 * roar, lid = 0.9 * (1 - smooth(seg(t, 2.8 * k, 3.4 * k))), brow = 1, spread = lerp(0.2, 1, roar), raise = 0.6 * roar,
+	local r: any = { arm = {}, sink = -RISE * (1 - rise) , tp = 0.5 * (1 - stand), hp = 0.4 * (1 - stand) - 0.35 * roar, jaw = 0.7 * roar, lid = 0.9 * (1 - smooth(seg(t, 2.8 * k, 3.4 * k))), brow = 1, spread = lerp(0.2, 1, roar), raise = 0.6 * roar,
 		shake = (1 - rise) * 1.1 + roar * 0.6, glow = stand, eye = lerp(0.3, 1, stand), door = 0.18, legFree = t < 2.6 * k, dy = 0 }
 	for _, side in { "L", "R" } do
 		local a, f = self.armData[side], if side == "L" then -1 else 1
@@ -427,20 +444,18 @@ function ACTS.Appear(self: any, t: number, T: number): any
 end
 
 function ACTS.Defeat(self: any, t: number, T: number): any
+	-- 0-1,2: gồng, mạch tím bùng lên; 1,2-2,2: ác mộng nứt vỡ; 2-3,6: vươn thẳng dậy, ngẩng mặt; 3,6-5: tay thành cành, nhắm mắt, đứng yên làm cây
 	local k = T / 5
-	local shud = smooth(seg(t, 0, 0.4 * k)) * (1 - smooth(seg(t, 1.2 * k, 2.2 * k)))
-	local calm = smooth(seg(t, 1.0 * k, 2.4 * k))
-	local bow = smooth(seg(t, 3.0 * k, 3.9 * k)) * (1 - smooth(seg(t, 4.2 * k, 4.9 * k)))
-	local tree = smooth(seg(t, 4.2 * k, 5 * k))
-	local r: any = { arm = {}, shake = shud * 1.1 + (1 - calm) * 0.2, dark = 1 - smooth(seg(t, 0.2 * k, 2.2 * k)), bloom = smooth(seg(t, 1.6 * k, 3.4 * k)), core = 1 - smooth(seg(t, 1.2 * k, 2.2 * k)),
-		door = lerp(lerp(0.18, 1, smooth(seg(t, 0, 0.6 * k))), 0, calm), glow = (1 - calm) * 0.9, eye = lerp(1, 0.55, calm), brow = lerp(1, -0.8, calm), lid = lerp(0, 0.5, calm) + 0.45 * tree, jaw = 0.1 * (1 - calm),
-		tp = 0.5 * bow - 0.1 * calm * (1 - bow), hp = 0.35 * bow - 0.1 * tree, dy = -1.6 * bow, spread = lerp(0.9, 0.05, calm) - 0.3 * tree, raise = -0.3 * calm, hy = 0 }
+	local fight = smooth(seg(t, 0, 0.35 * k)) * (1 - smooth(seg(t, 1.2 * k, 2.0 * k)))
+	local calm = smooth(seg(t, 1.3 * k, 2.6 * k))
+	local tall = smooth(seg(t, 2.0 * k, 3.6 * k))
+	local tree = smooth(seg(t, 3.2 * k, 5 * k))
+	local r: any = { arm = {}, shake = fight * 1.5, dark = 1 - smooth(seg(t, 1.2 * k, 2.2 * k)), bloom = smooth(seg(t, 2.2 * k, 3.8 * k)), core = 1 - smooth(seg(t, 1.6 * k, 2.4 * k)),
+		door = lerp(smooth(seg(t, 0, 0.6 * k)), 0, tree), glow = max(1 - calm, 0), eye = 1 - tree, brow = lerp(1, -0.8, calm), lid = 0.95 * tree, jaw = 0.8 * fight,
+		tp = 0.26 * fight - 0.07 * tall, hp = lerp(0.34 * fight - 0.2 * tall, 0.06, tree), dy = -1.2 * fight + 0.5 * tall, spread = lerp(0.9 * fight, 0.12, calm), raise = 0.3 * tall, hy = 0 }
 	for _, side in { "L", "R" } do
 		local a, f = self.armData[side], if side == "L" then -1 else 1
-		local out = { th = lerp(lerp(a.th0, a.th0 * 1.5, calm), -1.1 * f, bow * 0.6), r = lerp(a.r0, 11, calm * (1 - tree)) , y = lerp(lerp(a.y0, a.y0 + 4, calm), 3, bow * 0.8), hs = 1.2, curl = 0.05 }
-		-- cuối cùng: tay giơ lên như cành cây thường
-		out.th, out.r, out.y = lerp(out.th, -1.35 * f, tree), lerp(out.r, 13, tree), lerp(out.y, 28, tree)
-		r.arm[side] = out
+		r.arm[side] = { th = lerp(lerp(a.th0, a.th0 * 0.6, fight), -1.3 * f, tall), r = lerp(lerp(a.r0, 9, fight), 11, tall), y = lerp(lerp(a.y0, a.y0 + 5, fight), 32, tall), hs = lerp(1.3, 0.3, tall), curl = lerp(1.2 * fight, 0.05, calm) }
 	end
 	return r
 end
@@ -515,7 +530,7 @@ local function gaitStep(self: any, dt: number, free: boolean)
 		for k, d in self.legData do
 			if d.group == g.group then
 				local p = g.from[k]:Lerp(g.to[k], e)
-				g.pos[k] = V3(p.X, ankleY + 3.0 * sin(pi * g.t) * clamp(0.5 + speed / 10, 0.5, 1.2), p.Z)
+				g.pos[k] = V3(p.X, ankleY + 3.0 * self.S * sin(pi * g.t) * clamp(0.5 + speed / 10, 0.5, 1.2), p.Z)
 				g.plantYaw[k] = lerp(g.plantYaw[k], yaw, 0.2)
 			end
 		end
@@ -529,17 +544,18 @@ local function gaitStep(self: any, dt: number, free: boolean)
 					if f then
 						f(V3(g.to[k].X, gy, g.to[k].Z), clamp(0.55 + speed / 20, 0.55, 1), k)
 					end
-					self.dip.v -= 5 + speed * 0.3
+					self.dip.v -= 7 + speed * 0.4 -- cả thân trĩu xuống theo bước chân
 					self:Dust(V3(g.to[k].X, gy, g.to[k].Z), 0.25)
 				end
 			end
+			self:Shed(self:GetAnchor("Head").Position, 0.15)
 			g.last, g.group = g.group :: number, nil
 		end
 	else
 		for k in self.legData do
 			g.pos[k] = g.planted[k]
 		end
-		local thresh = 2.6 + 0.08 * speed
+		local thresh = 2.6 * self.S + 0.08 * speed
 		local best = { 0, 0 }
 		for k, d in self.legData do
 			local s = (g.planted[k] - homeOf(k)).Magnitude
@@ -575,7 +591,7 @@ local function solveLegs(self: any, free: boolean, t: number)
 			self.pose[d.h] = ANG(sin(t * 5 + k) * 0.25, 0, cos(t * 4 + k * 2) * 0.25)
 			self.pose[d.k] = ANG(sin(t * 6 + k * 3) * 0.3, 0, 0)
 		else
-			local target = self.worldCF:PointToObjectSpace(g.pos[k])
+			local target = self.worldCF:PointToObjectSpace(g.pos[k]) / self.S
 			local hipRot = rootRot
 			local knee, ankle = ik2(hipPos, target, d.l1, d.l2, rootRot:VectorToWorldSpace(d.pole))
 			local rh = aim(self, d.h, hipRot, (knee - hipPos).Unit)
@@ -627,6 +643,7 @@ function moc.step(self: any, dt: number)
 				emitImpact(self, self.cf.Position, 0.7, "Roar")
 			elseif act.name == "Rage" and not act.fired and at >= 0.35 then
 				act.fired = true
+				self:Shed(self:GetAnchor("Head").Position, 1)
 				emitImpact(self, self.cf.Position, 1, "Rage")
 			elseif act.name == "Appear" then
 				if not act.fired and at >= 2.6 * act.T / 4 then
@@ -634,11 +651,18 @@ function moc.step(self: any, dt: number)
 					emitImpact(self, self.cf.Position, 1, "Appear")
 				elseif act.fired and not act.fired2 and at >= 3.4 * act.T / 4 then
 					act.fired2 = true
+					self:Shed(self:GetAnchor("Head").Position, 1)
 					emitImpact(self, self.cf.Position, 0.8, "Roar")
+				elseif not act.fired and floor(at * 12) ~= floor((at - dt) * 12) then -- đất đùn lên quanh chân suốt lúc trồi
+					local a = at * 47
+					self:Dust(self.cf.Position + V3(sin(a), 0, cos(a)) * 8 * self.S, 0.5)
 				end
+			elseif act.name == "Defeat" and not act.fired2 and ch.dark <= 0.5 then
+				act.fired2 = true
+				self:Shatter()
 			elseif act.name == "Defeat" and not act.fired and at >= 3.4 * act.T / 5 then
 				act.fired = true
-				emitImpact(self, self.cf.Position, 0.3, "Bow")
+				emitImpact(self, self.cf.Position, 0.3, "Calm")
 			end
 		end
 		if at >= act.total and act.name ~= "Defeat" then
@@ -671,20 +695,19 @@ function moc.step(self: any, dt: number)
 	pose[I.Trunk3] = ANG(-lean * 0.3 - gust.d.x * 0.5, ch.ty * 0.45, ch.tr * 0.4)
 	pose[I.Head] = ANG(-ch.hp + gust.d.x, ch.hy, ch.hr)
 	pose[I.Jaw] = ANG(-ch.jaw, 0, 0)
-	local brow = clamp(ch.brow, -1, 1) * 0.35
+	local brow = clamp(ch.brow, -1, 1) * 0.16
 	pose[I.BrowL], pose[I.BrowR] = ANG(0, 0, -brow), ANG(0, 0, brow)
 	local lid = clamp(ch.lid, 0, 1)
-	pose[I.LidL] = CF(0, -2.75 * lid, -1.45 * lid)
+	pose[I.LidL] = CF(0, -2.4 * lid, -1.3 * lid)
 	pose[I.LidR] = pose[I.LidL]
-	local door = clamp(ch.door, 0, 1) * 1.8
+	local door = clamp(ch.door, 0, 1) * 1.5
 	pose[I.DoorL], pose[I.DoorR] = ANG(0, door, 0), ANG(0, -door, 0)
 
 	-- tóc, râu: lò xo bị gia tốc đầu đẩy
-	local head = self.worldCF * worldOf(self, I.Head)
-	local hp = head.Position
+	local hp = toWorld(self, worldOf(self, I.Head)).Position
 	if self.headPrev and dt > 1e-4 then
 		local v = (hp - self.headPrev) / dt
-		local acc = (v - self.headVel) / dt
+		local acc = (v - self.headVel) / dt / self.S
 		self.headVel = v
 		self.acc = self.acc:Lerp(self.worldCF:VectorToObjectSpace(acc), clamp(dt * 12, 0, 1))
 	end
@@ -715,12 +738,28 @@ function moc.step(self: any, dt: number)
 		spring(s.r, br + base * 0.6 + ar * gn[2] - shakeKick, aa, bb, cc, dd)
 		pose[I[name]] = ANG(s.p.x, 0, s.r.x)
 	end
+	-- cành gãy: gục xuống, đung đưa theo thân; thanh tẩy thì vươn lại
+	local broken = self.anger.x > 0.5 and ch.dark > 0.5
+	if broken and not self.snapped then
+		self:Shed(self:GetAnchor("Head").Position, 1)
+	end
+	self.snapped = broken
+	local sa, sb, sc, sd = coef(if broken then 5.5 else 2, if broken then 0.3 else 1, dt)
+	for side, s in self.snap do
+		local down = if side == "L" then 1.75 else -1.9
+		spring(s, if broken then down + ar * 1.5 + sin(t * 1.1 + down) * 0.05 else 0, sa, sb, sc, sd)
+		pose[I["Snap" .. side]] = ANG(if broken then ap else 0, 0, s.x)
+	end
 	local free = ch.legFree == true
 	gaitStep(self, dt, free)
 	solveLegs(self, free, t)
 	local chest = worldOf(self, I.Trunk3)
 	for _, side in { "L", "R" } do
 		solveArm(self, chest, side, ch.arm[side])
+	end
+	for _, name in { "Root", "LidL", "LidR" } do
+		local cf = pose[I[name]]
+		self.out[I[name]] = cf + cf.Position * (self.S - 1)
 	end
 	self.ch = ch
 	self.coreA = ch.core * ch.glow
@@ -731,23 +770,18 @@ function moc.anchors(self: any, name: string): CFrame?
 	if name == "Head" then
 		return worldOf(self, I.Head) * CF(0, 1.5, -2.5)
 	elseif name == "Mouth" then
-		return worldOf(self, I.Jaw) * CF(0, 0.6, -5.2)
+		return worldOf(self, I.Jaw) * CF(0, -0.3, -5.2)
 	elseif name == "Center" then
 		return worldOf(self, I.Trunk2) * CF(0, 1.5, 0)
 	elseif name == "Core" then
-		return worldOf(self, I.Trunk2) * CF(0, 0, -3.2)
+		return worldOf(self, I.Core)
 	elseif name == "Top" then
-		return worldOf(self, I.ManeC2) * CF(0, 3, 0)
+		return worldOf(self, I.ManeC2) * CF(0, 1, 0)
 	elseif name == "EyeL" or name == "EyeR" then
-		return worldOf(self, I.Head) * CF((if name == "EyeL" then -2.7 else 2.7), 2.8, -4.4)
+		return worldOf(self, I[name])
 	elseif name == "HandL" or name == "HandR" then
 		local a = self.armData[if name == "HandL" then "L" else "R"]
 		return worldOf(self, a.F[2]) * CF(TIP)
-	elseif name:sub(1, 4) == "Foot" and #name == 6 then
-		local k = table.find(LEGS, name:sub(5, 6))
-		if k then
-			return CF(self.gait.pos[k] or ZERO)
-		end
 	end
 	return nil
 end
@@ -917,7 +951,7 @@ end
 ---------------------------------------------------------------------- giao diện chung
 function Mob.SetPose(self: any, cf: CFrame)
 	self.cf = cf
-	self.worldCF = cf * CF(0, self.sinkS or 0, 0)
+	self.worldCF = cf * CF(0, (self.sinkS or 0) * self.S, 0)
 end
 
 function Mob.SetSpeed(self: any, studsPerSecond: number)
@@ -941,8 +975,10 @@ function Mob.SetState(self: any, state: string)
 	if old == "Purify" then -- MobView dùng lại mô hình cho lần sau: trả về như mới
 		self.act, self.purifying, self.appeared, self.hpRatio, self.sinkS = nil, false, false, 1, 0
 		self.prevPos, self.headPrev, self.vel = nil, nil, ZERO
+		self.anger = { x = 0, v = 0 }
 		if self.gait then
 			self.gait.init = false
+			self.snap = { L = { x = 0, v = 0 }, R = { x = 0, v = 0 } }
 		end
 	end
 	if state == "Idle" or state == "Walk" or state == "Stagger" or state == "Purify" then
@@ -1005,7 +1041,7 @@ function Mob.GetAnchor(self: any, name: string): CFrame
 	end
 	local local_ = RIGS[self.kind].anchors(self, name)
 	if local_ then
-		return self.worldCF * local_
+		return toWorld(self, local_)
 	end
 	return self.worldCF * CF(0, self.height * 0.5, 0)
 end
@@ -1034,28 +1070,126 @@ local function advance(self: any, dt: number)
 	local a, b, c, d = coef(5, 0.9, dt)
 	spring(self.anger, if self.hpRatio < 0.5 then 1 else 0, a, b, c, d)
 	spring(self.shieldA, if self.shield then 1 else 0, a, b, c, d)
-	self.worldCF = self.cf * CF(0, self.sinkS or 0, 0)
+	self:SetPose(self.cf)
 	self.actT += dt
 	RIGS[self.kind].step(self, dt)
-	self.worldCF = self.cf * CF(0, self.sinkS or 0, 0)
+	self:SetPose(self.cf)
 end
 
 ---------------------------------------------------------------------- dựng trong game
 local BossAnimator = {}
 
-local function makeFx(self: any, parent: Instance)
-	local model = self.model
+local function imageId(key: string): string
+	local module = script.Parent.Parent:FindFirstChild("ImageIds")
+	return if module then (require :: any)(module)[key] or "" else ""
+end
+
+-- Khoác da vẽ sẵn: bản sao của World/Skins/<khóa> (script trong game không được ghi hay đọc ColorMap nên mã ảnh ghi thêm ở attribute Maps). Chỉ gắn khi ảnh đã về máy
+-- (mesh mang ảnh chưa tải xong hiện thành khối xám); chưa có mã hoặc tải hỏng thì giữ màu đỉnh, cùng bộ màu.
+local function wear(part: MeshPart, key: string)
+	local world = script.Parent.Parent:FindFirstChild("World")
+	local skins = world and world:FindFirstChild("Skins")
+	local skin = skins and skins:FindFirstChild(key)
+	local id = skin and skin:GetAttribute("Maps")
+	if not skin or not id or id == "" then
+		return
+	end
+	local fetched, carrier = false, Instance.new("ImageLabel")
+	carrier.Image = id :: string; -- đưa thẳng chuỗi mã ảnh thì PreloadAsync luôn báo hỏng
+	(game:GetService("ContentProvider") :: any):PreloadAsync({ carrier }, function(_, status)
+		fetched = status == Enum.AssetFetchStatus.Success
+	end)
+	if fetched and part.Parent then
+		skin:Clone().Parent = part
+	end
+end
+
+-- Khối bầu dục nằm lọt trong thân đổ bóng thay cho mesh (hàng chục nghìn tam giác). Cỡ ngang, cao, dày và chỗ lệch so với xương ở cỡ gốc.
+local SHADES: { [string]: { { bone: string, size: Vector3, at: Vector3 } } } = {
+	MocTinh = {
+		{ bone = "Trunk2", size = V3(8, 17, 7), at = ZERO },
+		{ bone = "Head", size = V3(8, 9, 7), at = V3(0, 4, 0) },
+		{ bone = "Root", size = V3(9, 6, 9), at = V3(0, 1.5, 1) },
+		{ bone = "ArmL2", size = V3(2.8, 5, 2.8), at = ZERO },
+		{ bone = "ArmR2", size = V3(2.8, 5, 2.8), at = ZERO },
+	},
+	GocTreMa = { { bone = "S2", size = V3(3.8, 7.6, 3.6), at = ZERO } },
+	ReTroi = {},
+}
+local function makeShade(self: any, info: { bone: string, size: Vector3, at: Vector3 })
+	local part, ball = Instance.new("Part"), Instance.new("SpecialMesh")
+	part.Name, part.Size, part.Color = "Shade", info.size * self.S, Color3.fromRGB(24, 16, 26)
+	part.Anchored, part.CanCollide, part.CanQuery, part.CanTouch, part.CastShadow = true, false, false, false, true
+	ball.MeshType, ball.Parent = Enum.MeshType.Sphere, part
+	part.Parent = self.model
+	table.insert(self.shades, { part = part, bone = self.index[info.bone], at = CF(info.at) })
+end
+
+-- Hạt: ảnh tự vẽ nếu đã tải lên (ImageIds), không thì ảnh có sẵn; "" = không có gì thay được
+local function particles(key: string, cells: number, spare: string): (string, Enum.ParticleFlipbookLayout?)
+	local id = imageId(key)
+	if id ~= "" then
+		return id, if cells == 4 then Enum.ParticleFlipbookLayout.Grid4x4 else Enum.ParticleFlipbookLayout.Grid2x2
+	end
+	return spare, nil
+end
+local function emitter(parent: Instance, key: string, cells: number, spare: string, props: { [string]: any }): ParticleEmitter?
+	local texture, layout = particles(key, cells, spare)
+	if texture == "" then
+		return nil
+	end
+	local e = Instance.new("ParticleEmitter")
+	e.Texture, e.Rate, e.LightEmission = texture, 0, 0
+	if layout then
+		e.FlipbookLayout = layout
+		e.FlipbookMode = if cells == 2 then Enum.ParticleFlipbookMode.Random else Enum.ParticleFlipbookMode.OneShot
+	end
+	for name, value in props do
+		(e :: any)[name] = value
+	end
+	e.Parent = parent
+	return e
+end
+local function curve(a: number, b: number, c: number): NumberSequence
+	return NumberSequence.new({ NumberSequenceKeypoint.new(0, a), NumberSequenceKeypoint.new(0.3, b), NumberSequenceKeypoint.new(1, c) })
+end
+local function makeFx(self: any)
 	local fx = Instance.new("Part")
 	fx.Name, fx.Anchored, fx.CanCollide, fx.CanQuery, fx.CanTouch, fx.Transparency, fx.Size = "Fx", true, false, false, false, 1, V3(1, 1, 1)
-	fx.Parent = model
-	local dust = Instance.new("ParticleEmitter")
-	dust.Texture = "rbxasset://textures/particles/smoke_main.dds"
-	dust.Color = ColorSequence.new(Color3.fromRGB(150, 130, 96))
-	dust.Rate, dust.Lifetime, dust.Speed, dust.SpreadAngle = 0, NumberRange.new(0.8, 1.4), NumberRange.new(8, 16), Vector2.new(60, 60)
-	dust.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 2), NumberSequenceKeypoint.new(1, 7) })
-	dust.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.5), NumberSequenceKeypoint.new(1, 1) })
-	dust.Acceleration, dust.LightEmission, dust.Parent = V3(0, 2, 0), 0, fx
-	self.extra.fx, self.extra.dust = fx, dust
+	fx.Parent = self.model
+	local e, wide = self.extra, NumberRange.new(-180, 180)
+	e.fx = fx
+	e.dust = emitter(fx, "VfxSmoke", 4, "rbxasset://textures/particles/smoke_main.dds", {
+		Color = ColorSequence.new(Color3.fromRGB(104, 94, 76), Color3.fromRGB(70, 66, 58)), Lifetime = NumberRange.new(0.9, 1.7), Speed = NumberRange.new(8, 18), SpreadAngle = Vector2.new(75, 75), Drag = 3, Rotation = wide, RotSpeed = NumberRange.new(-30, 30),
+		Size = curve(2.5, 6, 9), Transparency = curve(0.35, 0.55, 1), Acceleration = V3(0, 1.5, 0),
+	})
+	if self.kind ~= "MocTinh" then
+		return
+	end
+	local crown = Instance.new("Part") -- vùng tán: lá, vụn vỏ rơi ra từ đây
+	crown.Name, crown.Anchored, crown.CanCollide, crown.CanQuery, crown.CanTouch, crown.Transparency, crown.Size = "FxCrown", true, false, false, false, 1, V3(20, 5, 9) * self.S
+	crown.Parent = self.model
+	e.crown = crown
+	e.leaf = emitter(crown, "LeafFall", 2, "", {
+		Lifetime = NumberRange.new(3, 5), Speed = NumberRange.new(1, 5), SpreadAngle = Vector2.new(180, 180), Drag = 1.2, Rotation = wide, RotSpeed = NumberRange.new(-160, 160), Color = ColorSequence.new(Color3.fromRGB(150, 150, 96)),
+		Size = NumberSequence.new(0.9), Transparency = curve(0, 0, 1), Acceleration = V3(0, -9, 0), Shape = Enum.ParticleEmitterShape.Box, ShapeStyle = Enum.ParticleEmitterShapeStyle.Volume,
+	})
+	e.crumbs = emitter(crown, "", 4, "rbxasset://textures/particles/smoke_main.dds", { -- bụi gỗ
+		Lifetime = NumberRange.new(1.2, 2.2), Speed = NumberRange.new(0, 3), SpreadAngle = Vector2.new(180, 180), Rotation = wide, Color = ColorSequence.new(Color3.fromRGB(96, 80, 60)),
+		Size = curve(0.6, 1.6, 2.6), Transparency = curve(0.4, 0.6, 1), Acceleration = V3(0, -14, 0), Shape = Enum.ParticleEmitterShape.Box, ShapeStyle = Enum.ParticleEmitterShapeStyle.Volume,
+	})
+	e.shards = emitter(fx, "VfxSmoke", 4, "rbxasset://textures/particles/smoke_main.dds", { -- ác mộng vỡ: khói tím bung ra
+		Lifetime = NumberRange.new(1.2, 2.4), Speed = NumberRange.new(10, 26), SpreadAngle = Vector2.new(180, 180), Drag = 2.5, Rotation = wide, RotSpeed = NumberRange.new(-60, 60), LightEmission = 0.4,
+		Color = ColorSequence.new(Color3.fromRGB(150, 80, 230), Color3.fromRGB(40, 20, 70)), Size = curve(2, 5, 8), Transparency = curve(0.2, 0.5, 1), Acceleration = V3(0, 6, 0),
+	})
+	e.flames = {}
+end
+-- Lửa tím liếm lên từ hai hốc mắt, bám thẳng vào xương của lớp eyes
+local function makeEyeFire(self: any, bone: Bone, small: boolean)
+	table.insert(self.extra.flames, emitter(bone, "VfxFlame", 4, "rbxasset://textures/particles/fire_main.dds", {
+		Rate = if small then 12 else 22, Lifetime = NumberRange.new(0.35, 0.7), Speed = NumberRange.new(2.5, 4.5), EmissionDirection = Enum.NormalId.Top, SpreadAngle = Vector2.new(14, 14), Rotation = NumberRange.new(-15, 15), LightEmission = 0.8, LockedToPart = false,
+		Color = ColorSequence.new(Color3.fromRGB(196, 130, 255), Color3.fromRGB(84, 26, 190)), Size = curve(0.9, 1.1, 0.1), Transparency = curve(0.35, 0.45, 1),
+	}))
 end
 
 -- Bụi đất tung lên tại `position`; strength 0..1
@@ -1066,45 +1200,77 @@ function Mob.Dust(self: any, position: Vector3, strength: number)
 		e.dust:Emit(floor(4 + 22 * strength))
 	end
 end
+-- Lá và vụn vỏ rơi từ tán quanh `position`
+function Mob.Shed(self: any, position: Vector3, strength: number)
+	local e = self.extra
+	if e.crown then
+		e.crown.CFrame = CF(position + V3(0, 5, 0)) * rotOf(self.cf)
+		e.crumbs:Emit(floor(2 + 14 * strength))
+		if e.leaf then
+			e.leaf:Emit(floor(2 + 26 * strength))
+		end
+	end
+end
+function Mob.Shatter(self: any)
+	local e = self.extra
+	if e.shards then
+		e.fx.CFrame = self:GetAnchor("Core")
+		e.shards:Emit(60)
+	end
+end
+
+BossAnimator.level = "High" -- mức hình của con boss gần nhất: rễ và gai của BossProps dựng theo
 
 function BossAnimator.new(kind: string, parent: Instance, quality: string): Mob
 	local cfg = KINDS[kind]
 	assert(cfg, "BossAnimator: không có loại " .. tostring(kind))
-	local data = (require :: any)(Shared:WaitForChild("MeshData"):WaitForChild(cfg.data))
+	local low = quality == "Light" or quality == "Potato"
+	local file = if kind == "MocTinh" then cfg.data .. (if quality == "High" or quality == "Potato" then quality else "Low") elseif low then cfg.data .. "Light" else cfg.data
+	local data = (require :: any)(Shared:WaitForChild("MeshData"):WaitForChild(file))
 	local self = newState(kind, data.bones)
 	self.frame = math.random(0, 1)
 	self.seed = math.random() * 6 -- mỗi gốc tre lắc và chớp mắt lệch nhau
 	local model = Instance.new("Model")
 	model.Name = kind
 	self.model = model
-	local light = quality == "Light" or quality == "Potato"
-	local layers = { "mesh" }
-	if not light then
-		table.insert(layers, "outline")
-		if kind == "MocTinh" and data.dark then
-			table.insert(layers, "dark")
-			table.insert(layers, "bloom")
-		end
+	if kind == "MocTinh" then
+		BossAnimator.level = quality
 	end
-	for _, name in layers do
-		local ok, result = pcall(MeshLoader.create, data, name, nil)
+	makeFx(self)
+	self.shades = {}
+	for _, info in SHADES[kind] do
+		makeShade(self, info)
+	end
+	for _, name in LAYERS do
+		local layer = data.layers[name]
+		if not layer or (low and name ~= "mesh" and name ~= "eyes") then -- Vừa và Nhẹ chung một file: Nhẹ bỏ ảnh và lớp phụ
+			continue
+		end
+		local ok, result = pcall(function()
+			return MeshLoader.create(BossMesh.open(layer, cfg.scale), "mesh", nil)
+		end)
 		if ok then
 			local part = result :: MeshPart
-			part.Name = name
+			part.Name, part.CastShadow = name, false -- bóng do SHADES lo
 			local bones: { [number]: Bone } = {}
 			for _, item in part:GetDescendants() do
 				if item:IsA("Bone") and self.index[item.Name] then
 					bones[self.index[item.Name]] = item
 				end
 			end
+			if NEON[name] then
+				part.Material = Enum.Material.Neon
+			elseif not low and layer.skin then
+				task.spawn(wear, part, layer.skin)
+			end
+			part.Transparency = FADED[name] or 0
 			part.Parent = model
 			if name == "mesh" then
 				model.PrimaryPart = part
 			end
-			if name == "dark" then
-				part.Transparency = 0
-			elseif name == "bloom" then
-				part.Transparency = 1
+			if name == "eyes" and kind == "MocTinh" and quality ~= "Potato" then
+				makeEyeFire(self, bones[self.index.EyeL], low)
+				makeEyeFire(self, bones[self.index.EyeR], low)
 			end
 			self.parts[#self.parts + 1] = { part = part, bones = bones, name = name }
 		elseif name == "mesh" then
@@ -1116,16 +1282,16 @@ function BossAnimator.new(kind: string, parent: Instance, quality: string): Mob
 	end
 	if kind == "MocTinh" then
 		local core = Instance.new("Part")
-		core.Name, core.Shape, core.Material, core.Size, core.Anchored = "Core", Enum.PartType.Ball, Enum.Material.Neon, V3(2.6, 2.6, 2.6), true
+		core.Name, core.Shape, core.Material, core.Size, core.Anchored = "Core", Enum.PartType.Ball, Enum.Material.Neon, V3(1.1, 1.1, 1.1) * cfg.scale, true
 		core.CanCollide, core.CanQuery, core.CanTouch, core.CastShadow, core.Transparency = false, false, false, false, 1
 		core.Color = Color3.new(0.78 * NEON_DIM, 0.52 * NEON_DIM, 1 * NEON_DIM)
 		local pl = Instance.new("PointLight")
-		pl.Color, pl.Range, pl.Brightness, pl.Parent = Color3.fromRGB(190, 130, 255), 11, 0, core -- chỉ hắt quanh hốc ngực, không nhuộm cả thân
+		pl.Color, pl.Range, pl.Brightness, pl.Parent = Color3.fromRGB(170, 100, 255), 16 * cfg.scale, 0, core -- chỉ hắt quanh hốc ngực, không nhuộm cả thân
 		core.Parent = model
 		self.extra.core, self.extra.coreLight = core, pl
-		if not light then
+		if not low then
 			local shield = Instance.new("Part")
-			shield.Name, shield.Shape, shield.Material, shield.Size, shield.Anchored = "Shield", Enum.PartType.Ball, Enum.Material.ForceField, V3(46, 46, 46), true
+			shield.Name, shield.Shape, shield.Material, shield.Size, shield.Anchored = "Shield", Enum.PartType.Ball, Enum.Material.ForceField, V3(46, 46, 46) * cfg.scale, true
 			shield.CanCollide, shield.CanQuery, shield.CanTouch, shield.CastShadow, shield.Transparency = false, false, false, false, 1
 			shield.Color = Color3.fromRGB(255, 190, 70) -- chỉ sáng ở mép nên không che boss
 			shield.Parent = model
@@ -1136,7 +1302,6 @@ function BossAnimator.new(kind: string, parent: Instance, quality: string): Mob
 	hl.FillColor, hl.FillTransparency, hl.OutlineTransparency, hl.DepthMode, hl.Enabled = Color3.new(1, 1, 1), 0.3, 1, Enum.HighlightDepthMode.Occluded, false
 	hl.Parent = model
 	self.extra.highlight = hl
-	makeFx(self, parent)
 	model.Parent = parent
 	return self
 end
@@ -1146,7 +1311,7 @@ local BELLY_R, BELLY_Y = 12.5, 14
 local VEIL_BONES = { { "Root", "Head", 6.5 }, { "Head", "ManeC1", 9 }, { "ArmL1", "ArmL2", 3 }, { "ArmL2", "FingerL2", 3 }, { "ArmR1", "ArmR2", 3 }, { "ArmR2", "FingerR2", 3 } }
 
 function Mob.Covers(self: any, eye: Vector3, head: Vector3): boolean
-	local a, b = self.worldCF:PointToObjectSpace(eye), self.worldCF:PointToObjectSpace(head)
+	local a, b = self.worldCF:PointToObjectSpace(eye) / self.S, self.worldCF:PointToObjectSpace(head) / self.S
 	if max(min(abs(a.X), abs(b.X)), min(abs(a.Z), abs(b.Z))) > 60 then
 		return false
 	end
@@ -1195,45 +1360,58 @@ function Mob.Update(self: any, dt: number)
 	if h and h.Enabled and self.time - self.flashAt > 0.08 then
 		h.Enabled = false
 	end
-	local dark, bloom = self.darkA, self.bloomA
+	local dark, bloom = clamp(self.darkA, 0, 1), clamp(self.bloomA, 0, 1)
+	local rot = clamp(self.anger.x + (if self.act and self.act.name == "Defeat" then 1 else 0), 0, 1) * dark -- mạch tím trong khe nứt
+	local glow = rot * (0.86 + 0.14 * sin(self.time * 6))
 	local clear, parked = 0, nil :: CFrame?
 	if self.kind == "MocTinh" then
 		clear, parked = Veil.step(self, camera, dt, function(eye, head)
 			return self:Covers(eye, head)
 		end)
 	end
+	local away = parked or (if camera then camera.CFrame * CF(0, 0, HIDE) else CF(0, -5000, 0))
+	local out = self.out
 	for _, item in self.parts do
-		local part: MeshPart = item.part
-		if parked and item.name ~= "mesh" then
-			part:PivotTo(parked)
+		local part: MeshPart, name = item.part, item.name
+		local show = 1 -- rõ tới đâu
+		if self.kind == "MocTinh" then
+			show = if SOLID[name] then 1 - clear elseif name == "cracks" then glow elseif name == "bloom" then bloom elseif dark > 0.5 then 1 else 0 -- gai và mắt vỡ tan một phát, khói che (Shatter)
+		end
+		if show < 0.02 or (parked and not SOLID[name]) then
+			part:PivotTo(away)
 			continue
 		end
 		part:PivotTo(pivot)
-		if item.name == "mesh" and part.Transparency ~= clear then
-			part.Transparency = clear
+		local see = if FADED[name] then clamp(1 - show, 0.02, FADED[name]) else 1 - show
+		if part.Transparency ~= see then
+			part.Transparency = see
 		end
-		local visible = true
-		if item.name == "dark" then
-			part.Transparency = 1 - clamp(dark, 0, 1)
-			visible = dark > 0.02
-		elseif item.name == "bloom" then
-			part.Transparency = 1 - clamp(bloom, 0, 1)
-			visible = bloom > 0.02
-		end
-		if visible and not skip then
+		if not skip then
 			for i, bone in item.bones do
-				bone.Transform = pose[i]
+				bone.Transform = out[i] or pose[i]
 			end
 		end
 	end
+	for _, s in self.shades do
+		s.part.CFrame = parked or toWorld(self, worldOf(self, s.bone) * s.at)
+	end
 	local e = self.extra
+	if e.flames and #e.flames > 0 then
+		local burn = parked == nil and dark > 0.5 and (self.ch.eye or 1) > 0.3
+		if burn ~= self.burning then
+			self.burning = burn
+			for _, flame in e.flames do
+				flame.Enabled = burn
+			end
+		end
+	end
 	if e.core then
 		local core, light = e.core, e.coreLight
 		local pulse = 0.75 + 0.25 * sin(self.time * 5)
 		core.CFrame = parked or self:GetAnchor("Core")
 		local a = clamp(self.coreA, 0, 1) * pulse
 		core.Transparency = 1 - clamp(a, 0, 1)
-		light.Brightness = a * 0.8
+		light.Brightness = a * 1.4 -- choáng thì a gần 1: hốc ngực bừng sáng
 	end
 	if e.shield then
 		local s = e.shield
@@ -1256,6 +1434,6 @@ function Mob.SetShape(self: any, fn: ((number, number, number, number) -> Vector
 end
 
 -- Chỉ dùng cho kiểm thử ngoài Roblox
-BossAnimator._test = { newState = newState, advance = advance, worldOf = worldOf }
+BossAnimator._test = { newState = newState, advance = advance, worldOf = worldOf, toWorld = toWorld }
 
 return BossAnimator
