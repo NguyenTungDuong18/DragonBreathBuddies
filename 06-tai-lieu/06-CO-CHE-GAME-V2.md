@@ -61,6 +61,7 @@ Máu, Tấn công thường, Tấn công chiêu, Mana. Mỗi cấp được 3 đ
 - **[D]** Mang 1 rồng chính và 1 rồng phụ. Rồng chính dùng bình thường.
 - **[D]** Hợp Hơi là kỹ năng hồi chiêu, kiểu chiêu tùy cặp. Rồng phụ hiện rõ dần, hợp với rồng chính, rồi biến mất.
 - **[D]** Rồng phụ phải cấp 20 và đã tiến hóa lần 1.
+- **[D 25/12]** Rồng mới bắt đầu từ cấp 1. Bỏ luật cũ "lần đầu làm rồng chính được nửa cấp con cũ"; đường tắt duy nhất là đi theo làm rồng phụ.
 - **[D]** Rồng phụ đi theo nhận 50% kinh nghiệm của rồng chính. Đây là đặc quyền để không phải cày lại từ đầu, nhưng vẫn phải làm nhiệm vụ riêng để tiến hóa.
 
 | Rồng chính đang ở cấp | Rồng phụ từ cấp 1 lên 20 | lên 30 | lên 50 |
@@ -232,6 +233,7 @@ Cây cổ thụ nghìn năm biết đi, mặt người trong thân gỗ, rễ l�
 | **Chiêu 1: Rễ Trói** | 5 đường rễ chạy dưới đất đuổi theo người chơi rồi trồi lên. Trúng là bị trói 2 giây, đúng lúc Quật Cành tới. Đồng đội phun hơi vào rễ để cứu | 30% |
 | **Chiêu 2: Rừng Nổi Giận** | Ở 75%, 50%, 25% máu. Boss miễn nhiễm, 4 gốc tre ma mọc quanh sân, các vòng gai lan ra liên tục, chừa khe để né. Phá đủ 4 gốc thì boss choáng 6 giây, nhận thêm 50% sát thương. Để quá 25 giây thì boss hồi 10% máu | 45% mỗi vòng gai |
 
+- **[D 25/12]** Phá đủ 4 gốc tre ma thì người còn đứng được hồi đầy máu.
 - Dưới 50% máu: Rễ Trói tăng từ 5 lên 8 đường, đòn thường nhanh hơn 20%.
 - Vì sao khó: hai chiêu ghép với nhau, trúng một là dễ dính hai. Đánh một mình phải tự phá 4 gốc trong lúc né.
 - Công bằng: mọi đòn đều báo trước, không có đòn chết ngay khi đầy máu.
