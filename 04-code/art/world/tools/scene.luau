@@ -15,6 +15,10 @@ return function(options)
 	end
 	method("Terrain", "SetMaterialColor", function() end)
 	method("Terrain", "FillBlock", function() end)
+	method("Terrain", "ReadVoxelChannels", function()
+		return { LiquidOccupancy = {} }
+	end)
+	method("Terrain", "WriteVoxelChannels", function() end)
 	method("Terrain", "WriteVoxels", function(_, region, _, materials, occupancy)
 		table.insert(scene.voxels, { center = region.CFrame.Position, size = region.Size, materials = materials, occupancy = occupancy })
 	end)

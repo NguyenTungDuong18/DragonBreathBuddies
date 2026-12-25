@@ -202,6 +202,31 @@ local function writeLand(islet: KarstShape.Islet)
 	Workspace.Terrain:WriteVoxels(Region3.new(low, low + Vector3.new(n, ny, n) * VOXEL), VOXEL, materials, occupancy)
 end
 
+-- Suối cạn: đất lấp dở ô lưới 4 stud nên nước của ô đó không nổi lên mặt; rót thêm một lớp mỏng vào ô ngay trên
+-- lòng suối (mặt nước khoảng y = -3,2, sâu khoảng 2 stud, lội qua được).
+local BROOK_FILL = 0.2
+local function fillBrooks()
+	local terrain = Workspace.Terrain
+	for _, brook in WorldLayout.Bamboo.brooks do
+		for i = 1, #brook - 1 do
+			local a, b = brook[i], brook[i + 1]
+			local low = Vector3.new((math.min(a[1], b[1]) - 16) // VOXEL * VOXEL, SEA, (math.min(a[2], b[2]) - 16) // VOXEL * VOXEL)
+			local high = Vector3.new((math.max(a[1], b[1]) + 16) // VOXEL * VOXEL, SEA + VOXEL, (math.max(a[2], b[2]) + 16) // VOXEL * VOXEL)
+			local region = Region3.new(low, high)
+			local liquid = terrain:ReadVoxelChannels(region, VOXEL, { "LiquidOccupancy" }).LiquidOccupancy
+			for ix, plane in liquid do
+				for iz in plane[1] do
+					if WorldLayout.landHeight(low.X + (ix - 0.5) * VOXEL, low.Z + (iz - 0.5) * VOXEL) + WorldLayout.TerrainBias < SEA + 0.8 then
+						plane[1][iz] = BROOK_FILL
+					end
+				end
+			end
+			terrain:WriteVoxelChannels(region, VOXEL, { LiquidOccupancy = liquid })
+			task.wait()
+		end
+	end
+end
+
 local RING_SEGMENTS = 8
 local function buildRings(parent: Instance)
 	local rings = WorldBuilder.RINGS
@@ -341,6 +366,25 @@ local function buildBridges(parent: Instance)
 	folder.Parent = parent
 end
 
+-- Cầu ván vào Động Ngọc: mỗi nhịp một tấm đặc; cọc và lan can chỉ để nhìn
+local function buildCaveBridge(parent: Instance)
+	local b = WorldLayout.CaveBridge
+	local model = Instance.new("Model")
+	model.Name = "CauDongNgoc"
+	local from, to = Vector3.new(0, b.y0, b.z0), Vector3.new(0, b.y1, b.z1)
+	local length = (to - from).Magnitude / b.spans
+	for i = 1, b.spans do
+		local mid = CFrame.lookAt(from:Lerp(to, (i - 0.5) / b.spans), to)
+		part(model, "Van", Vector3.new(b.width, 0.8, length + 0.2), mid * CFrame.new(0, -0.4, 0), if i % 2 == 0 then C.Wood else C.WoodLight)
+		for _, side in { -1, 1 } do
+			local edge = mid * CFrame.new(side * (b.width / 2 - 0.3), 0, 0)
+			decor(part(model, "LanCan", Vector3.new(0.4, 0.4, length), edge * CFrame.new(0, 2.6, 0), C.Lacquer))
+			decor(post(model, "Coc", 0.5, 13, edge * CFrame.new(0, -10, length / 2), C.WoodDark))
+		end
+	end
+	model.Parent = parent
+end
+
 -- Dựng phần khối ngay, phần đá Terrain ghi dần ở nền (gần quảng trường trước).
 -- Trả về: ngọc (luôn rỗng), 16 chỗ đứng trong tổ, chỗ đứng mua trứng, chỗ đứng xem Sổ Tay.
 -- Ruộng bậc thang: chỉ khối va chạm thô vô hình (mỗi mảnh một khối đặc từ mặt bậc xuống sâu quá chân dốc);
@@ -372,6 +416,7 @@ function WorldBuilder.build(yard: Model): Result
 	buildPools(world)
 	buildTerraces(world)
 	buildBridges(world)
+	buildCaveBridge(world)
 	-- Khối chỉ để nhìn (không va chạm, không dò, không chạm) gắn tag để chế độ Máy yếu bỏ đi
 	for _, d in world:GetDescendants() do
 		if d:IsA("BasePart") and not d.CanCollide and not d.CanQuery and not d.CanTouch then
@@ -393,6 +438,7 @@ function WorldBuilder.build(yard: Model): Result
 			end
 			task.wait() -- mỗi khung hình nhiều nhất một ô
 		end
+		fillBrooks()
 		world:SetAttribute("TerrainReady", true)
 	end)
 	local stands = YardBuilder.stands

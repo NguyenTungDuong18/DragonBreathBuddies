@@ -311,6 +311,10 @@ method("Terrain", "WriteVoxels", function(_, region, _resolution, materials, occ
 	terrainReady = voxelsWritten == #KarstShape.ISLETS
 end)
 method("Terrain", "FillBlock", function() end)
+method("Terrain", "ReadVoxelChannels", function()
+	return { LiquidOccupancy = {} }
+end)
+method("Terrain", "WriteVoxelChannels", function() end)
 method("Instance", "WaitForChild", function(instance, name, timeout)
 	local started = clock
 	while true do
