@@ -11,7 +11,6 @@ export type Attack = {
 	radius: number?,
 	angle: number?,
 	width: number?,
-	speed: number?,
 	gaps: { { angle: number, width: number } }?,
 	dive: boolean?,
 }
@@ -44,19 +43,19 @@ export type Mob = {
 }
 -- Một đòn đang diễn ra. Với Ring, band lan dần từ tâm.
 export type Strike = { attack: Attack, ox: number, oz: number, yaw: number, started: number, hit: { [number]: boolean }, tx: number, tz: number }
-export type Target = { userId: number, x: number, y: number, z: number, radius: number, high: boolean }
+export type Target = { userId: number, x: number, y: number, z: number, radius: number }
 export type Env = {
 	ground: (number, number) -> number,
 	walkable: (number, number) -> boolean,
 	players: { Target },
-	neighbors: { { id: string, x: number, z: number, r: number } },
+	neighbors: { Mob }, -- mọi con còn sống, kể cả chính nó
 	requestSlot: (number) -> boolean,
 	releaseSlot: (number) -> (),
 	announce: (Mob, Strike, hitAt: number) -> (), -- phát MobAct
 	resolve: (Mob, Strike, now: number) -> (), -- tìm người nằm trong vùng đòn rồi trừ máu
 	random: () -> number,
 }
-export type Rules = { MobSeparation: number, MaxAttackersPerPlayer: number }
+export type Rules = { MobSeparation: number, HighAltitude: number }
 
 local CHASE = 1.4 -- đuổi nhanh hơn đi dạo
 local RANGED: Attack = { range = 60, windup = 1, cooldown = 3, shape = "Circle", radius = 4 } -- bắn trả người bay cao
@@ -93,11 +92,12 @@ local function walk(mob: Mob, tx: number, tz: number, speed: number, dt: number,
 	local step = math.min(speed * dt, length)
 	local nx, nz = mob.x + dx / length * step, mob.z + dz / length * step
 	for _, other in env.neighbors do
-		if other.id ~= mob.id then
+		if other ~= mob then
 			local ox, oz = nx - other.x, nz - other.z
-			local d = math.sqrt(ox * ox + oz * oz)
-			local want = (other.r + mob.def.radius) * rules.MobSeparation
-			if d < want and d > 1e-3 then
+			local want = (other.def.radius + mob.def.radius) * rules.MobSeparation
+			local d2 = ox * ox + oz * oz
+			if d2 < want * want and d2 > 1e-6 then
+				local d = math.sqrt(d2)
 				nx += ox / d * (want - d) * 0.5
 				nz += oz / d * (want - d) * 0.5
 			end
@@ -131,23 +131,17 @@ end
 
 local function startAttack(mob: Mob, attack: Attack, target: Target, now: number, env: Env)
 	local yaw = math.atan2(-(target.x - mob.x), -(target.z - mob.z))
-	local strike: Strike = { attack = attack, ox = mob.x, oz = mob.z, yaw = yaw, started = 0, hit = {}, tx = target.x, tz = target.z }
+	local strike: Strike = { attack = attack, ox = mob.x, oz = mob.z, yaw = yaw, started = now, hit = {}, tx = target.x, tz = target.z }
 	mob.strike = strike
 	mob.yaw = yaw
 	setState(mob, "Windup", now + attack.windup)
 	env.announce(mob, strike, now + attack.windup)
 end
 
--- Gồng xong thì ra đòn. Cú bổ nhào lao dọc vạch; vòng gai lan dần; còn lại trúng ngay.
+-- Gồng xong thì ra đòn, trúng ngay. Cú bổ nhào lao dọc vạch.
 local function land(mob: Mob, strike: Strike, now: number, env: Env)
-	local attack = strike.attack
-	strike.started = now
-	if attack.shape == "Ring" then
-		setState(mob, "Attack", now + (attack.radius or 0) / (attack.speed or 20))
-	else
-		env.resolve(mob, strike, now)
-		setState(mob, "Attack", now + (if attack.dive then 0.3 else 0.4))
-	end
+	env.resolve(mob, strike, now)
+	setState(mob, "Attack", now + (if strike.attack.dive then 0.3 else 0.4))
 end
 
 -- Một nhịp suy nghĩ. dt là thời gian từ nhịp trước.
@@ -168,18 +162,19 @@ function MobBrain.step(mob: Mob, dt: number, now: number, env: Env, rules: Rules
 	end
 
 	local attack = mob.def.attack
-	-- Đang gồng hoặc đang ra đòn: đứng yên chờ, trừ cú bổ nhào và vòng gai
+	-- Đang gồng hoặc đang ra đòn: đứng yên chờ, trừ cú bổ nhào. Vòng gai lan và trúng ngay trong lúc gồng.
 	if mob.state == "Windup" then
-		if now >= mob.stateUntil and mob.strike then
-			land(mob, mob.strike, now, env)
+		local strike = mob.strike
+		if strike and now >= mob.stateUntil then
+			land(mob, strike, now, env)
+		elseif strike and strike.attack.shape == "Ring" then
+			env.resolve(mob, strike, now)
 		end
 		return
 	elseif mob.state == "Attack" then
 		local strike = mob.strike
 		if strike and strike.attack.dive then
 			walk(mob, mob.x + -math.sin(strike.yaw) * 100, mob.z + -math.cos(strike.yaw) * 100, strike.attack.range / 0.3, dt, env, rules)
-		elseif strike and strike.attack.shape == "Ring" then
-			env.resolve(mob, strike, now)
 		end
 		if now >= mob.stateUntil then
 			mob.nextAttackAt = now + (if strike then strike.attack.cooldown else 1)
@@ -209,13 +204,14 @@ function MobBrain.step(mob: Mob, dt: number, now: number, env: Env, rules: Rules
 	mob.target = if target then target.userId else nil
 	if target and attack then
 		local d = dist(mob.x, mob.z, target.x, target.z)
-		local chosen = if target.high and d <= RANGED.range then RANGED else attack
+		local high = target.y - env.ground(mob.x, mob.z) > rules.HighAltitude
+		local chosen = if high and d <= RANGED.range then RANGED else attack
 		if now >= mob.nextAttackAt and d <= chosen.range and env.requestSlot(target.userId) then
 			mob.slot = target.userId
 			startAttack(mob, chosen, target, now, env)
 			return
 		end
-		if not target.high and d > attack.range * 0.7 then
+		if not high and d > attack.range * 0.7 then
 			walk(mob, target.x, target.z, speedNow(mob, now) * CHASE, dt, env, rules)
 			setState(mob, "Walk", now)
 		elseif mob.state ~= "Idle" then

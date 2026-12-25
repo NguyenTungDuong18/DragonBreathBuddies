@@ -1,4 +1,6 @@
 --!strict
+--!native
+--!optimize 2
 -- Common: hạ tầng chung cho hiệu ứng phía client.
 --  * Common.preload(quality) : dựng mesh trước (có yield). Gọi 1 lần lúc vào game.
 --  * Stage                   : lấy MeshPart từ kho, đặt vị trí + xương mỗi khung, trả lại kho khi xong.
@@ -29,6 +31,7 @@ Common.TEXTURE = {
 -- Mesh có xương được phóng to/nhỏ ĐỀU bằng Size. Roblox phóng cả tư thế nghỉ của xương theo Size (như Model:ScaleTo).
 -- Chạy Common.testSkin() trong Studio để kiểm tra; nếu hai mẫu thử không giống nhau thì đổi thành false.
 Common.BIND_FOLLOWS_SIZE = true
+Common.pace = 1 -- chỉ khung xem trong Studio đổi (quay chậm, đóng băng để chụp hình duyệt)
 local STEP_NAME = "DBB_VfxStep"
 local HIDDEN_CAP = 180 -- số MeshPart nhàn rỗi giữ lại cho mỗi loại mesh
 
@@ -454,6 +457,7 @@ end
 
 local function step(dt: number)
 	applyKick(dt)
+	dt *= Common.pace
 	local i = 1
 	while i <= #effects do
 		local effect = effects[i]

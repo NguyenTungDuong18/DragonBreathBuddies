@@ -1,0 +1,11 @@
+{
+ "name": "XemDanh",
+ "tree": {
+  "$className": "DataModel",
+  "ReplicatedStorage": { "DBB": { "$path": "../../src/shared" } },
+  "ServerScriptService": { "DBB": { "$path": "../../src/server" } },
+  "StarterPlayer": { "StarterPlayerScripts": { "Measure": { "$path": "Measure.client.luau" }, "DBB": { "$path": "../../src/client" } } },
+  "Lighting": { "$properties": { "Technology": "ShadowMap" } },
+  "Workspace": { "Terrain": { "$className": "Terrain", "$properties": { "Decoration": false } } }
+ }
+}

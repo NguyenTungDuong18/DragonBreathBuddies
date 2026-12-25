@@ -9,93 +9,68 @@ local Config = require(ReplicatedStorage.DBB.Config)
 local Remotes = require(ReplicatedStorage.DBB.Remotes)
 local RateLimiter = require(ServerScriptService.DBB.Rules.RateLimiter)
 local BreathService = require(ServerScriptService.DBB.Services.BreathService)
-local BuddyService = require(ServerScriptService.DBB.Services.BuddyService)
-local CrystalService = require(ServerScriptService.DBB.Services.CrystalService)
-local FusionService = require(ServerScriptService.DBB.Services.FusionService)
+local CombatService = require(ServerScriptService.DBB.Services.CombatService)
 local DragonService = require(ServerScriptService.DBB.Services.DragonService)
 local EggService = require(ServerScriptService.DBB.Services.EggService)
 local GrowthService = require(ServerScriptService.DBB.Services.GrowthService)
+local MobService = require(ServerScriptService.DBB.Services.MobService)
 local MountService = require(ServerScriptService.DBB.Services.MountService)
 local NestService = require(ServerScriptService.DBB.Services.NestService)
 local PlayerService = require(ServerScriptService.DBB.Services.PlayerService)
-local ZoneService = require(ServerScriptService.DBB.Services.ZoneService)
+local SkillService = require(ServerScriptService.DBB.Services.SkillService)
+local StatService = require(ServerScriptService.DBB.Services.StatService)
+local TravelService = require(ServerScriptService.DBB.Services.TravelService)
 
 export type Services = {
 	players: PlayerService.PlayerService,
-	crystals: CrystalService.CrystalService,
-	fusion: FusionService.FusionService,
-	buddies: BuddyService.BuddyService,
+	combat: CombatService.CombatService,
+	mobs: MobService.MobService,
+	skills: SkillService.SkillService,
 	breath: BreathService.BreathService,
 	growth: GrowthService.GrowthService,
 	mounts: MountService.MountService,
-	zones: ZoneService.ZoneService,
 	dragons: DragonService.DragonService,
 	eggs: EggService.EggService,
 	nests: NestService.NestService,
+	stats: StatService.StatService,
+	travel: TravelService.TravelService,
 }
 
 local RemoteHandlers = {}
 
-local startLimiter = RateLimiter.new(Config.Breath.MaxRequestsPerSecond)
-local stopLimiter = RateLimiter.new(Config.Breath.MaxRequestsPerSecond)
+-- Bấm phun, ngắm, chiêu và lướt đếm riêng để bấm dồn thứ này không nuốt mất thứ kia
+local breathLimiter = RateLimiter.new(Config.Breath.MaxRequestsPerSecond * 2) -- bấm và nhả
+local aimLimiter = RateLimiter.new(Config.Breath.AimPerSecond + 5) -- nới để gói tới dồn cục không bị rớt
+local actionLimiter = RateLimiter.new(Config.Combat.ActionsPerSecond)
 local otherLimiter = RateLimiter.new(Config.Breath.MaxRequestsPerSecond)
 
+-- Lệnh thử, chỉ chạy trong Studio
 local function debugAction(services: Services, player: Player, action: string, now: number)
-	local position = services.players:GetPosition(player.UserId)
-	local character = player.Character
-	if not position or not character then
+	local userId = player.UserId
+	local session, position = services.players:Get(userId), services.players:GetPosition(userId)
+	if not session or not position then
 		return
 	end
-	if action == "Tornado" then
-		local look = character:GetPivot().LookVector
-		local flat = Vector3.new(look.X, 0, look.Z)
-		local direction = if flat.Magnitude > 0.01 then flat.Unit else Vector3.zAxis
-		local side = direction:Cross(Vector3.yAxis) * 4
-		services.fusion:StartStorm({
-			recipe = "FireTornado",
-			ground = position + direction * Config.Debug.TornadoDistance - Vector3.new(0, 3, 0),
-			from = { position - side, position + side },
-			elements = { "Fire", "Wind" },
-			keys = {},
-			userIds = { player.UserId },
-			power = Config.Breath.BasePower * 2 * Config.Fusion.Multiplier,
-			scale = 1,
-		}, now)
-	elseif action == "Grow" then
-		services.growth:RaiseStage(player.UserId)
+	if action == "Grow" then
+		services.growth:AddLevels(userId, 5)
+	elseif action == "Evolve" and session.main then
+		services.growth:Evolve(userId, session.main)
 	elseif action == "Gold" then
-		local session = services.players:Get(player.UserId)
-		if session then
-			session.gold.Value += 5000
-		end
-	elseif action == "Cave" then
-		-- Mở Động Ngọc rồi đứng cạnh viên ngọc gần tâm động nhất
-		local session = services.players:Get(player.UserId)
-		local spot, best = nil :: Vector3?, math.huge
-		for _, crystal in services.crystals.crystals do
-			local away = (crystal.position - Vector3.new(0, 10, -340)).Magnitude
-			if crystal.position.Z < -240 and away < best then
-				spot, best = crystal.position, away
-			end
-		end
-		if session and spot then
-			session.gold.Value += Config.Zones[1].price
-			services.zones:Unlock(player.UserId, Config.Zones[1].id)
-			services.nests:Travel(player.UserId, CFrame.new(spot + Vector3.new(0, 6, 9)))
+		session.gold.Value += 5000
+	elseif action == "Mana" then
+		services.combat:AddMana(userId, 1e4)
+	elseif action == "God" then
+		services.combat:SetImmune(userId, 600, now)
+	elseif action == "Mobs" then -- mỗi loại quái một con quanh mình, đúng cấp mình
+		for i, kind in { "MangTinh", "CuMoc", "TreGay", "TreTramDot" } do
+			local a = i * math.pi / 2
+			local at = position + Vector3.new(math.cos(a) * 16, -3, math.sin(a) * 16)
+			services.mobs:Spawn(kind, at, session.main and session.main.level or 1)
 		end
 	elseif action == "Legendary" or action == "Mythic" then
-		local session = services.players:Get(player.UserId)
-		services.eggs:Hatch(player.UserId, session and session.element or "Fire", 1, now, action)
-	elseif action == "Buddy" then
-		-- Chọn viên ngọc gần nhất làm mục tiêu
-		local bestId, bestDistance = "", Config.Breath.Range
-		for id, crystal in services.crystals.crystals do
-			local distance = (crystal.position - position).Magnitude
-			if crystal.alive and distance < bestDistance then
-				bestId, bestDistance = id, distance
-			end
-		end
-		services.buddies:ForceBreath(player.UserId, bestId, now)
+		services.eggs:Hatch(userId, session.element or "Fire", now, action)
+	else
+		services.travel:Go(userId, action, now) -- "BiaRung", "SuoiDomDom", "RungSau", "SanMocTinh", "Plaza"
 	end
 end
 
@@ -114,12 +89,12 @@ function RemoteHandlers.bind(services: Services)
 	on("ChooseElement", function(userId, now, element)
 		local session = services.players:Get(userId)
 		if type(element) == "string" and session and #session.profile.dragons == 0 then
-			services.eggs:Hatch(userId, element, 1, now)
+			services.eggs:Hatch(userId, element, now)
 		end
 	end)
-	on("HatchEgg", function(userId, now, element, zone)
-		if type(element) == "string" and (zone == nil or type(zone) == "number") then
-			services.eggs:Hatch(userId, element, zone or 1, now)
+	on("HatchEgg", function(userId, now, element)
+		if type(element) == "string" then
+			services.eggs:Hatch(userId, element, now)
 		end
 	end)
 	on("SelectDragon", function(userId, _, dragonId)
@@ -144,11 +119,33 @@ function RemoteHandlers.bind(services: Services)
 		end
 	end)
 	on("GoToNest", function(userId, now)
-		services.nests:GoTo(userId, now)
+		if services.travel:Allowed(userId, now) then
+			services.nests:GoTo(userId, now)
+		end
 	end)
-	on("SaveSetting", function(userId, _, key, value)
-		if type(key) == "string" then
-			services.dragons:SaveSetting(userId, key, value)
+	on("SaveSettings", function(userId, _, patch)
+		if type(patch) == "table" then
+			services.dragons:SaveSettings(userId, patch)
+		end
+	end)
+	on("SpendPoints", function(userId, _, dragonId, add)
+		if type(dragonId) == "string" then
+			services.stats:Spend(userId, dragonId, add)
+		end
+	end)
+	on("AutoPoints", function(userId, _, dragonId, want)
+		if type(dragonId) == "string" and type(want) == "boolean" then
+			services.stats:Auto(userId, dragonId, want)
+		end
+	end)
+	on("ResetPoints", function(userId, _, dragonId)
+		if type(dragonId) == "string" then
+			services.stats:Reset(userId, dragonId)
+		end
+	end)
+	on("Travel", function(userId, now, placeId)
+		if type(placeId) == "string" then
+			services.travel:Go(userId, placeId, now)
 		end
 	end)
 	on("Mount", function(userId, _, want)
@@ -156,27 +153,36 @@ function RemoteHandlers.bind(services: Services)
 			services.mounts:Request(userId, want)
 		end
 	end)
-	on("UnlockZone", function(userId, _, zoneId)
-		if type(zoneId) == "string" then
-			services.zones:Unlock(userId, zoneId)
-		end
+	local function onLimited(remote: any, limiter: RateLimiter.RateLimiter, handler: (player: Player, now: number, ...any) -> ())
+		remote.OnServerEvent:Connect(function(player: Player, ...: any)
+			local now = Workspace:GetServerTimeNow()
+			if limiter:Allow(player.UserId, now) then
+				handler(player, now, ...)
+			end
+		end)
+	end
+	onLimited(Remotes.get("BreathStart"), breathLimiter, function(player, now, aim)
+		services.players:MarkActive(player.UserId, now) -- có nhấn thả nút thật
+		services.breath:Start(player.UserId, aim, now)
 	end)
-
-	Remotes.get("BreathStart").OnServerEvent:Connect(function(player: Player, targetId: any)
-		local now = Workspace:GetServerTimeNow()
-		if not startLimiter:Allow(player.UserId, now) or type(targetId) ~= "string" then
-			return
-		end
-		if not services.breath:Start(player.UserId, targetId, now) then
-			services.breath:Reject(player, now)
-		end
+	onLimited(Remotes.unreliable("BreathAim"), aimLimiter, function(player, _, aim)
+		services.breath:Aim(player.UserId, aim)
 	end)
-
+	-- Nhả nút thì không bao giờ được bỏ qua: rớt lệnh này là phun mãi. Stop khi không phun thì không làm gì.
 	Remotes.get("BreathStop").OnServerEvent:Connect(function(player: Player)
-		local now = Workspace:GetServerTimeNow()
-		if stopLimiter:Allow(player.UserId, now) then
-			services.players:MarkActive(player.UserId, now) -- có nhấn thả nút thật
-			services.breath:Stop(player.UserId, now)
+		services.breath:Stop(player.UserId)
+	end)
+	onLimited(Remotes.get("SkillCast"), actionLimiter, function(player, now, slot, aim, targetId)
+		services.players:MarkActive(player.UserId, now)
+		local reason = services.skills:Cast(player.UserId, slot, aim, targetId, now)
+		if reason and (slot == 1 or slot == 2) then
+			Remotes.get("SkillDenied"):FireClient(player, { slot = slot, reason = if reason == "Invalid" then "Locked" else reason })
+		end
+	end)
+	onLimited(Remotes.get("Dash"), actionLimiter, function(player, now, direction)
+		services.players:MarkActive(player.UserId, now)
+		if typeof(direction) == "Vector3" then
+			services.combat:Dash(player.UserId, direction, now)
 		end
 	end)
 
@@ -189,9 +195,9 @@ function RemoteHandlers.bind(services: Services)
 end
 
 function RemoteHandlers.removePlayer(userId: number)
-	startLimiter:Remove(userId)
-	stopLimiter:Remove(userId)
-	otherLimiter:Remove(userId)
+	for _, limiter in { breathLimiter, aimLimiter, actionLimiter, otherLimiter } do
+		limiter:Remove(userId)
+	end
 end
 
 return RemoteHandlers

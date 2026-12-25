@@ -50,6 +50,21 @@ def bam_old():
             b = (top[0], h * (.8 + .06 * k), top[2]); o = V3(math.sin(a + k * 2.1), .2, math.cos(a + k * 2.1)); m.blade(b, b + o * 3.2 + V3(0, 1, 0), .5, .08, [OLD[1], OLD[0]], bend=(0, -1, 0), side=np.cross(o, (0, 1, 0)), n=2)
     return m
 
+def bam_wall():
+    """Mảnh vách tre rộng 9 stud dọc trục X: chín cây thẳng, đốt đậm nhạt xen kẽ, lá chụm từ nửa thân trở lên; mặt trong là -Z"""
+    m = M(); LF = [(196, 232, 120), (140, 200, 92), (92, 158, 84)]
+    for i in range(9):
+        x = (i - 4) * 1.08 + (rnd(i, 1) - .5) * .6; z = (rnd(i, 2) - .5) * 3; h = 16 + 6 * rnd(i, 3); r = .3 + .1 * rnd(i, 7)
+        top = V3(x * 1.12 + (rnd(i, 4) - .5) * 1.2, h, z * 1.3 + .8)
+        P = curve([(x, -.6, z), (x, h * .55, z), top], 7)
+        m.tube(P, [r, r, r * .97, r * .92, r * .8, r * .6, r * .3], lambda k, j: YOUNG[0] if j == 0 and k % 2 else YOUNG[1] if (k + i) % 2 else YOUNG[2], 4)
+        for k in range(3):
+            y = .52 + .2 * k + .1 * rnd(i, k, 1); b = lerp(P[int(y * 6) if y < 1 else 5], P[min(6, int(y * 6) + 1)], .5); a = rnd(i, k, 5) * 6.283
+            for q in range(3):
+                g = a + (q - 1) * .7; d = V3(math.sin(g), 0, math.cos(g)); L = 2.6 + 1.2 * rnd(i, k, q); s = V3(d[2], 0, -d[0]) * .42
+                m.sheet([b, b + d * L * .45 + V3(0, .25, 0) - s, b + d * L - V3(0, 1.1, 0), b + d * L * .45 + V3(0, .25, 0) + s], LF[(i + k + q) % 3])
+    return m
+
 def bam_broken():
     m = M()
     for i in range(4):
@@ -192,7 +207,7 @@ def bam_flower():
     m.blob((0, 2.5, 0), .35, [GILT] * 3, 1, 0, 5, 2)
     return m
 
-JOBS = {'BamShoot': bam_shoot, 'BamOld': bam_old, 'BamBroken': bam_broken, 'BamRock': bam_rock, 'BamStump': bam_stump, 'BamRoot': bam_root, 'BamFence': bam_fence,
+JOBS = {'BamShoot': bam_shoot, 'BamWall': bam_wall, 'BamOld': bam_old, 'BamBroken': bam_broken, 'BamRock': bam_rock, 'BamStump': bam_stump, 'BamRoot': bam_root, 'BamFence': bam_fence,
         'BamSign': bam_sign, 'BamGate': bam_gate, 'BamArenaGate': bam_arena_gate, 'BamRing': bam_ring, 'BamThorn': bam_thorn, 'BamLamp': bam_lamp, 'BamTotem': bam_totem, 'BamFlower': bam_flower}
 if __name__ == '__main__':
     import bpy; bpy.ops.wm.read_factory_settings(use_empty=True); want = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []

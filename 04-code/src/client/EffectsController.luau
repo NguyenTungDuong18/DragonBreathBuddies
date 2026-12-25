@@ -1,33 +1,69 @@
 --!strict
--- EffectsController: phát hiệu ứng hơi thở và Lốc Lửa cho mọi rồng trong tầm nhìn.
+-- EffectsController: phát hơi thở, chiêu, Hợp Hơi và vệt báo đòn cho mọi rồng trong tầm nhìn.
+-- Của mình luôn đầy đủ; của người khác tối đa 8 hiệu ứng đầy đủ, còn lại bản nhẹ, theo Settings "othersFx".
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 
 local Config = require(ReplicatedStorage.DBB.Config)
-local Types = require(ReplicatedStorage.DBB.Types)
-local CinemaCamera = require(script.Parent.CinemaCamera)
-local CrystalView = require(script.Parent.CrystalView)
+local Bursts = require(script.Parent.Bursts)
 local DragonController = require(script.Parent.DragonController)
-local FusionFallback = require(script.Parent.FusionFallback)
+local Net = require(script.Parent.Combat.Net)
+local OptionalModules = require(script.Parent.OptionalModules)
+local Palette = require(script.Parent.Palette)
 local Placeholders = require(script.Parent.Placeholders)
 local Settings = require(script.Parent.Settings)
 
 local EffectsController = {}
 
-type Playing = { handle: any, stopped: boolean, endsAt: number }
+type Playing = { handle: any, stopped: boolean, seen: number, mine: boolean }
 local playing: { [string]: Playing } = {}
-local lastBreath: { [string]: { at: number, targetId: string } } = {}
-local breathModule: any = nil
-local tornadoModule: any = nil
-local fullTornadoes = 0
+local heavy: { number } = {} -- hạn dùng của các hiệu ứng đầy đủ của người khác (chiêu, Hợp Hơi)
+local mods: { breath: any, skills: any, fusion: any, telegraph: any } = { breath = nil, skills = nil, fusion = nil, telegraph = nil }
 
-local MAX_FULL_BREATHS = 8
-local TORNADO_TIME = 4
+local MAX_FULL_OTHERS = 8
+local HEARTBEAT = 1.5 -- hơi thở của người khác im quá chừng này thì coi như đã dừng
+local SKILL_BUDGET_TIME = 3
 
-function EffectsController.setModules(breath: any, tornado: any)
-	breathModule = breath
-	tornadoModule = tornado
+local function localElement(): string?
+	local element = Players.LocalPlayer:GetAttribute("Element")
+	return if type(element) == "string" then element else nil
+end
+
+-- Có chạy ở thread riêng vì module hiệu ứng có thể phải dựng mesh lần đầu
+function EffectsController.load(root: Instance)
+	local vfx = root:FindFirstChild("Vfx")
+	mods.breath = OptionalModules.load(vfx, "Breath", "start")
+	mods.skills = OptionalModules.load(vfx, "Skills", "play")
+	mods.fusion = OptionalModules.load(vfx, "FusionScene", "play")
+	mods.telegraph = OptionalModules.load(vfx, "Telegraph", "show")
+	-- Người mới chọn hệ sau khi vào: dựng trước mesh chiêu ngay lúc biết hệ, để lần bấm đầu không khựng
+	local function preload()
+		local element = localElement()
+		if mods.skills and type(mods.skills.preload) == "function" and element then
+			pcall(mods.skills.preload, element, Settings.quality())
+		end
+	end
+	Players.LocalPlayer:GetAttributeChangedSignal("Element"):Connect(preload)
+	preload()
+	local common = vfx and vfx:FindFirstChild("Common")
+	if common and (mods.breath or mods.skills) then
+		local ok, err = pcall(function()
+			(require :: any)(common).preload(Settings.quality())
+		end)
+		if not ok then
+			warn("[DBB] Không dựng trước được hiệu ứng: " .. tostring(err))
+		end
+	end
+end
+
+-- Chế độ hiệu ứng của người khác: "Full" | "Reduced" | "Off"
+local function othersMode(): string
+	local mode = Net.setting("othersFx", "Full")
+	if mode == "Full" and Net.potato() then
+		return "Reduced"
+	end
+	return if type(mode) == "string" then mode else "Full"
 end
 
 local function isNear(position: Vector3): boolean
@@ -38,8 +74,35 @@ end
 local function stopHandle(handle: any)
 	local ok, err = pcall(handle.Stop, handle)
 	if not ok then
-		warn("[DBB] Lỗi khi tắt hơi thở: " .. tostring(err))
+		warn("[DBB] Lỗi khi tắt hiệu ứng: " .. tostring(err))
 	end
+end
+
+local function fullCount(now: number): number
+	local n = 0
+	for _, entry in playing do
+		if not entry.mine then
+			n += 1
+		end
+	end
+	for i = #heavy, 1, -1 do
+		if heavy[i] <= now then
+			table.remove(heavy, i)
+		end
+	end
+	return n + #heavy
+end
+
+-- Của mình luôn đầy đủ. Của người khác: (có dựng không, bản đầy đủ không)
+local function budget(mine: boolean, position: Vector3?): (boolean, boolean)
+	if mine then
+		return true, true
+	end
+	local mode = othersMode()
+	if mode == "Off" or (position and not isNear(position)) then
+		return false, false
+	end
+	return true, mode == "Full" and fullCount(os.clock()) < MAX_FULL_OTHERS
 end
 
 function EffectsController.stopBreath(key: string)
@@ -54,11 +117,17 @@ function EffectsController.stopBreath(key: string)
 	end
 end
 
-function EffectsController.startBreath(key: string, element: string, targetId: string, at: number, endsAt: number)
-	lastBreath[key] = { at = at, targetId = targetId }
-	EffectsController.stopBreath(key)
+-- getPoint: điểm thế giới rồng đang phun tới (đã cập nhật mỗi khung). Gọi lại khi đang phun thì chỉ làm mới nhịp.
+function EffectsController.startBreath(key: string, element: string, getPoint: () -> Vector3)
+	local existing = playing[key]
+	if existing then
+		existing.seen = os.clock()
+		return
+	end
+	local mine = key == Net.myKey()
 	local first = DragonController.getMouth(key)
-	if not first or not isNear(first.Position) then
+	local build, full = budget(mine, if first then first.Position else nil)
+	if not first or not build then
 		return
 	end
 	local lastMouth = first
@@ -66,26 +135,19 @@ function EffectsController.startBreath(key: string, element: string, targetId: s
 		lastMouth = DragonController.getMouth(key) or lastMouth
 		return lastMouth
 	end
-	-- Mục tiêu cố định thì ngắm vào viên ngọc; không có thì thổi thẳng về phía trước
-	local fixed = CrystalView.positionOf(targetId)
 	local function getTarget(): Vector3
-		-- reach giữ điểm ngắm trong tầm xoay của cổ rồng, nên hơi thở không bao giờ bắn ngược ra sau
-		return DragonController.reach(key, fixed or lastMouth.Position + DragonController.getAim(key) * 18)
+		-- reach giữ điểm ngắm trong tầm xoay của cổ rồng, hơi thở không bao giờ bắn ngược ra sau
+		return DragonController.reach(key, getPoint())
 	end
-
-	local count = 0
-	for _ in playing do
-		count += 1
-	end
-	local quality = if count >= MAX_FULL_BREATHS then "Light" else Settings.quality()
-	local entry: Playing = { handle = nil, stopped = false, endsAt = endsAt }
+	local entry: Playing = { handle = nil, stopped = false, seen = os.clock(), mine = mine }
 	playing[key] = entry
 	DragonController.setBreathTarget(key, getTarget)
-	-- Chạy ở luồng riêng vì module hiệu ứng có thể phải dựng mesh lần đầu
+	local quality = if full then Settings.quality() else "Light"
+	local reduced = Net.reduced() or not full
 	task.spawn(function()
 		local handle: any = nil
-		if breathModule then
-			local ok, result = pcall(breathModule.start, element, getMouth, getTarget, quality, Settings.reduced())
+		if mods.breath then
+			local ok, result = pcall(mods.breath.start, element, getMouth, getTarget, quality, reduced)
 			if ok then
 				handle = result
 			else
@@ -105,75 +167,123 @@ function EffectsController.startBreath(key: string, element: string, targetId: s
 	end)
 end
 
-function EffectsController.setBreathEnd(key: string, endsAt: number)
+-- Gói BreathAims của người khác tới: còn đang phun
+function EffectsController.touchBreath(key: string)
 	local entry = playing[key]
 	if entry then
-		entry.endsAt = endsAt
+		entry.seen = os.clock()
 	end
 end
 
--- Lần thổi gần nhất của một con rồng (để gợi ý và bắt nhịp)
-function EffectsController.lastBreathOf(key: string): { at: number, targetId: string }?
-	return lastBreath[key]
+function EffectsController.isBreathing(key: string): boolean
+	return playing[key] ~= nil
+end
+
+export type SkillCtx = {
+	key: string,
+	skill: string,
+	element: string,
+	origin: Vector3,
+	aim: Vector3, -- điểm ngắm
+	getTargets: (() -> { Vector3 })?,
+	seed: number,
+}
+
+-- Phát chiêu. Trả về handle có :Stop() (nil nếu không phát), dùng để tắt êm khi server từ chối.
+function EffectsController.playSkill(ctx: SkillCtx): { Stop: (any) -> () }?
+	local mine = ctx.key == Net.myKey()
+	local build, full = budget(mine, ctx.origin)
+	if not build then
+		return nil
+	end
+	if not mine then
+		table.insert(heavy, os.clock() + SKILL_BUDGET_TIME)
+		DragonController.cheer(ctx.key, 0.6)
+	end
+	local key = ctx.key
+	local mouthCf = CFrame.new(ctx.origin)
+	local function getMouth(): CFrame
+		mouthCf = DragonController.getMouth(key) or mouthCf
+		return mouthCf
+	end
+	if mods.skills then
+		local ok, result = pcall(mods.skills.play, ctx.skill, {
+			origin = ctx.origin,
+			aim = ctx.aim,
+			getMouth = getMouth,
+			getTargets = ctx.getTargets,
+			element = ctx.element,
+			quality = if full then Settings.quality() else "Light",
+			reduced = Net.reduced() or not full,
+			mine = mine,
+			seed = ctx.seed,
+		})
+		if ok then
+			return result
+		end
+		warn("[DBB] Chiêu " .. ctx.skill .. " bị lỗi, dùng bản tạm: " .. tostring(result))
+	end
+	-- Bản tạm: vòng lan và tia sáng tại điểm ngắm
+	local color = Palette.of(ctx.element).mid
+	Bursts.ring(ctx.aim - Vector3.new(0, 2, 0), color, 8, 0.5)
+	Bursts.sparkle(ctx.aim, color, 14, 22)
+	return nil
+end
+
+export type FusionCtx = { key: string, pair: string, element: string, companion: string, origin: Vector3, aim: Vector3, at: number, duet: boolean }
+
+function EffectsController.playFusion(ctx: FusionCtx): { Stop: (any) -> () }?
+	local mine = ctx.key == Net.myKey()
+	local build, full = budget(mine, ctx.origin)
+	if not build or not mods.fusion then
+		return nil
+	end
+	if not mine then
+		table.insert(heavy, os.clock() + 4)
+	end
+	local key = ctx.key
+	local last = CFrame.new(ctx.origin)
+	local ok, result = pcall(mods.fusion.play, {
+		pair = ctx.pair,
+		mainKey = key,
+		getMain = function(): CFrame
+			last = DragonController.getMouth(key) or last
+			return last
+		end,
+		main = ctx.element,
+		companion = ctx.companion,
+		aim = ctx.aim,
+		at = ctx.at,
+		duet = ctx.duet,
+		quality = if full then Settings.quality() else "Light",
+		reduced = Net.reduced() or not full,
+	})
+	if ok then
+		return result
+	end
+	warn("[DBB] Hợp Hơi bị lỗi: " .. tostring(result))
+	return nil
+end
+
+-- Vệt đỏ báo đòn của quái, đúng từ act.at tới act.hitAt
+function EffectsController.telegraph(act: Net.MobAct)
+	if not mods.telegraph or act.range <= 0 and act.radius <= 0 or not isNear(act.origin) then
+		return
+	end
+	local ok, err = pcall(mods.telegraph.show, act, { strong = Net.setting("strongTelegraph", false) == true, reduced = Net.reduced() })
+	if not ok then
+		warn("[DBB] Vệt báo đòn lỗi: " .. tostring(err))
+	end
 end
 
 function EffectsController.forget(key: string)
 	EffectsController.stopBreath(key)
-	lastBreath[key] = nil
 end
 
-function EffectsController.playFusion(payload: Types.FusionFired)
-	local late = Workspace:GetServerTimeNow() - payload.at
-	if late > 2 or not isNear(payload.position) then
-		return
-	end
-	local from: { Vector3 } = {}
-	for i, position in payload.from do
-		local key = payload.keys[i]
-		local mouth = key and DragonController.getMouth(key)
-		from[i] = if mouth then mouth.Position else position
-		if key then
-			DragonController.cheer(key, TORNADO_TIME)
-		end
-	end
-	local full = fullTornadoes < Config.Client.MaxFullTornadoes
-	if full then
-		fullTornadoes += 1
-		task.delay(TORNADO_TIME, function()
-			fullTornadoes -= 1
-		end)
-	end
-	local camera = Workspace.CurrentCamera
-	-- Đang cưỡi thì không giành camera, vì hướng bay đi theo hướng nhìn
-	local riding = Players.LocalPlayer:GetAttribute("Mounted") == true
-	if camera and not riding and not Settings.reduced() and (camera.CFrame.Position - payload.position).Magnitude < 50 then
-		CinemaCamera.show(payload.position, 3.4)
-	end
-	task.spawn(function()
-		if payload.recipe == "FireTornado" and tornadoModule then
-			local ok, err = pcall(tornadoModule.play, payload.position, {
-				quality = if full then Settings.quality() else "Light",
-				reduced = Settings.reduced() or not full,
-				from = from,
-				scale = payload.scale, -- 0.6 khi làm cùng Bé Khói
-			})
-			if ok then
-				return
-			end
-			warn("[DBB] Lốc Lửa bị lỗi, dùng bản tạm: " .. tostring(err))
-		end
-		FusionFallback.play(payload.position, {
-			from = from,
-			elements = payload.elements,
-			scale = payload.scale,
-			reduced = Settings.reduced() or not full,
-		})
-	end)
-end
-
-function EffectsController.step(now: number)
+function EffectsController.step()
+	local clock = os.clock()
 	for key, entry in playing do
-		if now >= entry.endsAt then
+		if not entry.mine and clock - entry.seen > HEARTBEAT then
 			EffectsController.stopBreath(key)
 		end
 	end
