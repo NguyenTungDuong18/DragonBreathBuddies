@@ -11,14 +11,14 @@ return {
 	VfxShard = "rbxassetid://134612179072768", -- shard (4x4): mảnh băng vỡ
 	VfxLeaf = "rbxassetid://134410401339985", -- leaf (4x4): lá tre
 	VfxFlash = "rbxassetid://137463901860969", -- flash (2x2): lóe va chạm
-	VfxBolt = "rbxassetid://132769387937211", -- bolt: dải sét lặp ngang, cho Beam
-	VfxStream = "rbxassetid://102175036791852", -- stream: dải khí chảy lặp ngang, cho Beam
+	VfxBolt = "rbxassetid://83158273917237", -- bolt: dải sét lặp ngang, cho Beam
+	VfxStream = "rbxassetid://89883315880955", -- stream: dải khí chảy lặp ngang, cho Beam
 	VfxRing = "rbxassetid://111412810320079", -- ring: vòng xung kích
 	VfxSwirl = "rbxassetid://96101636003500", -- swirl: bụi xoáy nhìn từ trên
 	VfxDrum = "rbxassetid://88339252374491", -- drum: mặt trống đồng bằng ánh sáng
 	VfxScorch = "rbxassetid://123446410780502", -- scorch: vết cháy nứt đỏ
 	VfxFrost = "rbxassetid://140212252836600", -- frost: mặt băng nứt
-	VfxRubble = "", -- rubble (4x4): cục đất đá văng
+	VfxRubble = "rbxassetid://98627468572156", -- rubble (4x4): cục đất đá văng
 	-- Rừng tre: art/bamboo/tex/<tên>.png, vẽ bằng art/bamboo/paint_tex.py
 	BambooLeaf = "", -- atlas 4 ô: cành lá, chùm lá rủ, dương xỉ, lá khô (dự phòng: MeshData/TexLeaf)
 	BambooBark = "", -- vỏ tre, lặp khít (dự phòng: MeshData/TexBark)

@@ -21,6 +21,7 @@ def field(shape, power, seed, low=1.0):
     return (v / v.std()).astype(np.float32)
 def look(v, *p): return map_coordinates(v, np.stack(p), order=1, mode="grid-wrap")
 def save(name, rgba, size=None):
+    if name in ("bolt", "stream"): rgba = np.rot90(rgba) # Beam: truc DOC cua anh chay theo chieu dai tia (xem trong Studio 25/12)
     im = Image.fromarray((np.clip(rgba, 0, 1) * 255 + 0.5).astype(np.uint8), "RGBA")
     if size: im = im.resize(size, Image.LANCZOS)
     im.save(os.path.join(OUT, name + ".png"), optimize=True)
