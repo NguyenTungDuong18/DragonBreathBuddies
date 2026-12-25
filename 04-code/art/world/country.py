@@ -193,7 +193,7 @@ def paddy_patch(gold):
     for j in range(6): crop(m, -W + .6, W - .6, -H + 1.6 + j * 2.55, .1, 2.8, 1.4, C, 44, j * 5 + gold)
     return m
 # ---------------- núi xa: dải đá vôi Hạ Long ----------------
-SKY = np.array([176, 200, 210.])
+SKY = np.array([112, 150, 172.])          # trong game sáng hơn hẳn ở đây: để tối để lớp xa không thành trắng
 # dáng trụ: hệ số bán kính ở các độ cao 0, .06, .3, .55, .78, .93; đỉnh khép ở 1
 SHAPE = [(1.1, .94, 1.0, .9, .66, .34), (1.15, .9, .86, .8, .72, .46), (1.2, 1.0, .82, .58, .38, .2), (1.05, .88, .98, 1.02, .82, .44)]
 def range_strip(seed, r0, r1, hmin, hmax, groups, haze, sides):
@@ -206,10 +206,10 @@ def range_strip(seed, r0, r1, hmin, hmax, groups, haze, sides):
             h = H if i == 0 else max(hmin, H * rng.uniform(.3, .7)); w = h * (rng.uniform(.24, .32) if i == 0 else rng.uniform(.3, .46)); side = 0 if i == 0 else (-1) ** i * H * (.16 + .17 * i) * rng.uniform(.85, 1.15)
             r = rng.uniform(r0, r1) if i == 0 else R0 + rng.uniform(-.25, .1) * H; R0 = r if i == 0 else R0; a = a0 + side / r; cx, cz = math.sin(a) * r, math.cos(a) * r; pr = SHAPE[rng.integers(4)]; ph = rng.uniform(0, 6.28); lean = rng.uniform(-.09, .09) * h; sq = rng.uniform(.85, 1.2); P = []; K = []
             def tint(y, j, t):                                                                         # y: cao thật, t: 0..1 trong trụ
-                rock = np.array([142, 156, 158.]) * (1.08 if j % 2 else .74); g = np.clip((t - .52 - .16 * rnd(seed, q, i, j)) * 5, 0, 1); c = rock * (1 - g) + np.array([74, 108, 74.]) * (.85 + .3 * t) * g; f = haze + (1 - haze) * .7 * max(0, 1 - y / (hmax * .32)) ** 1.5; return c * (1 - f) + SKY * f
+                rock = np.array([104, 118, 120.]) * (1.12 if j % 2 else .66); g = np.clip((t - .44 - .3 * rnd(seed, q, i, j)) * 5, 0, 1); c = rock * (1 - g) + np.array([52, 84, 54.]) * (.85 + .3 * t) * g; f = haze + (1 - haze) * .7 * max(0, 1 - y / (hmax * .32)) ** 1.5; return c * (1 - f) + SKY * f
             for k, t in enumerate(T):
                 for j in range(sides):
-                    b = ph + (j + .5 * (k % 2)) / sides * 6.2832; rr = w * pr[k] * (.74 + .5 * rnd(seed, q, i, j, k // 2)); P.append(V3(cx + math.cos(b) * rr * sq + lean * t, t * h + (rnd(seed, i, j, k) - .5) * h * .05 * (k > 1), cz + math.sin(b) * rr / sq)); K.append(tint(t * h, j, t))
+                    b = ph + (j + .5 * (k % 2)) / sides * 6.2832; rr = w * pr[k] * (.68 + .6 * rnd(seed, q, i, j, k // 2)); P.append(V3(cx + math.cos(b) * rr * sq + lean * t, t * h + (rnd(seed, i, j, k) - .5) * h * .05 * (k > 1), cz + math.sin(b) * rr / sq)); K.append(tint(t * h, j, t))
             P.append(V3(cx + lean, h * 1.02, cz)); K.append(tint(h, 1, 1)); F = []; C = []
             for k in range(len(T)):
                 for j in range(sides):
@@ -223,6 +223,6 @@ JOBS = {
     'WorldVillageA': (village((0, 3, 4), (2, 3)), {}), 'WorldVillageB': (village((1, 5, 6), (0, 4, 5)), {}), 'WorldVillageC': (village((2, 7, 8), tuple(q for q in range(_n) if q not in (0, 2, 3, 4, 5))), {}),
     'WorldVillageMarket': (market, {}), 'WorldVillageFar': (village_far, {}), 'WorldLiftNet': (lift_net, {}),
     **{f'WorldTerrace{k + 1}': ((lambda k=k: terrace(k)), {}) for k in range(8)}, 'WorldTerraceFar': (terrace_far, {}), 'WorldPaddyGreen': (lambda: paddy_patch(False), {}), 'WorldPaddyGold': (lambda: paddy_patch(True), {}),
-    'WorldFarA': (lambda: range_strip(11, 1600, 1740, 45, 270, 4, .16, 9), {'smooth': True}), 'WorldFarB': (lambda: range_strip(23, 1600, 1740, 45, 320, 4, .18, 9), {'smooth': True}),
-    'WorldFarC': (lambda: range_strip(37, 1920, 2080, 90, 470, 3, .46, 8), {'smooth': True}), 'WorldFarD': (lambda: range_strip(51, 2280, 2420, 160, 660, 3, .7, 8), {'smooth': True}),
+    'WorldFarA': (lambda: range_strip(11, 1620, 1760, 45, 230, 4, .1, 9), {'smooth': True}), 'WorldFarB': (lambda: range_strip(23, 1620, 1760, 45, 280, 4, .12, 9), {'smooth': True}),
+    'WorldFarC': (lambda: range_strip(37, 1920, 2080, 90, 430, 3, .5, 8), {'smooth': True}), 'WorldFarD': (lambda: range_strip(51, 2280, 2420, 160, 640, 3, .82, 8), {'smooth': True}),
 }
