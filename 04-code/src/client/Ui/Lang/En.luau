@@ -116,7 +116,7 @@ return {
 	Req_Elite = "Defeat %s",
 	Req_Item = "Collect %s",
 	ReqDone = "Done",
-	ReqWhere = "Find it in: %s",
+	ReqWhere = "Where: %s",
 	SealTitle = "Seals",
 	SealWear = "Wear",
 	SealTake = "Take off",

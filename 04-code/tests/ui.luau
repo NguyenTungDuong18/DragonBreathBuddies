@@ -169,7 +169,7 @@ do
 end
 
 -- ===== 2. Bố cục năm cỡ màn hình =====
-local SIZES = { { 667, 317 }, { 749, 332 }, { 1024, 710 }, { 1366, 710 }, { 1920, 1022 } } -- 5 cỡ của đặc tả, trừ dải thanh Roblox 58 và tai thỏ (đo thật trong Device Simulator)
+local SIZES = { { 686, 281 }, { 667, 317 }, { 749, 332 }, { 1024, 710 }, { 1366, 710 }, { 1920, 1022 } } -- 5 cỡ của đặc tả, trừ dải thanh Roblox 58 và tai thỏ (đo thật trong Device Simulator)
 local BUTTONS = { "fire", "Skill1", "Skill2", "Fusion", "Dash", "ride", "down", "questNav", "menuEgg", "menuDragons", "menuMap", "menuBook", "menuNest", "menuSettings" }
 for _, size in SIZES do
 	for _, input in { "Touch", "Keyboard", "Gamepad" } do
@@ -504,7 +504,7 @@ env = {
 	ColorSequence = roblox.ColorSequence, ColorSequenceKeypoint = roblox.ColorSequenceKeypoint, CFrame = roblox.CFrame, Rect = roblox.Rect,
 	TweenInfo = { new = function() return {} end },
 	typeof = function(value)
-		return roblox.typeof(value)
+		return typeof(value)
 	end,
 	warn = function() end, print = print, os = os, math = math, string = string, table = table, pairs = pairs, ipairs = ipairs, next = next,
 	pcall = pcall, error = error, select = select, tostring = tostring, tonumber = tonumber, type = type, setmetatable = setmetatable,

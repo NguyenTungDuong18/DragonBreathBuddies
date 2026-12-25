@@ -116,7 +116,7 @@ return {
 	Req_Elite = "Hạ %s",
 	Req_Item = "Gom %s",
 	ReqDone = "Xong",
-	ReqWhere = "Kiếm ở: %s",
+	ReqWhere = "Ở: %s",
 	SealTitle = "Ấn Rồng",
 	SealWear = "Đeo",
 	SealTake = "Tháo",
