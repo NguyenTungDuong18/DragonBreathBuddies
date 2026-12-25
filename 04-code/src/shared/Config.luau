@@ -153,7 +153,7 @@ local Config = {
 			{ 5, 3.0, 1.1 }, { 10, 10.6, 2.3 }, { 15, 26.5, 4.9 }, { 20, 60, 9.5 }, { 25, 114, 14.2 },
 			{ 30, 198, 21.1 }, { 35, 324, 31.5 }, { 40, 510, 46.9 }, { 45, 786, 72 }, { 50, 1200, 102 },
 		} :: { { number } },
-		-- Dùng cho client cũ cho tới khi chuyển sang dragon.stage (Mốc 7 gỡ)
+		-- Tên từng giai đoạn; from: cấp mẫu để xem trước trong Sổ Tay và bảng Rồng
 		Stages = {
 			{ name = "Baby", from = 1, power = 1 },
 			{ name = "Youth", from = 20, power = 1 },

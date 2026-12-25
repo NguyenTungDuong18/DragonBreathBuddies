@@ -95,7 +95,7 @@ function GrowthRules.canRide(stage: number | string): boolean
 	return if type(stage) == "number" then stage >= 2 else stage == "Youth" or stage == "Adult"
 end
 
--- Tương thích client cũ, gỡ khi client đọc dragon.stage (Mốc 7)
+-- Giai đoạn theo cấp mẫu, chỉ cho khung xem trước (DragonPreview); rồng thật đọc dragon.stage
 function GrowthRules.stageOf(level: number, rules: Rules): Stage
 	local best = rules.Stages[1]
 	for _, stage in rules.Stages do

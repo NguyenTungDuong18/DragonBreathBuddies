@@ -1,5 +1,5 @@
 --!strict
--- Ascend: tiến hóa lên Trưởng thành ở cấp 25, dài 5,4 giây.
+-- Ascend: tiến hóa của rồng, dài 5,4 giây.
 --   local moment = Ascend.play(getCFrame, element, { quality, reduced })
 --   getCFrame: tư thế rồng mỗi khung (điểm bàn chân). moment.reveal = 3,1: đúng lúc này đổi sang thân Trưởng thành.
 --   Rồng nên nhấc lên theo Ascend.lift(giây kể từ lúc play); không nhấc thì hiệu ứng vẫn đúng.

@@ -1,5 +1,5 @@
 --!strict
--- Rồng thiếu niên (cấp 10-24): dựng mesh + viền, điều khiển 43 xương bằng code, cưỡi và bay được.
+-- Rồng thiếu niên (giai đoạn 2, từ tiến hóa lần 1): dựng mesh + viền, điều khiển 43 xương bằng code, cưỡi và bay được.
 -- Ý chính để chuyển động không bị cứng:
 --  * Mỗi đốt thân giữ góc TUYỆT ĐỐI so với thân (pitch, yaw, roll), rồi mới đổi ra góc cục bộ. Nhờ vậy sóng thân chỉ là
 --    một sóng sin chạy dọc theo chiều dài, biên độ tăng dần về đuôi.

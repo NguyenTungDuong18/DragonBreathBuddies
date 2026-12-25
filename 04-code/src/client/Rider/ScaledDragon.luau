@@ -1,5 +1,5 @@
 --!strict
--- ScaledDragon: rồng Trưởng thành tạm khi chưa có model thật, lấy rồng Thiếu niên phóng to lên.
+-- ScaledDragon: rồng Trưởng thành tạm khi máy không dựng được mesh thật, lấy rồng Thiếu niên phóng to lên.
 -- Animator gốc tính trong cỡ cũ; lớp bọc này phóng to phần hình và mọi điểm bám quanh gốc của nó.
 local ScaledDragon = {}
 

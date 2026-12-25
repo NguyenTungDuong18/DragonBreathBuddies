@@ -412,7 +412,7 @@ function MomentChoreo.pillar(t: number, rarity: string, o: Frame, d: Draw)
 	end
 end
 
------------------------------------------------------------------ 3. Tiến hóa cấp 25
+----------------------------------------------------------------- 3. Tiến hóa
 MomentChoreo.REVEAL = 3.1
 MomentChoreo.ASCEND_TIME = 5.4
 -- độ cao gợi ý cho rồng: nhấc lên, lơ lửng, đáp nhẹ sau khi lộ thân mới

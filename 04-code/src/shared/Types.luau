@@ -1,15 +1,5 @@
 --!strict
 -- Types: hình dạng dữ liệu gửi qua mạng.
-export type BreathBegan = {
-	key: string, -- "p<userId>" là rồng của người chơi, "k<userId>" là Bé Khói
-	element: string,
-	targetId: string, -- "" nếu thổi vào khoảng không
-	at: number,
-	endsAt: number,
-}
-
-export type BreathEnded = { key: string, readyAt: number }
-
 export type Reward = { gold: number, xp: number, items: { { id: string, count: number } }?, position: Vector3?, source: string }
 
 export type Evolved = { userId: number, stage: string }
@@ -72,8 +62,9 @@ export type ProfileView = {
 -- Chiến đấu. Vị trí là Vector3 thế giới, thời điểm là giờ server (Workspace:GetServerTimeNow()).
 export type Shape = "Circle" | "Cone" | "Line" | "Ring"
 
-export type BreathBeganV2 = { key: string, element: string, aim: Vector3, at: number }
-export type BreathEndedV2 = { key: string }
+-- key: "p<userId>" là rồng của người chơi
+export type BreathBegan = { key: string, element: string, aim: Vector3, at: number }
+export type BreathEnded = { key: string }
 export type BreathAim = { key: string, aim: Vector3 }
 export type SkillFired = {
 	key: string,
@@ -84,8 +75,10 @@ export type SkillFired = {
 	at: number,
 	seed: number,
 }
-export type SkillDenied = { slot: number, -- 1, 2 là chiêu, 3 là Hợp Hơi
-	 reason: "Mana" | "Cooldown" | "Down" | "Locked" | "NoTarget" }
+export type SkillDenied = {
+	slot: number, -- 1, 2 là chiêu, 3 là Hợp Hơi
+	reason: "Mana" | "Cooldown" | "Down" | "Locked" | "NoTarget",
+}
 export type Hit = { id: string, amount: number, kind: "Breath" | "Skill" | "Burn" | "Fusion", strong: boolean }
 export type MobAct = {
 	id: string,

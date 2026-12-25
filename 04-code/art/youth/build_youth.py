@@ -1,4 +1,4 @@
-"""Dựng bốn rồng thiếu niên (cấp 10-24) từ công thức: thân dài, không cánh, cưỡi và bay được. 1 đơn vị = 1 stud, trước -Y, trên +Z.
+"""Dựng bốn rồng thiếu niên (giai đoạn 2) từ công thức: thân dài, không cánh, cưỡi và bay được. 1 đơn vị = 1 stud, trước -Y, trên +Z.
   python3 build_youth.py [Fire Wind Ice Storm] [--fast]   (--fast: chỉ dựng trong bộ nhớ)
 Ra: YouthDragons.blend, Youth*.fbx, src/shared/MeshData/DragonYouth*.luau. Phần riêng từng nguyên tố ở youth_elements.py"""
 import sys, os, math, copy, inspect, pickle, hashlib, tempfile

@@ -1,5 +1,5 @@
 --!strict
--- Rồng Trưởng thành (cấp 25 trở lên): thần thú dài 33 stud, 49 xương. Cùng giao diện với YouthAnimator.
+-- Rồng Trưởng thành (giai đoạn 3): thần thú dài 33 stud, 49 xương. Cùng giao diện với YouthAnimator.
 -- Khác Thiếu niên: nặng và chậm hơn, thở sâu bằng lồng ngực, cổ chữ S ngẩng cao, thân uốn sóng dài, cúi đầu cho người chạy lên cổ.
 -- Ý chính để chuyển động không bị cứng:
 --  * Mỗi đốt thân giữ góc TUYỆT ĐỐI so với thân (pitch, yaw, roll), rồi mới đổi ra góc cục bộ. Nhờ vậy sóng thân chỉ là

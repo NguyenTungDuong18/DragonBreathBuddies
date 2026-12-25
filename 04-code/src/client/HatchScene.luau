@@ -908,7 +908,7 @@ local function advance(scene: Scene, dt: number)
 	end
 end
 
--- Rồng của mình và Bé Khói đứng gần trứng thì mờ đi trong lúc quay, khỏi lọt khung. DragonController chỉ ghi
+-- Rồng chính và rồng phụ của mình đứng gần trứng thì mờ đi trong lúc quay, khỏi lọt khung. DragonController chỉ ghi
 -- LocalTransparencyModifier khi độ mờ của nó đổi, và chạy trước HatchScene.step, nên phần ghi đè ở đây giữ được; trả lại giá trị cũ khi hết phim.
 local BYSTANDER_RANGE, BYSTANDER_FADE = 14, 0.92
 local bystander = 0

@@ -1,5 +1,5 @@
 --!strict
--- MobTemp: quái tạm khi Mobs/MobAnimator (QUAI) hay Mobs/BossAnimator (BOSS) chưa có hoặc lỗi.
+-- MobTemp: quái tạm khi Mobs/MobAnimator (QUAI) hay Mobs/BossAnimator (BOSS) bị lỗi.
 -- Cùng giao diện với MobAnimator để MobView không cần biết đây là bản tạm. Không đổi Size theo khung hình.
 local Palette = require(script.Parent.Parent.Palette)
 

@@ -1,5 +1,5 @@
 --!strict
--- DragonController: quản lý mọi con rồng trên máy này (của mình, của bạn, Bé Khói).
+-- DragonController: quản lý mọi con rồng trên máy này (rồng chính, rồng phụ của mình và của người khác).
 -- Rồng chỉ là hình ảnh phía client; server giữ hệ, cấp, giai đoạn và trạng thái cưỡi trong attribute của Player.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")

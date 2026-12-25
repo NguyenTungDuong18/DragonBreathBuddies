@@ -54,7 +54,7 @@ function BreathService.Start(self: BreathService, userId: number, aim: any, now:
 	self.streams[userId] = { aim = aim }
 	self.nextTick[userId] = math.max(self.nextTick[userId] or 0, now)
 	if fresh then
-		local payload: Types.BreathBeganV2 = { key = "p" .. userId, element = session.element, aim = aim, at = now }
+		local payload: Types.BreathBegan = { key = "p" .. userId, element = session.element, aim = aim, at = now }
 		Remotes.get("BreathBegan"):FireAllClients(payload)
 	end
 	return true
@@ -70,7 +70,7 @@ end
 function BreathService.Stop(self: BreathService, userId: number)
 	if self.streams[userId] then
 		self.streams[userId] = nil
-		local payload: Types.BreathEndedV2 = { key = "p" .. userId }
+		local payload: Types.BreathEnded = { key = "p" .. userId }
 		Remotes.get("BreathEnded"):FireAllClients(payload)
 	end
 end

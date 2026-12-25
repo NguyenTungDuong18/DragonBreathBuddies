@@ -1,4 +1,4 @@
-"""Dựng bốn rồng Trưởng thành (cấp 25 trở lên) từ công thức: thần thú oai phong, thân dài khoảng 33 stud, không cánh, năm vuốt.
+"""Dựng bốn rồng Trưởng thành (giai đoạn 3) từ công thức: thần thú oai phong, thân dài khoảng 33 stud, không cánh, năm vuốt.
   python3 build_adult.py [Fire Wind Ice Storm] [--fast]   (--fast: chỉ dựng trong bộ nhớ)
 Mọi số đo ở đây tính theo "đơn vị dựng"; lúc xuất nhân S = 1.55 ra stud. Trước -Y, trên +Z.
 Ra: AdultDragons.blend, Adult*.fbx, src/shared/MeshData/DragonAdult*.luau. Phần riêng từng hệ ở adult_elements.py"""

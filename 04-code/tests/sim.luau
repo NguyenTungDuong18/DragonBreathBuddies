@@ -1877,7 +1877,7 @@ do
 	local egg = payload.position + Vector3.new(0, 2.1, 0)
 	local last, lastStep, maxStep, maxJerk, closest, scriptable, cardAt, freedAt = camera.CFrame.Position, nil, 0, 0, math.huge, 0, nil, nil
 	local speedDuring, barsSeen, hiddenSeen = nil, false, false
-	-- rồng của mình và Bé Khói đứng gần trứng phải mờ đi trong lúc quay (độ mờ ghi lên LocalTransparencyModifier)
+	-- rồng chính và rồng phụ của mình đứng gần trứng phải mờ đi trong lúc quay (độ mờ ghi lên LocalTransparencyModifier)
 	local dragonsRoot = Workspace:FindFirstChild("DBBDragons")
 	local nearParts, fadedMost = 0, 0
 	local function bystanders(fn)
