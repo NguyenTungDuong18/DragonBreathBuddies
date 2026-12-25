@@ -124,3 +124,9 @@
 - Bật **Allow Mesh / Image APIs** trong Experience Settings > Security.
 - Bật **Enable Studio Access to API Services** để thử DataStore trong Studio (sau khi đăng riêng tư).
 - Người dưới 16 tuổi chưa vào được game mới. Điều kiện nằm ở mục 10 của catalog.
+
+## Hiệu ứng hạt (đo trong Studio 25/12)
+- Beam cho trục DỌC của ảnh chạy theo chiều dài tia. Ảnh chưa vào bộ nhớ hình thì Beam hiện ô trắng đặc: `Soft.hold` vẽ chấm li ti trước ống kính để nạp trước.
+- `PreloadAsync` cho ảnh phải truyền ImageLabel, truyền chuỗi luôn báo Failure.
+- Trần hạt phải tách sổ chiêu và sổ hiệu ứng phụ, nếu không hạ cả đàn quái là chiêu đang tung mất hình.
+- Máy mở nhiều Studio thì game tự hạ mức chất lượng: ghim mức Cao trước khi chụp, đo.
