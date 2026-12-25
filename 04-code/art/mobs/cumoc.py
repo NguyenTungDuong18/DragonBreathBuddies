@@ -22,7 +22,7 @@ def face(c, cap=False):
     C = mix(C, rgb('2E1D18'), step(.72, .92, r + .1 * (n - .5))); e = socket(x, c.P[:, 2]); C = mix(C, rgb('34181F'), step(0, .4, e) * .8); C = mix(C, rgb('0A060D'), step(.35, .85, e)); g = step(.55, 1, cr) * step(.7, .45, r); C = mix(C, S.VIOLET, g); return S._finish(c, C, h * (1 - e), g, np.full(len(r), .82), .05)
 
 def build(M):
-    bk = S.bark('5C4230', '382619', '170F10', moss=.3, glow=.5); W1, W2, W3 = S.splint('D9B980', '7A5836', bars=2.0, tip=.95), S.splint('6E5236', '40291D', '1F1311', bars=1.7), S.splint('5E5232', '3A3120', '1D1812', bars=0, moss=.2); LF = S.leaf()
+    bk = S.bark('8E6A48', '5E422C', '2A1A18', moss=.2, glow=.5); W1, W2, W3 = S.splint('D9B980', '7A5836', bars=2.0, tip=.95), S.splint('A67E4E', '6A4730', '2E1C1C', bars=1.7), S.splint('8C7844', '56472C', '2A2018', bars=0, moss=.15); LF = S.leaf()
     lump = lambda t, th, P: 1 + .10 * np.sin(th * 4 + P[..., 2] * 3) + .16 * (noise(P[..., 0] * 2.4, P[..., 1] * 2.4, P[..., 2] * 1.4) - .5)
     M.tube([(0, .34, 1.02), (0, .16, 1.5), (0, .06, 2.1), (0, -.04, 2.7), (0, -.1, 2.95)], [.34, .72, .82, .76, .5], ('hat', (0, 0, 1), [('Body', 2.1), ('Head', 2.8)]), bk, u=14, n=11, up=(0, -1, 0), disp=lump, caps=(True, False), lite=(6, 8))
     # đầu: khúc gỗ mắt, sau gáy tròn, trước là lát cắt
@@ -30,7 +30,7 @@ def build(M):
     # đĩa mặt: lưới tròn lõm dần, hốc mắt khoét sâu
     def dish(t, th, P): return 1 + .05 * np.sin(th * 7) * (t < .15)
     n, u = (15, 30) if not M.lod else (7, 12); rr = np.linspace(1, 0, n) ** .9; th = np.linspace(-np.pi, np.pi, u + 1); R, H = np.meshgrid(rr, th, indexing='ij'); X = np.sin(H) * R * .95; Z = 3.0 + np.cos(H) * R * .93; bev = step(.80, 1, R); Y = -1.07 + .10 * bev + .16 * step(.0, .75, R) - .17 + .42 * socket(X, Z); jag = 1 + .05 * noise(H * 3 + 9, 1) * bev; P = np.stack([X * jag, Y, Z], -1)
-    M.grid(P, np.stack([X + 1.05, Z - 3.0 + 1.05], -1), 1 - R, H / np.pi, 'Head', face, 'face', (2.1, 2.1), flip=False, hard=70)
+    M.grid(P, np.stack([X + 1.05, Z - 3.0 + 1.05], -1), 1 - R, H / np.pi, 'Head', face, 'face', (2.1, 2.1), flip=True, hard=70)
     # vành dăm quanh mặt: như bờm lông dựng, dài ngắn không đều
     rs = np.random.RandomState(8)
     for i in range(34):

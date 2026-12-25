@@ -30,6 +30,20 @@ def build(kind):
     tri = [sum(len(p['F']) for p in M.parts) for M in ms]; print(f'{kind}: thân {tri[0]} (hạn {BUDGET[kind][0]}), bản gọn {tri[1]} (hạn {BUDGET[kind][1]}), xương {len(names)}, khối {len(ms[0].parts)}')
     return ms, scaled(mod), all(a <= b for a, b in zip(tri, BUDGET[kind]))
 
+def facing(M):
+    """không khối nào chìa mặt lưng ra ngoài: Blender vẽ cả hai mặt nên không lộ, Studio cắt bỏ là thủng (mặt Cú Mộc từng bị)"""
+    from mathutils.bvhtree import BVHTree
+    from mathutils import Vector
+    ps = M.corners(); V = np.vstack([p['V'] for p in ps]); at = np.cumsum([0] + [len(p['V']) for p in ps]); F = np.vstack([p['F'] + o for p, o in zip(ps, at)]); own = np.repeat(np.arange(len(ps)), [len(p['F']) for p in ps])
+    tree = BVHTree.FromPolygons(V.tolist(), F.tolist()); mid = (V.min(0) + V.max(0)) / 2; R = np.ptp(V, 0).max(); hit, back = np.zeros(len(ps)), np.zeros(len(ps))
+    for yaw in np.radians(range(0, 360, 45)):
+        f = np.array([np.sin(yaw), -np.cos(yaw), .3]); f /= np.linalg.norm(f); r = K.unit(np.cross([0, 0, 1.], f)); u = np.cross(f, r)
+        for x in np.linspace(-.6, .6, 40):
+            for y in np.linspace(-.6, .6, 40):
+                k = tree.ray_cast(Vector(mid + f * R * 2 + r * x * R + u * y * R), Vector(-f))[2]
+                if k is not None: a, b, c = V[F[k]]; hit[own[k]] += 1; back[own[k]] += np.cross(b - a, c - a) @ f < 0
+    bad = [(ps[i]['name'], int(back[i]), int(hit[i])) for i in np.flatnonzero((hit > 20) & (back > hit / 2))]; assert not bad, ('mặt lật ngược', bad)
+
 def skin_bytes(B):
     """ảnh thô xếp theo lớp để nén gọn: R, G, B, phát sáng (mỗi lớp S×S byte, hiệu với điểm bên trái)"""
     q = lambda a, bits: (np.round(np.clip(a, 0, 1) * (2 ** bits - 1)) * (255 / (2 ** bits - 1))).astype(np.uint8); lay = [q(B['col'][..., i], 5) for i in range(3)] + [q(B['emi'], 4)]
@@ -58,6 +72,7 @@ def main(argv):
         built = [build(k) for k in kinds]
         if '--fast' in argv: continue
         assert all(b[2] for b in built), 'quá hạn tam giác'
+        for ms, *_ in built: [facing(M) for M in ms]
         bake = lambda S: [K.bake(b[0][0], S, REACH[k], lay) for k, b, lay in zip(kinds, built, K.layout([b[0][0] for b in built], S))]
         big = bake(1024); sheet(name, K.merge(bake(512)), K.merge(big))
         for k, (ms, mod, _), B in zip(kinds, built, big): print('  mật độ %.0f điểm ảnh/stud' % (B['density'] / mod.META['scale'])); export(k, name, ms, mod, B)

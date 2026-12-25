@@ -578,7 +578,7 @@ do
 	check("hủy hết: không còn vật thể", count(root) == 0, count(root))
 end
 
--- ---- Tre Trăm Đốt chen giữa camera và người: mờ đi, viền và mắt giấu sau camera; thoáng thì hiện lại; loài nhỏ chỉ mờ khi sát camera
+-- ---- Tre Trăm Đốt chen giữa camera và người: mờ đi, viền và mắt giấu sau camera; thoáng thì hiện lại; loài nhỏ cũng vậy
 do
 	local root = holder()
 	local hero = { Position = V3.new(0, 3, 8) }
@@ -621,11 +621,11 @@ do
 	check("mức Nhẹ: chỉ dựng bản gọn, vẫn hiện khi ở gần", #cheap.parts == 1 and shown(cheap) == "lite", shown(cheap))
 	cheap:Destroy()
 	local small, plain = run("TreGay", V3.new(0, 7, -5))
-	-- đổi 25/12 theo điều phối: quái đã to gấp rưỡi, đứng sát camera cũng che kín màn hình nên phải mờ
-	check("quái nhỏ sát camera: mờ", math.abs(plain.clear - 0.75) < 0.01, plain.clear)
-	ws.CurrentCamera = { CFrame = CF.lookAt(V3.new(0, 9, -16), hero.Position) }
+	-- đổi 25/12 theo điều phối: quái đã to gấp rưỡi, vài con vây sau lưng là che kín người chơi nên phải mờ
+	check("quái nhỏ che đường nhìn: mờ", math.abs(plain.clear - 0.75) < 0.01, plain.clear)
+	ws.CurrentCamera = { CFrame = CF.lookAt(V3.new(0, 7, 24), hero.Position) }
 	for _ = 1, 90 do small:Update(H) end
-	check("quái nhỏ giữa đường nhìn nhưng cách camera 16 stud: không mờ", small.parts[1].part.Transparency == 0)
+	check("quái nhỏ đứng trước mặt người chơi: không mờ", small.parts[1].part.Transparency == 0)
 	m:Destroy()
 	small:Destroy()
 	veilPlayer.LocalPlayer, ws.CurrentCamera = nil, kept

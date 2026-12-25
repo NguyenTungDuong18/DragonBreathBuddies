@@ -72,7 +72,7 @@ type Fields = {
 	parts: { { part: MeshPart, bones: { Bone | false }, lite: boolean, skin: SurfaceAppearance? } }, -- thân đầy đủ, rồi bản gọn
 	eyes: { { part: Part, bone: number, at: CFrame } },
 	gone: boolean, -- đang dùng bản gọn vì ở xa
-	shades: { { part: BasePart, bone: number } }, -- khối đổ bóng thay cho thân
+	shades: { { part: BasePart, bone: number, at: CFrame } }, -- khối đổ bóng thay cho thân
 	motes: ParticleEmitter?, -- đom đóm lúc thanh tẩy
 	skinned: boolean,
 	quality: string,
@@ -96,7 +96,6 @@ local SHINE, SHINE_PURE = 1.5, 5 -- EmissiveStrength của vết nứt: thườn
 local WHITE = Color3.new(1, 1, 1)
 local LITE_IN, LITE_OUT = 56, 62 -- xa hơn 62 stud dùng bản gọn, về dưới 56 mới trở lại bản đầy đủ
 local SHADE = Color3.fromRGB(24, 16, 26)
-local NEAR = 8 -- quái thường chỉ mờ khi che ngay trước mắt; tinh anh to thì mờ cả khi đứng giữa đường nhìn
 local PARK = 80 -- mảnh không dùng nằm sau camera: ẩn bằng Transparency thì Roblox dựng lại cả cụm mesh có xương
 local ACT_TAIL = 0.95 -- sau lúc trúng chừng này thì mọi dáng đánh đã về không
 local BLEND = 0.1 -- giây hòa dáng khi đòn mới chồng lên đòn cũ; dài hơn thì tay roi lệch quá nửa vòng, Lerp đi đường tắt
@@ -585,13 +584,13 @@ end
 
 -- Mỗi con chỉ một khối bầu dục đơn giản nằm trong thân đổ bóng (tinh anh hai: thân và đầu bờm); thân 7.000 tam giác mà đổ bóng
 -- thì cả khu tốn hơn triệu tam giác. Cỡ ngang, cao, dày theo hình gốc, nhân meta.scale.
-local SHADES: { [string]: { { bone: string, size: Vector3 } } } = {
-	MangTinh = { { bone = "Belly", size = V3(1.9, 2.4, 1.9) } },
-	CuMoc = { { bone = "Body", size = V3(1.9, 2.4, 1.7) } },
-	TreGay = { { bone = "Chest", size = V3(1.1, 2.4, 0.9) } },
+local SHADES: { [string]: { { bone: string, size: Vector3, back: number? } } } = {
+	MangTinh = { { bone = "Chest", size = V3(1.5, 1.7, 1.5) } },
+	CuMoc = { { bone = "Body", size = V3(1.3, 1.6, 1.2) } },
+	TreGay = { { bone = "Chest", size = V3(1, 2.4, 0.45), back = 0.4 } },
 	TreTramDot = { { bone = "Spine3", size = V3(2, 9, 2) }, { bone = "Head", size = V3(2, 2.2, 2) } },
 }
-local function shade(self: Mob, model: Model, bone: string, dims: Vector3)
+local function shade(self: Mob, model: Model, bone: string, dims: Vector3, back: number)
 	local part = Instance.new("Part")
 	part.Name = "shade"
 	part.Anchored, part.CanCollide, part.CanQuery, part.CanTouch, part.CastShadow = true, false, false, false, true
@@ -602,7 +601,7 @@ local function shade(self: Mob, model: Model, bone: string, dims: Vector3)
 	ball.MeshType = Enum.MeshType.Sphere
 	ball.Parent = part
 	part.Parent = model
-	self.shades[#self.shades + 1] = { part = part, bone = self.I[bone] }
+	self.shades[#self.shades + 1] = { part = part, bone = self.I[bone], at = CF(0, 0, back) }
 end
 
 -- vỏ ác mộng nứt ra thì đom đóm bay lên: một nguồn hạt đứng yên, chỉ phun lúc thanh tẩy
@@ -700,7 +699,7 @@ function MobAnimator.new(kind: string, parent: Instance, quality: string, varian
 	end
 	if #self.parts > 1 then
 		for _, s in SHADES[kind] do
-			shade(self, model, s.bone, s.size * data.meta.scale)
+			shade(self, model, s.bone, s.size * data.meta.scale, (s.back or 0) * data.meta.scale) -- back: lùi ra sau, khỏi che tim tím
 		end
 	end
 	-- chưa có chỗ đứng thì giấu dưới đất
@@ -882,8 +881,7 @@ local function present(self: Mob, dt: number)
 	local clear, parked = 0, nil :: CFrame?
 	if self.veilStep and not fading then
 		clear, parked = self.veilStep(self, camera, dt, function(eye: Vector3, head: Vector3): boolean
-			local way = head - eye
-			return self:Covers(eye, if self.kind == "TreTramDot" or way.Magnitude < NEAR then head else eye + way.Unit * NEAR)
+			return self:Covers(eye, head)
 		end)
 	end
 	local hidden = if camera then CF(camera.CFrame.Position - camera.CFrame.LookVector * PARK) else CF(0, -5000, 0)
@@ -950,7 +948,7 @@ local function present(self: Mob, dt: number)
 	for _, s in self.shades do
 		s.part.Transparency = dark
 		if dark == 0 then
-			s.part.CFrame = pivot * world(self, s.bone)
+			s.part.CFrame = pivot * world(self, s.bone) * s.at
 		end
 	end
 	local color, transparency = eyeLook(self)
