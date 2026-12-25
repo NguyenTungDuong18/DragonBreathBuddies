@@ -51,7 +51,7 @@ export type SkillService = typeof(setmetatable({} :: State, SkillService))
 
 local C = Config.Combat
 local ORIGIN_LIFT = Vector3.new(0, 2, 0)
-local DASH_IN = 0.25 -- Bão Cuốn: lướt vào tâm rồi bão mới nổi, khớp hiệu ứng của CHIEU
+local RUSH_IN = 0.25 -- Bão Cuốn: người lao vào tâm rồi bão mới nổi, khớp hiệu ứng của CHIEU
 local SLOT = { "skill1", "skill2" }
 
 -- Chiêu của hệ ở ô 1 hoặc 2
@@ -178,10 +178,10 @@ function CASTERS.Beam(self: SkillService, c: Cast): ({ string }, Vector3?)
 	return ids, nil
 end
 
--- Vortex: người lướt vào điểm ngắm, bão ở đó hút và gây sát thương theo nhịp
+-- Vortex: người lao vào điểm ngắm, bão ở đó hút và gây sát thương theo nhịp
 function CASTERS.Vortex(self: SkillService, c: Cast): ({ string }, Vector3?)
 	local x, z = c.x + c.dx * c.reach, c.z + c.dz * c.reach
-	local start = c.now + DASH_IN
+	local start = c.now + RUSH_IN
 	table.insert(self.zones, { cast = c, x = x, z = z, untilAt = start + (c.skill.duration or 2), nextAt = start })
 	later(self, start, function()
 		jump(self, c, x, z)
@@ -313,7 +313,7 @@ function SkillService.Step(self: SkillService, now: number)
 		local c = zone.cast
 		if now >= zone.untilAt then
 			table.remove(self.zones, i)
-		elseif now >= c.now + DASH_IN then
+		elseif now >= c.now + RUSH_IN then
 			for _, near in self.mobs:Nearby(zone.x, zone.z, c.skill.radius or 14, c.y) do
 				self.mobs:Pull(near.entry.id, zone.x, zone.z, (c.skill.pull or 18) * dt)
 			end

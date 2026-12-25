@@ -11,6 +11,7 @@ export type Rules = {
 	XpStep: number,
 	Beats: { [string]: string },
 }
+export type BreathRules = { Tick: number, Burst: number, Rest: number, MinRest: number }
 export type Gap = { angle: number, width: number }
 export type Contrib = { by: { [number]: number } }
 
@@ -50,6 +51,12 @@ end
 -- Sát thương một lần trúng: sức x hệ số x chênh cấp x khắc hệ
 function CombatRules.damage(power: number, coef: number, level: number, mobLevel: number, attacker: string?, defender: string?, rules: Rules): number
 	return power * coef * CombatRules.levelDealt(mobLevel, level, rules) * CombatRules.elementFactor(attacker, defender, rules)
+end
+
+-- Lúc được phun lại. Tính theo số nhịp đã ra chứ không theo giây giữ nút, nên bấm nhả liên tục không được lợi.
+function CombatRules.breathReadyAt(startedAt: number, stoppedAt: number, ticks: number, b: BreathRules): number
+	local used = math.min(ticks * b.Tick, b.Burst)
+	return math.max(stoppedAt, startedAt + used) + math.max(b.MinRest, b.Rest * used / b.Burst)
 end
 
 -- Đóng góp tính theo máu thật bị trừ (nơi gọi đã cắt phần đánh thừa). Máu hồi lại thì trừ tương ứng.

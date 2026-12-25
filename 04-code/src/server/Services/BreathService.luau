@@ -1,5 +1,6 @@
 --!strict
--- BreathService: phun hơi. Giữ nút là phun liên tục, hình nón trước miệng rồng, nhịp 0,2 giây, tối đa 3 mục tiêu.
+-- BreathService: phun hơi. Mỗi lượt tối đa Burst giây rồi nghỉ; hình nón trước miệng rồng, nhịp 0,2 giây, tối đa 3 mục tiêu.
+-- Thuộc tính Player: BreathEndsAt (giờ server hết hơi), BreathReadyAt (giờ server phun lại được).
 -- Client gửi điểm ngắm (BreathStart, BreathAim); server tự tính hướng từ vị trí người chơi, loại số hỏng và ngắm quá xa.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerScriptService = game:GetService("ServerScriptService")
@@ -15,13 +16,13 @@ local PlayerService = require(ServerScriptService.DBB.Services.PlayerService)
 local BreathService = {}
 BreathService.__index = BreathService
 
-type Stream = { aim: Vector3 }
+type Stream = { aim: Vector3, startedAt: number, ticks: number }
 type State = {
 	players: PlayerService.PlayerService,
 	combat: CombatService.CombatService,
 	mobs: MobService.MobService,
 	streams: { [number]: Stream },
-	nextTick: { [number]: number }, -- giữ qua các lần nhả nút, để bấm nhả liên tục không được thêm nhịp
+	readyAt: { [number]: number },
 	aimSentAt: number,
 }
 export type BreathService = typeof(setmetatable({} :: State, BreathService))
@@ -30,9 +31,10 @@ local B = Config.Breath
 local C = Config.Combat
 local LIFT = Vector3.new(0, 2, 0)
 local MAX_SCALE_ANGLE = 50
+local EARLY = 0.3 -- lệnh tới sớm chừng này thì vẫn nhận, nhịp đầu chờ tới đúng giờ
 
 function BreathService.new(players: PlayerService.PlayerService, combat: CombatService.CombatService, mobs: MobService.MobService): BreathService
-	local state: State = { players = players, combat = combat, mobs = mobs, streams = {}, nextTick = {}, aimSentAt = 0 }
+	local state: State = { players = players, combat = combat, mobs = mobs, streams = {}, readyAt = {}, aimSentAt = 0 }
 	return setmetatable(state, BreathService)
 end
 
@@ -44,19 +46,27 @@ function BreathService.IsActive(self: BreathService, userId: number): boolean
 	return self.streams[userId] ~= nil
 end
 
--- Bắt đầu phun. Trả về false nếu bị từ chối (ngất, chưa có rồng, ngắm hỏng).
+-- Bắt đầu phun. Trả về false nếu bị từ chối (ngất, chưa có rồng, ngắm hỏng, chưa hồi hơi).
 function BreathService.Start(self: BreathService, userId: number, aim: any, now: number): boolean
 	local session = self.players:Get(userId)
 	if not session or not session.element or not usable(aim) or self.combat:IsDown(userId, now) then
 		return false
 	end
-	local fresh = self.streams[userId] == nil
-	self.streams[userId] = { aim = aim }
-	self.nextTick[userId] = math.max(self.nextTick[userId] or 0, now)
-	if fresh then
-		local payload: Types.BreathBegan = { key = "p" .. userId, element = session.element, aim = aim, at = now }
-		Remotes.get("BreathBegan"):FireAllClients(payload)
+	local stream = self.streams[userId]
+	if stream then
+		stream.aim = aim
+		return true
 	end
+	local readyAt = self.readyAt[userId] or 0
+	if now < readyAt - EARLY then
+		Remotes.get("BreathEnded"):FireClient(session.player, { key = "p" .. userId } :: Types.BreathEnded) -- máy họ đang diễn: tắt đi
+		return false
+	end
+	local startedAt = math.max(now, readyAt)
+	self.streams[userId] = { aim = aim, startedAt = startedAt, ticks = 0 }
+	session.player:SetAttribute("BreathEndsAt", startedAt + B.Burst)
+	local payload: Types.BreathBegan = { key = "p" .. userId, element = session.element, aim = aim, at = now }
+	Remotes.get("BreathBegan"):FireAllClients(payload)
 	return true
 end
 
@@ -68,8 +78,17 @@ function BreathService.Aim(self: BreathService, userId: number, aim: any)
 end
 
 function BreathService.Stop(self: BreathService, userId: number)
-	if self.streams[userId] then
+	local stream = self.streams[userId]
+	if stream then
 		self.streams[userId] = nil
+		local now = workspace:GetServerTimeNow()
+		local readyAt = CombatRules.breathReadyAt(stream.startedAt, now, stream.ticks, B)
+		self.readyAt[userId] = readyAt
+		local session = self.players:Get(userId)
+		if session then
+			session.player:SetAttribute("BreathEndsAt", math.min(now, stream.startedAt + B.Burst))
+			session.player:SetAttribute("BreathReadyAt", readyAt)
+		end
 		local payload: Types.BreathEnded = { key = "p" .. userId }
 		Remotes.get("BreathEnded"):FireAllClients(payload)
 	end
@@ -111,7 +130,7 @@ local function tick(self: BreathService, userId: number, stream: Stream, now: nu
 	table.sort(list, function(a: { entry: MobService.Entry, distance: number }, b: { entry: MobService.Entry, distance: number })
 		return a.distance < b.distance
 	end)
-	local coef = info.mult * B.Tick * grow
+	local coef = info.mult * B.Tick * B.TickBoost * grow
 	for i = 1, math.min(#list, B.MaxTargets) do
 		local entry = list[i].entry
 		local amount = CombatRules.damage(session.power, coef, level, entry.level, session.element, entry.element, C)
@@ -147,8 +166,10 @@ function BreathService.Step(self: BreathService, now: number)
 	for userId, stream in self.streams do
 		if self.combat:IsDown(userId, now) or not self.players:Get(userId) then
 			self:Stop(userId)
-		elseif now >= self.nextTick[userId] then
-			self.nextTick[userId] = math.max(self.nextTick[userId] + B.Tick, now - B.Tick)
+		elseif now >= stream.startedAt + B.Burst then
+			self:Stop(userId)
+		elseif now >= stream.startedAt + stream.ticks * B.Tick then
+			stream.ticks += 1
 			tick(self, userId, stream, now)
 		end
 	end
@@ -165,7 +186,7 @@ end
 
 function BreathService.RemovePlayer(self: BreathService, userId: number)
 	self:Stop(userId)
-	self.nextTick[userId] = nil
+	self.readyAt[userId] = nil
 end
 
 return BreathService

@@ -18,7 +18,6 @@ local NAMES = {
 	-- Mốc 6 (client -> server)
 	"SkillCast", -- (slot: 1 | 2, aim: Vector3, targetId: string?)
 	"FusionCast", -- (aim: Vector3, targetId: string?)
-	"Dash", -- (direction: Vector3)
 	"SpendPoints", -- (dragonId: string, add: {hp, atk, skill, mana})
 	"AutoPoints", -- (dragonId: string, on: boolean)
 	"ResetPoints", -- (dragonId: string)

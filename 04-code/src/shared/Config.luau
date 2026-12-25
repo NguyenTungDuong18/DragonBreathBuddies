@@ -20,6 +20,7 @@ local function balance(name: string): any
 	return (require :: any)(source)
 end
 local skillData = balance("Skills")
+local breathData = skillData.breath
 local LEVEL_GROWTH = 1.05 -- sức tăng 5% mỗi cấp, cộng dồn; rồng, quái và đường cong XP dùng chung
 
 export type Skill = {
@@ -94,12 +95,17 @@ local Config = {
 	Breath = {
 		BasePower = 10, -- sức hơi = sát thương mỗi giây của rồng Thường cấp 1
 		MaxRequestsPerSecond = 5,
-		Tick = skillData.breath.tick,
-		ConeRange = skillData.breath.range,
-		HalfAngle = skillData.breath.halfAngle,
-		MaxTargets = skillData.breath.maxTargets,
-		ConeTolerance = skillData.breath.rangeTolerance,
-		Element = skillData.breath.element :: { [string]: { [string]: number } },
+		Tick = breathData.tick,
+		Burst = breathData.burst,
+		Rest = breathData.rest,
+		MinRest = breathData.minRest,
+		-- Bù mỗi nhịp để cả chu kỳ phun rồi nghỉ vẫn ra đúng "coef x sức" mỗi giây như khi phun liên tục
+		TickBoost = (breathData.burst + breathData.rest) / (math.ceil(breathData.burst / breathData.tick) * breathData.tick) :: number,
+		ConeRange = breathData.range,
+		HalfAngle = breathData.halfAngle,
+		MaxTargets = breathData.maxTargets,
+		ConeTolerance = breathData.rangeTolerance,
+		Element = breathData.element :: { [string]: { [string]: number } },
 		AimPerSecond = 10, -- BreathAim tối đa mỗi giây
 	},
 
@@ -185,10 +191,9 @@ local Config = {
 		XpFloor = 0.3, -- vùng thấp hơn 10 cấp còn 30% kinh nghiệm
 		XpStep = 0.07,
 		Beats = { Fire = "Wind", Wind = "Storm", Storm = "Ice", Ice = "Fire" } :: { [string]: string },
-		ActionsPerSecond = 12, -- chiêu và lướt bấm dồn tối đa mỗi giây
+		ActionsPerSecond = 12, -- chiêu bấm dồn tối đa mỗi giây
 		MaxAimDistance = 400, -- aim xa hơn thì bỏ
 		LagCompensation = 0.2, -- bù trễ tối đa (giây)
-		Dash = { distance = 14, seconds = 0.28, immune = 0.35, cooldown = 3 },
 		-- Dưới cấp `below`: tối đa `strike` con cùng ra đòn và `chase` con cùng đuổi một người.
 		-- Con nào bị chính người đó đánh thì luôn được đánh lại, không tính vào chase.
 		Crowd = {

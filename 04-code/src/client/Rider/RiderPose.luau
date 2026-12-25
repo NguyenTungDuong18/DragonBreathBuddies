@@ -171,7 +171,7 @@ RiderPose.POSES = {
 	Stance = pose({ hip = vec(0, -0.12, 0.02), lean = vec(-4, -30, 0), waist = vec(-4, 12, 0), neck = vec(4, 18, 0), LA = { fwd = 52, out = 34, bend = 40 }, RA = { fwd = -18, out = 62, bend = 26 }, LL = { fwd = 24, out = 12, bend = 26, tip = 6 }, RL = { fwd = -8, out = 16, bend = 24, tip = 2 } }),
 	StanceFly = pose({ hip = vec(0, -0.24, -0.04), lean = vec(-14, -34, 0), waist = vec(-8, 14, 0), neck = vec(16, 20, 0), LA = { fwd = 58, out = 30, bend = 34 }, RA = { fwd = -34, out = 70, bend = 18 }, LL = { fwd = 36, out = 12, bend = 42, tip = 8 }, RL = { fwd = 0, out = 18, bend = 40, tip = 6 } }),
 	-- bay nhanh: hạ thấp, một tay chống lưng rồng, tay kia vuốt ra sau
-	Dash = pose({ hip = vec(0, -0.72, -0.10), lean = vec(-52, -14, 0), waist = vec(-26, 6, 0), neck = vec(62, 8, 0), LA = { fwd = 96, out = 8, bend = 8 }, RA = { fwd = -8, out = 24, bend = 6 }, LL = { fwd = 100, out = 14, bend = 88, tip = 12 }, RL = { fwd = 30, out = 18, bend = 70, tip = 14 } }),
+	Fast = pose({ hip = vec(0, -0.72, -0.10), lean = vec(-52, -14, 0), waist = vec(-26, 6, 0), neck = vec(62, 8, 0), LA = { fwd = 96, out = 8, bend = 8 }, RA = { fwd = -8, out = 24, bend = 6 }, LL = { fwd = 100, out = 14, bend = 88, tip = 12 }, RL = { fwd = 30, out = 18, bend = 70, tip = 14 } }),
 	-- lơ lửng: đứng thẳng khoanh tay
 	Proud = pose({ hip = vec(0, -0.06, 0), lean = vec(3, -8, 0), waist = vec(4, 2, 0), neck = vec(0, 6, 0), LA = { fwd = 44, out = 12, open = -34, bend = 96 }, RA = { fwd = 38, out = 12, open = -34, bend = 100 }, LL = { fwd = 8, out = 9, bend = 10, tip = 2 }, RL = { fwd = -4, out = 9, bend = 8, tip = 2 } }),
 	-- chỉ tay ra lệnh khi rồng phun hơi

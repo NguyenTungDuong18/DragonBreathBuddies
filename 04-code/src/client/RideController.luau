@@ -50,7 +50,7 @@ local wasMoving = false
 local jumpAsked = -1 -- lần cuối có yêu cầu nhảy (nút cảm ứng)
 local touchDown = false
 local lastAsk = -1
-local override: Vector3? = nil -- lướt: ghi đè vận tốc bay vài phần giây
+local override: Vector3? = nil -- bị trói: ghi đè vận tốc bay
 
 function RideController.isRiding(): boolean
 	return ride ~= nil
@@ -79,7 +79,7 @@ function RideController.toggle()
 	Remotes.get("Mount"):FireServer(ride == nil)
 end
 
--- Predict.step đặt khi đang lướt lúc cưỡi, nil để trả quyền lái
+-- Combat đặt khi bị trói, nil để trả quyền lái
 function RideController.setOverride(velocity: Vector3?)
 	override = velocity
 end
@@ -313,7 +313,7 @@ local function readInput(current: Ride, now: number): FlightModel.Input
 		move = current.humanoid.MoveDirection,
 		look = if camera then camera.CFrame.LookVector else current.root.CFrame.LookVector,
 		climb = climb,
-		descend = touchDown or key(Enum.KeyCode.C) or pad(Enum.KeyCode.ButtonL2), -- ButtonB giờ là lướt
+		descend = touchDown or key(Enum.KeyCode.C) or pad(Enum.KeyCode.ButtonL2),
 		jump = jump,
 	}
 end

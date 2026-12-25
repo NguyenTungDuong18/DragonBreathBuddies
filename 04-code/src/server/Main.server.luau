@@ -76,9 +76,6 @@ local combat = CombatService.new(players, {
 	place = function(userId, cf)
 		motion:Place(userId, cf)
 	end,
-	allow = function(userId, studs, now)
-		motion:Allow(userId, studs, now)
-	end,
 	kindOf = function(id)
 		local entry = mobs:Get(id)
 		return if entry then entry.kind else id

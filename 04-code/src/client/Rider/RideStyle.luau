@@ -202,7 +202,7 @@ local function standing(style: Style, ride: Ride): (RiderPose.Pose, { RiderPose.
 	local wProud = weigh(style, "proud", still and style.dive > 0.9, 5, dt)
 	local wPoint = weigh(style, "point", ride.breathing, 9, dt)
 	local p = mix(POSES.Stance, POSES.StanceFly, wMove)
-	p = mix(p, POSES.Dash, wFast)
+	p = mix(p, POSES.Fast, wFast)
 	p = mix(p, POSES.Proud, wProud)
 	p = mix(p, POSES.Command, wPoint)
 
