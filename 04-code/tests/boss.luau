@@ -274,7 +274,7 @@ test("khe của vòng gai an toàn, ngoài khe thì trúng", function()
 	untilTrue(w, 20, function() return #w.boss.fight.rings > 0 end, "vòng gai")
 	local gap = w.boss.fight.rings[1].gaps[1].angle
 	local a = w.ctx.arena
-	for userId, degrees in { gap, gap + 90 } do
+	for userId, degrees in { gap, gap + 180 / M.rage.ring.gaps } do -- giữa khe, và chính giữa hai khe
 		-- góc đo như CombatRules.ringHit với yaw 0 (nhìn -Z)
 		local r = math.rad(degrees)
 		w.players[userId].x, w.players[userId].z = a.x + math.sin(r) * 20, a.z - math.cos(r) * 20
@@ -403,7 +403,7 @@ test("không ai trong sân 30 giây thì hồi đầy; thoát game giữa trận
 	eq(w2.players[1].session.levelCap, nil)
 end)
 
-test("ép cấp 20 trong sân, ra ngoài hoặc boss chết thì trả lại; không cưỡi rồng trong sân", function()
+test("ép cấp 20 trong sân, ra ngoài hoặc boss chết thì trả lại; đang cưỡi thì vẫn cưỡi", function()
 	local w = build(3, 1, 1, 40)
 	local p = w.players[1]
 	local strong = p.session.power
@@ -413,7 +413,7 @@ test("ép cấp 20 trong sân, ra ngoài hoặc boss chết thì trả lại; kh
 	step(w)
 	eq(p.session.levelCap, 20)
 	assert(p.session.power < strong * 0.5)
-	eq(p.attrs.Mounted, false)
+	eq(p.attrs.Mounted, true)
 	w.hit(w.boss.fight.id, 1, 1)
 	bossOf(w).immune = false
 	w.hit(w.boss.fight.id, 1e9, 1)

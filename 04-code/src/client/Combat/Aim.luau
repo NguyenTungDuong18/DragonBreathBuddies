@@ -84,7 +84,7 @@ function Aim.step(dt: number, root: BasePart?, riding: boolean)
 		fallback = rootPos + forward * 40 + Vector3.new(0, HEIGHT, 0)
 	end
 	current = picked
-	local info = if picked then MobView.get(picked) else nil
+	local info = if picked then MobView.get(picked :: string) else nil
 	if info then
 		point, focus, hasFocus = info.position, info.ground, true
 	else

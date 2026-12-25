@@ -66,7 +66,7 @@ export type Env = {
 export type Rules = { HighAltitude: number }
 
 local CHASE = 1.4 -- đuổi nhanh hơn đi dạo
-local RANGED: Attack = { range = 60, windup = 1, cooldown = 3, shape = "Circle", radius = 4, act = "Shoot" } -- bắn trả người bay cao
+MobBrain.RANGED = { range = 60, windup = 1, cooldown = 3, shape = "Circle", radius = 4, act = "Shoot" } :: Attack -- bắn trả người bay cao
 local HOME_REACHED = 3
 
 local function setState(mob: Mob, state: string, until_: number)
@@ -256,7 +256,7 @@ function MobBrain.step(mob: Mob, dt: number, now: number, env: Env, rules: Rules
 		local overlap = spread(mob, env)
 		local d = dist(mob.x, mob.z, target.x, target.z)
 		local high = target.y - env.ground(mob.x, mob.z) > rules.HighAltitude
-		local chosen = if high and d <= RANGED.range then RANGED else attack
+		local chosen = if high and d <= MobBrain.RANGED.range then MobBrain.RANGED else attack
 		-- Còn chồng lên con khác thì tách ra đã: vào thế ra đòn là đứng yên, sẽ chồng suốt cú đánh
 		if now >= mob.nextAttackAt and d <= chosen.range and overlap < 0.15 and env.requestSlot(target.userId) then
 			mob.slot = target.userId
