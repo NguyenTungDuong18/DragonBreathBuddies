@@ -4,8 +4,7 @@ from arch import *
 import build_world as bw
 
 OLD = {  # hộp bao cũ (lo, hi) đo từ bản gốc
-    'GateTop': ((-36.6, 17.1, -11.3), (36.6, 57.0, 11.3)),
-    'RaftRoof': ((-8.0, -.4, -9.0), (8.0, 7.4, 9.0)), 'Stele': ((-5.5, -.7, -6.1), (5.6, 16.0, 10.1)), 'StairDragon': ((-2.9, -3.0, -3.2), (2.8, 8.9, 16.0)), 'Brazier': ((-2.2, .5, -2.3), (2.2, 4.3, 2.4)),
+    'GateTop': ((-36.6, 17.1, -11.3), (36.6, 57.0, 11.3)), 'Stele': ((-5.5, -.7, -6.1), (5.6, 16.0, 10.1)), 'StairDragon': ((-2.9, -3.0, -3.2), (2.8, 8.9, 16.0)), 'Brazier': ((-2.2, .5, -2.3), (2.2, 4.3, 2.4)),
     'TreeA': ((-4.6, -1.9, -5.2), (5.3, 4.9, 4.6)), 'TreeB': ((-5.1, -1.3, -3.4), (6.3, 10.1, 3.5)), 'Banyan': ((-17.3, -1.5, -16.8), (18.5, 24.6, 16.5)), 'Junk': ((-5.3, -.6, -17.1), (5.3, 29.0, 17.4)),
 }
 def fit_to(m, key):
@@ -24,10 +23,6 @@ def gate_top():
         for z in (-1, 1): m.blade((s * 14.6, 26, z * 6.2), (s * 9.5, 28.8, z * 6.4), 1.2, .3, [GILT, GILTD], side=(0, 1, 0), bend=(0, -.6, 0), n=3)
     m.lathe([(.1, 49.4), (1.6, 50.4), (2.0, 51.8), (1.6, 53.2), (.1, 54.2)], 10, RED[0]); m.blade((0, 53.4, 0), (0, 57, 0), 1, .5, [RED[1], RED[0], GILT], n=3)
     return fit_to(finish(m, 0, 0, 1, 0, tone=True), 'GateTop')
-def raft_roof():
-    arch.set_lod(0); m = M(); r = M(); saddle_roof(r, 12.6, 12.4, 4.4, 0.6, 1.2, THATCH, 3, 1.2, 1.9, 2, light=True)
-    m.join(r, rotY(math.pi / 2))
-    return fit_to(finish(m, 0, 0, 5, 0, tone=True), 'RaftRoof')
 def junk():
     m = bw.junk()
     # tô lại thân thuyền: ván so le và đai thân; thêm mũi thuyền vẽ mắt, bánh lái, cột phụ
@@ -66,29 +61,8 @@ def brazier():
     for i in range(3):
         a = i / 3 * 6.2832; o = V3(math.sin(a), 0, math.cos(a)); m.tube(curve([o * 1.0 + V3(0, 1.6, 0), o * 1.9 + V3(0, 1.0, 0), o * 2.2 + V3(0, .5, 0)], 3), [.3, .3, .4], GILTD, 4)
     return fit_to(finish(m, 0, 0, 8, 0, tone=False), 'Brazier')
-def tree_a():
-    arch.set_lod(0); m = M(); K = [(180, 232, 112), (110, 190, 96), (58, 138, 90)]
-    for i, (p, r) in enumerate((((0, 1.8, 0), (4, 3.4, 4)), ((3, .7, 1.5), (2.8, 2.4, 2.8)), ((-2.7, .6, 1.2), (2.5, 2.1, 2.5)), ((.4, .5, -2.8), (2.6, 2.3, 2.4)))): m.blob(p, r, K, i, .16, 6, 3)
-    return fit_to(finish(m, 0, 0, 9, 0, tone=False), 'TreeA')
-def tree_b():
-    arch.set_lod(0); m = M(); K = [(170, 226, 108), (96, 176, 92), (52, 128, 86)]
-    m.tube(curve([(0, -1, 0), (1, 2.4, .2), (.2, 5, 0), (1.8, 8, -.3)], 5), [.9, .76, .6, .48, .3], lambda i, j: WOOD[1] if (i + j) % 2 else WOOD[2], 5)
-    for p, r, s in (((1.8, 8.8, -.3), (3.8, 1.6, 3.4), 1), ((-2.4, 6.0, .6), (3.0, 1.3, 2.7), 2), ((4.2, 5.8, .4), (2.6, 1.2, 2.4), 3)): m.blob(p, r, K, s, .12, 7, 3)
-    m.tube([(.4, 4.4, 0), (-2.2, 5.6, .5)], [.4, .2], WOOD[2], 4); m.tube([(.8, 4.6, 0), (3.8, 5.4, .4)], [.4, .2], WOOD[2], 4)
-    return fit_to(finish(m, 0, 0, 10, 0, tone=False), 'TreeB')
-def banyan():
-    arch.set_lod(0); m = M(); K = [(150, 214, 96), (88, 168, 86), (46, 118, 80)]; Wd = lambda i, j: WOOD[1] if (i + j) % 2 else (128, 80, 56)
-    m.tube(curve([(0, -1, 0), (.6, 5, .4), (-.6, 10, 0), (0, 15, 0)], 8), [3.6, 2.8, 2.3, 2.2, 2.0, 1.8, 1.4, .8], Wd, 8)
-    for i in range(7):
-        a = i / 7 * 6.283; r = 3 + 1.4 * rnd(i, 1); m.tube(curve([(math.sin(a) * r * 1.4, -1, math.cos(a) * r * 1.4), (math.sin(a) * r * .8, 3, math.cos(a) * r * .8), (math.sin(a + .5) * 1.4, 9, math.cos(a + .5) * 1.4)], 4), [1.0, .7, .5, .3], Wd, 5)
-    for i in range(6):
-        a = i / 6 * 6.283 + .3; e = V3(math.sin(a) * 11.5, 14.5 + 2 * rnd(i, 2), math.cos(a) * 11.5); m.tube(curve([(0, 9, 0), e * V3(.5, .86, .5), e], 4), [1.2, .8, .5, .3], Wd, 5)
-        m.blob(e + V3(0, 1.6, 0), (6.6 + rnd(i, 3) * 1.6, 3.8, 6.4), K, i, .13, 8, 4); m.blob(e + V3(math.sin(a) * 3.6, -.6, math.cos(a) * 3.6), (3.4, 2.0, 3.2), K, i + 30, .13, 6, 3)
-        for k in range(3): p = e * V3(.9 - k * .16, 1, .9 - k * .16) + V3(0, -1.0, 0); m.tube([p, V3(p[0], 1 + 8 * rnd(i, k), p[2])], [.22, .1], WOOD[1], 3)     # rễ phụ rủ
-    m.blob((0, 20, 0), (9, 4.8, 8.6), K, 20, .12, 9, 4)
-    return fit_to(finish(m, 0, 0, 11, 0, tone=False), 'Banyan')
 
 JOBS = {
-    'WorldGateTop': (gate_top, {}), 'WorldRaftRoof': (raft_roof, {}), 'WorldJunk': (junk, {}),
-    'WorldStele': (stele, {'outline': .1}), 'WorldStairDragon': (stair_dragon, {'outline': .09}), 'WorldBrazier': (brazier, {}), 'WorldTreeA': (tree_a, {}), 'WorldTreeB': (tree_b, {}), 'WorldBanyan': (banyan, {}),
+    'WorldGateTop': (gate_top, {}), 'WorldJunk': (junk, {}),
+    'WorldStele': (stele, {'outline': .1}), 'WorldStairDragon': (stair_dragon, {'outline': .09}), 'WorldBrazier': (brazier, {}), 
 }

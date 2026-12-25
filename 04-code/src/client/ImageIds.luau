@@ -21,4 +21,5 @@ return {
 	-- Rừng tre: art/bamboo/tex/<tên>.png, vẽ bằng art/bamboo/paint_tex.py
 	LightShaft = "rbxassetid://88846650636559", -- vệt nắng, cho Beam (dự phòng: ảnh khói có sẵn)
 	LeafFall = "rbxassetid://73744966923678", -- 2x2 khung lá rơi, cho ParticleEmitter (thiếu thì không có lá rơi)
+	-- Ảnh trên mesh cảnh (BambooAtlas, TreeLeaf, SceneTrim, DrumFace) nằm ở World/Skins/*.model.json: script không được ghi ColorMap lúc chạy
 } :: { [string]: string }

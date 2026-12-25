@@ -1,6 +1,6 @@
 --!strict
 -- LeafSkin: khoác ảnh lên MeshPart bằng SurfaceAppearance: lá, vỏ cây, cỏ, ngói, gỗ, đá, mặt trống đồng.
--- Ưu tiên bản dựng sẵn trong World/Skins/*.model.json (ảnh đã tải lên Roblox); script game không có quyền ghi ColorMap, NormalMap nên chỉ nhân bản.
+-- Ưu tiên bản dựng sẵn trong World/Skins/*.model.json (ảnh đã tải lên Roblox); script game không có quyền ghi hay đọc ColorMap, NormalMap nên chỉ nhân bản.
 -- Chưa có hoặc ảnh tải hỏng thì dựng từ bản nhỏ nhúng trong MeshData (do art/bamboo/paint_tex.py và art/world/paint_scene.py ghi).
 -- CHÚ Ý: SurfaceAppearance có ColorMap thì màu đỉnh của mesh mất hẳn (đo trong Studio), nên mesh tô màu đỉnh chỉ được khoác NormalMap.
 local AssetService = game:GetService("AssetService")
@@ -28,17 +28,16 @@ local function uploaded(name: string): any
 	if not skin then
 		return nil
 	end
-	for _, map in { "ColorMap", "NormalMap" } do
-		if skin[map] ~= "" then
-			local good = false
-			local label = Instance.new("ImageLabel") -- PreloadAsync đưa thẳng chuỗi mã thì báo Failure với ảnh
-			label.Image = skin[map];
-			(ContentProvider :: any):PreloadAsync({ label }, function(_, status)
-				good = status == Enum.AssetFetchStatus.Success
-			end)
-			if not good then
-				return nil
-			end
+	-- script cũng không có quyền ĐỌC ColorMap, nên mã ảnh ghi thêm ở attribute Maps
+	for uri in string.gmatch(skin:GetAttribute("Maps") or "", "%S+") do
+		local good = false
+		local label = Instance.new("ImageLabel") -- PreloadAsync đưa thẳng chuỗi mã thì báo Failure với ảnh
+		label.Image = uri;
+		(ContentProvider :: any):PreloadAsync({ label }, function(_, status)
+			good = status == Enum.AssetFetchStatus.Success
+		end)
+		if not good then
+			return nil
 		end
 	end
 	return skin
@@ -93,7 +92,7 @@ function LeafSkin.load(name: string): boolean
 			if skin or not info.small then
 				return skin or false
 			end
-			skin = AssetService:CreateSurfaceAppearanceAsync({ ColorMap = embedded(info.small :: string) })
+			skin = AssetService:CreateSurfaceAppearanceAsync({ ColorMap = embedded(info.small) })
 			skin.AlphaMode = if info.cut then Enum.AlphaMode.Transparency else Enum.AlphaMode.Overlay
 			return skin
 		end)
@@ -106,7 +105,7 @@ function LeafSkin.load(name: string): boolean
 	return ready[name] ~= false
 end
 
--- Khoác ảnh lên mesh (đã load). tint nhân với màu ảnh. Không có ảnh thì trả về false: thẻ lá phải bị bỏ, thân cây vẫn dùng màu đỉnh.
+-- Khoác ảnh lên mesh (đã load). tint nhân với màu ảnh. Không có ảnh thì trả về false: thẻ lá phải bị bỏ.
 function LeafSkin.put(mesh: MeshPart, name: string, tint: Color3?): boolean
 	local skin = ready[name]
 	if not skin then
