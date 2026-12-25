@@ -188,7 +188,6 @@ return {
 	GuideFusion = "Tap to breathe together with a partner",
 	GuideWhistle = "Blow the whistle to call the Ancient Dragon",
 	SkipTutorial = "Skip tutorial",
-	PerfectDodge = "Perfect dodge!",
 	SomeMob = "A monster",
 	BossSoon = "%s is coming soon",
 	BossAppear = "%s has appeared!",

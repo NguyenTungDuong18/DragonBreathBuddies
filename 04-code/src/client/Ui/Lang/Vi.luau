@@ -188,7 +188,6 @@ return {
 	GuideFusion = "Chạm để hai rồng cùng Hợp Hơi",
 	GuideWhistle = "Thổi còi gọi Rồng Cổ",
 	SkipTutorial = "Bỏ hướng dẫn",
-	PerfectDodge = "Né đẹp!",
 	SomeMob = "Quái",
 	BossSoon = "%s sắp xuất hiện",
 	BossAppear = "%s đã xuất hiện!",
