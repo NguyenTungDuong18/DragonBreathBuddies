@@ -8,9 +8,9 @@ SKIP = ('WorldLantern', 'WorldFlame', 'WorldCluster', 'WorldShroom', 'WorldLotus
 DEFAULT = (.35, .8, 1.25)
 TUNE = {
     'WorldVillage': (.25, 1, 1), 'WorldLiftNet': (.15, 1, 1), 'WorldTerrace': (0, 0, 1), 'WorldPaddy': (0, 0, 1),
-    'WorldWallSeg': (.8, 1, 1.15), 'WorldWallTower': (.8, 1, 1.3), 'WorldGateGrand': (.7, 1, 1.1), 'WorldGateRuin': (1, 1, 2.5), 'WorldChamTower': (.6, 1, 2), 'WorldTemple': (.5, .9, 1.2), 'WorldPagodaTower': (.4, .9, 1.1), 'WorldChamGreat': (.45, 1, 1.05), 'YardHouse': (.3, .8, 1.15), 'YardHouse1': (.3, .8, 1),
+    'WorldWallSeg': (.8, 1, 1.15), 'WorldWallTower': (.8, 1, 1.3), 'WorldGateGrand': (.7, 1, 1.1), 'WorldGateRuin': (1, 1, 2.5), 'WorldChamTower': (.6, 1, 2), 'WorldTemple': (.5, .9, 1.2), 'WorldPagodaTower': (.3, .6, 1), 'WorldChamGreat': (.35, .7, 1), 'YardHouse': (.3, .8, 1.15), 'YardHouse1': (.3, .8, 1),
     'WorldMother': (.85, .8, 1), 'WorldCaveMouth': (.7, 1, 1.3), 'WorldStack': (.7, 1, 1), 'WorldNestRock': (.8, 1, 1), 'WorldFar': (0, .3, 1), 'WorldDragonStatue': (.6, 1, 1.2), 'WorldStoneLantern': (.7, 1, 1.4), 'WorldStoneBridge': (.7, 1, 1),
-    'WorldLighthouse': (.25, 1, 1.5), 'WorldCliffStairs': (.8, 1, 1.4), 'YardIsle': (.8, 1, 1), 'YardBridge': (.2, 1, 1), 'YardPortal': (.12, .8, 1), 'YardPedestal': (.5, 1, 1), 'WorldDrum': (0, .7, 1), 'WorldJunk': (.1, 1, 1), 'WorldSampan': (.1, 1, 2), 'WorldRaftRoof': (.3, 1, 3), 'WorldBuffalo': (0, .5, 1.2),
+    'WorldLighthouse': (.25, .7, 1), 'WorldCliffStairs': (.8, 1, 1.4), 'YardIsle': (.8, 1, 1), 'YardBridge': (.2, 1, 1), 'YardPortal': (.12, .8, 1), 'YardPedestal': (.5, 1, 1), 'WorldDrum': (0, .7, 1), 'WorldJunk': (.1, 1, 1), 'WorldSampan': (.1, 1, 2), 'WorldRaftRoof': (.3, 1, 3), 'WorldBuffalo': (0, .5, 1.2),
 }
 def tune(name):
     k = max((t for t in TUNE if name.startswith(t)), key=len, default=None); return TUNE[k] if k else DEFAULT
@@ -148,4 +148,6 @@ def bake(m, name, bones=None, smooth=False, rays=20):
 def _out(X, N, K, W, T, bones, UV=None):
     n = len(X); K4 = np.ones((n, 4), np.float32); K4[:, :3] = K; w = W[T.reshape(-1)]; o = np.argsort(-w, axis=1)[:, :4]; B = np.zeros((n, 4), np.uint8); Q = np.zeros((n, 4), np.float32)
     if bones: B[:, :o.shape[1]] = o; x = np.take_along_axis(w, o, 1); Q[:, :o.shape[1]] = x / np.maximum(x.sum(1, keepdims=True), 1e-9)
+    if UV is not None: UV = np.round(UV * 1024) / 1024          # bước 1/32 stud, màu 64 bậc: mắt không phân biệt, file nhẹ hẳn
+    K4[:, :3] = np.round(np.clip(K4[:, :3], 0, 1) * 63) / 63; N = np.round(N * 32) / 32
     return X.astype(np.float32), N.astype(np.float32), K4, np.zeros((n, 2), np.float32) if UV is None else UV.astype(np.float32), B, Q, np.arange(n, dtype=np.int32), UV is not None

@@ -8,7 +8,7 @@ Lưu ý MeshLoader đặt gốc MeshPart ở TÂM hộp bao, không phải ở c
 
 | Tên | Cỡ bao thật (R x C x S) | Tâm hộp bao y | Tam giác | Mesh xa (tam giác) | Bán kính nhìn đề xuất | Chuyển sang bản xa |
 |---|---|---|---|---|---|---|
-| WorldPagodaTower | 54.0 x 110.0 x 54.0 | 55.0 | 19210 | 308 | 1400 | 466 |
+| WorldPagodaTower | 54.0 x 110.0 x 54.0 | 55.0 | 16370 | 308 | 1400 | 466 |
 | WorldGateGrand | 90.0 x 60.0 x 26.9 | 30.0 | 8280 | 192 | 1400 | 466 |
 | WorldWallSeg | 60.0 x 22.0 x 9.0 | 11.0 | 3070 | - | 600 | - |
 | WorldWallTower | 16.0 x 34.0 x 16.0 | 17.0 | 2824 | 56 | 700 | 233 |
@@ -17,8 +17,8 @@ Lưu ý MeshLoader đặt gốc MeshPart ở TÂM hộp bao, không phải ở c
 | WorldStoneBridge | 60.0 x 16.9 x 14.0 | 8.4 | 2612 | 48 | 700 | 233 |
 | WorldStiltHouse | 24.0 x 20.0 x 18.0 | 10.0 | 1662 | - | 450 | - |
 | WorldChamTower | 20.0 x 58.0 x 20.0 | 29.0 | 5236 | 116 | 1000 | 333 |
-| WorldChamGreat | 43.6 x 112.0 x 52.8 | 56.0 | 19190 | 497 | 1500 | 500 |
-| WorldLighthouse | 34.7 x 140.0 x 45.9 | 70.0 | 13228 | 498 | 1500 | 500 |
+| WorldChamGreat | 43.6 x 112.0 x 52.8 | 56.0 | 14312 | 497 | 1500 | 500 |
+| WorldLighthouse | 34.7 x 140.0 x 45.9 | 70.0 | 7597 | 498 | 1500 | 500 |
 | WorldDragonStatue | 24.0 x 60.0 x 24.0 | 30.0 | 4194 | 156 | 900 | 300 |
 | WorldDrumMonument | 46.0 x 38.2 x 46.0 | 19.1 | 3746 | 262 | 800 | 266 |
 | WorldWaterPavilion | 26.0 x 26.0 x 26.0 | 13.0 | 4000 | 90 | 700 | 233 |
@@ -49,13 +49,11 @@ Mesh xa `<Tên>Far`: cùng cỡ bao, cùng dáng và màu, không có hộp va c
 - (mặt đi trên tường y = 19,8, lan can ngoài (z+) cao thêm)
 
 ### WorldWallTower
-- (0.0, 10.5, 0.0) cỡ (16.0, 21.0, 16.0)
-- (0.0, 27.0, 0.0) cỡ (11.0, 12.0, 11.0)
+- (0.0, 16.5, 0.0) cỡ (16.0, 33.0, 16.0)
 
 ### WorldCommunalHouse
 - (0.0, 1.2, 0.0) cỡ (44.0, 2.4, 22.0)
-- (0.0, 8.4, 0.0) cỡ (34.0, 12.0, 17.0)
-- (0.0, 21.0, 0.0) cỡ (50.0, 13.0, 27.0)
+- (0.0, 15.0, 0.0) cỡ (38.0, 25.0, 20.0)
 
 ### WorldTemple
 - (0.0, 2.4, -5.7) cỡ (50.0, 4.8, 38.6)
@@ -64,7 +62,7 @@ Mesh xa `<Tên>Far`: cùng cỡ bao, cùng dáng và màu, không có hộp va c
 - (bậc lên mặt tiền: nêm dốc từ (0,0,25) lên (0,4.8,14), rộng 12)
 
 ### WorldStoneBridge
-- mặt cầu: sáu tấm dốc theo vòm, StructureKit.EXTRA dựng
+- mặt cầu: bốn tấm dốc theo vòm, StructureKit.EXTRA dựng
 
 ### WorldStiltHouse
 - (0.0, 5.8, 0.0) cỡ (24.0, 0.8, 14.0)
@@ -72,8 +70,7 @@ Mesh xa `<Tên>Far`: cùng cỡ bao, cùng dáng và màu, không có hộp va c
 
 ### WorldChamTower
 - (0.0, 2.1, 0.0) cỡ (20.0, 4.2, 20.0)
-- (0.0, 16.0, 0.0) cỡ (13.0, 24.0, 13.0)
-- (0.0, 42.0, 0.0) cỡ (7.5, 28.0, 7.5)
+- (0.0, 28.0, 0.0) cỡ (12.0, 52.0, 12.0)
 
 ### WorldChamGreat
 - (0.0, 4.0, 0.0) cỡ (42.0, 8.0, 42.0)
@@ -120,20 +117,20 @@ Mesh xa `<Tên>Far`: cùng cỡ bao, cùng dáng và màu, không có hộp va c
 
 | Tên | Tam giác trước | sau | KB trước | sau | Cỡ bao |
 |---|---|---|---|---|---|
-| WorldGateTop | 5598 | 3252 | 237 | 96 | 73.2 x 39.9 x 22.6 |
-| WorldJunk | 818 | 878 | 36 | 34 | 10.7 x 30.7 x 36.3 |
-| WorldStele | 649 | 1254 | 45 | 42 | 11.1 x 16.7 x 16.2 |
-| WorldStairDragon | 1586 | 1258 | 98 | 41 | 5.7 x 11.9 x 19.2 |
-| WorldBrazier | 264 | 246 | 10 | 7 | 4.4 x 3.8 x 4.7 |
+| WorldGateTop | 5598 | 3252 | 237 | 84 | 73.2 x 39.9 x 22.6 |
+| WorldJunk | 818 | 878 | 36 | 28 | 10.7 x 30.7 x 36.3 |
+| WorldStele | 649 | 1254 | 45 | 35 | 11.1 x 16.7 x 16.2 |
+| WorldStairDragon | 1586 | 1258 | 98 | 34 | 5.7 x 11.9 x 19.2 |
+| WorldBrazier | 264 | 246 | 10 | 5 | 4.4 x 3.8 x 4.7 |
 | WorldTreeA | 164 | 216 | 9 | 4 | 13.4 x 10.5 x 15.0 |
 | WorldTreeB | 238 | 288 | 12 | 6 | 15.5 x 15.3 x 14.8 |
 | WorldBanyan | 1676 | 1896 | 78 | 36 | 39.5 x 29.9 x 39.5 |
 | WorldMother | 8874 | 10066 | 795 | 376 | 113.9 x 80.7 x 118.2 |
-| WorldDrumStar | 192 | 2650 | 8 | 73 | 38.9 x 0.4 x 38.9 |
-| WorldDrumLac | 364 | 684 | 14 | 22 | 30.6 x 0.2 x 23.5 |
-| WorldDrumDeer | 336 | 590 | 12 | 18 | 37.2 x 0.2 x 25.5 |
-| WorldDrumBoat | 702 | 727 | 26 | 22 | 37.5 x 0.2 x 21.6 |
-| WorldDrumGeo | 153 | 618 | 6 | 21 | 29.9 x 0.8 x 30.8 |
+| WorldDrumStar | 192 | 2650 | 8 | 64 | 38.9 x 0.4 x 38.9 |
+| WorldDrumLac | 364 | 684 | 14 | 19 | 30.6 x 0.2 x 23.5 |
+| WorldDrumDeer | 336 | 590 | 12 | 15 | 37.2 x 0.2 x 25.5 |
+| WorldDrumBoat | 702 | 727 | 26 | 18 | 37.5 x 0.2 x 21.6 |
+| WorldDrumGeo | 153 | 618 | 6 | 17 | 29.9 x 0.8 x 30.8 |
 
 ## Mặt trống quảng trường
 

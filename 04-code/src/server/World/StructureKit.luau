@@ -21,8 +21,8 @@ local DECOR = { WorldStoneLantern = true, WorldPineTree = true, WorldGateRuin = 
 local function ramp(m: Instance, name: string, width: number, base: CFrame, low: Vector3, high: Vector3)
 	solid(part(m, name, Vector3.new(width, 1, (high - low).Magnitude + 0.5), base * CFrame.lookAt((low + high) / 2, high) * CFrame.new(0, -0.5, 0), C.Stone))
 end
--- Mặt cầu vòm: { x, cao độ } theo toạ độ mesh; sáu tấm dốc thay 12 hộp bậc nên đi không khựng
-local ARCH = { { -30, 3.6 }, { -24, 5.3 }, { -13, 8.1 }, { 0, 9.2 }, { 13, 8.1 }, { 24, 5.3 }, { 30, 3.6 } }
+-- Mặt cầu vòm: { x, cao độ } theo toạ độ mesh; bốn tấm dốc thay 36 hộp bậc nên đi không khựng
+local ARCH = { { -30, 3.6 }, { -19, 6.9 }, { 0, 9.4 }, { 19, 6.9 }, { 30, 3.6 } }
 local EXTRA: { [string]: (Instance, CFrame) -> () } = {
 	WorldStoneBridge = function(m, b)
 		for i = 2, #ARCH do
@@ -65,15 +65,14 @@ local function foundation(model: Instance, s: WorldLayout.Struct)
 end
 
 local function build(model: Instance, s: WorldLayout.Struct)
-	local boxes = BOXES[s.mesh]
-	if not boxes or DECOR[s.mesh] then
+	if DECOR[s.mesh] then
 		return
 	end
 	local base = CFrame.new(s.x, s.y, s.z) * CFrame.Angles(0, s.yaw, 0)
 	if s.on == "land" and FOUNDED[s.mesh] then
 		foundation(model, s)
 	end
-	for _, b in boxes do
+	for _, b in BOXES[s.mesh] or {} do
 		solid(part(model, "Va_" .. s.mesh, Vector3.new(b[4] * s.sx, b[5], b[6]), base * CFrame.new(b[1] * s.sx, b[2], b[3]), C.Stone))
 	end
 	local extra = EXTRA[s.mesh]
