@@ -371,7 +371,7 @@ local function cameraFrame(scene: Scene, dt: number): (CFrame?, number?)
 	local eye, focus, fov = HatchScene.shotAt(scene, scene.t)
 	-- tránh bị vật che: tia từ điểm ngắm ra mắt; trúng gì thì kéo camera vào sát trước vật đó (vào nhanh, ra êm)
 	local far = (eye - focus).Magnitude
-	local room = clamp(freeRoom(scene, focus, (eye - focus) / math.max(far, 1e-3), far + 0.6) - 0.6, 1.5, far) / far
+	local room = math.min(1, clamp(freeRoom(scene, focus, (eye - focus) / math.max(far, 1e-3), far + 0.6) - 0.6, 1.5, math.max(far, 1.5)) / math.max(far, 1e-3)) -- mắt lướt sát điểm ngắm (far dưới 1,5) thì không chặn
 	scene.clear = if room < scene.clear then room else scene.clear + (room - scene.clear) * (1 - exp(-6 * dt))
 	eye = focus + (eye - focus) * math.min(scene.clear, 1)
 	-- hướng ngắm trượt từ chỗ camera người chơi đang nhìn tới tâm trứng trong giây đầu, nên khung đầu không bị giật

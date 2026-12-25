@@ -50,11 +50,10 @@ local function start()
 		local loaded, result = pcall(require :: any, module)
 		bamboo = if loaded and type(result) == "table" then result else nil
 		Applier.init(bamboo) -- cài đặt hình ảnh có hiệu lực trước khi dựng
-		local level = Settings.quality()
 		local ok, err = pcall(function()
 			Scenery.build()
 			Ambience.build()
-			NestDress.buildEggs(level)
+			NestDress.build()
 			optional("build", Settings.level())
 		end)
 		if not ok then

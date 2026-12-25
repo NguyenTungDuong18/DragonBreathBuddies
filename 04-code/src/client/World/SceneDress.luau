@@ -53,7 +53,7 @@ local FAR: { [string]: { number } } = { -- { tầm mesh chi tiết, tầm bản 
 	WorldStoneBridge = { 300, 1300 },
 	WorldChamTower = { 600, 2000 },
 	WorldDragonStatue = { 400, 2000 },
-	WorldDrumMonument = { 140, 1000 },
+	WorldDrumMonument = { 320, 1000 },
 	WorldWaterPavilion = { 450, 1000 },
 }
 local BIG = { WorldPagodaTower = true, WorldTemple = true, WorldLighthouse = true, WorldDragonStatue = true, WorldGateGrand = true, WorldChamTower = true, WorldCommunalHouse = true }

@@ -55,6 +55,8 @@ function MobTemp.SetState(self: Mob, state: string)
 	self.body.Transparency = if state == "Purify" then 0.6 else 0
 end
 
+function MobTemp.SetHpRatio(_self: Mob, _ratio: number) end
+function MobTemp.SetShield(_self: Mob, _on: boolean) end
 function MobTemp.SetSpeed(_self: Mob, _speed: number) end
 function MobTemp.Act(_self: Mob, _act: string, _seconds: number) end
 

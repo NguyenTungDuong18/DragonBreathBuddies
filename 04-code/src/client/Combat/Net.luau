@@ -30,7 +30,7 @@ export type MobAct = {
 }
 export type PlayerHit = { amount: number, from: Vector3, kind: string, hp: number }
 export type MobDown = { id: string, kind: string, position: Vector3, by: { number } }
-export type FusionStarted = { userId: number, pair: string, main: string, companion: string, origin: Vector3, aim: Vector3, at: number, duet: boolean }
+export type FusionStarted = { userId: number, pair: string, main: string, companion: string, origin: Vector3, aim: Vector3, at: number, duet: boolean, partner: number? }
 
 local cache: { [string]: any } = {}
 
@@ -109,12 +109,11 @@ function Net.text(key: string, fallback: string): string
 end
 
 -- Dòng nhắc ngắn trên màn hình (khóa nằm trong Strings của GIAODIEN). Tải muộn để khỏi vòng require.
-function Net.hint(stringKey: string)
+function Net.hint(stringKey: string, fallback: string)
 	pcall(function()
 		local root = script.Parent.Parent
 		local Hud = require(root.Hud) :: any
-		local Strings = require(root.Strings) :: any
-		Hud.toast(Strings.get(stringKey), 2.5)
+		Hud.toast(Net.text(stringKey, fallback), 2.5)
 	end)
 end
 

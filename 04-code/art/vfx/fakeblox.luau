@@ -159,6 +159,7 @@ rawset(Workspace, "Raycast", function(_, origin, direction)
 	return { Position = roblox.Vector3.new(origin.X, y, origin.Z), Normal = roblox.Vector3.yAxis, Instance = ground }
 end)
 rawset(Workspace, "GetServerTimeNow", function() return fake.clock end)
+fake.players = service("Players")
 rawset(service("Players"), "GetPlayers", function() return {} end)
 rawset(service("Players"), "GetPlayerByUserId", function() return nil end)
 local camera = wrap("Camera")
@@ -228,7 +229,7 @@ local function module(name, parent, path, value)
 	local item = wrap("ModuleScript")
 	item.Name = name
 	rawset(item, "path", path)
-	if path and (path:find("/client/") or path:find("/Vfx%w*%.luau$") or path:find("DragonAdult") or path:find("SizeLadder")) then
+	if path and (path:find("/client/") or path:find("/Vfx%w*%.luau$") or path:find("DragonAdult") or path:find("DragonYouth") or path:find("SizeLadder")) then
 		sources[path] = fs.readFile(path)
 	end
 	rawset(item, "value", value)

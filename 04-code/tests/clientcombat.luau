@@ -224,6 +224,27 @@ check("vạch: trong bề rộng trúng, ngoài thì không", Rules.inShape(shap
 check("vạch: quay theo yaw", Rules.inShape(shape("Line", { yaw = math.pi / 2 }), Vector3.new(-8, 0, 0)))
 check("tròn: theo bán kính", Rules.inShape(shape("Circle"), Vector3.new(4, 0, 0)) and not Rules.inShape(shape("Circle"), Vector3.new(6, 0, 0)))
 
+print("== Số không đè nhau, quái không dính nhau ==")
+check("cột số: giữa trước, rồi hai bên", Rules.numberLane({}) == 0 and Rules.numberLane({ [0] = true }) == 1 and Rules.numberLane({ [0] = true, [1] = true }) == -1)
+check("số chiêu to gấp rưỡi số phun", Rules.numberSize(false, "Skill", 20) >= 1.35 * Rules.numberSize(false, "Breath", 20))
+local function settle(blobs, rounds)
+	-- hình = vị trí server + độ lệch, tính lại từ vị trí server mỗi khung
+	local out = {}
+	for i, b in blobs do
+		local x, z = Rules.separate(b, blobs, rounds)
+		out[i] = { x = b.x + x, z = b.z + z }
+	end
+	return out
+end
+local two = settle({ { x = 0, z = 0, radius = 1.6, id = "m1" }, { x = 1, z = 0, radius = 1.6, id = "m2" } }, 2.5)
+check("hai quái chồng nhau thì tách đủ hai bán kính", math.abs(two[2].x - two[1].x) >= 3.19, two[2].x - two[1].x)
+local onMe = settle({ { x = 0.5, z = 0, radius = 1.6, id = "m1" }, { x = 0, z = 0, radius = 1.4, id = "" } }, 2.5)
+check("quái đè lên người thì lùi ra, người không bị đẩy", onMe[1].x >= 2.99, onMe[1].x)
+local sx, sz = Rules.separate({ x = 0, z = 0, radius = 3, id = "m1" }, { { x = 0, z = 0, radius = 3, id = "" } }, 2.5)
+check("trùng khít vẫn tách và không quá giới hạn", near(math.sqrt(sx * sx + sz * sz), 2.5), sx)
+local fx, fz = Rules.separate({ x = 0, z = 0, radius = 1, id = "m1" }, { { x = 9, z = 0, radius = 1, id = "m2" } }, 2.5)
+check("đứng xa thì không đẩy", fx == 0 and fz == 0)
+
 print("== Viền đỏ ==")
 check("máu 30%: không viền", Rules.lowHealthAlpha(0.3, 0, false) == 0)
 check("máu 10%: có viền", Rules.lowHealthAlpha(0.1, 0, true) > 0.2)

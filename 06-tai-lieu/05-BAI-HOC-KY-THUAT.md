@@ -25,6 +25,8 @@
 | Khung 3D trắng xóa, tưởng rồng biến mất | Cửa sổ Studio bị che hoặc mất tiêu điểm | Đưa cửa sổ lên trước. Game cũng tự tắt tiếng khi mất tiêu điểm |
 | `sim` hỏng trên máy này | Lune 0.11.1 không gán được `nil` cho thuộc tính Instance | Dùng đúng `04-code/tools/lune.exe` 0.11.2 |
 | File ogg chỉ dài 4 KB | libsndfile trên Windows tràn ngăn xếp khi ghi cả bài một lần | Ghi từng khối 8.192 mẫu |
+| Sân nhìn từ dưới đất đầy mảng trắng nhọn | Phù điêu mặt trống màu kem quá tương phản với nền đồng khi nhìn xiên | Nhuộm phù điêu màu đồng (`tint` ở SceneList). Xem tay |
+| Mái vàng ngả xanh | Vàng chanh cộng PointLight màu hệ | Dùng vàng ấm; đèn nhà luôn màu ấm, màu hệ chỉ ở vòng ổ ấp và cờ |
 
 ## Chạy thử trong Studio bằng computer use
 - Mở file: `Ctrl+O`, bấm vào ô tên file, `Ctrl+A`, gõ đường dẫn đầy đủ, `Enter`. Làm từng bước, chụp màn hình giữa các bước.
