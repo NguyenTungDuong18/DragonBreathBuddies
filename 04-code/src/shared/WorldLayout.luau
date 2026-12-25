@@ -765,6 +765,9 @@ WorldLayout.Zones = {
 	{ id = "DongNgoc", price = 0, minX = -178, maxX = 106, minZ = -530, maxZ = -238 },
 } :: { Zone }
 
+-- Cầu ván từ bến Tam quan vào Động Ngọc cho người chưa bay được: dốc thoải đều, luồn dưới đường bay
+WorldLayout.CaveBridge = { z0 = -128, y0 = -1.7, z1 = -302, y1 = 3.2, width = 8, spans = 6 }
+
 -- Màn sương chắn cửa động khi chưa mở
 WorldLayout.MistGates = {} :: { { zone: string, x: number, y: number, z: number, width: number, height: number } } -- bỏ cổng 800 vàng nên không còn màn sương
 
@@ -1126,10 +1129,13 @@ WorldLayout.Trails = {
 	{ id = "NamDong", width = 8, pts = { { 0, 850 }, { 250, 840 }, { 440, 780 }, { 540, 700 } } },
 	{ id = "DenMuiRong", width = 9, pts = { { -640, 535 }, { -820, 570 }, { -960, 520 }, { -1085, 430 } } },
 	-- đường mòn trong rừng tre: bản làng -> Bìa Rừng -> Suối (qua cầu tre) -> Rừng Sâu -> sân Mộc Tinh
-	{ id = "BiaRung", width = 6, pts = { { 540, 700 }, { 566, 776 }, { 602, 817 }, { 575, 852 }, { 618, 885 }, { 640, 835 }, { 680, 805 } } },
+	{ id = "BiaRung", width = 6, pts = { { 540, 700 }, { 566, 776 }, { 602, 817 }, { 640, 835 }, { 680, 805 } } },
+	{ id = "BiaNhanh1", width = 5, pts = { { 602, 817 }, { 575, 852 } } }, -- hai nhánh cụt: trảng cấp 2-3 và trảng khó nhất khu
+	{ id = "BiaNhanh2", width = 5, pts = { { 640, 835 }, { 618, 885 } } },
 	{ id = "BiaSuoi", width = 6, pts = { { 680, 805 }, { 725, 830 }, { 765, 850 }, { 775, 905 }, { 812, 882 } } },
 	{ id = "BenSuoi", width = 6, pts = { { 848, 880 }, { 890, 860 }, { 893, 915 }, { 940, 890 } } },
-	{ id = "LenRungSau", width = 6, pts = { { 775, 905 }, { 785, 960 }, { 795, 1015 }, { 750, 1050 }, { 765, 1105 }, { 815, 1070 } } },
+	{ id = "LenRungSau", width = 6, pts = { { 775, 905 }, { 785, 960 }, { 795, 1015 }, { 750, 1050 }, { 765, 1105 } } },
+	{ id = "RungSauVong", width = 6, pts = { { 795, 1015 }, { 815, 1070 }, { 765, 1105 } } },
 	{ id = "RungSauNgang", width = 6, pts = { { 750, 1050 }, { 705, 1020 } } },
 	{ id = "VaoSan", width = 6, pts = { { 765, 1105 }, { 729, 1117 } } },
 	-- vòng Nam khép kín: từ cổng Nam thành cổ qua Làng Hoa, hồ, đồng hoa, rồi về

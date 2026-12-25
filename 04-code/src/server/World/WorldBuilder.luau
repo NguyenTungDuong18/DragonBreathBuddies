@@ -366,6 +366,25 @@ local function buildBridges(parent: Instance)
 	folder.Parent = parent
 end
 
+-- Cầu ván vào Động Ngọc: mỗi nhịp một tấm đặc; cọc và lan can chỉ để nhìn
+local function buildCaveBridge(parent: Instance)
+	local b = WorldLayout.CaveBridge
+	local model = Instance.new("Model")
+	model.Name = "CauDongNgoc"
+	local from, to = Vector3.new(0, b.y0, b.z0), Vector3.new(0, b.y1, b.z1)
+	local length = (to - from).Magnitude / b.spans
+	for i = 1, b.spans do
+		local mid = CFrame.lookAt(from:Lerp(to, (i - 0.5) / b.spans), to)
+		part(model, "Van", Vector3.new(b.width, 0.8, length + 0.2), mid * CFrame.new(0, -0.4, 0), if i % 2 == 0 then C.Wood else C.WoodLight)
+		for _, side in { -1, 1 } do
+			local edge = mid * CFrame.new(side * (b.width / 2 - 0.3), 0, 0)
+			decor(part(model, "LanCan", Vector3.new(0.4, 0.4, length), edge * CFrame.new(0, 2.6, 0), C.Lacquer))
+			decor(post(model, "Coc", 0.5, 13, edge * CFrame.new(0, -10, length / 2), C.WoodDark))
+		end
+	end
+	model.Parent = parent
+end
+
 -- Dựng phần khối ngay, phần đá Terrain ghi dần ở nền (gần quảng trường trước).
 -- Trả về: ngọc (luôn rỗng), 16 chỗ đứng trong tổ, chỗ đứng mua trứng, chỗ đứng xem Sổ Tay.
 -- Ruộng bậc thang: chỉ khối va chạm thô vô hình (mỗi mảnh một khối đặc từ mặt bậc xuống sâu quá chân dốc);
@@ -397,6 +416,7 @@ function WorldBuilder.build(yard: Model): Result
 	buildPools(world)
 	buildTerraces(world)
 	buildBridges(world)
+	buildCaveBridge(world)
 	-- Khối chỉ để nhìn (không va chạm, không dò, không chạm) gắn tag để chế độ Máy yếu bỏ đi
 	for _, d in world:GetDescendants() do
 		if d:IsA("BasePart") and not d.CanCollide and not d.CanQuery and not d.CanTouch then

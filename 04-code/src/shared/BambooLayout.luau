@@ -114,16 +114,16 @@ BambooLayout.Gates = {
 	SanMocTinh = gate(arena.x + entr.dx * (arena.radius - 4), arena.z + entr.dz * (arena.radius - 4), arena.x, arena.z),
 } :: { [string]: Gate }
 
--- Quái sinh ở trảng, cấp tăng dần theo quãng đường từ cổng của khu. Tổng 54 con cùng lúc (Bìa Rừng 18, Suối 18, Rừng Sâu 18 gồm 4 tinh anh).
+-- Quái sinh ở trảng, cấp tăng dần theo quãng đường mòn từ cổng của khu. Tổng 54 con cùng lúc (Bìa Rừng 18, Suối 18, Rừng Sâu 18 gồm 4 tinh anh).
 -- Chỗ sinh cách mép trảng 5 stud. y là mặt đất thật.
 type Row = { kind: string, count: number, lo: number, hi: number }
 local function row(kind: string, count: number, lo: number, hi: number): Row
 	return { kind = kind, count = count, lo = lo, hi = hi }
 end
 local ROWS: { Row } = {
-	row("MangTinh", 3, 1, 2), row("MangTinh", 4, 3, 4), row("MangTinh", 4, 2, 3), row("MangTinh", 3, 6, 7), row("MangTinh", 3, 4, 5),
+	row("MangTinh", 3, 1, 2), row("MangTinh", 4, 3, 4), row("MangTinh", 4, 2, 3), row("MangTinh", 3, 4, 5), row("MangTinh", 3, 6, 7),
 	row("CuMoc", 4, 7, 8), row("CuMoc", 4, 8, 9), row("CuMoc", 4, 10, 11), row("CuMoc", 3, 11, 13), row("CuMoc", 3, 12, 14),
-	row("TreGay", 3, 14, 15), row("TreGay", 3, 15, 16), row("TreGay", 3, 17, 18), row("TreGay", 3, 18, 20), row("TreGay", 2, 16, 17),
+	row("TreGay", 3, 14, 15), row("TreGay", 3, 15, 16), row("TreGay", 3, 16, 17), row("TreGay", 3, 18, 20), row("TreGay", 2, 17, 18),
 }
 local spawns: { Spawn } = {}
 -- Con đầu tiên người mới gặp: cấp 1, đứng một mình cách cổng Bìa Rừng 40 stud, ngay giữa tầm nhìn

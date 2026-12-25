@@ -791,6 +791,28 @@ do
 	end
 end
 check("đi bộ liền một mạch từ sân qua cầu đá lên đất liền", bridgeLost == nil, bridgeLost)
+-- Chưa bay được vẫn vào được Động Ngọc: sân -> Tam quan -> bến -> cầu ván -> nền đá trong động
+local caveLost
+do
+	local y = 0
+	for z = -60, -345, -1 do
+		local x = if z < -302 then math.min((-302 - z) * 0.5, 14) else 0
+		local rock = -math.huge
+		if z < -290 then
+			rock = y + 3
+			while rock > -13 and K.depthAt(x, rock, z) <= 0 do
+				rock -= 0.25
+			end
+		end
+		local ground = math.max(standAt(x, z, y) or -math.huge, rock)
+		if ground < L.SeaLevel or math.abs(ground - y) > 2.2 then
+			caveLost = caveLost or `z {z}: mặt {ground}, đang ở {y}`
+			break
+		end
+		y = ground
+	end
+end
+check("chưa bay được vẫn đi bộ từ sân vào tới đại sảnh Động Ngọc", caveLost == nil, caveLost)
 
 print("Terrain")
 local voxels, largest = 0, 0

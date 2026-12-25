@@ -109,15 +109,83 @@ for _, s in B.Spawns do
 			levelBad = `{s.kind} cấp {s.levelMin}-{s.levelMax} ngoài khu {a.id}`
 		end
 	end
-	for _, o in B.Spawns do
-		local g = B.Gates[s.area]
-		if o.area == s.area and s.kind ~= "TreTramDot" and o.kind == s.kind and dist(g.x, g.z, o.x, o.z) > dist(g.x, g.z, s.x, s.z) + 10 and o.levelMin < s.levelMin then
-			levelBad = `{s.area}: ({o.x},{o.z}) xa cổng hơn ({s.x},{s.z}) mà cấp thấp hơn`
+end
+check("không chỗ sinh nào chạm vùng an toàn 25 stud quanh cổng", safeBad == nil, safeBad)
+check("cấp quái nằm trong cấp của khu", levelBad == nil, levelBad)
+-- Quãng đường mòn từ cổng tới mọi điểm nút (đường mòn nối nhau ở điểm chung, cầu tre nối hai bờ)
+local function trailWalk(g)
+	local cost = {}
+	local function key(p)
+		return `{p[1]},{p[2]}`
+	end
+	local segs = {}
+	for _, t in L.Trails do
+		for i = 1, #t.pts - 1 do
+			table.insert(segs, { t.pts[i], t.pts[i + 1] })
+		end
+	end
+	table.insert(segs, { { 812, 882 }, { 848, 880 } })
+	for _, s in segs do -- vào đường mòn ở đoạn sát cổng
+		local dx, dz = s[2][1] - s[1][1], s[2][2] - s[1][2]
+		local u = math.clamp(((g.x - s[1][1]) * dx + (g.z - s[1][2]) * dz) / (dx * dx + dz * dz), 0, 1)
+		if dist(g.x, g.z, s[1][1] + dx * u, s[1][2] + dz * u) < 6 then
+			for _, p in s do
+				cost[key(p)] = math.min(cost[key(p)] or math.huge, dist(g.x, g.z, p[1], p[2]))
+			end
+		end
+	end
+	for _ = 1, #segs do
+		for _, s in segs do
+			local a, b, len = key(s[1]), key(s[2]), dist(s[1][1], s[1][2], s[2][1], s[2][2])
+			cost[b] = math.min(cost[b] or math.huge, (cost[a] or math.huge) + len)
+			cost[a] = math.min(cost[a] or math.huge, (cost[b] or math.huge) + len)
+		end
+	end
+	return function(c)
+		return cost[key({ c.x, c.z })] or math.huge
+	end
+end
+local orderBad, shortcutBad = nil, nil
+for area, list in perArea do
+	local g, rows = B.Gates[area], {}
+	local walk = trailWalk(g)
+	for _, c in list do
+		local lo
+		for _, s in B.Spawns do
+			if s.x == c.x and s.z == c.z and s.kind ~= "TreTramDot" then
+				lo = s.levelMin
+			end
+		end
+		table.insert(rows, { c = c, walk = walk(c), lo = lo })
+	end
+	table.sort(rows, function(a, b)
+		return a.walk < b.walk
+	end)
+	for i, a in rows do
+		if a.walk == math.huge then
+			orderBad = `{area}: đường mòn không tới ({a.c.x},{a.c.z})`
+		end
+		for k = i + 1, #rows do -- hơn kém dưới 10 stud coi như bằng
+			if rows[k].walk > a.walk + 10 and rows[k].lo < a.lo then
+				orderBad = `{area}: ({rows[k].c.x},{rows[k].c.z}) đi xa hơn ({a.c.x},{a.c.z}) mà cấp thấp hơn`
+			end
+		end
+		-- đi thẳng từ cổng, cắt qua bãi cỏ: trảng nào gặp ngay (không phải băng qua trảng khác) thì hơn trảng đầu nhiều nhất 3 cấp
+		local dx, dz = a.c.x - g.x, a.c.z - g.z
+		local len, open = math.sqrt(dx * dx + dz * dz), true
+		for _, o in list do
+			local along = ((o.x - g.x) * dx + (o.z - g.z) * dz) / len
+			if o ~= a.c and along > 0 and along < len and math.abs((o.x - g.x) * dz - (o.z - g.z) * dx) / len < o.r then
+				open = false
+			end
+		end
+		if open and a.lo - rows[1].lo > 3 then
+			shortcutBad = `{area}: ({a.c.x},{a.c.z}) cấp {a.lo} gặp ngay khi đi thẳng từ cổng`
 		end
 	end
 end
-check("không chỗ sinh nào chạm vùng an toàn 25 stud quanh cổng", safeBad == nil, safeBad)
-check("cấp quái nằm trong cấp khu và tăng dần theo khoảng cách từ cổng (hơn kém 10 stud coi như bằng)", levelBad == nil, levelBad)
+check("cấp quái tăng dần theo quãng đường mòn từ cổng", orderBad == nil, orderBad)
+check("đi thẳng từ cổng cắt qua bãi cỏ không gặp ngay trảng hơn trảng đầu quá 3 cấp", shortcutBad == nil, shortcutBad)
 local crowd = nil
 for id, g in B.Gates do
 	local fx, fz = math.sin(g.yaw), math.cos(g.yaw)
