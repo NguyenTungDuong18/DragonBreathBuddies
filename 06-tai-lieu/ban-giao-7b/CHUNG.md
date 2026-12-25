@@ -59,3 +59,7 @@ Hạn mỗi đội: rung3 8, canh1 10, canh2 8, quai3 12, boss3 8, vfx2 6, để
 - Phần dở của mọi đội đã commit ("Phan do ..., CHUA KIEM"). Việc đầu tiên: `git log -3`, chạy test, build. Mọi cửa sổ Studio của các đội đã đóng, mã cửa sổ cũ không dùng được nữa.
 - Studio: tối đa 3 cửa sổ cùng lúc cho đỡ hết RAM. Mở để xem, xong đóng ngay. Không bung, không thu nhỏ, không giành tiêu điểm.
 - Commit sau mỗi phần chạy được. Có thể lại hết hạn mức bất cứ lúc nào, nên giữ `W7/CAN-XEM/<đội>.md` đúng hiện trạng.
+
+## ĐỔI HƯỚNG CỦA DƯƠNG (22:15), ĐỌC NGAY
+"Không cần làm nhìn thực tế quá đâu, chỉ cần đẹp nhìn ưng mắt là được, chứ làm nhìn thật quá nặng lắm."
+Đọc mục 0 mới trong `C:/Users/Admin/source/DragonBreathBuddies/06-tai-lieu/10-CUA-KIEM-THU-VA-MY-THUAT.md`. Tóm tắt: cách điệu vẽ tay, dáng to gọn, màu đẹp; phân vân thì chọn NHẸ hơn; bỏ chi tiết không thấy ở góc người chơi; mặc định màu đỉnh hoặc một ảnh màu, pháp tuyến chỉ khi thấy khác rõ, bỏ ảnh nhám/kim loại riêng. Giữ cái đang đẹp, không đập làm lại. Vẫn hùng vĩ, ít vật, gom cụm, không con nít.
