@@ -268,7 +268,8 @@ function SkillService.Cast(self: SkillService, userId: number, slot: any, aim: a
 		flat = math.max(0.05, math.sqrt(dx * dx + dz * dz))
 	end
 	local distance = (aim - origin).Magnitude
-	local far = skill.range + (if session.mounted and skill.range > 0 then Config.Ride.MouthReach[session.stage] or 0 else 0)
+	local shot = skill.kind == "Ball" or skill.kind == "Beam" or skill.kind == "Chain" -- bắn từ miệng; các chiêu khác dịch người, giữ nguyên tầm
+	local far = skill.range + (if session.mounted and shot then Config.Ride.MouthReach[session.stage] or 0 else 0)
 	Fighter.spend(f, SLOT[slot] :: Fighter.Slot, skill.mana, skill.cooldown, now)
 	local targets, impact = CASTERS[skill.kind](self, {
 		userId = userId,
