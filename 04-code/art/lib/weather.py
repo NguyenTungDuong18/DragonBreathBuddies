@@ -27,6 +27,7 @@ def band_of(C, name):
     b = _PB[((C[:, None] - _PC[None]) ** 2).sum(2).argmin(1)]
     if name.startswith(('WorldMother', 'WorldDragonStatue', 'WorldCaveMouth', 'WorldStack', 'WorldNestRock', 'WorldStal', 'WorldStele', 'WorldStairDragon', 'WorldBuffalo', 'YardStatue', 'YardIsle', 'WorldStoneLantern')): b[:] = STONE
     if name.startswith(('WorldDrum', 'WorldBrazier', 'YardEgg', 'YardPedestal')): b[C[:, 0] > C[:, 2] + 18] = METAL       # đồ đồng; phần xám vẫn là đá
+    if name == 'YardPlaza': b[:] = np.where(C[:, 0] > C[:, 2] + 18, BRICK, STONE)       # viên đậm nhạt khác nhau vẫn cùng một loại gạch
     if name == 'WorldMother': b[C[:, 1] > C[:, 0] + 25] = TILE       # vảy đá: dải ngói phóng to
     return b
 def _axes(m, T):

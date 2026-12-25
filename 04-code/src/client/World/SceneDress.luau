@@ -277,7 +277,7 @@ function SceneDress.add(add: Add)
 	for _, s in WorldLayout.Stacks do
 		local at = CFrame.new(s.x, SEA, s.z) * CFrame.Angles(0, s.yaw, 0)
 		add("WorldStack", at, 700, s.size, { shadow = true })
-		add("WorldTreeA", at * CFrame.new(0.2 * s.size, 11.4 * s.size, 0), 420, 0.42 * s.size)
+		add("WorldTreeA", at * CFrame.new(0.2 * s.size, 11.4 * s.size, 0), 420, 0.42 * s.size, { light = false })
 	end
 end
 

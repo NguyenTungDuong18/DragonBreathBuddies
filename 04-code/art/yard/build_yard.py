@@ -50,7 +50,7 @@ def column_big(m, x, s):
     d = V3(math.sin(a1), 0, math.cos(a1)); e = V3(-s * math.cos(a1), 0, s * math.sin(a1)); q = V3(*P[-1])
     P += [q + e * .9 + d * .6 + V3(0, .7, 0), q + e * 1.1 + d * 1.7 + V3(0, .9, 0), q + e * .7 + d * 2.7 + V3(0, .4, 0)]
     P = [np.asarray(p, float) for p in P]
-    dragon(k, P, .82, cols=GOLD, crest=JADE, eye=WHITE, pearl=False, detail=2, n=6)
+    dragon(k, P, .82, cols=GOLD, crest=JADE, eye=WHITE, pearl=False, detail=1, n=6)
     for t in (.36, .72):                                            # chân quắp thân cột
         b = P[int(t * n)]; o = unit(V3(b[0], 0, b[2])); tan = unit(np.cross(V3(0, 1, 0), o)); kn = b + o * .75 + V3(0, .5, 0) + tan * .4; ft = b + tan * 1.5 + V3(0, .1, 0) - o * .15
         k.tube([b, kn, ft], [.34, .28, .2], GOLD[0], 5)
@@ -78,7 +78,7 @@ def portal():
         both(m, [(s * a, b) for a, b in P], 0, .5, GILTD, RED[2])
         for cx, cy, r in ((x0 - 1.0, y - 2.6, .85), (x0 - 2.7, y - 1.7, .8), (x0 - 4.6, y - 1.1, .6)): both(m, swirl(s * cx, cy, r, s), 0, .8, GOLD[0], GILT)
     box(m, 0, y + 2.2, 0, 37, 1.2, 1.3, lambda f, j: RED[2])
-    roof_at(m, 0, y + 2.2, 0, 44, 7.4, 3.6, 18.5, curl=.9, lift=1.5, rows=3, colw=1.9, det=0)
+    roof_at(m, 0, y + 2.2, 0, 44, 7.4, 3.6, 18.5, curl=.9, lift=1.5, rows=3, colw=2.8, det=0)
     moon_dragons(m, 6.5, y + 6.2, .42)
     return m
 
@@ -194,7 +194,7 @@ def house3(m, lift=2.6, tile=TILE, orn=False):
     if tile: roof_at(m, 0, EAVE, ZC, 29.5, 25.5, 9.2, 5.8, curl=1.0, lift=lift, tile=tile, rows=5, det=1, orn=orn, dragon_r=.55)
 def stair_dragons(m, cols, r=.5):
     """Thềm rồng: hai rồng bò dọc hai bên bậc, đầu ngóc ở chân thềm"""
-    for s in (-1, 1): dragon(m, curve([(s * 5.7, FL + .5, 5.6), (s * 5.7, FL + 1.5, 6.9), (s * 5.7, FL + .7, 8.2), (s * 5.7, 1.2, 9.6), (s * 5.9, 1.4, 10.8), (s * 6.1, 2.9, 11.6), (s * 6.2, 3.7, 12.8)], 18), r, cols=cols, crest=JADE, eye=WHITE, pearl=False, detail=2, n=6)
+    for s in (-1, 1): dragon(m, curve([(s * 5.7, FL + .5, 5.6), (s * 5.7, FL + 1.5, 6.9), (s * 5.7, FL + .7, 8.2), (s * 5.7, 1.2, 9.6), (s * 5.9, 1.4, 10.8), (s * 6.1, 2.9, 11.6), (s * 6.2, 3.7, 12.8)], 18), r, cols=cols, crest=JADE, eye=WHITE, pearl=False, detail=1, n=6)
 def house4(m):
     house3(m, orn=True, lift=3.0, tile=TILE_JADE); stair_dragons(m, STONE)
     for x in (-8.2, -2.6, 2.6, 8.2): lamp(m, x, 11.0, 7.4, 1.25)
@@ -259,17 +259,22 @@ def far(n):
     m.join(g, t=(0, 0, 33)); return m
 
 # ================= ĐỒ TRONG SÂN =================
+ROCK = [(176, 180, 172), (138, 146, 146), (98, 108, 114)]           # đá vôi quanh đảo, trầm hơn STONE
 def isle():
-    """Mặt đảo: vành đá vôi lớn ôm mép, lối lát đá từ cổng vào sân, khóm cây tụ hai bên sau nhà; chừa lối cổng"""
+    """Mép đảo: vành đá vôi lớn, khóm cây tụ hai bên sau nhà, hai cột cờ; chừa lối cổng"""
     m = M()
     for i in range(13):
         a = (i + .5 + .5 * (rnd(i, 8) - .5)) / 13 * PI2
         if abs((a + math.pi) % PI2 - math.pi) < .24: continue
-        s = 6.2 + 3.6 * rnd(i, 4); o = V3(math.sin(a), 0, math.cos(a)); m.blob(o * 40.6 + V3(0, -3.4 + 1.2 * rnd(i, 9), 0), (s, 3.6 + 2.6 * rnd(i, 5), s * .8), STONE, i, .2, 9, 4)
+        s = 6.2 + 3.6 * rnd(i, 4); o = V3(math.sin(a), 0, math.cos(a)); m.blob(o * 40.6 + V3(0, -3.4 + 1.2 * rnd(i, 9), 0), (s, 3.6 + 2.6 * rnd(i, 5), s * .8), ROCK, i, .2, 9, 4)
         if o[2] < .25: m.blob(o * 38.0 + V3(0, .9, 0), (3.2, 2.2, 2.6), LEAF, i + 3, .16, 7, 3); m.blob(o * 37.2 + V3(2.4 * o[2], .6, -2.4 * o[0]), (2.2, 1.6, 2.0), LEAF, i + 9, .16, 6, 3); grass(m, [o * 36, o * 36.6 + V3(1.4, 0, 0)], 1.7, i)
     for s in (-1, 1):                                              # cột cờ; lụa do NestDress treo ở x = 12,7, y = 16
         m.lathe([(.8, 0), (.7, .7), (.34, .9), (.26, 16.8), (.5, 17), (.5, 17.5), (.04, 18.4)], 8, lambda i, j: STONE[1] if i < 2 else WOOD[2] if i == 2 else GILTD, c=(s * 10.6, 0, 36.2)); m.tube([(s * 10.6, 16.1, 36.2), (s * 14.7, 16.1, 36.2)], .16, WOOD[2], 6)
-    slab = lambda x, z, w, d, c: block(m, (x, -.1, z), (w, .26 + .05 * rnd(x, z), d), lambda f, j: STONE[c] if f == 't' else STONE[2], .05)
+    return m
+def isle_path():
+    """Lối lát đá từ cổng vào và nửa vành sân trước nhà; chỉ dựng khi ở gần"""
+    m = M()
+    slab = lambda x, z, w, d, c: block(m, (x, -.1, z), (w, .26 + .05 * rnd(x, z), d), lambda f, j: ROCK[c] if f == 't' else ROCK[2], .05)
     for r in range(12):                                             # lối chính rộng ba tấm so le
         z = 31.5 - r * 2.0; e = (r % 2) * .8
         for x, w in ((-3.3 + e * .5, 2.6 + e), (-.1 + e, 3.0 - e * .4), (3.2 + e * .3, 2.8 - e)): slab(x, z, w - .12, 1.86, int(rnd(r, x, 5) * 2.4))
@@ -277,7 +282,7 @@ def isle():
         a = -1.35 + i / 21 * 2.7
         for r in (13.2, 15.4):
             x, z = math.sin(a) * r, 1.5 + math.cos(a) * r
-            if abs(x) > 5.2: k = M(); block(k, (0, -.1, 0), (r * 2.7 / 21 - .14, .3, 2.0), lambda f, j: STONE[(i + int(r)) % 2] if f == 't' else STONE[2]); m.join(k, rotY(a), (x, 0, z))
+            if abs(x) > 5.2: k = M(); block(k, (0, -.1, 0), (r * 2.7 / 21 - .14, .3, 2.0), lambda f, j: ROCK[(i + int(r)) % 2] if f == 't' else ROCK[2]); m.join(k, rotY(a), (x, 0, z))
     return m
 def pedestal():
     """Bệ khoe: trống đồng thấp bán kính 10 cao 1,6, mặt có ngôi sao và vành chim"""
@@ -428,7 +433,7 @@ def at_gate(fn): return lambda: M().join(fn(), t=(0, 0, 33))
 LIST = {
     'YardPlaza': plaza, 'YardTamQuan': tam_quan, 'YardDragonPillar': dragon_pillar, 'YardRing': flight_ring, 'YardRingGlow': ring_glow, 'YardPortal': portal, 'YardShrine': shrine,
     'YardEggBronze': lambda: egg_stand([(255, 196, 120), (214, 138, 78), (150, 88, 56)], (110, 66, 50)), 'YardEggSilver': lambda: egg_stand([(248, 252, 255), (196, 210, 226), (134, 150, 176)], (92, 110, 144)), 'YardEggGold': lambda: egg_stand([(255, 244, 178), (255, 208, 84), (222, 150, 50)], (196, 60, 46), 5.2),
-    'YardIsle': isle, 'YardPedestal': pedestal, 'YardNest': nest, 'YardWall1': lambda: wall_board(DARKW, TILE_OLD, WOOD[0]), 'YardWall3': wall_board, 'YardForge': forge, 'YardHerb': herb, 'YardStatue': statue, 'YardBridge': bridge, 'YardBridgeSide': lambda: bridge((1,)),
+    'YardIsle': isle, 'YardIslePath': isle_path, 'YardPedestal': pedestal, 'YardNest': nest, 'YardWall1': lambda: wall_board(DARKW, TILE_OLD, WOOD[0]), 'YardWall3': wall_board, 'YardForge': forge, 'YardHerb': herb, 'YardStatue': statue, 'YardBridge': bridge, 'YardBridgeSide': lambda: bridge((1,)),
     'YardGate1': at_gate(gate1), 'YardGate2': at_gate(gate2), 'YardGate3': at_gate(gate3), 'YardGate4': at_gate(lambda: gate3(TILE_JADE)), 'YardGate5': at_gate(lambda: gate3(TILE_GOLD, True)),
     **{f'YardHouse{n}': (lambda n=n: house(n)) for n in range(1, 6)}, **{f'YardFar{n}': (lambda n=n: far(n)) for n in range(1, 6)},
 }
@@ -437,4 +442,4 @@ if __name__ == '__main__':
     if not want or 'YardDrum' in want: drum_face()
     for name, fn in LIST.items():
         if want and name not in want: continue
-        m = finish(fn(), moss_h=1.4, amount=.25, seed=len(name)); t = m.tris(); print('TRIS', name, t); assert t <= 9000 or print("VUOT", name, t); export(m, name)
+        m = finish(fn(), moss_h=1.4, amount=0 if name in ('YardPlaza', 'YardIsle', 'YardIslePath') else .25, seed=len(name)); t = m.tris(); print('TRIS', name, t); assert t <= 9000 or print("VUOT", name, t); export(m, name)

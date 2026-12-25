@@ -48,7 +48,7 @@ WorldLayout.Plaza = {
 	DrumRadius = 60, -- mặt trống
 	Radius = 100, -- sân đá quanh mặt trống
 	EdgeRadius = 110, -- mép ngoài của bậc thang xuống nước
-	Spawn = { x = 0, y = 0.69, z = 20 }, -- nhìn về Bắc
+	Spawn = { x = 0, y = 0.55, z = 20 }, -- nhìn về Bắc
 	DuelRadius = 19, -- vòng giữa để dành cho Đấu Hơi Thở (mốc 6)
 	-- Tam quan đứng trên bệ cao; số đo của mesh gốc, phần trên bệ phóng `scale` lần: ô giữa thành 36 x 36
 	Gate = { x = 0, z = -98, base = 4, openWidth = 26, openHeight = 26, halfWidth = 31, scale = 1.4 },

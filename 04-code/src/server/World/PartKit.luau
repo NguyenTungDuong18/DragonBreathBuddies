@@ -101,6 +101,7 @@ end
 -- Gộp nhiều khối đứng yên cùng vật liệu thành MỘT khối ghép (UnionAsync), chạy nền; màu và va chạm từng khối giữ nguyên.
 -- key, frame: nhóm giống hệt nhau (16 chuồng) chỉ ghép một lần rồi nhân bản theo frame. Máy không ghép được thì giữ khối rời.
 local shared: { [string]: { made: any, at: CFrame } | false } = {}
+local warned = false
 PartKit.saved = 0 -- số khối bớt được khi ghép xong hết (bài kiểm tra đọc)
 function PartKit.merge(name: string, parts: { BasePart }, key: string?, frame: CFrame?)
 	local first = parts[1]
@@ -121,6 +122,12 @@ function PartKit.merge(name: string, parts: { BasePart }, key: string?, frame: C
 			if key then
 				shared[key] = false
 			end
+			for _ = 1, 600 do -- UnionAsync đòi khối đã nằm trong Workspace; nhóm được gắn vào cảnh sau khi dựng xong
+				if first:IsDescendantOf(game:GetService("Workspace")) then
+					break
+				end
+				task.wait()
+			end
 			local ok, result = pcall(function()
 				return (first :: any):UnionAsync(table.move(parts, 2, #parts, 1, {}), Enum.CollisionFidelity.PreciseConvexDecomposition, Enum.RenderFidelity.Automatic)
 			end)
@@ -128,13 +135,16 @@ function PartKit.merge(name: string, parts: { BasePart }, key: string?, frame: C
 				shared[key] = nil
 			end
 			if not ok then
+				if not warned then
+					warned = true
+					print("[DBB] Không ghép được khối " .. name .. ": " .. tostring(result))
+				end
 				return
 			end
 			made = result
 			made.Name = name
 			made.Anchored = true
 			made.UsePartColor = false
-			made.SmoothingAngle = 40
 			made.Material, made.Transparency, made.CastShadow = first.Material, first.Transparency, first.CastShadow
 			made.CanCollide, made.CanQuery, made.CanTouch = first.CanCollide, first.CanQuery, false
 			if key and frame then

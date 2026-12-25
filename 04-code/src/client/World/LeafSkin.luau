@@ -1,7 +1,7 @@
 --!strict
 -- LeafSkin: khoác ảnh lên MeshPart bằng SurfaceAppearance: lá, vỏ cây, cỏ, ngói, gỗ, đá, mặt trống đồng.
 -- Ưu tiên ảnh đã tải lên Roblox (ImageIds). Chưa có mã hoặc tải hỏng thì dựng từ bản nhỏ nhúng trong MeshData (do art/bamboo/paint_tex.py và art/world/paint_scene.py ghi).
--- CHÚ Ý: SurfaceAppearance có ColorMap thì màu đỉnh của mesh mất hẳn (đo trong Studio), nên mesh tô màu đỉnh chỉ được khoác NormalMap, RoughnessMap.
+-- CHÚ Ý: SurfaceAppearance có ColorMap thì màu đỉnh của mesh mất hẳn (đo trong Studio), nên mesh tô màu đỉnh chỉ được khoác NormalMap.
 local AssetService = game:GetService("AssetService")
 local ContentProvider = game:GetService("ContentProvider")
 local EncodingService = game:GetService("EncodingService")
@@ -11,13 +11,13 @@ local ImageIds: { [string]: string } = require(script.Parent.Parent.ImageIds)
 
 local LeafSkin = {}
 
--- color, normal, rough, metal: khóa trong ImageIds; small: module dự phòng của ảnh màu; cut: ảnh có nền trong
-type Info = { color: string?, small: string?, normal: string?, rough: string?, metal: string?, cut: boolean }
+-- color, normal: khóa trong ImageIds; small: module dự phòng của ảnh màu; cut: ảnh có nền trong
+type Info = { color: string?, small: string?, normal: string?, cut: boolean }
 local SKINS: { [string]: Info } = {
 	BambooLeaf = { color = "BambooLeaf", small = "TexLeaf", cut = true },
 	TreeLeaf = { color = "TreeLeaf", small = "TexTree", cut = true },
-	SceneTrim = { normal = "SceneTrimN", rough = "SceneTrimR", cut = false },
-	DrumFace = { color = "DrumFace", normal = "DrumFaceN", rough = "DrumFaceR", metal = "DrumFaceM", cut = false },
+	SceneTrim = { normal = "SceneTrimN", cut = false },
+	DrumFace = { color = "DrumFace", normal = "DrumFaceN", cut = false },
 	BambooBark = { color = "BambooBark", small = "TexBark", normal = "BambooBarkN", cut = false },
 }
 LeafSkin.SKINS = SKINS
@@ -81,7 +81,7 @@ function LeafSkin.load(name: string): boolean
 			if color or not info.small then
 				skin = Instance.new("SurfaceAppearance") -- mã đã tải: gán thẳng, không tốn bộ nhớ ảnh
 				local any = false
-				for map, uri in { ColorMap = color, NormalMap = uploaded(info.normal), RoughnessMap = uploaded(info.rough), MetalnessMap = uploaded(info.metal) } do
+				for map, uri in { ColorMap = color, NormalMap = uploaded(info.normal) } do
 					skin[map] = uri
 					any = true
 				end

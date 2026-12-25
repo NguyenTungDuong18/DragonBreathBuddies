@@ -538,7 +538,8 @@ for place, eye in PLACES do
 		end
 		print("       " .. place .. ": " .. table.concat(line, " · "))
 		local high, low = base.High, base.Potato
-		assert(low[1] <= high[1] * 0.4, "mesh còn quá nhiều")
+		-- 212 = 40% của bản Cao cũ (530 mesh): Mốc 7B gom cụm nên bản Cao tự nhẹ đi, trần của Máy yếu vẫn giữ nguyên số tuyệt đối
+		assert(low[1] <= math.max(high[1] * 0.4, 212), `mesh còn quá nhiều: {low[1]}`)
 		assert(low[2] <= high[2] * 0.5, "Instance còn quá nhiều")
 		m.S.set("quality", "High")
 		m.settle(eye)

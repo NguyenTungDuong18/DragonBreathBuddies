@@ -246,7 +246,7 @@ def shaft():
 def fall():
     """Một dải nước rơi, client cho trượt xuống nối nhau"""
     m = M(); K = [(244, 254, 255), (206, 244, 248), (160, 226, 238)]
-    for i, x in enumerate((-2.7, -1.8, -.9, 0, .9, 1.8, 2.7)): L = 15 + 7 * rnd(i, 4); y = 8 * rnd(i, 5); m.blade((x, y, .5 * rnd(i, 6)), (x + .5 * (rnd(i, 7) - .5), y - L, .3 + .4 * rnd(i, 8)), .62, .4, [K[0], K[1 - i % 2], K[0]], n=4, belly=.1)
+    for i, x in enumerate((-2.7, -1.8, -.9, 0, .9, 1.8, 2.7)): L = 21 + 3 * rnd(i, 4); y = 3 * rnd(i, 5); m.blade((x, y, .5 * rnd(i, 6)), (x + .5 * (rnd(i, 7) - .5), y - L, .3 + .4 * rnd(i, 8)), .78, .3, [K[0], K[1 - i % 2], K[0]], n=4, belly=.6)
     return m
 
 # ---------- Rồng Mẹ và miệng động ----------
