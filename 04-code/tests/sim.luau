@@ -338,6 +338,10 @@ method("Humanoid", "GetState", function(humanoid)
 end)
 method("Terrain", "SetMaterialColor", function() end)
 method("Terrain", "FillBlock", function() end)
+method("Terrain", "ReadVoxelChannels", function()
+	return { LiquidOccupancy = {} }
+end)
+method("Terrain", "WriteVoxelChannels", function() end)
 method("Instance", "WaitForChild", function(instance, name, timeout)
 	local started = clock
 	while true do

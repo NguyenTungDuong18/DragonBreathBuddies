@@ -94,7 +94,7 @@ function CaveLight.step(dt: number, eye: Vector3, quality: string)
 		return
 	end
 	if (blend > 0) ~= (applied > 0) then
-		setLamps(blend > 0 and quality ~= "Light")
+		setLamps(blend > 0 and (quality == "High" or quality == "Medium"))
 	end
 	applied = blend
 	local t = blend
