@@ -18,7 +18,7 @@ def tex(n):
         if im is None: # anh co san trong may, doc qua Pillow
             import glob; from PIL import Image
             p = max(glob.glob(r"C:\Program Files*\Roblox\Versions\*\content\textures\particles"), key=os.path.getmtime); im = np.asarray(Image.open(p + "/" + n + ".dds").convert("RGBA"))[..., [2, 1, 0, 3]]
-        im = im.astype(np.float32) / 255; im[..., :3] *= im[..., 3:]; _t[n] = im # nhan truoc alpha
+        im = np.rot90(im, -1) if n.lower() in ("bolt", "stream") else im; im = im.astype(np.float32) / 255; im[..., :3] *= im[..., 3:]; _t[n] = im # nhan truoc alpha
     return _t[n]
 def cell(im, g, i):
     s = im.shape[0] // g; i = int(i) % (g * g); return im[i // g * s:i // g * s + s, i % g * s:i % g * s + s]
@@ -152,7 +152,7 @@ def frame(F):
     return np.clip(img, 0, 1)
 if __name__ == "__main__":
     from multiprocessing import Pool
-    with Pool(8) as p: L = p.map(frame, J["frames"])
+    with Pool(4) as p: L = p.map(frame, J["frames"])
     n = int(A.get("cot", 2)); O = np.zeros((H * ((len(L) + n - 1) // n), W * n, 3), np.uint8)
     for i, im in enumerate(L):
         im = (im * 255).astype(np.uint8); cv2.putText(im, "%.2f s" % J["times"][i], (8, 20), 0, .55, (255, 255, 255), 1, cv2.LINE_AA); O[i // n * H:i // n * H + H, i % n * W:i % n * W + W] = im

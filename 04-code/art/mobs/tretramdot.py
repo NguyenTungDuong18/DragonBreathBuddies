@@ -85,7 +85,7 @@ def build(M):
     # đầu mãng xà: sọ và mõm một khối dài, sống mũi gồ, gò mày đè lên mắt
     def head(t, th, P):
         x, y, z = P[..., 0], P[..., 1], P[..., 2]; top = np.cos(th); ridge = .10 * step(.35, .05, np.abs(x)) * step(.2, .9, top) + .16 * step(.30, .05, np.abs(z - 12.42)) * step(.3, .15, np.abs(y + 1.4)) * (np.abs(x) > .3); nostr = .16 * step(.3, .1, np.hypot(np.abs(x) - .30, (z - 11.98))) * step(-2.1, -2.35, y); return 1 + ridge + nostr - .26 * eye(x, y, z) + .05 * (noise(x * 2, y * 2, z * 2) - .5) - .10 * step(.4, .9, -top)
-    HB = S.culm(live='7A8440', deep='3A4022', dead='A08150', dry=.6, moss=.3, glow=.0, nodes=(.30,), belly='B79F66')
+    HB = S.culm(live='BDB07A', deep='665E36', dead='AC8E58', dry=.6, moss=.3, glow=.0, nodes=(.30,), belly='B79F66')
     M.tube([(0, 1.05, 11.85), (0, .3, 12.0), (0, -.6, 12.0), (0, -1.5, 11.88), (0, -2.4, 11.74), (0, -2.95, 11.58)], [.55, 1.05, 1.2, 1.14, .96, .78, .68, .60, .0], 'Head', skull(HB), u=18, n=19, flat=(.78, 1.10), up=(0, 0, 1), disp=head, caps=(True, False), hard=70, lite=(8, 9))
     M.tube([(0, .35, 11.25), (0, -.6, 11.0), (0, -1.5, 10.86), (0, -2.4, 10.95)], [.72, .74, .64, .50, .0], 'Head', B, u=10, n=9, flat=(.42, 1.18), up=(0, 0, 1), disp=dent, caps=(True, False), lite=(4, 6))  # hàm dưới há
     mw = lambda c, cap=False: (mix(np.tile(rgb('1A0B1C'), (len(c.t), 1)), S.VIOLET, step(.4, .0, c.t) * .8), np.zeros(len(c.t)), step(.4, .0, c.t) * .7, np.full(len(c.t), .4)); M.tube([(0, .1, 11.5), (0, -1.0, 11.36), (0, -2.1, 11.30)], [.62, .55, .34], 'Head', mw, u=8, n=5, flat=(.45, 1.0), up=(0, 0, 1), lite=(3, 5))
@@ -103,5 +103,5 @@ def build(M):
     for x, ln in ((-.28, .9), (0, 1.35), (.25, 1.0)): M.blade([(x, -2.0, 10.95), (x * 1.3, -2.15, 10.9 - ln * .5), (x * 1.2, -1.85, 10.9 - ln)], [.12, .15, 0], 'Head', LF2, (0, -1, 0), thick=.05, n=5, m=1, jag=.35, chart='rau2')
     for y, z, ln in ((.75, 12.55, .8), (.2, 12.95, .95), (-.45, 12.95, .7)): M.horn([(0, y, z - .1), (0, y + ln * .35, z + ln * .5), (0, y + ln * .9, z + ln * .8)], .16, 'Head', HN, u=5, n=5, chart='gai')
 
-META = dict(kind='TreTramDot', height=14.2, radius=4.3, eyes=[('Head', (-.74, -1.47, 12.08), (.16, .36, .15), 0), ('Head', (.74, -1.47, 12.08), (.16, .36, .15), 0)],
+META = dict(kind='TreTramDot', scale=1.3, height=14.2, radius=4.3, eyes=[('Head', (-.82, -1.58, 12.10), (.26, .74, .26), 0), ('Head', (.82, -1.58, 12.10), (.26, .74, .26), 0)],
             anchors=dict(Head=('Head', (0, -1.6, 11.9)), Center=('Spine3', (0, 0, 5.8)), Mouth=('Head', (0, -2.4, 11.2)), Foot=('Root', (0, 0, 0))))

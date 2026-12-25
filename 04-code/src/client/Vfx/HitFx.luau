@@ -23,9 +23,9 @@ local random = Random.new()
 ----------------------------------------------------------------- trúng đòn
 -- size: cỡ chùm (nhỏ hơn thân quái), body: cụm lửa hoặc sương, bits: tàn bắn ra
 local KIND: { [string]: { size: number, body: number, bits: number, flash: boolean } } = {
-	Breath = { size = 0.42, body = 2, bits = 5, flash = false },
-	Skill = { size = 0.62, body = 4, bits = 14, flash = true },
-	Fusion = { size = 0.85, body = 6, bits = 22, flash = true },
+	Breath = { size = 0.5, body = 2, bits = 6, flash = false },
+	Skill = { size = 0.8, body = 4, bits = 18, flash = true },
+	Fusion = { size = 1.1, body = 6, bits = 26, flash = true },
 }
 local BODY = { Fire = "FireTrail", Ice = "IceBody", Storm = "StormBody", Wind = "WindBody" } :: { [string]: string }
 local sprayers: { [string]: { soft: Soft.Soft, idle: number } } = {}
@@ -65,13 +65,16 @@ function HitFx.hit(element: string, position: Vector3, normal: Vector3, kind: st
 	local spray = out + up * 0.5
 	soft.emit(el .. "Core", at, spray, 1, 2, 60, size * 1.5, true)
 	soft.emit(BODY[el], at, spray, k.body, 11 * size + 4, 65, size)
-	soft.emit(el .. "Bit", at, spray, k.bits, 26, 70, 0.7 + 0.5 * size)
+	soft.emit(el .. "Bit", at, spray, k.bits, 30, 70, 0.8 + 0.7 * size)
 	if el == "Storm" then
 		soft.emit("StormArc", at, spray, 2, 1, 180, size, true)
 	elseif el == "Wind" then
 		soft.emit("WindGust", at, spray, 1, 3, 30, size * 1.1, true)
 	elseif el == "Ice" then
 		soft.emit("IceGlint", at, spray, k.bits * 0.5, 9, 90, 1)
+	end
+	if k.flash then -- đòn nặng: vòng khí xé ra và mảnh vỏ bay
+		soft.emit(el .. "Shock", at, spray, 1, 0.1, 0, size * 2.6, true)
 	end
 	if k.flash and not opts.reduced and Common.allowFlash() then
 		soft.emit(el .. "Flash", at, spray, 1, 0.1, 0, size * 0.8, true)
@@ -194,7 +197,7 @@ function HitFx.levelUp(getCFrame: () -> CFrame, element: string, opts: Opts)
 			return function(t: number): boolean
 				local dt = scene.dt
 				local g, k = base()
-				local R, H = 5.2 * k, 15 * k
+				local R, H = 5.6 * k, 24 * k
 				local fade = 1 - smooth(t, 0.75, 1.3)
 				-- hoa văn trống trải ra dưới chân
 				scene.flat("drum", "Drum", g + up * 0.06, R * 1.5 * outCubic(min(1, t / 0.4)), 0.9 * t, 0.75 * smooth(t, 0, 0.08) * fade, colors[2])
@@ -203,9 +206,9 @@ function HitFx.levelUp(getCFrame: () -> CFrame, element: string, opts: Opts)
 					for _ = 1, 3 do
 						local a = scene.rng:NextNumber() * tau
 						local rim = Vector3.new(cos(a), 0.15 + 0.5 * scene.rng:NextNumber(), sin(a))
-						scene.emit(el .. "Mote", g + rim * R * 1.4, up * k * 2 - rim * R, 130 * dt, R * 5, 6, 1.3)
+						scene.emit(el .. "Mote", g + rim * R * 1.4, up * k * 2 - rim * R, 130 * dt, R * 5, 6, 1.7)
 					end
-					scene.glow(g + up * 3 * k, t * 4, 24)
+					scene.glow(g + up * 3 * k, t * 6, 34)
 					return true
 				end
 				local s = t - 0.22
@@ -217,7 +220,8 @@ function HitFx.levelUp(getCFrame: () -> CFrame, element: string, opts: Opts)
 						local out = Vector3.new(cos(a), 0.12, sin(a))
 						scene.emit(el .. "Haze", g + out * R * 0.4 + up * 0.7, out, 2, 26 * k, 10, 0.75 * k)
 					end
-					scene.emit(el .. "Mote", g + up * 2 * k, up, 44, 34 * k, 40, 1.5)
+					scene.emit(el .. "Mote", g + up * 2 * k, up, 50, 46 * k, 40, 2)
+					scene.soft.emit(el .. "Shock", g + up * 3 * k, up, 1, 0.1, 0, R * 1.3, true)
 				end
 				scene.pillar("pillar", g, H * (0.35 + 0.65 * outCubic(min(1, s / 0.28))), R * (1 - 0.55 * smooth(s, 0.3, 1)), smooth(s, 0, 0.05) * fade, colors)
 				-- ba vệt sáng xoắn quanh thân dâng lên
@@ -227,14 +231,14 @@ function HitFx.levelUp(getCFrame: () -> CFrame, element: string, opts: Opts)
 						local at = g + Vector3.new(cos(a) * R, H * 0.8 * h, sin(a) * R) * (1 - 0.35 * h)
 						at = Vector3.new(at.X, g.Y + H * 0.8 * h + 0.4, at.Z)
 						local along = Vector3.new(-sin(a), 0.4, cos(a))
-						scene.emit(el .. "Halo", at, along, 60 * dt, 6, 5, 0.42 * k)
+						scene.emit(el .. "Halo", at, along, 60 * dt, 6, 5, 0.6 * k)
 						scene.emit(el .. "Mote", at, along, 70 * dt, 5, 30, 1.2)
 					end
 				end
 				local a = scene.rng:NextNumber() * tau
 				scene.emit(el .. "Mote", g + Vector3.new(cos(a), 0.05, sin(a)) * R * 0.9, up, 90 * dt * fade, 20 * k, 6, 1.3)
 				scene.emit(el .. "Haze", g + Vector3.new(cos(a), 0.1, sin(a)) * R * 0.8, up, 16 * dt * fade, 9, 20, 0.6 * k)
-				scene.glow(g + up * 4 * k, 1.5 * fade * (1 - 0.4 * smooth(s, 0, 0.5)), 34)
+				scene.glow(g + up * 4 * k, 2.6 * fade * (1 - 0.5 * smooth(s, 0, 0.5)), 46)
 				return t < 1.4
 			end
 		end,
@@ -250,6 +254,7 @@ function HitFx.heal(getCFrame: () -> CFrame, opts: Opts)
 	Kit.run({ origin = origin, aim = origin, element = "Wind", quality = opts.quality, reduced = opts.reduced == true, mine = true, seed = random:NextInteger(1, 90) }, {
 		meshes = {},
 		start = function(scene: Kit.Scene)
+			scene.soft.emit("WindMote", origin + up, up, 5, 14, 50, 2, true) -- mức nào cũng thấy được hồi máu
 			return function(t: number): boolean
 				local dt = scene.dt
 				local g, k = base()
@@ -258,7 +263,7 @@ function HitFx.heal(getCFrame: () -> CFrame, opts: Opts)
 				for _ = 1, 2 do
 					local a = scene.rng:NextNumber() * tau
 					local out = Vector3.new(cos(a), 0, sin(a)) * 3 * k
-					scene.emit("WindMote", g + out + up * 0.4, up, 40 * dt * fade, 10 * k, 8, 1.4)
+					scene.emit("WindMote", g + out + up * 0.4, up, 60 * dt * fade, 12 * k, 8, 1.8)
 					scene.emit("WindHaze", g + out, up, 14 * dt * fade, 7, 15, 0.5 * k)
 				end
 				scene.glow(g + up * 3 * k, 0.7 * fade)
