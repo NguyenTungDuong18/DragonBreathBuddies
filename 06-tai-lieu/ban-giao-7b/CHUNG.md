@@ -88,3 +88,5 @@ Hạn mỗi đội: rung3 8, canh1 10, canh2 8, quai3 12, boss3 8, vfx2 6, để
 - Nền chung mới nhất: b7-ghep 5e128f7 (biển phẳng, sảnh, Hoa Lư, âm thanh, LeafSkin + Skins chuẩn, số quái). Mọi đội gộp vào trước lần build tới.
 - Script game cũng KHÔNG ĐỌC được ColorMap/NormalMap. Mẫu Skins phải ghi lại mã ảnh ở `attributes.Maps` (các mã cách nhau dấu cách); script đọc Maps, nạp trước bằng ImageLabel + PreloadAsync, xong mới Clone. Dùng ĐÚNG tên `Maps`: tests/yard soát mọi mẫu theo tên này. Mẫu tham khảo: src/client/World/Skins/TreeLeaf.model.json, hàm uploaded() trong LeafSkin.luau (b7-ghep 5e128f7).
 - 23:20 b7-ghep đã gộp rừng a363aec, quái d9fe608, boss 0b3095c, vfx e3125aa, sảnh 22f9e87; đang chạy đủ bài kiểm. Gộp b7-ghep trước lần build tới.
+- 23:25 b7-ghep: 22/24 bài đạt; world quá 943 tam giác ở sân sảnh (canh1 sửa), sim đang chạy lại. Gộp được.
+- 23:35 b7-ghep: sim 140, sim real 141, sim soak 11 đều đạt; còn world quá 943 tam giác (canh1 sửa).
