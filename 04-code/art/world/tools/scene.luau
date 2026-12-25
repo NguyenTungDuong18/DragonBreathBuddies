@@ -131,6 +131,13 @@ return function(options)
 		require = function(item)
 			if item.Name == "MeshLoader" then
 				return meshLoader
+			elseif item.Name == "LeafSkin" then -- ảnh cần EditableImage thật
+				return { load = function()
+					return true
+				end, put = function(mesh)
+					instance.new("SurfaceAppearance").Parent = mesh
+					return true
+				end }
 			elseif item.Name == "BamGate" then -- cần Remote và ProximityPrompt thật
 				return { new = function() end }
 			end

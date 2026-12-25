@@ -47,7 +47,7 @@ local function floor(yard: Instance)
 	for i, ring in rings do
 		disc(yard, "Vanh" .. i, ring[1], Plaza.DrumTop0 + (i - 1) * Plaza.DrumStep, if i == 1 then 10 else 0.6, ring[2])
 	end
-	decor(disc(yard, "TamTrong", 5.4, Plaza.DrumTop0 + 10 * Plaza.DrumStep, 0.2, Color3.fromRGB(255, 232, 162)))
+	decor(disc(yard, "TamTrong", 5.4, Plaza.DrumTop0 + 10 * Plaza.DrumStep, 0.2, C.BronzeLight))
 end
 
 -- Bốn đôi cột đình: server giữ va chạm và câu đối; cột rồng, đấu củng, xà chạm là mesh YardPortal cùng chỗ
@@ -374,7 +374,7 @@ function YardBuilder.build(): (Model, SpawnLocation)
 	spawnLocation.Parent = yard
 	yard.Parent = Workspace
 
-	part(yard, "DayBien", Vector3.new(3600, 4, 3600), CFrame.new(0, SEA - 11, 0), Color3.fromRGB(70, 190, 180))
+	part(yard, "DayBien", Vector3.new(3600, 4, 3600), CFrame.new(0, SEA - 11, 0), Color3.fromRGB(36, 84, 80))
 	lighting()
 	portals(yard)
 	gate(yard)

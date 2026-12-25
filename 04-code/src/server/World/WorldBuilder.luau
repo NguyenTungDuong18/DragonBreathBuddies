@@ -52,21 +52,21 @@ end
 
 local function setupTerrain()
 	local terrain = Workspace.Terrain
-	terrain:SetMaterialColor(Enum.Material.Limestone, Color3.fromRGB(186, 196, 200))
-	terrain:SetMaterialColor(Enum.Material.LeafyGrass, Color3.fromRGB(116, 188, 92))
-	terrain:SetMaterialColor(Enum.Material.Grass, Color3.fromRGB(238, 208, 64)) -- lúa chín
-	terrain:SetMaterialColor(Enum.Material.Glacier, Color3.fromRGB(110, 188, 228)) -- ruộng nước phản chiếu trời
-	terrain:SetMaterialColor(Enum.Material.Sand, Color3.fromRGB(250, 228, 178))
-	terrain:SetMaterialColor(Enum.Material.Sandstone, Color3.fromRGB(190, 132, 90)) -- đất đỏ bậc thang, vách đồi và cát đá
-	terrain:SetMaterialColor(Enum.Material.Slate, Color3.fromRGB(130, 142, 198)) -- vách động xanh tím
-	terrain:SetMaterialColor(Enum.Material.Ground, Color3.fromRGB(112, 194, 162)) -- nền động phủ rêu ngọc
-	terrain:SetMaterialColor(Enum.Material.Mud, Color3.fromRGB(96, 128, 72)) -- ruộng nước
-	terrain:SetMaterialColor(Enum.Material.Rock, Color3.fromRGB(150, 156, 160))
-	terrain:SetMaterialColor(Enum.Material.Cobblestone, Color3.fromRGB(206, 190, 164))
-	terrain.WaterColor = Color3.fromRGB(38, 176, 172)
-	terrain.WaterTransparency = 0.45
-	terrain.WaterReflectance = 0.25
-	terrain.WaterWaveSize = 0.12
+	terrain:SetMaterialColor(Enum.Material.Limestone, Color3.fromRGB(150, 154, 150))
+	terrain:SetMaterialColor(Enum.Material.LeafyGrass, Color3.fromRGB(92, 116, 62))
+	terrain:SetMaterialColor(Enum.Material.Grass, Color3.fromRGB(168, 144, 70)) -- lúa chín
+	terrain:SetMaterialColor(Enum.Material.Glacier, Color3.fromRGB(86, 116, 122)) -- ruộng nước phản chiếu trời
+	terrain:SetMaterialColor(Enum.Material.Sand, Color3.fromRGB(196, 178, 140))
+	terrain:SetMaterialColor(Enum.Material.Sandstone, Color3.fromRGB(136, 98, 70)) -- đất đỏ bậc thang, vách đồi và cát đá
+	terrain:SetMaterialColor(Enum.Material.Slate, Color3.fromRGB(92, 104, 138)) -- vách động xanh tím
+	terrain:SetMaterialColor(Enum.Material.Ground, Color3.fromRGB(78, 118, 98)) -- nền động phủ rêu ngọc
+	terrain:SetMaterialColor(Enum.Material.Mud, Color3.fromRGB(78, 84, 54)) -- ruộng nước
+	terrain:SetMaterialColor(Enum.Material.Rock, Color3.fromRGB(108, 112, 110))
+	terrain:SetMaterialColor(Enum.Material.Cobblestone, Color3.fromRGB(144, 134, 116))
+	terrain.WaterColor = Color3.fromRGB(22, 88, 92)
+	terrain.WaterTransparency = 0.35
+	terrain.WaterReflectance = 0.6
+	terrain.WaterWaveSize = 0.2
 	terrain.WaterWaveSpeed = 8
 end
 
@@ -242,13 +242,13 @@ local function buildRings(parent: Instance)
 		local length = 2 * radius * math.tan(math.pi / RING_SEGMENTS) + 0.25
 		for s = 1, RING_SEGMENTS do
 			local cf = frame * CFrame.Angles(0, 0, s / RING_SEGMENTS * math.pi * 2) * CFrame.new(0, radius, 0)
-			glow(decor(part(model, "Doan", Vector3.new(length, 0.9, 0.9), cf, Color3.fromRGB(255, 196, 84))))
+			glow(decor(part(model, "Doan", Vector3.new(length, 0.9, 0.9), cf, Color3.fromRGB(226, 160, 74)))).Transparency = 0.45
 		end
 		model.Parent = parent
 	end
 end
 
-local WALLS = { Color3.fromRGB(112, 190, 204), Color3.fromRGB(250, 214, 140), Color3.fromRGB(236, 150, 122) }
+local WALLS = { C.WoodLight, C.Wood, C.Cream }
 local function buildVillage(parent: Instance)
 	local model = Instance.new("Model")
 	model.Name = "LangChai"
@@ -256,7 +256,7 @@ local function buildVillage(parent: Instance)
 	for _, house in houses do
 		local base = CFrame.new(house.x, SEA, house.z) * CFrame.Angles(0, house.yaw, 0)
 		for _, x in { -7, 0, 7 } do
-			local float = part(model, "Phao", Vector3.new(22, 2.6, 2.6), base * CFrame.new(x, 0, 0) * CFrame.Angles(0, math.pi / 2, 0), Color3.fromRGB(72, 128, 168)) :: Part
+			local float = part(model, "Phao", Vector3.new(22, 2.6, 2.6), base * CFrame.new(x, 0, 0) * CFrame.Angles(0, math.pi / 2, 0), C.WoodDark) :: Part
 			float.Shape = Enum.PartType.Cylinder
 		end
 		part(model, "San", Vector3.new(20, 0.8, 24), base * CFrame.new(0, 1.5, 0), C.Wood)
@@ -289,7 +289,7 @@ local function buildVillage(parent: Instance)
 	local m = WorldLayout.Market
 	local at = CFrame.new(m.x, SEA, m.z) * CFrame.Angles(0, m.yaw, 0)
 	for _, x in { -m.width / 3, 0, m.width / 3 } do
-		local float = part(model, "PhaoCho", Vector3.new(m.depth + 4, 3, 3), at * CFrame.new(x, 0, 0) * CFrame.Angles(0, math.pi / 2, 0), Color3.fromRGB(72, 128, 168)) :: Part
+		local float = part(model, "PhaoCho", Vector3.new(m.depth + 4, 3, 3), at * CFrame.new(x, 0, 0) * CFrame.Angles(0, math.pi / 2, 0), C.WoodDark) :: Part
 		float.Shape = Enum.PartType.Cylinder
 	end
 	part(model, "SanCho", Vector3.new(m.width, 0.8, m.depth), at * CFrame.new(0, 1.6, 0), C.Wood)
@@ -338,8 +338,8 @@ end
 local function buildPools(parent: Instance)
 	for i, pool in WorldLayout.Cave.pools do
 		local at = Vector3.new(pool.x, 0, pool.z)
-		disc(parent, "BoHoNgoc", pool.radius, pool.y, 6, Color3.fromRGB(150, 176, 190), at)
-		disc(parent, "GoHoNgoc", pool.radius - 0.8, pool.y + 0.05, 1, Color3.fromRGB(196, 232, 222), at)
+		disc(parent, "BoHoNgoc", pool.radius, pool.y, 6, C.StoneMid, at)
+		disc(parent, "GoHoNgoc", pool.radius - 0.8, pool.y + 0.05, 1, C.Stone, at)
 		glow(disc(parent, "HoNgoc" .. i, pool.radius - 1.5, pool.y + 0.12, 0.6, Color3.fromRGB(64, 196, 176), at))
 	end
 end

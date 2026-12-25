@@ -96,15 +96,6 @@ def stele():
     P = [(math.cos(a) * 3.5, 13.4 + math.sin(a) * 2.6) for a in np.linspace(0, math.pi, 9)]; m.plate(P, 1.7, STONE[0], STONE[2], o=(0, 0, -.85)); m.add([(-3.5, 13.4, -.86), (3.5, 13.4, -.86), (0, 16, -.86)], [(0, 1, 2), (2, 1, 0)], STONE[2], False)
     m.lathe([(.9, -.2), (1, .1), (.9, .3)], 10, GILT, c=(0, 14.3, .9), k=(1, 1, 1)); return m
 
-def nest_rock():
-    """Chân đảo đá quanh sân tổ, đặt ở mặt sân"""
-    m = M()
-    for i in range(15):
-        a = i / 15 * 6.283
-        if abs(((a + math.pi) % 6.283) - math.pi) < .42: continue
-        s = 3.2 + 2.2 * rnd(i, 4); m.blob((math.sin(a) * 18.3, -3.2 + 1.1 * rnd(i, 9), math.cos(a) * 18.3), (s, 3.4 + 1.6 * rnd(i, 5), s * .9), STONE, i, .16, 6, 3)
-        if i % 3 == 0: m.blob((math.sin(a) * 17.6, .4, math.cos(a) * 17.6), (2.1, 1.5, 2), LEAF, i + 3, .12, 6, 3)
-    return m
 def lotus_stand():
     m = M()
     for ring, (n, r, h, t) in enumerate([(8, 1.5, .9, 1.25), (8, 1.15, 1.5, .8)]):
@@ -193,36 +184,12 @@ def drum_star():
     m.lathe([(5.3, .02), (5.2, .5), (3.6, .85), (.1, 1)], 14, lambda i, j: (255, 246, 210) if i else BRZL); return m
 
 # ---------- cây cối, đá, sen, đèn ----------
-def tree_a():
-    m = M(); m.blob((0, 1.6, 0), (4, 3.3, 4), LEAF, 1, .14, 7, 4); m.blob((3, .6, 1.5), (2.7, 2.3, 2.7), LEAF, 2, .14, 6, 3); m.blob((-2.7, .4, 1.2), (2.4, 2, 2.4), LEAF, 3, .14, 6, 3); m.blob((.4, .3, -2.8), (2.5, 2.2, 2.3), LEAF, 4, .14, 6, 3); return m
-def tree_b():
-    """Cây thế trên vách đá: thân cong, tán xếp tầng"""
-    m = M(); m.tube(curve([(0, -1, 0), (1, 2.4, .2), (.2, 5, 0), (1.8, 8, -.3)], 7), [.8, .72, .62, .52, .45, .36, .2], lambda i, j: WOOD[1] if j % 2 else WOOD[2], 6)
-    for p, r, s in (((1.8, 8.6, -.3), (3.6, 1.5, 3.3), 1), ((-2.4, 5.9, .6), (2.9, 1.2, 2.6), 2), ((4, 5.6, .4), (2.5, 1.1, 2.3), 3)): m.blob(p, r, LEAF, s, .1, 7, 3)
-    m.tube([(.4, 4.4, 0), (-2.2, 5.6, .5)], [.35, .2], WOOD[2], 5); m.tube([(.8, 4.6, 0), (3.8, 5.4, .4)], [.35, .2], WOOD[2], 5); return m
-def palm():
-    m = M(); m.tube(curve([(0, -1, 0), (.5, 4, 0), (.3, 8, .3), (1.2, 12, .4)], 7), [.6, .48, .44, .42, .4, .38, .34], lambda i, j: WOOD[0] if i % 2 else WOOD[1], 6)
-    for i in range(8):
-        a = i / 8 * 6.283 + .2; o = V3(math.sin(a), 0, math.cos(a)); b = V3(1.2, 12, .4); m.blade(b, b + o * 5.4 + V3(0, -1.6 - (i % 2), 0), .8, .22, [LEAF[2], LEAF[1], LEAF[0]], bend=V3(0, 1.9, 0), side=np.cross(o, (0, 1, 0)), n=4)
-    for i in range(3): m.blob((1.2 + math.sin(i * 2.1) * .6, 11.4, .4 + math.cos(i * 2.1) * .6), .45, ((255, 170, 70),) * 3, i, 0, 5, 2)
-    return m
 def bamboo():
     m = M()
     for i in range(7):
         x, z = (rnd(i, 1) - .5) * 4, (rnd(i, 2) - .5) * 4; h = 10 + 5 * rnd(i, 3); lx, lz = x * .55 + (rnd(i, 4) - .5), z * .55; P = curve([(x, -.5, z), (x + lx * .3, h * .5, z + lz * .3), (x + lx * 1.6, h, z + lz * 1.6)], 6)
         m.tube(P, [.34, .32, .3, .26, .2, .1], lambda a, j: (178, 214, 92) if a % 2 else (128, 180, 78), 5)
         for k in range(4): b = P[3 + k % 3]; a = rnd(i, k, 5) * 6.283; o = V3(math.sin(a), -.35, math.cos(a)); m.blade(b, b + o * 3, .55, .1, [LEAF[1], LEAF[0]], bend=(0, .7, 0), side=np.cross(o, (0, 1, 0)), n=2)
-    return m
-def banyan():
-    m = M(); W = lambda i, j: WOOD[1] if (i + j) % 2 else (128, 80, 56)
-    m.tube(curve([(0, -1, 0), (.6, 5, .4), (-.6, 10, 0), (0, 15, 0)], 8), [3.4, 2.6, 2.2, 2.2, 2, 1.8, 1.4, .8], W, 9)
-    for i in range(9):
-        a = i / 9 * 6.283; r = 3 + 1.6 * rnd(i, 1); m.tube(curve([(math.sin(a) * r * 1.35, -1, math.cos(a) * r * 1.35), (math.sin(a) * r * .8, 3, math.cos(a) * r * .8), (math.sin(a + .5) * 1.4, 9, math.cos(a + .5) * 1.4)], 5), [.9, .6, .5, .45, .3], W, 5)
-    for i in range(7):
-        a = i / 7 * 6.283 + .3; e = V3(math.sin(a) * 11, 14.5 + 2 * rnd(i, 2), math.cos(a) * 11); m.tube(curve([(0, 9, 0), e * V3(.5, .86, .5), e], 5), [1.2, .9, .7, .5, .3], W, 6); m.blob(e + V3(0, 1.6, 0), (6.4 + rnd(i, 3) * 1.6, 3.6, 6.2), LEAF, i, .13, 8, 4)
-        for k in range(2): p = e * V3(.86 - k * .2, 1, .86 - k * .2); m.tube([p, p * V3(1, .35 + .3 * rnd(i, k), 1)], [.2, .1], WOOD[1], 4)
-    m.blob((0, 20, 0), (8.6, 4.6, 8.2), LEAF, 20, .12, 9, 4)
-    for i in range(3): a = i * 2.1; m.blade((math.sin(a) * 2.5, 6, math.cos(a) * 2.5), (math.sin(a) * 2.7, 2.6, math.cos(a) * 2.7), .4, .1, [RED[0], RED[1]], side=(math.cos(a), 0, -math.sin(a)), n=2)
     return m
 def lotus():
     """Cụm sen: năm lá, hai hoa, một búp"""
@@ -249,18 +216,6 @@ def flame():
     m = M(); F = [(255, 122, 47), (255, 194, 61), (255, 241, 184)]
     for i in range(6): a = i / 6 * 6.283; o = V3(math.sin(a), 0, math.cos(a)); m.blade(o * .8, o * .45 + V3(0, 2.6 + .9 * (i % 2), 0), .85, .4, [F[0], F[0], F[1]], bend=o * .7, side=np.cross(o, (0, 1, 0)), n=4)
     m.blade((0, .1, 0), (0, 4.4, 0), 1, .9, [F[1], F[2], F[2]], n=4); return m
-def stack():
-    m = M(); m.blob((0, 3, 0), (4, 8, 3.7), STONE, 2, .2, 7, 5); m.blob((3.4, -.4, 1), (2.9, 4.6, 2.8), STONE, 5, .2, 6, 4); m.blob((-2.8, -1, 1.7), (2.4, 3, 2.3), STONE, 7, .2, 6, 3); m.blob((0, 10, 0), (2.9, 1.7, 2.7), LEAF, 3, .14, 6, 3); m.blob((3.4, 3.6, 1), (2, 1.2, 2), LEAF, 4, .14, 6, 3); return m
-def far(seed):
-    """Bóng núi xa: ba tông xanh nhạt, vài chục tam giác"""
-    m = M(); T = [(196, 222, 232), (166, 200, 218), (138, 178, 204)]
-    for i in range(4): x = (i - 1.5) * 34 + 12 * rnd(seed, i); h = 60 + 95 * rnd(seed, i, 2); r = 17 + 14 * rnd(seed, i, 3); m.lathe([(r * .86, -8), (r, h * .3), (r * .92, h * .66), (r * .6, h * .9), (r * .16, h)], 7, lambda a, j: T[0] if j in (1, 2, 3) and a > 1 else T[1] if j in (0, 1, 2, 3, 4) else T[2], c=(x, 0, 14 * (rnd(seed, i, 5) - .5)))
-    return m
-def cloud():
-    """Mây chạm đình chùa: cuộn xoáy dẹt"""
-    m = M(); K = [(255, 255, 255), (232, 243, 252), (200, 222, 242)]
-    for p, r, s in (((0, 3, 0), (13, 7, 7), 1), ((11, 1, 1), (9, 5, 6), 2), ((-11, .6, -1), (10, 5, 6), 3), ((4, 0, 3), (13, 4, 6), 4), ((20, -1, 0), (6, 2.6, 4), 5), ((-20, -1.4, 0), (7, 2.6, 4), 6)): m.blob(p, r, K, s, .06, 9, 4)
-    return m
 
 # ---------- thuyền, chim, nhà bè ----------
 def ring_loft(m, rings, col):
@@ -311,14 +266,6 @@ def bird():
         m.w = {b: 1.0}; m.sheet([(s * .3, .15, -.9), (s * 2.4, .35, -1.3), (s * 2.2, .3, .7), (s * .3, .1, .9)], W[0], W[2]); m.sheet([(s * 2.4, .35, -1.3), (s * 4.8, .2, -.1), (s * 2.2, .3, .7)], (70, 78, 108), (70, 78, 108))
     return m
 
-def rice():
-    """Hai hàng lúa: gốc xanh, bông vàng; cong theo bờ (trục x là dọc bờ)"""
-    m = M(); G = [(108, 184, 78), (150, 214, 90), (250, 222, 112)]
-    for r in range(2):
-        for i in range(6):
-            x, z = (r - .5) * 2.1 + .3 * rnd(i, r), (i - 2.5) * 1.5
-            for q in range(3): a = q * 2.1 + rnd(i, r, 2); d = V3(math.sin(a), 0, math.cos(a)); m.blade((x, 0, z), V3(x, 1.7 + .5 * rnd(i, q), z) + d * .9, .2, .1, [G[0], G[1], G[2]], bend=(0, .5, 0), side=np.cross(d, (0, 1, 0)), n=2)
-    return m
 def buffalo():
     """Con trâu. Mặt nhìn -Z"""
     m = M(); K = [(132, 124, 140), (98, 92, 112), (66, 62, 82)]
@@ -452,12 +399,12 @@ def cave_eyes():
 L4 = [('B0', None, (0, 0, 0)), ('B1', 'B0', (0, -3.33, 0)), ('B2', 'B1', (0, -6.66, 0)), ('B3', 'B2', (0, -9.4, 0))]
 JOBS = {
     'WorldGateTop': (gate_top, {}), 'WorldStele': (stele, {'outline': .1}), 'WorldRoofBia': (lambda: roof(21, 21, 7.4, 2.4, 1.15), {}),
-    'WorldStairDragon': (stair_dragon, {'outline': .09}), 'WorldNestRock': (nest_rock, {}), 'WorldLotusStand': (lotus_stand, {}),
+    'WorldStairDragon': (stair_dragon, {'outline': .09}), 'WorldLotusStand': (lotus_stand, {}),
     'WorldBanner': (banner, {'bones': L4}), 'WorldDrumLac': (drum_lac, {}), 'WorldDrumDeer': (drum_deer, {}), 'WorldDrumBoat': (drum_boat, {}), 'WorldDrumGeo': (drum_geo, {}), 'WorldDrumStar': (drum_star, {}),
-    'WorldTreeA': (tree_a, {}), 'WorldTreeB': (tree_b, {}), 'WorldPalm': (palm, {}), 'WorldBamboo': (bamboo, {}), 'WorldBanyan': (banyan, {}), 'WorldLotus': (lotus, {}),
-    'WorldBrazier': (brazier, {}), 'WorldFlame': (flame, {}), 'WorldStack': (stack, {}), 'WorldFarA': (lambda: far(3), {}), 'WorldFarB': (lambda: far(8), {}), 'WorldCloud': (cloud, {}),
+    'WorldBamboo': (bamboo, {}), 'WorldLotus': (lotus, {}),
+    'WorldBrazier': (brazier, {}), 'WorldFlame': (flame, {}), 
     'WorldJunk': (junk, {}), 'WorldSampan': (sampan, {}), 'WorldRaftRoof': (raft_roof, {}), 'WorldBird': (bird, {'bones': [('Body', None, (0, 0, 0)), ('WingL', 'Body', (-.3, .15, 0)), ('WingR', 'Body', (.3, .15, 0))]}),
-    'WorldStalactite': (stalactite, {}), 'WorldStalagmite': (stalagmite, {}), 'WorldCluster': (cluster, {}), 'WorldShroom': (shroom, {}), 'WorldShaft': (shaft, {}), 'WorldFall': (fall, {}), 'WorldRice': (rice, {}), 'WorldBuffalo': (buffalo, {'outline': .07}),
+    'WorldStalactite': (stalactite, {}), 'WorldStalagmite': (stalagmite, {}), 'WorldCluster': (cluster, {}), 'WorldShroom': (shroom, {}), 'WorldShaft': (shaft, {}), 'WorldFall': (fall, {}), 'WorldBuffalo': (buffalo, {'outline': .07}),
     'WorldMother': (mother, {'outline': .34, 'ink': (.09, .22, .27), 'bones': [('Goc', None, (0, 0, 0)), ('ThoA', 'Goc', (0, 0, 0)), ('ThoB', 'Goc', (0, 0, 0)), ('Dau', 'Goc', (0, 16, 12))]}),
     'WorldCaveMouth': (cave_mouth, {'outline': .4, 'ink': (.13, .18, .27)}), 'WorldCaveEyes': (cave_eyes, {}),
 }

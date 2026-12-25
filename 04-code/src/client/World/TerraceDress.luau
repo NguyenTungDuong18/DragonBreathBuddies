@@ -10,12 +10,12 @@ local Spec = require(script.Parent.Parent.Quality.Spec)
 
 local TerraceDress = {}
 
-local EARTH = Color3.fromRGB(150, 102, 66)
-local LIP = Color3.fromRGB(104, 176, 66)
+local EARTH = Color3.fromRGB(104, 80, 58)
+local LIP = Color3.fromRGB(92, 112, 56)
 local FIELD = {
-	water = Color3.fromRGB(70, 148, 204),
-	green = Color3.fromRGB(86, 172, 64),
-	gold = Color3.fromRGB(226, 190, 72),
+	water = Color3.fromRGB(86, 108, 112),
+	green = Color3.fromRGB(98, 124, 58),
+	gold = Color3.fromRGB(164, 140, 72),
 }
 
 local function block(parent: Instance, name: string, size: Vector3, cf: CFrame, color: Color3, material: Enum.Material): Part
@@ -60,7 +60,7 @@ local function build(home: Folder, center: Vector3)
 		local water = p.kind == "water"
 		local plate = block(home, "Ruong", Vector3.new(p.len, 0.3, p.depth - bank), cf * CFrame.new(0, level - (if water then 0.3 else 0.27), bank / 2), FIELD[p.kind], if water then Enum.Material.SmoothPlastic else Enum.Material.Grass)
 		if water then
-			plate.Reflectance = 0.2
+			plate.Reflectance = 0.35
 		end
 		if i % PER_FRAME == 0 then
 			task.wait()

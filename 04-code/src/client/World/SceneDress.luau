@@ -1,6 +1,6 @@
 --!strict
 -- SceneDress: phần cảnh rải theo bản đồ (WorldLayout) cho thế giới lớn: công trình, cây trên đảo đá và đất liền,
--- ruộng bậc thang, tre, đèn đá dọc đường, đá biển, mây và núi xa. Chỉ là dữ liệu: SceneList gọi, Scenery dựng.
+-- ruộng bậc thang, tre, đèn đá dọc đường, đá biển và núi xa. Chỉ là dữ liệu: SceneList gọi, Scenery dựng.
 -- Mesh nào chưa có dữ liệu thì Scenery bỏ qua, nên danh sách này đặt trước cả khi mesh chưa về.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -250,7 +250,7 @@ function SceneDress.add(add: Add)
 				local x, z = f[1] + (u - 3) * 8, f[2] + (v - 1.5) * 8
 				local g, owner = WorldLayout.landHeight(x, z)
 				if owner and g > SEA + 2 and slopeAt(x, z, g) < 0.3 and not crowded(x, z) and WorldLayout.trailDistance(x, z) > 6 then
-					add("WorldRice", CFrame.new(x, g - 0.2, z) * CFrame.Angles(0, (u + v) * 1.7, 0), 220, 1, { light = if (u + v) % 2 == 0 then false else nil, tint = if i % 2 == 0 then Color3.fromRGB(255, 226, 120) else nil })
+					add("WorldRice", CFrame.new(x, g - 0.2, z) * CFrame.Angles(0, (u + v) * 1.7, 0), 220, 1, { light = if (u + v) % 2 == 0 then false else nil, tint = if i % 2 == 0 then Color3.fromRGB(255, 214, 140) else nil })
 				else
 					ok = false
 				end
@@ -310,7 +310,7 @@ function SceneDress.add(add: Add)
 			end)
 		end
 	end
-	local petals = { Color3.fromRGB(255, 150, 190), Color3.fromRGB(196, 150, 255), Color3.fromRGB(255, 232, 120), Color3.fromRGB(255, 255, 255), Color3.fromRGB(255, 160, 90) }
+	local petals = { Color3.fromRGB(255, 236, 196), Color3.fromRGB(226, 214, 186), Color3.fromRGB(255, 214, 150), Color3.fromRGB(214, 226, 196) } -- cỏ lau, cỏ tranh đủ sắc khô xanh
 	for _, m in WorldLayout.Meadows do
 		sweep(m.x - m.r, m.x + m.r, m.z - m.r, m.z + m.r, 8, function(x, z, g, owner, r)
 			if (x - m.x) ^ 2 + (z - m.z) ^ 2 < m.r * m.r and g > SEA + 3 and slopeAt(x, z, g) < 0.4 and WorldLayout.trailDistance(x, z) > 5 and r < 0.6 then
@@ -353,14 +353,8 @@ function SceneDress.add(add: Add)
 		add("WorldStack", CFrame.new(s.x, SEA, s.z) * CFrame.Angles(0, s.yaw, 0), 800, s.size)
 	end
 
-	-- 6. Mây trôi và núi mờ xa chân trời: hai lớp, lớp xa lớn và nhạt nhờ sương
-	for i = 1, 12 do
-		local a = i * 2.4
-		local r = 240 + (i * 97 % 1100)
-		add("WorldCloud", CFrame.new(cos(a) * r, 150 + (i * 37 % 170), sin(a) * r) * CFrame.Angles(0, a, 0), math.huge, 1.6 + (i % 4) * 0.7, { motion = "Cloud", light = if i > 7 then false else nil })
-	end
-	-- Núi xa: ba lớp màu ĐẶC, càng xa càng nhạt về màu trời; nhiều dáng (cột, đồi lệch đỉnh, khối, đá nhọn), cỡ và góc khác nhau;
-	-- chân chìm dưới biển và quấn dải sương (mây thấp) nên không thấy đường chân
+	-- 6. Núi xa: ba lớp màu ĐẶC, càng xa càng nhạt về màu trời; nhiều dáng (cột, đồi lệch đỉnh, khối, đá nhọn), cỡ và góc khác nhau;
+	-- chân chìm dưới biển, màu nhạt dần về chân (đã nướng trong mesh) như tan vào sương
 	local TINT = { Color3.fromRGB(205, 222, 242), Color3.fromRGB(226, 238, 250), Color3.fromRGB(255, 255, 255) }
 	local SHAPES = { "WorldFarA", "WorldFarB", "WorldFarC", "WorldFarD" }
 	local farRand = rng(777)
@@ -376,11 +370,6 @@ function SceneDress.add(add: Add)
 			local stretch = Vector3.new(s * (0.7 + farRand() * 1.1), s * (0.6 + farRand() * 1), s * (0.7 + farRand() * 1.1))
 			add(shape, CFrame.new(cos(a) * r, SEA - sink * (0.3 + farRand() * 0.6), sin(a) * r) * CFrame.Angles(0, farRand() * 6.28, 0), math.huge, stretch, { tint = TINT[layer], light = false })
 		end
-	end
-	for i = 1, 10 do
-		local a = i / 10 * math.pi * 2 + sin(i * 3) * 0.1
-		local r = 1450 + (i * 61) % 380
-		add("WorldCloud", CFrame.new(cos(a) * r, SEA + 8, sin(a) * r) * CFrame.Angles(0, a * 3, 0), math.huge, Vector3.new(7 + i % 4, 0.9, 7 + (i * 3) % 4), { light = false })
 	end
 end
 

@@ -54,11 +54,11 @@ local function columnDepth(c: Column, cx: number, cz: number, baseSeed: number, 
 	local seed = baseSeed + c.x * 0.37
 	-- Vách gần thẳng đứng, đỉnh tròn, hơi phình ở lưng chừng, chân thắt lại vì sóng ăn mòn
 	local profile = math.sqrt(math.max(0, 1 - math.min(1, h) ^ 3.4)) * (0.9 + 0.18 * math.sin(math.min(1, h) * math.pi))
-	local notch = 1 - 0.26 * math.exp(-(((up - 2) / 5) ^ 2))
+	local notch = 1 - 0.34 * math.exp(-(((up - 2) / 5) ^ 2))
 	-- Múi lớn, rãnh dọc do mưa, và gờ ngang của các lớp đá
 	local lobes = noise(ux * 1.3 + seed, uz * 1.3, y * 0.014) * 0.5
-	local flutes = noise(ux * 4.2 + seed, uz * 4.2, y * 0.02 + 7) * 0.24
-	local ledges = noise(seed, y * 0.11, ux * 0.8 + uz * 0.6) * 0.2
+	local flutes = noise(ux * 4.2 + seed, uz * 4.2, y * 0.02 + 7) * 0.36
+	local ledges = noise(seed, y * 0.11, ux * 0.8 + uz * 0.6) * 0.3
 	local radius = c.radius * profile * notch * (1 + lobes + flutes + ledges)
 	local depth = radius - d
 	if h > 0.75 then
@@ -336,7 +336,11 @@ function KarstShape.material(islet: Islet, x: number, y: number, z: number, dept
 	elseif islet.kind == "Massif" and KarstShape.hollow(x, y, z) > -7 and WorldLayout.insideCave(x, y, z) > 0 then
 		return if open and y < 24 then "Ground" else "Slate" -- nền rêu ngọc và vách động
 	end
-	return if open and y > SEA + 6 then "LeafyGrass" else "Limestone"
+	if open and y > SEA + 6 and (y > islet.top * 0.8 or noise(x * 0.05, y * 0.05, z * 0.05 + 4) > -0.12) then
+		return "LeafyGrass" -- cỏ bám gờ đá thành mảng, chừa lại vách trần
+	end
+	-- vệt đá sẫm: ngấn nước triều dưới chân và dải nước mưa chảy dọc vách
+	return if y < SEA + 5 or noise(x * 0.09 + 2.2, z * 0.09, y * 0.012) > 0.22 then "Rock" else "Limestone"
 end
 
 return KarstShape

@@ -1,6 +1,6 @@
 --!strict
 -- LeafSkin: khoác ảnh (có nền trong) lên MeshPart bằng SurfaceAppearance: lá, vỏ cây, cỏ.
--- Ưu tiên ảnh đã tải lên Roblox (ImageIds). Chưa có mã hoặc tải hỏng thì dựng từ bản nhỏ nhúng trong MeshData (do art/bamboo/paint_tex.py ghi).
+-- Ưu tiên ảnh đã tải lên Roblox (ImageIds). Chưa có mã hoặc tải hỏng thì dựng từ bản nhỏ nhúng trong MeshData (do art/bamboo/paint_tex.py và art/world/paint_scene.py ghi).
 local AssetService = game:GetService("AssetService")
 local ContentProvider = game:GetService("ContentProvider")
 local EncodingService = game:GetService("EncodingService")
@@ -14,6 +14,8 @@ local LeafSkin = {}
 type Info = { small: string, normal: string?, cut: boolean }
 local SKINS: { [string]: Info } = {
 	BambooLeaf = { small = "TexLeaf", cut = true },
+	TreeLeaf = { small = "TexTree", cut = true },
+	SceneTrim = { small = "TexTrim", normal = "SceneTrimN", cut = false },
 	BambooBark = { small = "TexBark", normal = "BambooBarkN", cut = false },
 }
 local ready: { [string]: SurfaceAppearance | false } = {}

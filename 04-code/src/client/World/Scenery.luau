@@ -1,12 +1,13 @@
 --!strict
 -- Scenery: dựng mesh cảnh vật theo nhu cầu: mỗi loại một bản gốc, rồi nhân bản đúng lúc vật vào tầm nhìn và bỏ đi khi ra xa.
 -- Danh sách vật xét theo ô lưới và theo khoảng cách (gần trước); mỗi khung hình chỉ xét một phần và dựng trong hạn mức thời gian,
--- nên bay vào vùng mới không giật. Tầm nhìn, trang trí, viền do Quality/Applier đặt qua Scenery.configure.
+-- nên bay vào vùng mới không giật. Tầm nhìn, trang trí do Quality/Applier đặt qua Scenery.configure.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 
 local MeshLoader = require(ReplicatedStorage.DBB.MeshLoader)
 local Spec = require(script.Parent.Parent.Quality.Spec)
+local LeafSkin = require(script.Parent.LeafSkin)
 local SceneList = require(script.Parent.SceneList)
 
 local Scenery = {}
@@ -14,7 +15,6 @@ local Scenery = {}
 export type Prop = {
 	item: SceneList.Item,
 	part: MeshPart?, -- chỉ có khi vật đang trong danh sách xét
-	rim: MeshPart?,
 	cf: CFrame,
 	range: number,
 	minRange: number,
@@ -42,46 +42,55 @@ local forever: { Prop } = {}
 local active: { Prop } = {} -- vật gần đủ để có thể hiện, đã lọc theo ô, gần trước
 local maxRange = 0
 local lastCx, lastCz, version, seen = 1e9, 1e9, 0, -1
-local cfg = { k = 1, small = 1, decor = true, outlines = true }
-local needs: { { key: string, name: string, part: string? } } = {}
+local cfg = { k = 1, small = 1, decor = true }
+local needs: { string } = {}
 local workerRunning = false
 Scenery.moving = moving
 Scenery.ready = false
 
-local function create(name: string, part: string?): MeshPart?
-	local key = name .. (part or "")
-	if originals[key] == nil then
-		originals[key] = false
-		creating[key] = true
+-- Mesh khai skin thì khoác ảnh chung: "SceneTrim" (ngói, gạch, gỗ, đá), "TreeLeaf" (lá có nền trong)
+local function make(data: any): MeshPart?
+	local made = MeshLoader.create(data)
+	if data.skin and not (LeafSkin.load(data.skin) and LeafSkin.put(made, data.skin)) and data.skin == "TreeLeaf" then
+		made:Destroy()
+		return nil -- thẻ lá không có ảnh chỉ là tấm bìa: bỏ cây
+	end
+	return made
+end
+
+local function create(name: string): MeshPart?
+	if originals[name] == nil then
+		originals[name] = false
+		creating[name] = true
 		local module = ReplicatedStorage.DBB.MeshData:FindFirstChild(name)
 		if module then
 			local ok, made = pcall(function()
-				return MeshLoader.create((require :: any)(module), part)
+				return make((require :: any)(module))
 			end)
 			if ok then
-				originals[key] = made
+				originals[name] = made or false
 			else
-				warn("[DBB] Không dựng được cảnh " .. key .. ": " .. tostring(made))
+				warn("[DBB] Không dựng được cảnh " .. name .. ": " .. tostring(made))
 			end
 		end
-		creating[key] = nil
+		creating[name] = nil
 	else
-		while creating[key] do
+		while creating[name] do
 			task.wait() -- chỗ khác đang dựng đúng bản này
 		end
 	end
-	return originals[key] or nil
+	return originals[name] or nil
 end
 
 -- Bản gốc của một mesh cho module khác dùng (chim, thác, cờ...); nil nếu thiếu dữ liệu hoặc máy hết hạn mức. Có thể yield.
-function Scenery.original(name: string, part: string?): MeshPart?
-	pinned[name .. (part or "")] = true
-	return create(name, part)
+function Scenery.original(name: string): MeshPart?
+	pinned[name] = true
+	return create(name)
 end
 
 -- Module khác trả bản gốc khi không dùng nữa
-function Scenery.release(name: string, part: string?)
-	pinned[name .. (part or "")] = nil
+function Scenery.release(name: string)
+	pinned[name] = nil
 end
 
 local function stamp(original: MeshPart, scale: Vector3): MeshPart
@@ -116,25 +125,11 @@ local function reach(prop: Prop): (number, number)
 end
 
 -- Lấy bản gốc đã dựng; chưa có thì nhờ dựng ở luồng riêng (step không được yield)
-local function peek(name: string, part: string?): MeshPart?
-	local key = name .. (part or "")
-	if originals[key] == nil then
-		task.spawn(create, name, part)
+local function peek(name: string): MeshPart?
+	if originals[name] == nil then
+		task.spawn(create, name)
 	end
-	return originals[key] or nil
-end
-
-local function makeRim(prop: Prop)
-	local item = prop.item
-	local hull = peek(item.mesh, "outline")
-	if hull and prop.part then
-		local edge = stamp(hull, item.scale)
-		edge.Name = item.mesh .. "_vien"
-		edge.CastShadow = false
-		edge:PivotTo(item.cf)
-		edge.Parent = if prop.shown then folder else nil
-		prop.rim = edge
-	end
+	return originals[name] or nil
 end
 
 local function build(prop: Prop): boolean
@@ -153,6 +148,10 @@ local function build(prop: Prop): boolean
 		part.Color = Color3.new(tint.R * NEON.R, tint.G * NEON.G, tint.B * NEON.B)
 	elseif item.tint then
 		part.Color = item.tint
+		local skin = part:FindFirstChildOfClass("SurfaceAppearance")
+		if skin then
+			skin.Color = item.tint
+		end
 	end
 	if item.fade then
 		part.Transparency = item.fade
@@ -169,21 +168,13 @@ local function free(prop: Prop)
 		prop.part:Destroy()
 		prop.part = nil
 	end
-	if prop.rim then
-		prop.rim:Destroy()
-		prop.rim = nil
-	end
 end
 
 local function show(prop: Prop, on: boolean)
 	local part = prop.part
 	if part and prop.shown ~= on then
 		prop.shown = on
-		local parent = if on then folder else nil
-		part.Parent = parent
-		if prop.rim then
-			prop.rim.Parent = parent
-		end
+		part.Parent = if on then folder else nil
 	end
 end
 
@@ -229,8 +220,8 @@ local function ensureWorker()
 		while progressed do
 			progressed = false
 			for _, need in needs do
-				if originals[need.key] == nil then
-					create(need.name, need.part)
+				if originals[need] == nil then
+					create(need)
 					progressed = true
 					task.wait()
 					break
@@ -249,11 +240,7 @@ local function plan()
 			local name = prop.item.mesh
 			if not wanted[name] then
 				wanted[name] = true
-				table.insert(list, { key = name, name = name })
-			end
-			if prop.item.outline and cfg.outlines and not wanted[name .. "outline"] then
-				wanted[name .. "outline"] = true
-				table.insert(list, { key = name .. "outline", name = name, part = "outline" })
+				table.insert(list, name)
 			end
 		end
 	end
@@ -267,15 +254,12 @@ local function plan()
 	ensureWorker()
 end
 
--- Đặt tầm nhìn (view: 1 = như cũ), trang trí, viền. Đổi là thấy ngay: vật không còn được phép bị gỡ, bật lại thì dựng lại.
-function Scenery.configure(options: { view: number?, small: number?, decor: boolean?, outlines: boolean? })
+-- Đặt tầm nhìn (view: 1 = như cũ), trang trí. Đổi là thấy ngay: vật không còn được phép bị gỡ, bật lại thì dựng lại.
+function Scenery.configure(options: { view: number?, small: number?, decor: boolean? })
 	cfg.k = options.view or cfg.k
 	cfg.small = options.small or cfg.small
 	if options.decor ~= nil then
 		cfg.decor = options.decor
-	end
-	if options.outlines ~= nil then
-		cfg.outlines = options.outlines
 	end
 	version += 1
 	if #props > 0 then
@@ -288,7 +272,7 @@ function Scenery.build(level: string?)
 	local preset = if level then Spec.PRESETS[level] else nil
 	if preset then
 		cfg.k, cfg.small = Spec.viewScale(preset.viewDistance), Spec.smallScale(preset.viewDistance)
-		cfg.decor, cfg.outlines = preset.decor, preset.outlines
+		cfg.decor = preset.decor
 	end
 	local home = Instance.new("Folder")
 	home.Name = "DBBScenery"
@@ -312,20 +296,19 @@ function Scenery.all(): { Prop }
 	return props
 end
 
--- Số vật đã dựng thật, đang hiện, số viền, số bản gốc: để đo từng mức đồ họa
-function Scenery.stats(): { built: number, shown: number, rims: number, originals: number }
-	local built, shown, rims, bases = 0, 0, 0, 0
+-- Số vật đã dựng thật, đang hiện, số bản gốc: để đo từng mức đồ họa
+function Scenery.stats(): { built: number, shown: number, originals: number }
+	local built, shown, bases = 0, 0, 0
 	for _, prop in props do
 		if prop.part then
 			built += 1
 			shown += if prop.shown then 1 else 0
-			rims += if prop.rim then 1 else 0
 		end
 	end
 	for _, made in originals do
 		bases += if made then 1 else 0
 	end
-	return { built = built, shown = shown, rims = rims, originals = bases }
+	return { built = built, shown = shown, originals = bases }
 end
 
 -- Vật có nên hiện từ chỗ mắt đứng không (biên trễ 12 stud cho vật đang hiện, để không nhấp nháy ở mép tầm nhìn)
@@ -410,16 +393,6 @@ function Scenery.step(eye: Vector3)
 			free(prop) -- ra khỏi tầm thì giải phóng, vào lại thì dựng lại
 		elseif prop.part then
 			show(prop, true)
-			if prop.item.outline then
-				if not cfg.outlines then
-					if prop.rim then
-						prop.rim:Destroy()
-						prop.rim = nil
-					end
-				elseif not prop.rim and prop.shown then
-					makeRim(prop)
-				end
-			end
 		end
 	end
 end

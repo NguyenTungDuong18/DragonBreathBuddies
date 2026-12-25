@@ -86,11 +86,11 @@ def boulder(m, c, r, seed, detail=3, col=(172, 176, 172)):
     g = G(); g.rock(c, r, seed, ((1, 1, 1), (1, 1, 1)), (1, 1, 1), detail, .5); return solid(m, g.P[0], g.T[0], col)
 def nest_rock():
     m = M(); R = np.random.default_rng(2)
-    for i, (x, z, a, h) in enumerate(((0, 0, 11, 6.5), (-12, -8, 8.5, 5), (12.5, -6, 8, 5.2), (4, -14, 8, 5), (-8, 8, 8, 5), (10, 8, 8.5, 5.2), (-17, 1, 5, 4), (17, 2, 5, 4))): boulder(m, (x, -4.4, z), (a, h, a * .85), i + 3, 2)
+    for i, (x, z, a, h) in enumerate(((0, 0, 11, 6.5), (-12, -8, 8.5, 5), (12.5, -6, 8, 5.2), (4, -14, 8, 5), (-8, 8, 8, 5), (10, 8, 8.5, 5.2), (-17, 1, 5, 4), (17, 2, 5, 4))): boulder(m, (x, -4.4, z), (a, h, a * .85), i + 3, 2 if i < 3 else 1)
     return m
 def stack():
     """đá biển: cột đá vôi chân thót vì sóng, đỉnh có rêu"""
-    m = M(); karst(m, 0, 0, 3.9, 11.5, 3, 18, 14, base=-5); boulder(m, (-3, -2.4, 1.4), (2.3, 3, 2.1), 4, 2); boulder(m, (3.4, -2.6, -1), (2.4, 2.6, 2), 5, 2); return m
+    m = M(); karst(m, 0, 0, 3.9, 11.5, 3, 14, 10, base=-5); boulder(m, (-3, -2.4, 1.4), (2.3, 3, 2.1), 4, 1); boulder(m, (3.4, -2.6, -1), (2.4, 2.6, 2), 5, 1); return m
 def karst(m, cx, cz, r, h, seed, n, k, base=-8, col=(186, 196, 200), squash=1.0):
     """trụ đá vôi: vách dựng, rãnh mưa dọc, gờ lớp đá, chân thót, đỉnh gồ ghề lệch tâm"""
     y = np.linspace(0, 1, k + 1); V = []
@@ -106,7 +106,7 @@ def karst(m, cx, cz, r, h, seed, n, k, base=-8, col=(186, 196, 200), squash=1.0)
 def far(spec):
     """núi xa: dãy trụ đá vôi nhiều lớp cao thấp. Màu xanh xám, chân nhạt dần vào sương, mảng cây sẫm trên đỉnh"""
     m = M()
-    for i, (x, z, r, h) in enumerate(spec): karst(m, x, z, r, h, i * 1.7 + r, 13, 11)
+    for i, (x, z, r, h) in enumerate(spec): karst(m, x, z, r, h, i * 1.7 + r, 11, 9)
     V = np.array(m.V); C = []; hi = V[:, 1].max()
     for f in m.F:
         p = V[list(f)]; c = p.mean(0); n = unit(np.cross(p[1] - p[0], p[2] - p[0])); g = fbm(c[None] * .05, 3)[0]; t = np.clip(c[1] / hi, 0, 1); rock = np.array([124, 142, 154.]) * (.9 + .25 * g); tree = np.array([84, 112, 106.]); k = np.clip((n[1] * 1.6 + g * .9 - .15) * 2, 0, 1); q = rock * (1 - k) + tree * k; q = q + (np.array([186, 204, 214]) - q) * (1 - t) ** 1.6 * .8; C.append(tuple(int(v) for v in q))

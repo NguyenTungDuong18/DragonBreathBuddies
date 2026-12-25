@@ -18,9 +18,8 @@ export type Item = {
 	range: number, -- xa hơn thì ẩn (math.huge = luôn hiện)
 	fade: number?, -- độ trong suốt cho núi xa: càng xa càng nhạt, tan vào sương
 	minRange: number?, -- gần hơn thì ẩn: dùng cho bản "Far" nhẹ, nhường chỗ cho mesh chi tiết khi lại gần
-	motion: string?, -- Boat, Lantern, Flame, Cloud, Shaft: xem Ambience
+	motion: string?, -- Boat, Lantern, Flame, Shaft: xem Ambience
 	light: boolean?, -- false: mức Nhẹ bỏ qua
-	outline: boolean?,
 	nest: number?, -- thuộc chuồng số mấy, chỉ hiện khi cấp chuồng trong [lo, hi] (YardDress, NestDress)
 	lo: number?,
 	hi: number?,
@@ -30,12 +29,12 @@ export type Item = {
 local Plaza = WorldLayout.Plaza
 local SEA = WorldLayout.SeaLevel
 local APRON = -0.5
-SceneList.LANTERNS = {
-	Color3.fromRGB(255, 92, 70),
-	Color3.fromRGB(255, 190, 70),
-	Color3.fromRGB(88, 208, 190),
-	Color3.fromRGB(255, 132, 170),
-	Color3.fromRGB(176, 140, 255),
+SceneList.LANTERNS = { -- giấy dầu cũ, lửa ấm
+	Color3.fromRGB(222, 78, 44),
+	Color3.fromRGB(240, 156, 66),
+	Color3.fromRGB(230, 122, 50),
+	Color3.fromRGB(206, 62, 42),
+	Color3.fromRGB(246, 180, 98),
 }
 
 function SceneList.nestFrame(nest: WorldLayout.Nest): CFrame
@@ -67,7 +66,7 @@ function SceneList.build(): { Item }
 
 	-- 1. Mặt trống Đông Sơn: ghép vòng từ các mảnh cung
 	-- Nhuộm về màu đồng cho phù điêu chìm vào nền: để nguyên màu kem thì nhìn từ dưới đất như mảnh vụn trắng rải khắp sân
-	local bronze = Color3.fromRGB(236, 196, 134)
+	local bronze = Color3.fromRGB(214, 184, 132)
 	add("WorldDrumStar", CFrame.new(0, 0, 0), 260, 1, { tint = bronze })
 	for i = 0, 5 do
 		add("WorldDrumLac", CFrame.new(0, 0, 0) * CFrame.Angles(0, -i / 6 * math.pi * 2, 0), 230, 1, { tint = bronze })
@@ -85,13 +84,13 @@ function SceneList.build(): { Item }
 	local gate = CFrame.new(g.x, g.base, g.z)
 	add("WorldGateTop", gate, math.huge, 1, { shadow = true })
 	for _, x in { -15.4, 15.4 } do
-		add("WorldStairDragon", gate * CFrame.new(x, -4.5, 8.2), 260, 1, { outline = true })
+		add("WorldStairDragon", gate * CFrame.new(x, -4.5, 8.2), 260, 1)
 	end
 	local s, h = Plaza.Shrine, Plaza.Handbook
 	local shrine = CFrame.new(s.x, APRON, s.z) * CFrame.Angles(0, math.atan2(-s.x, -s.z), 0)
 	local book = CFrame.new(h.x, APRON, h.z) * CFrame.Angles(0, math.atan2(-h.x, -h.z), 0)
 	add("WorldRoofBia", book * CFrame.new(0, 13.8, 0), math.huge, 1, { shadow = true })
-	add("WorldStele", book * CFrame.new(0, 1.5, 0), 240, 0.94, { outline = true })
+	add("WorldStele", book * CFrame.new(0, 1.5, 0), 240, 0.94)
 	add("WorldBanyan", CFrame.new(Plaza.Banyan.x, APRON + 1, Plaza.Banyan.z), 420, 1, { shadow = true })
 	for i = 1, 7 do
 		local a = i / 7 * math.pi * 2 + 0.55
@@ -119,9 +118,9 @@ function SceneList.build(): { Item }
 
 	-- 4. Rồng Mẹ và cửa Động Ngọc: hai hình ảnh lớn nhất vịnh
 	local m = WorldLayout.Mother
-	add("WorldMother", CFrame.new(m.x, 0, m.z) * CFrame.Angles(0, m.yaw, 0), math.huge, 1, { outline = true, motion = "Mother", shadow = true })
+	add("WorldMother", CFrame.new(m.x, 0, m.z) * CFrame.Angles(0, m.yaw, 0), math.huge, 1, { motion = "Mother", shadow = true })
 	local mouth = CFrame.new(0, 0, -238)
-	add("WorldCaveMouth", mouth, math.huge, 1, { outline = true, shadow = true })
+	add("WorldCaveMouth", mouth, math.huge, 1, { shadow = true })
 	add("WorldCaveEyes", mouth, math.huge, 1, { glow = 0 })
 
 	-- 5. Thạch nhũ, nấm ngọc trong động (đã rải sẵn); cây và đá ngoài trời rải theo bản đồ mới

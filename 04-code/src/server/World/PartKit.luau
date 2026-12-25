@@ -4,32 +4,39 @@ local PartKit = {}
 local FONT = Font.fromEnum(Enum.Font.Nunito) -- Nunito có đủ dấu tiếng Việt
 FONT.Weight = Enum.FontWeight.ExtraBold
 
--- Bảng màu chung của thế giới: ba tông, ấm, hợp mặt trống đồng và biển ngọc
-PartKit.COLOR = {
-	Bronze = Color3.fromRGB(232, 180, 106),
-	BronzeLight = Color3.fromRGB(250, 214, 150),
-	BronzeDark = Color3.fromRGB(168, 110, 68),
-	BronzeInk = Color3.fromRGB(92, 56, 44),
-	Stone = Color3.fromRGB(232, 220, 198),
-	StoneMid = Color3.fromRGB(200, 188, 170),
-	StoneDark = Color3.fromRGB(150, 140, 136),
-	Brick = Color3.fromRGB(204, 118, 84), -- gạch Bát Tràng
-	BrickDark = Color3.fromRGB(170, 88, 68),
-	Lacquer = Color3.fromRGB(196, 52, 44), -- sơn son
-	LacquerDark = Color3.fromRGB(140, 34, 40),
-	Gilt = Color3.fromRGB(255, 200, 88), -- thếp vàng
-	Cream = Color3.fromRGB(255, 240, 210),
-	Wood = Color3.fromRGB(158, 102, 64),
-	WoodDark = Color3.fromRGB(104, 66, 46),
-	WoodLight = Color3.fromRGB(214, 164, 106),
-	Jade = Color3.fromRGB(94, 188, 156),
-	JadeDark = Color3.fromRGB(44, 128, 118),
-	Pond = Color3.fromRGB(62, 168, 170),
-	Grass = Color3.fromRGB(128, 196, 96),
-	GrassDark = Color3.fromRGB(86, 156, 84),
-	Straw = Color3.fromRGB(240, 206, 120),
-	Glow = Color3.fromRGB(255, 206, 120),
+-- Bảng màu chung của thế giới và vật liệu đi kèm: đồng cũ, đá rêu, gỗ ẩm, sơn son bạc màu
+local METAL, SLATE, WOOD, PLANKS = Enum.Material.Metal, Enum.Material.Slate, Enum.Material.Wood, Enum.Material.WoodPlanks
+local PALETTE: { [string]: { any } } = {
+	Bronze = { Color3.fromRGB(168, 130, 78), METAL },
+	BronzeLight = { Color3.fromRGB(196, 160, 104), METAL },
+	BronzeDark = { Color3.fromRGB(112, 82, 54), METAL },
+	BronzeInk = { Color3.fromRGB(58, 48, 40), METAL },
+	Stone = { Color3.fromRGB(168, 164, 152), SLATE },
+	StoneMid = { Color3.fromRGB(142, 138, 128), SLATE },
+	StoneDark = { Color3.fromRGB(104, 104, 98), SLATE },
+	Brick = { Color3.fromRGB(150, 94, 70), Enum.Material.Brick }, -- gạch Bát Tràng
+	BrickDark = { Color3.fromRGB(118, 70, 54), Enum.Material.Brick },
+	Lacquer = { Color3.fromRGB(146, 42, 34), WOOD }, -- sơn son
+	LacquerDark = { Color3.fromRGB(98, 28, 28), WOOD },
+	Gilt = { Color3.fromRGB(206, 160, 78), METAL }, -- thếp vàng
+	Cream = { Color3.fromRGB(206, 190, 158), Enum.Material.Plaster },
+	Wood = { Color3.fromRGB(116, 80, 54), PLANKS },
+	WoodDark = { Color3.fromRGB(76, 54, 40), WOOD },
+	WoodLight = { Color3.fromRGB(146, 110, 74), PLANKS },
+	Jade = { Color3.fromRGB(78, 134, 116), SLATE },
+	JadeDark = { Color3.fromRGB(38, 88, 80), SLATE },
+	Pond = { Color3.fromRGB(44, 84, 82), Enum.Material.Glass },
+	Grass = { Color3.fromRGB(96, 116, 64), Enum.Material.Grass },
+	GrassDark = { Color3.fromRGB(72, 94, 54), Enum.Material.Grass },
+	Straw = { Color3.fromRGB(176, 148, 88), WOOD },
+	Glow = { Color3.fromRGB(255, 190, 104), Enum.Material.SmoothPlastic },
 }
+PartKit.COLOR = {} :: { [string]: Color3 }
+local materialOf: { [string]: Enum.Material } = {} -- khối tô màu nào thì mang vật liệu của màu đó
+for name, v in PALETTE do
+	PartKit.COLOR[name] = v[1]
+	materialOf[v[1]:ToHex()] = v[2]
+end
 
 function PartKit.part(parent: Instance, name: string, size: Vector3, cf: CFrame, color: Color3, className: string?): BasePart
 	local p = Instance.new((className or "Part") :: any) :: BasePart
@@ -37,7 +44,7 @@ function PartKit.part(parent: Instance, name: string, size: Vector3, cf: CFrame,
 	p.Size = size
 	p.CFrame = cf
 	p.Color = color
-	p.Material = Enum.Material.SmoothPlastic
+	p.Material = materialOf[color:ToHex()] or Enum.Material.SmoothPlastic
 	p.TopSurface = Enum.SurfaceType.Smooth
 	p.BottomSurface = Enum.SurfaceType.Smooth
 	p.Anchored = true

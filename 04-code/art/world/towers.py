@@ -289,24 +289,10 @@ def stone_lantern(lod=0):
     m.lathe([(.5, 8.1), (.7, 8.6), (.2, 9.0)], 6, GILT)
     return norm(finish(m, .8, .5, 10, .0), h=9)
 # ---------------- cây thông ----------------
-def pine(lod=0):
-    arch.set_lod(lod); m = M(); D = [(74, 150, 94), (46, 112, 82), (28, 78, 66)]; BK = [(150, 104, 72), (112, 76, 56), (76, 52, 44)]
-    P = curve([(0, -1, 0), (1.0, 6, .4), (-.8, 12, -.2), (1.4, 19, .5), (.2, 25, 0), (.6, 28.4, 0)], 14)
-    m.tube(P, lambda t: 1.35 * (1 - t * .8) + .2, lambda i, j: BK[(i // 2 + j) % 3], 7 if lod == 0 else 5)
-    for k, (y, ang, L, s) in enumerate(((6.5, .4, 7.4, 1.0), (10.6, 2.6, 8.4, 1.05), (14.6, 4.7, 7.4, 1.0), (18.6, 1.3, 7.0, .96), (22.4, 3.6, 5.8, .9), (25.6, 5.4, 4.2, .8), (28.2, 0, 3.0, .8))):
-        o = V3(math.sin(ang), 0, math.cos(ang)); b = V3(.4 * math.sin(y * .5), y, .2); e = b + o * L + V3(0, 1.5, 0)
-        m.tube(curve([b, lerp(b, e, .5) + V3(0, -.5, 0), e], 4), [.5, .4, .3, .24], BK[1], 5)
-        c = e + o * 1.2 + V3(0, .6, 0)
-        for q in range(2):                                                                                # mảng tán dẹt, nhiều lớp
-            dx = o * (q * 2 - 1) * 1.8 + np.cross(o, (0, 1, 0)) * (q - .4) * 1.4; m.blob(c + dx + V3(0, q * .4, 0), (3.6 * s, 1.15 * s, 3.2 * s), D, k * 7 + q, .16, 7, 2)
-        m.blob(c + V3(0, 1.0, 0), (2.5 * s, .8, 2.3 * s), [D[0], D[0], D[1]], k * 3, .14, 6, 2)
-    m.blob(V3(.6, 29.6, 0), (2.4, 1.2, 2.2), [D[0], D[0], D[1]], 77, .14, 7, 3)
-    for a in range(5): o = V3(math.sin(a * 1.26), 0, math.cos(a * 1.26)); m.tube([o * .9 + V3(0, -1, 0), o * 1.5 + V3(0, .2, 0)], [.5, .3], BK[1], 4)
-    return norm(finish(m, 1.6, .4, 11, .0), h=30)
 
 JOBS = {
     'WorldPagodaTower': (pagoda, {}), 'WorldGateGrand': (gate_grand, {}),
     'WorldWallSeg': (lambda: norm(wall_seg(), w=40, h=18, d=8), {}), 'WorldWallTower': (wall_tower, {}), 'WorldChamTower': (cham_tower, {}),
     'WorldLighthouse': (lighthouse, {}), 'WorldDragonStatue': (dragon_statue, {}),
-    'WorldDrumMonument': (lambda: norm(drum_monument(), w=46, d=46), {}), 'WorldStoneLantern': (stone_lantern, {}), 'WorldPineTree': (pine, {}),
+    'WorldDrumMonument': (lambda: norm(drum_monument(), w=46, d=46), {}), 'WorldStoneLantern': (stone_lantern, {}), 
 }

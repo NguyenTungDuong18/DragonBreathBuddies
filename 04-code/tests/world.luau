@@ -854,7 +854,7 @@ local function visibleFrom(eye)
 		local d = (prop.cf.Position - eye).Magnitude
 		if d < (if prop.range == math.huge then 3000 else prop.range) and d >= prop.minRange then
 			props += 1
-			tris += used[prop.item.mesh] * (if prop.rim then 2 else 1)
+			tris += used[prop.item.mesh]
 		end
 	end
 	return props, tris
