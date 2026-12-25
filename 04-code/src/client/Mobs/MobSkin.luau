@@ -1,62 +1,11 @@
 --!strict
---!native
--- MobSkin: ảnh nướng sẵn (màu, phát sáng) -> SurfaceAppearance, dùng chung cho quái và boss.
--- Mẫu World/Skins/<tên>.model.json có đủ mã thì dùng ảnh đã tải; thiếu thì dựng từ bản nhúng `skin` trong MeshData.
--- skin = { size = S, data = base64(zstd(R, G, B, sáng)) }: mỗi lớp S×S byte, từng hàng là hiệu với điểm bên trái. Dữ liệu do art/mobs/build_mobs.py (skin_bytes) xuất.
-export type Skin = { size: number, data: string }
-
+-- MobSkin: ảnh da quái (màu, phát sáng) cho MeshPart. Mẫu đặt sẵn trong World/Skins/<tên>.model.json vì script của game
+-- không được đọc hay ghi ColorMap lúc chạy; mọi mã ảnh chép thêm vào thuộc tính Maps (cách nhau dấu cách) để nạp trước.
+-- Ảnh không tải được thì con quái giữ màu đỉnh. Ảnh do art/mobs/build_mobs.py xuất.
 local MobSkin = {}
-local made: { [any]: SurfaceAppearance | false } = {}
+local made: { [string]: SurfaceAppearance | false } = {}
 local busy = false
 
-local function service(name: string): any
-	return game:GetService(name)
-end
-
--- Tách lớp thô thành hai ảnh RGBA: màu và phát sáng. rest: gọi sau mỗi 64 hàng để nhường khung hình.
-function MobSkin.unpack(raw: buffer, size: number, rest: (() -> ())?): (buffer, buffer)
-	local n = size * size
-	local color, glow = buffer.create(n * 4), buffer.create(n * 4)
-	local band = bit32.band
-	for y = 0, size - 1 do
-		local r, g, b, e = 0, 0, 0, 0
-		for x = y * size, y * size + size - 1 do
-			r = band(r + buffer.readu8(raw, x), 255)
-			g = band(g + buffer.readu8(raw, x + n), 255)
-			b = band(b + buffer.readu8(raw, x + 2 * n), 255)
-			e = band(e + buffer.readu8(raw, x + 3 * n), 255)
-			buffer.writeu32(color, x * 4, r + g * 256 + b * 65536 + 4278190080)
-			buffer.writeu32(glow, x * 4, e * 65793 + 4278190080)
-		end
-		if rest and y % 64 == 63 then
-			rest()
-		end
-	end
-	return color, glow
-end
-
-local function build(skin: Skin): SurfaceAppearance
-	local coding, assets = service("EncodingService"), service("AssetService")
-	local raw = coding:DecompressBuffer(coding:Base64Decode(buffer.fromstring(skin.data)), Enum.CompressionAlgorithm.Zstd)
-	local size = Vector2.new(skin.size, skin.size)
-	local maps: { [string]: Content } = {}
-	-- hạn mức EditableImage của máy người chơi nhỏ: từng ảnh một, đóng băng rồi xóa bản nháp (như MeshLoader)
-	local function add(name: string, pixels: buffer)
-		local image = assets:CreateEditableImage({ Size = size })
-		assert(image, "hết hạn mức EditableImage")
-		image:WritePixelsBuffer(Vector2.zero, size, pixels)
-		maps[name] = Content.fromObject(image) -- CreateSurfaceAppearanceAsync chỉ nhận EditableImage, không nhận bản đóng băng
-	end
-	local color, glow = MobSkin.unpack(raw, skin.size, function()
-		task.wait()
-	end)
-	add("ColorMap", color)
-	add("EmissiveMask", glow)
-	return assets:CreateSurfaceAppearanceAsync(maps)
-end
-
--- Mẫu mang ảnh đã tải lên, đặt sẵn trong World/Skins/<tên>.model.json: script của game không được đọc hay ghi
--- ColorMap lúc chạy, nên mọi mã ảnh chép thêm vào thuộc tính Maps (cách nhau dấu cách) để nạp trước.
 -- Chờ ảnh về máy rồi mới trả mẫu; nil khi mẫu chưa có mã hoặc ảnh không tải được.
 function MobSkin.uploaded(template: Instance?): SurfaceAppearance?
 	local list: { any } = {}
@@ -69,35 +18,30 @@ function MobSkin.uploaded(template: Instance?): SurfaceAppearance?
 		return nil
 	end
 	local ok = true
-	service("ContentProvider"):PreloadAsync(list, function(_, status)
+	game:GetService("ContentProvider"):PreloadAsync(list, function(_, status)
 		ok = ok and status == Enum.AssetFetchStatus.Success
 	end)
 	return if ok then template :: SurfaceAppearance else nil
 end
 
--- Bản mới của SurfaceAppearance cho một MeshPart (mỗi bộ ảnh chỉ dựng một lần). nil: máy không dựng được, dùng màu đỉnh.
--- Hàm này chờ tới khi ảnh sẵn sàng, nên gọi trong task.spawn và để thân mang màu đỉnh trong lúc chờ.
--- skin: bảng Skin, hoặc ModuleScript trả về nó (chỉ nạp khi thiếu ảnh đã tải). name: tên mẫu trong World/Skins.
--- Đổi được lúc chạy: Color (nhuộm), EmissiveStrength, EmissiveTint.
-function MobSkin.get(skin: (Skin | ModuleScript)?, name: string?): SurfaceAppearance?
-	local key: any = name or skin
-	while busy and made[key] == nil do
+-- Bản mới của SurfaceAppearance cho một MeshPart. Hàm này chờ tới khi ảnh sẵn sàng, nên gọi trong task.spawn.
+-- Đổi được lúc chạy: Color (nhuộm, chỉ làm tối), EmissiveStrength, EmissiveTint.
+function MobSkin.get(name: string): SurfaceAppearance?
+	while busy and made[name] == nil do
 		task.wait()
 	end
-	if made[key] == nil then
+	if made[name] == nil then
 		busy = true
-		local ok, result = pcall(function(): any
-			local skins = script.Parent.Parent.World:FindFirstChild("Skins")
-			local look = if name and skins then MobSkin.uploaded(skins:FindFirstChild(name)) else nil
-			return look or build(if typeof(skin) == "Instance" then (require :: any)(skin) else assert(skin, "thiếu cả mã ảnh lẫn bản nhúng") :: any)
+		local ok, look = pcall(function(): any
+			return MobSkin.uploaded((script :: any).Parent.Parent.World.Skins[name])
 		end)
 		busy = false
-		if not ok then
-			warn("[DBB] MobSkin: không dựng được ảnh, dùng màu đỉnh: " .. tostring(result))
+		if not (ok and look) then
+			warn("[DBB] MobSkin: không có ảnh " .. name .. ", dùng màu đỉnh: " .. tostring(look))
 		end
-		made[key] = if ok then result else false
+		made[name] = if ok and look then look else false
 	end
-	local first = made[key]
+	local first = made[name]
 	return if first then first:Clone() else nil
 end
 

@@ -91,7 +91,7 @@ Mob.__index = Mob
 export type Mob = typeof(setmetatable({} :: Fields, Mob))
 
 local SPAWN_TIME, PURIFY_TIME, FLASH_TIME = 0.9, 1.2, 0.08
-local LOD_FAR = 75 -- xa hơn thì hai khung mới tính một lần
+local LOD_FAR, LOD_CALM = 75, 30 -- xa hơn thì hai khung mới tính tư thế một lần; mốc sau cho con đang đứng hoặc đi
 local SHINE, SHINE_PURE = 3, 6 -- EmissiveStrength của vết nứt: thường, lúc vỏ vỡ
 local WHITE = Color3.new(1, 1, 1)
 local LITE_IN, LITE_OUT = 56, 62 -- xa hơn 62 stud dùng bản gọn, về dưới 56 mới trở lại bản đầy đủ
@@ -372,7 +372,7 @@ local function newState(kind: string, bones: { any }, meta: any): Mob
 		T = table.create(n, IDENT),
 		W = table.create(n, IDENT),
 		stamp = table.create(n, -1),
-		frame = 0,
+		frame = math.random(0, 1), -- lệch nhau để các con không cùng tính một khung
 		state = "Idle",
 		speed = 0,
 		cf = IDENT,
@@ -672,7 +672,7 @@ function MobAnimator.new(kind: string, parent: Instance, quality: string, varian
 		if name == "mesh" and m.skin then
 			-- ảnh chưa về thì thân mang màu đỉnh: gắn ColorMap chưa tải xong là cả con hiện thành khối nhạt
 			task.spawn(function()
-				local skin = m.skin.get(m.data:FindFirstChild("Tex" .. data.meta.skin), data.meta.skin)
+				local skin = m.skin.get(data.meta.skin)
 				if skin and not self.dead then
 					skin.Color = mp.Color
 					skin.EmissiveStrength = if self.fadeOn then SHINE_PURE else SHINE
@@ -887,10 +887,12 @@ local function present(self: Mob, dt: number)
 		end)
 	end
 	local hidden = if camera then CF(camera.CFrame.Position - camera.CFrame.LookVector * PARK) else CF(0, -5000, 0)
-	local fade = if fading then smooth(0.8, 1.2, pu) else clear
+	-- đang mờ vì che người chơi mà bị hạ: giữ độ mờ, bỏ vỏ tím, không thì vỏ phủ kín màn hình
+	local veiled = (self :: any).veil or 0
+	local fade = if fading then max(smooth(0.8, 1.2, pu), 0.75 * veiled) else clear
 	for _, item in self.parts do
 		local part = item.part
-		local ghost = fading and item.lite and not self.gone
+		local ghost = fading and item.lite and not self.gone and veiled == 0
 		if item.lite ~= self.gone and not ghost then
 			place(part, hidden)
 			continue
@@ -964,6 +966,21 @@ local function present(self: Mob, dt: number)
 	end
 end
 
+-- khung không tính tư thế: chỉ dời chỗ, để con quái đi vẫn trơn
+local function follow(self: Mob)
+	for _, item in self.parts do
+		if item.lite == self.gone then
+			place(item.part, self.cf)
+		end
+	end
+	for _, e in self.eyes do
+		e.part.CFrame = self.cf * self.W[e.bone] * e.at
+	end
+	for _, s in self.shades do
+		s.part.CFrame = self.cf * self.W[s.bone] * s.at
+	end
+end
+
 function Mob.Update(self: Mob, dt: number)
 	if self.dead or not self.placed or dt ~= dt then
 		return
@@ -971,13 +988,17 @@ function Mob.Update(self: Mob, dt: number)
 	-- ở xa thì tính cách khung nhưng gộp dt, nên chuyển động vẫn đúng tốc độ
 	local camera = (workspace :: any).CurrentCamera
 	local away = if camera then (camera.CFrame.Position - self.cf.Position).Magnitude else 0
-	local far = away > LOD_FAR
+	local calm = (self.state == "Idle" or self.state == "Walk") and not self.act and self.flashT <= 0 and self.spawnT >= SPAWN_TIME and ((self :: any).veil or 0) == 0
+	local was = self.gone
 	if #self.parts > 1 and self.purifyT < 0 then
 		self.gone = away > (if self.gone then LITE_IN else LITE_OUT)
 	end
 	self.accum += dt
-	if far and self.frame % 2 == 0 then
+	if self.frame > 1 and self.frame % 2 == 0 and (away > LOD_FAR or (calm and away > LOD_CALM)) and self.gone == was then
 		self.frame += 1
+		if calm then
+			follow(self)
+		end
 		return
 	end
 	dt = clamp(self.accum, 0, 0.1)
