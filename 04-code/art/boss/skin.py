@@ -79,7 +79,7 @@ def bake_skin(soup, S, field, wide=1):
         nh = c.normal(p, c.h*.9); nh = np.where(((nh*Nl[q]).sum(1) < .15)[:, None], Nl[q], nh); oc = (occ[F[t[q]]-soup.v0[i]]*L[mask][q]).sum(1); C[q] = c.paint(p, unit(nh+Nl[q]*.25), own, Gr)*(.38+.68*sstep(oc*1.12))[:, None]
     col = np.zeros((S, X_, 3)); col[mask] = np.clip(C, 0, 1); full = spread(mask, [col], 10); fill(full, col)
     if lf: leaf_cells(col, S, X_, lf, K[leaf])
-    print(f'  ảnh {X_}x{S}: phủ {mask.mean()*100:.0f}%'); return UV, tune(lift(col))
+    print(f'  ảnh {X_}x{S}: phủ {mask.mean()*100:.0f}%'); return UV, calm(tune(lift(col)))
 def leaf_cells(col, S, X_, lf, K):
     """8 mẫu lá vẽ tay: hai nửa sáng tối, gân giữa, mép cháy; màu lấy từ dải màu đỉnh của lá"""
     h = int(S*lf*.98); w = X_//8; K = K.reshape(-1, 3); pick = K[np.argsort(K.sum(1))[(np.linspace(.4, .97, 8)*(len(K)-1)).astype(int)]]; y, x = np.mgrid[0:h, 0:w]; u = (x+.5)/w*2-1; v = 1-(y+.5)/h
@@ -91,6 +91,9 @@ def tune(C):
     """nấc cuối, chỉnh bằng mắt trong Studio (bóng boss là khối gọn nên thân ít bóng tự đổ): gỗ ấm và đậm hơn, rêu dịu lại, tím và trống đồng giữ nguyên"""
     r, g, b = C[..., 0], C[..., 1], C[..., 2]; v = C.max(-1); moss = np.clip((g-np.maximum(r, b))*4, 0, 1)*np.clip(1-(b-r)*4, 0, 1); cool = np.clip((b-r)*4, 0, 1); wood = (1-moss)*(1-cool)
     m = C.mean(-1, keepdims=True); D = m+(C-m)*(1.3-.35*moss)[..., None]; return np.clip(D*(np.maximum(v, .004)**.28*.95*(1-.2*moss))[..., None]*(1+wood[..., None]*np.array([.1, -.03, -.1])), 0, 1)
+def calm(C):
+    """bớt loang lổ: kéo các mảng gỗ về gần sắc giữa một phần ba; khe sâu, rêu, tím, trống đồng giữ nguyên"""
+    r, g, b = C[..., 0], C[..., 1], C[..., 2]; v = np.maximum(C.max(-1), .004); wood = np.clip((r-np.maximum(g, b))*14+.6, 0, 1); k = .36*wood*sstep((v-.1)/.1)*(1-sstep((v-.82)/.1)); return np.clip(C*((v+(.52-v)*k)/v)[..., None]*(1-(k*.25)[..., None]*np.array([-.02, .02, -.1])), 0, 1)
 def paste(folder, key, x, y, col):
     """dán bản nướng vào atlas 1024 ở góc trên trái (x, y); giữ nguyên phần của món khác"""
     os.makedirs(folder, exist_ok=True); path = os.path.join(folder, key+'.png'); px = np.ones((1024, 1024, 4), np.float32)
