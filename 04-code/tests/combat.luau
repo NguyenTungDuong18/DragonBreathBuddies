@@ -377,7 +377,7 @@ test("quái không chồng lên nhau, không đứng đè lên người, vây th
 		mobs:Spawn("MangTinh", spot + Vector3.new(-14 + i * 0.1, -3, 8), 5) -- cùng một chỗ, cùng một phía
 	end
 	s.run(6)
-	local worst, closest = math.huge, math.huge
+	local worst, closest, tight, pairsSeen = math.huge, math.huge, 0, 0
 	s.run(6, function()
 		local list = mobs:List()
 		for i, one in list do
@@ -385,11 +385,15 @@ test("quái không chồng lên nhau, không đứng đè lên người, vây th
 			closest = math.min(closest, math.sqrt((a.x - spot.X) ^ 2 + (a.z - spot.Z) ^ 2) - a.def.radius)
 			for j = i + 1, #list do
 				local b = list[j].brain
-				worst = math.min(worst, math.sqrt((a.x - b.x) ^ 2 + (a.z - b.z) ^ 2) / (a.def.radius + b.def.radius))
+				local ratio = math.sqrt((a.x - b.x) ^ 2 + (a.z - b.z) ^ 2) / (a.def.radius + b.def.radius)
+				worst = math.min(worst, ratio)
+				tight += if ratio < 0.95 then 1 else 0
+				pairsSeen += 1
 			end
 		end
 	end)
-	assert(worst > 0.85, `hai con sát nhau {worst} lần tổng bán kính`)
+	assert(worst > 0.8, `hai con sát nhau {worst} lần tổng bán kính`) -- lúc đang lách qua nhau
+	assert(tight / pairsSeen < 0.05, `{tight / pairsSeen} số cặp chồng nhau`)
 	assert(closest > 1.2, `cách người {closest} stud`)
 	eq(player.UserId, 1)
 	finish(s)
@@ -780,6 +784,11 @@ test(if soak then "30 phút, 16 người đánh và ra vào: bộ nhớ không t
 	end
 	local v = s.services
 	assert(size(v.mobs.attackers) <= 16 and size(v.combat.fighters) == 16 and size(v.breath.nextTick) <= 16 and size(v.breath.streams) <= 16)
+	for _, entry in v.mobs:List() do
+		for userId in entry.contrib.by do
+			assert(v.players:Get(userId), "giữ đóng góp của người đã rời")
+		end
+	end
 	assert(#v.skills.pending < 200 and #v.skills.zones <= 16, `còn {#v.skills.pending} việc chờ`)
 	if soak then
 		local function mean(from: number, to: number): number

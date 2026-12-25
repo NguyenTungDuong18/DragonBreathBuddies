@@ -89,11 +89,11 @@ function Fighter.heal(f: Fighter, amount: number, now: number)
 end
 
 -- Tỉnh lại: đầy máu, nửa mana, miễn thương ngắn để không bị đánh ngay
-function Fighter.revive(f: Fighter, now: number, grace: number)
+function Fighter.revive(f: Fighter, now: number, grace: number?)
 	f.downUntil = nil
 	f.hp = f.hpMax
 	f.mana = math.max(f.mana, f.manaMax * 0.5)
-	f.graceUntil = now + grace
+	f.graceUntil = now + (grace or 0)
 	f.lastCombatAt, f.lastAttackAt = now - 100, now - 100
 end
 

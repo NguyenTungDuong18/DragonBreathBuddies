@@ -106,9 +106,9 @@ end
 local MAX_PUSH = 1.2 -- stud mỗi nhịp, để tách ra êm chứ không bật đi
 
 -- Không chồng lên quái khác và người: chồng bao nhiêu thì lùi ra bấy nhiêu. Nhờ vậy cả bầy tự đứng thành vòng quanh mục tiêu.
--- Trả về quãng đang chồng.
+-- Trả về quãng chồng sâu nhất (không lấy tổng lực đẩy: bị kẹp hai bên thì lực triệt tiêu mà vẫn đang chồng).
 local function spread(mob: Mob, env: Env): number
-	local px, pz, r = 0, 0, mob.def.radius
+	local px, pz, r, deepest = 0, 0, mob.def.radius, 0
 	local function push(x: number, z: number, want: number, share: number)
 		local dx, dz = mob.x - x, mob.z - z
 		local d2 = dx * dx + dz * dz
@@ -117,6 +117,7 @@ local function spread(mob: Mob, env: Env): number
 			if d < 1e-3 then -- trùng khít: mỗi con lùi một hướng riêng
 				dx, dz, d = math.cos(mob.seed), math.sin(mob.seed), 1
 			end
+			deepest = math.max(deepest, want - d)
 			local k = (want - d) * share / d
 			px += dx * k
 			pz += dz * k
@@ -141,7 +142,7 @@ local function spread(mob: Mob, env: Env): number
 		local k = math.min(1, MAX_PUSH / length)
 		moveTo(mob, mob.x + px * k, mob.z + pz * k, env)
 	end
-	return length
+	return deepest
 end
 
 local function walk(mob: Mob, tx: number, tz: number, speed: number, dt: number, env: Env)
@@ -255,12 +256,13 @@ function MobBrain.step(mob: Mob, dt: number, now: number, env: Env, rules: Rules
 		local high = target.y - env.ground(mob.x, mob.z) > rules.HighAltitude
 		local chosen = if high and d <= RANGED.range then RANGED else attack
 		-- Còn chồng lên con khác thì tách ra đã: vào thế ra đòn là đứng yên, sẽ chồng suốt cú đánh
-		if now >= mob.nextAttackAt and d <= chosen.range and overlap < 0.25 and env.requestSlot(target.userId) then
+		if now >= mob.nextAttackAt and d <= chosen.range and overlap < 0.15 and env.requestSlot(target.userId) then
 			mob.slot = target.userId
 			startAttack(mob, chosen, target, now, env)
 			return
 		end
-		if not high and d > math.max(attack.range * 0.7, mob.def.radius + target.radius + 0.3) then
+		local packed = overlap > 0.1 and d <= attack.range + mob.def.radius * 2 -- vướng con đứng trước: tách ra rồi mới lách tiếp, đừng chen
+		if not high and not packed and d > math.max(attack.range * 0.7, mob.def.radius + target.radius + 0.3) then
 			walk(mob, target.x, target.z, speedNow(mob, now) * CHASE, dt, env)
 			spread(mob, env) -- bước tới có thể vừa chen vào con khác
 			setState(mob, "Walk", now)

@@ -714,10 +714,11 @@ function MobService.Step(self: MobService, now: number)
 	end
 end
 
--- Người rời server: nhả suất ra đòn mà quái đang giữ
+-- Người rời server: nhả suất ra đòn, quên đóng góp và vết đốt (quái không ai hạ thì giữ mãi, tăng dần theo số người ra vào)
 function MobService.RemovePlayer(self: MobService, userId: number)
 	self.attackers[userId] = nil
 	for _, entry in self.mobs do
+		entry.contrib.by[userId], entry.burn[userId] = nil, nil
 		if entry.brain.target == userId then
 			entry.brain.target = nil
 		end
