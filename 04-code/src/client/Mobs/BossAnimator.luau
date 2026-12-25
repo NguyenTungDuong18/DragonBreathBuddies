@@ -1084,17 +1084,18 @@ local function imageId(key: string): string
 	return if module then (require :: any)(module)[key] or "" else ""
 end
 
--- Khoác da vẽ sẵn: bản sao của World/Skins/<khóa> (script trong game không được tự ghi ColorMap). Chỉ gắn khi ảnh đã về máy
+-- Khoác da vẽ sẵn: bản sao của World/Skins/<khóa> (script trong game không được ghi hay đọc ColorMap nên mã ảnh ghi thêm ở attribute Maps). Chỉ gắn khi ảnh đã về máy
 -- (mesh mang ảnh chưa tải xong hiện thành khối xám); chưa có mã hoặc tải hỏng thì giữ màu đỉnh, cùng bộ màu.
 local function wear(part: MeshPart, key: string)
 	local world = script.Parent.Parent:FindFirstChild("World")
 	local skins = world and world:FindFirstChild("Skins")
 	local skin = skins and skins:FindFirstChild(key)
-	if not skin or (skin :: any).ColorMap == "" then
+	local id = skin and skin:GetAttribute("Maps")
+	if not skin or not id or id == "" then
 		return
 	end
 	local fetched, carrier = false, Instance.new("ImageLabel")
-	carrier.Image = (skin :: any).ColorMap; -- đưa thẳng chuỗi mã ảnh thì PreloadAsync luôn báo hỏng
+	carrier.Image = id :: string; -- đưa thẳng chuỗi mã ảnh thì PreloadAsync luôn báo hỏng
 	(game:GetService("ContentProvider") :: any):PreloadAsync({ carrier }, function(_, status)
 		fetched = status == Enum.AssetFetchStatus.Success
 	end)

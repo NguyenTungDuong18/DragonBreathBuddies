@@ -344,6 +344,16 @@ do
 	end
 end
 
+-- 7d. Mẫu da: script chỉ đọc được attribute Maps, nên Maps phải trùng ColorMap; khóa trong dữ liệu mesh phải có mẫu
+for _, name in { "BossMocTinhHigh", "BossStump", "BossRoot" } do
+	for _, layer in E.data[name].layers do
+		if layer.skin then
+			local skin = require("@lune/serde").decode("json", fs.readFile(`src/client/World/Skins/{layer.skin}.model.json`))
+			check(layer.skin .. " Maps trùng ColorMap", skin.properties.ColorMap == skin.attributes.Maps, skin.attributes.Maps)
+		end
+	end
+end
+
 -- 8. Tạo hủy không rò, không đổi Size, chi phí mỗi khung
 do
 	for _, kind in { "MocTinh", "GocTreMa", "ReTroi" } do
