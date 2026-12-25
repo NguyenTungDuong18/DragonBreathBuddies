@@ -7,9 +7,9 @@ SKIP = ('WorldLantern', 'WorldFlame', 'WorldCluster', 'WorldShroom', 'WorldLotus
 # tên -> (rêu 0..1, bẩn 0..1, số lần tam giác được tăng); không có thì DEFAULT
 DEFAULT = (.35, .8, 1.25)
 TUNE = {
-    'WorldWallSeg': (.8, 1, 1.15), 'WorldWallTower': (.8, 1, 1.3), 'WorldGateGrand': (.7, 1, 1.1), 'WorldGateRuin': (1, 1, 2.5), 'WorldChamTower': (.6, 1, 2), 'WorldTemple': (.5, .9, 1.2), 'WorldPagodaTower': (.5, .9, 1.2), 'YardHouse': (.3, .8, 1.15), 'YardHouse1': (.3, .8, 1),
+    'WorldWallSeg': (.8, 1, 1.15), 'WorldWallTower': (.8, 1, 1.3), 'WorldGateGrand': (.7, 1, 1.1), 'WorldGateRuin': (1, 1, 2.5), 'WorldChamTower': (.6, 1, 2), 'WorldTemple': (.5, .9, 1.2), 'WorldPagodaTower': (.4, .9, 1.1), 'WorldChamGreat': (.45, 1, 1.05), 'YardHouse': (.3, .8, 1.15), 'YardHouse1': (.3, .8, 1),
     'WorldMother': (.85, .8, 1), 'WorldCaveMouth': (.7, 1, 1.3), 'WorldStack': (.7, 1, 1), 'WorldNestRock': (.8, 1, 1), 'WorldFar': (0, .3, 1), 'WorldDragonStatue': (.6, 1, 1.2), 'WorldStoneLantern': (.7, 1, 1.4), 'WorldStoneBridge': (.7, 1, 1),
-    'WorldLighthouse': (.25, 1, 4), 'WorldCliffStairs': (.8, 1, 1.4), 'YardIsle': (.8, 1, 1), 'YardBridge': (.2, 1, 1), 'YardPortal': (.12, .8, 1), 'YardPedestal': (.5, 1, 1), 'WorldDrum': (0, .7, 1), 'WorldJunk': (.1, 1, 1), 'WorldSampan': (.1, 1, 2), 'WorldRaftRoof': (.3, 1, 3), 'WorldBuffalo': (0, .5, 1.2),
+    'WorldLighthouse': (.25, 1, 1.5), 'WorldCliffStairs': (.8, 1, 1.4), 'YardIsle': (.8, 1, 1), 'YardBridge': (.2, 1, 1), 'YardPortal': (.12, .8, 1), 'YardPedestal': (.5, 1, 1), 'WorldDrum': (0, .7, 1), 'WorldJunk': (.1, 1, 1), 'WorldSampan': (.1, 1, 2), 'WorldRaftRoof': (.3, 1, 3), 'WorldBuffalo': (0, .5, 1.2),
 }
 def tune(name):
     k = max((t for t in TUNE if name.startswith(t)), key=len, default=None); return TUNE[k] if k else DEFAULT

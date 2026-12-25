@@ -364,3 +364,84 @@ def norm(m, w=None, h=None, d=None, keep_xz=False):
     m.V = [(v - c) * k for v in m.V]; return m
 def size_of(m):
     V = np.array(m.V); lo, hi = V.min(0), V.max(0); return lo, hi
+
+# ---------- vật mốc khổng lồ: thân đặc nhiều trụ ốp, mái từng tầng dày, đấu củng ----------
+def quad4(side):
+    """Mặt bằng vuông đối xứng bốn phía từ một cạnh: side = [(u -1..1, độ nhô)] không gồm góc cuối; bán cạnh = 1"""
+    P = []
+    for k in range(4):
+        for u, d in side:
+            x, z = u, 1 + d
+            for _ in range(k): x, z = z, -x
+            P.append((x, z))
+    return P
+def loft(m, poly, rings, col, r=1.0, dy=4.4, dx=5.0, jit=0.0, seed=0, c=(0, 0), cap=True):
+    """Chồng mặt bằng poly theo rings [(hệ số bán cạnh, y)]; col(i, j, y): i vòng gốc, j cạnh gốc. jit: mép sứt mẻ. Tự chia mặt cao hơn dy, rộng hơn dx."""
+    wind = 1 if sum(poly[i][0] * poly[(i + 1) % len(poly)][1] - poly[(i + 1) % len(poly)][0] * poly[i][1] for i in range(len(poly))) < 0 else -1; J = []; Q = []
+    for j, a in enumerate(poly):
+        b = poly[(j + 1) % len(poly)]; n = max(1, math.ceil(math.hypot(b[0] - a[0], b[1] - a[1]) * r / dx))
+        for q in range(n): Q.append(lerp(a, b, q / n)); J.append(j)
+    R = []
+    for i, (k, y) in enumerate(rings):
+        if i:
+            k0, y0 = rings[i - 1]; n = max(1, math.ceil(abs(y - y0) / dy))
+            R += [(k0 + (k - k0) * q / n, y0 + (y - y0) * q / n, i - 1) for q in range(n)]
+    R.append((*rings[-1], len(rings) - 1)); N = len(Q)
+    def pt(i, j):
+        j %= N; k, y, _ = R[i]; e = 1 - jit * rnd(seed, i, j) / r if jit else 1; return V3(c[0] + Q[j][0] * k * r * e, y - (jit * .6 * rnd(seed, j, i, 5) if jit and 0 < i < len(R) - 1 else 0), c[1] + Q[j][1] * k * r * e)
+    for i in range(len(R) - 1):
+        for j in range(N):
+            a, b, p, q = pt(i, j), pt(i, j + 1), pt(i + 1, j + 1), pt(i + 1, j)
+            if np.linalg.norm(np.cross(p - a, q - b)) < 1e-5: continue
+            t = Q[(j + 1) % N] - Q[j]
+            nn = V3(-t[1], 0, t[0]) * wind          # poly đi một chiều nên pháp tuyến luôn cùng phía
+            up = V3(0, (R[i][0] - R[i + 1][0]) * r, 0); h = R[i + 1][1] - R[i][1]
+            face(m, [a, b, p, q], col(R[i][2], J[j], R[i][1]), unit(nn) * max(h, 1e-3) + up)
+    if cap: face(m, [pt(len(R) - 1, j) for j in range(N)], col(len(rings) - 1, 0, rings[-1][1]), (0, 1, 0))
+def four(m, side):
+    for k in range(4): m.join(side, rotY(k * math.pi / 2))
+def skirt(m, y, E, I, B, h, lift, tile=TILE, rows=3, colw=2.8, seed=0, t=.42, raft=True, moss=.08):
+    """Mái một tầng ôm quanh thân vuông: mép nửa cạnh E ở cao y, đầu trên nửa cạnh I ở y + h, gầm chạy vào thân nửa cạnh B.
+    Ngói xếp lớp dày, diềm, rui, bờ guột và đầu đao cuộn"""
+    n = 2 * max(3, round(E / colw)); U = np.linspace(-1, 1, n + 1); s = M()
+    def P(u, v, dy=0.0): c = abs(u) ** 4 * (1 - v) ** 2; q = E + (I - E) * v + c * lift * .55; return V3(u * q, y + h * (.3 * v + .7 * v ** 1.6) + c * lift + dy, q)
+    for r in range(rows):
+        a, b = r / rows, (r + 1) / rows
+        for i in range(n):
+            k = t * (.8 + .45 * rnd(seed, r, i)) * (1.25 if r == 0 else 1); u, w = U[i], U[i + 1]; c = sh(tile[(i + r) % 2], .9 + .2 * rnd(seed, i, r, 3)); c = mix(c, MOSS, .5) if rnd(seed, i, r, 9) < moss else c
+            face(s, [P(u, a, k), P(w, a, k), P(w, b, .04), P(u, b, .04)], c, (0, 1, .3)); face(s, [P(u, a), P(w, a), P(w, a, k), P(u, a, k)], tile[2], (0, 0, 1))
+    fh = .75
+    for i in range(n):
+        u, w = U[i], U[i + 1]; face(s, [P(u, 0, -fh), P(w, 0, -fh), P(w, 0), P(u, 0)], GILTD if i % 2 else RED[2], (0, 0, 1))
+        IN = lambda u: V3(u * B, y + .15, B); face(s, [P(u, 0, -fh), P(w, 0, -fh), IN(w), IN(u)], BRZ, (0, -1, 0))
+        if raft:
+            um = (u + w) / 2
+            if abs(um) < .86 and i % 2:
+                a, b = P(um, 0, -fh + .1) + V3(0, 0, -.5), IN(um) + V3(0, -.15, 0); e = V3(.28, 0, 0); d = V3(0, -.6, 0)
+                face(s, [a - e + d, a + e + d, b + e + d, b - e + d], WOOD[1], (0, -1, 0)); face(s, [a - e + d, a + e + d, a + e, a - e], GILT, (0, 0, 1))
+                for g in (-1, 1): face(s, [a + e * g + d, b + e * g + d, b + e * g, a + e * g], RED[2], (g, 0, 0))
+    path = [P(1, v, t * .9) for v in (1, .8, .6, .4, .2, 0)]; o = unit(V3(1, 0, 1)); L = lift * .8 + .8
+    tip = [path[-1] + o * L * math.sin(a) + V3(0, L * (1 - math.cos(a)) * 1.2, 0) for a in (.5, 1.1, 1.7, 2.3)]; th = max(.38, E * .026)
+    s.tube(path + tip, [th * 1.2] * 6 + [th * 1.25, th, th * .7, th * .3], lambda i, j: CREAMD if i < 5 and i % 2 else GILT if i > 5 else tile[1], 4)
+    for q in (.12, .34): b = P(1, q, t + th); s.blade(b, b + o * th * 1.2 + V3(0, th * 3.4, 0), th * 1.1, th * .5, [GILTD, GILT], side=o, n=2)
+    if E > 15: b = P(1, 0, -fh) + o * .2; s.lathe([(.5, b[1] - 1.7), (.42, b[1] - .9), (.12, b[1] - .3), (.05, b[1] + .2)], 5, GILTD, c=(b[0], 0, b[2]))        # chuông gió góc mái
+    four(m, s)
+def dougong(m, x, y, z, k=1.0, cols=(RED[1], GILTD, (58, 104, 98))):
+    """Đấu củng ba lớp chìa dần ra ngoài, đỉnh ở y + 1.9k"""
+    for q, (w, h, d) in enumerate(((1.0, .7, .9), (2.2, .6, 1.7), (3.4, .6, 2.6))): block(m, (x, y + (0, .7, 1.3)[q] * k, z + d * k / 2 - .15), (w * k, h * k, d * k), cols[q], 0, 1, top=False, bottom=True)
+def arch_door(m, x, y, z, w, h, t=.7, d=.5, frame=STONE, inside=INK, point=0.0, n=8, leaf=None):
+    """Khung vòm nổi ở mặt +Z, lòng tối; point > 0: vòm nhọn kiểu Chăm. leaf: màu cánh cửa đóng"""
+    def ring(e):
+        a = w / 2 + e; hs = h - w / 2; P = [(-a, 0)]
+        for q in range(n + 1): g = math.pi * (1 - q / n); P.append((math.cos(g) * a, hs + math.sin(g) * a * (1 + point * (1 - abs(math.cos(g))) ** 2)))
+        return P + [(a, 0)]
+    A, O = ring(0), ring(t); V = lambda p, e: V3(x + p[0], y + p[1], z + e); mid = V3(x, y + h * .5, z)
+    for i in range(len(A) - 1):
+        a, b, o, q = A[i], A[i + 1], O[i], O[i + 1]; c = frame[i % 2]
+        if np.linalg.norm(V(a, 0) - V(b, 0)) < 1e-6: continue
+        face(m, [V(a, d), V(b, d), V(q, d), V(o, d)], c, (0, 0, 1)); g = V((np.add(a, b)) / 2, 0) - mid; face(m, [V(o, 0), V(q, 0), V(q, d), V(o, d)], frame[1], g); face(m, [V(a, 0), V(b, 0), V(b, d), V(a, d)], frame[2], -g)
+    face(m, [V(p, .06) for p in A], inside, (0, 0, 1))
+    if leaf:
+        for s in (-1, 1):
+            block(m, (x + s * w * .245, y, z + .08), (w * .44, (h - w / 2) * .98, .22), lambda f, j: leaf[1], .08, 1)
+            for q in range(3): block(m, (x + s * w * .245, y + (h - w / 2) * (.06 + q * .32), z + .2), (w * .3, (h - w / 2) * .24, .22), lambda f, j: leaf[0] if f != 't' else leaf[2], .06, 1)
