@@ -22,7 +22,7 @@ for _, s in serde.decode("json", process.args[1]) do
 	end
 	local pose = {}
 	for i, name in m.names do pose[name] = { m.pose[i]:GetComponents() } end
-	table.insert(out, { name = s.name, kind = s.kind or "MocTinh", pose = pose, sink = m.sinkS, dark = m.darkA, bloom = m.bloomA, core = m.coreA })
+	table.insert(out, { name = s.name, kind = s.kind or "MocTinh", pose = pose, sink = m.sinkS, dark = m.darkA, eyes = m.darkA, bloom = m.bloomA, cracks = m.anger.x * m.darkA })
 	m:Destroy()
 end
 fs.writeFile(process.args[2], serde.encode("json", out))

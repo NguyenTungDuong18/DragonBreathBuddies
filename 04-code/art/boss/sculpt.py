@@ -9,9 +9,9 @@ def hexc(h): return np.array([int(h[i:i+2], 16)/255 for i in (0, 2, 4)])
 # (khe sâu, thân, mặt vỏ, cạnh mòn)
 MAT = {k: np.array([hexc(c) for c in v]) for k, v in dict(
     bark=('0B0807', '2F2722', '54473A', '94866E'), dark=('080606', '241C1A', '3D322B', '6E5E4C'), root=('100B09', '3C3128', '66563F', 'A8946F'),
-    pale=('33261A', '8A7350', 'B79C6E', 'DCC596'), bamboo=('2A2A18', '6E6F3A', '949250', 'BDB472'), void=('08050D', '1B1226', '32204A', '5C3C86'),
+    pale=('33261A', '8A7350', 'B79C6E', 'DCC596'), bamboo=('17150C', '4A4526', '77703F', 'A79A62'), void=('08050D', '1B1226', '32204A', '5C3C86'),
     bronze=('0B1715', '20423C', '4A7A69', 'B5A468'), shelf=('3A2618', '8B6137', 'BC9156', 'E4CB96')).items()}
-MOSS = np.array([hexc('1C2413'), hexc('3A4720'), hexc('667237')]); LICHEN = hexc('8B9478'); WET = hexc('1D1815')
+MOSS = np.array([hexc('171D12'), hexc('2F3A20'), hexc('566036')]); LICHEN = hexc('8B9478'); WET = hexc('1D1815')
 
 # ---------------------------------------------------------------- nhiễu
 _T = {}
@@ -28,7 +28,7 @@ def bark_disp(s, a, r, seed, cell=.95):
     n = np.maximum(4, np.round(2*np.pi*r/cell)).astype(int); n = int(n) if np.ndim(n) == 0 else n; x = a/(2*np.pi)*n
     w = noise2(x, s*.55, n, seed+3); v = noise2(x*1.0+w*.0, s*.42+w*.8, n, seed); ridge = np.abs(2*v-1)                       # 0 ở khe
     v2 = noise2(x*2, s*.8, n*2, seed+1); plate = np.clip((ridge-.05)/.2, 0, 1); cross = np.clip((np.abs(2*noise2(x*.5+7, s*1.1, max(n//2, 2), seed+2)-1)-.03)/.12, 0, 1); fine = np.clip(np.abs(2*v2-1)/.25, 0, 1)
-    return plate*1.55-1.1+.4*fine*plate-.45*(1-cross)*plate
+    return plate*1.55-1.1+.4*fine*plate-.2*(1-cross)*plate
 
 # ---------------------------------------------------------------- hình gốc
 class Tube:
@@ -166,13 +166,13 @@ class Chunk:
         """màu gỗ tại điểm bất kỳ trên mặt (đỉnh lưới hoặc điểm ảnh). grain 0..1: thớ mịn, chỉ có khi nướng ảnh"""
         if not hasattr(s, 'soft'): s.soft, s.wide = s.g.blur(max(2, round(.32/s.h))), s.g.blur(max(3, round(.9/s.h)))
         cav = np.clip(-s.soft.at(V)/.16, -1, 1); big = np.clip(-s.wide.at(V)/.5, -1, 1)
-        x = .5-cav*.8-big*.15+(noise3(V, .5, 5)-.5)*.35; x = np.clip(x if grain is None else x+(grain-.5)*.5, 0, 1); C = np.zeros_like(V); mats = np.array([p.mat for p in s.add])[own]
+        x = .5-cav*.8-big*.15+(noise3(V, .5, 5)-.5)*.35; x = np.clip(x if grain is None else x+(grain-.55)*.85, 0, 1); C = np.zeros_like(V); mats = np.array([p.mat for p in s.add])[own]
         for mt in set(mats): m = mats == mt; C[m] = ramp(MAT[mt], np.interp(x[m], [0, .38, .68, 1], [0, 1/3, 2/3, 1]))
-        n1, n2, n3, n4 = noise3(V, .33, 11), noise3(V, 1.3, 21), noise3(V*[1, 1, .16], 1.5, 31), noise3(V, 2.7, 51); mk = np.array([p.moss for p in s.add])[own]
+        n1, n2, n3, n4 = noise3(V, .33, 11), noise3(V, 1.3, 21), noise3(V*[1, 1, .16], 1.5, 31), noise3(V, 2.7, 51); fz = 0 if grain is None else (noise3(V, 7., 53)-.5)*.5+(grain-.5)*.25; mk = np.array([p.moss for p in s.add])[own]
         C = C*(.72+.62*(noise3(V, .16, 41)-.15))[:, None]; cool = sstep((noise3(V, .22, 61)-.45)/.2)*.5; C = C*(1-cool[:, None]*np.array([.22, .06, -.06]))              # mảng đậm nhạt, mảng xám lạnh
-        lick = sstep((n1-.52)/.1)*sstep((n2-.42)/.2)*sstep((N[:, 2]*.4+.5))*.55*(mk > 0); C = C*(1-lick[:, None])+LICHEN*(.55+.5*x)[:, None]*lick[:, None]
+        lick = sstep((n1-.55)/.1)*sstep((n2+fz-.5)/.1)*sstep((N[:, 2]*.4+.5))*.42*(mk > 0); C = C*(1-lick[:, None])+LICHEN*(.55+.5*x)[:, None]*lick[:, None]
         wet = sstep((n3-.52)/.1)*sstep((.35-N[:, 2])/.4)*.6; C = C*(1-wet[:, None])+WET*wet[:, None]
-        ms = np.clip(sstep((N[:, 2]+(n1-.5)*1.6+(n2-.5)*.9-.5+(n4-.5)*.9)/.16)*(1+.35*np.clip(-cav, 0, 1)), 0, 1)*np.clip(mk, 0, 1); C = C*(1-ms[:, None])+ramp(MOSS, np.clip(n2*1.4-.35+(x-.5)*.9, 0, 1))*ms[:, None]
+        ms = np.clip(sstep((N[:, 2]+(n1-.5)*1.6+(n2-.5)*.9-.5+(n4-.5)*.9+fz)/.16)*(1+.35*np.clip(-cav, 0, 1)), 0, 1)*np.clip(mk, 0, 1); C = C*(1-ms[:, None])+ramp(MOSS, np.clip(n2*1.4-.4+(x-.5)*1.1, 0, 1))*ms[:, None]
         return C
 def largest(V, F, keep=60):
     """bỏ mảnh vụn trôi nổi dưới `keep` tam giác"""

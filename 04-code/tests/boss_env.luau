@@ -7,7 +7,7 @@ local fake = require("../art/vfx/fakeblox")
 local SRC = process.cwd .. (if process.cwd:sub(-1) == "/" or process.cwd:sub(-1) == "\\" then "" else "/") .. "src/"
 local E = { fake = fake, roblox = roblox, data = {}, live = 0, players = {} }
 
-for _, name in { "BossMocTinh", "BossRoot", "BossStump", "BossThorn" } do
+for _, name in { "BossMocTinhHigh", "BossMocTinhMedium", "BossMocTinhLight", "BossMocTinhPotato", "BossRoot", "BossRootLight", "BossStump", "BossStumpLight", "BossThorn" } do
 	E.data[name] = luau.load(luau.compile(fs.readFile(SRC .. "shared/MeshData/" .. name .. ".luau")), { debugName = name })()
 end
 local function node(name, value) -- chỗ đứng của ModuleScript
@@ -26,6 +26,7 @@ node("MeshLoader", { create = function(data, layer)
 	local part = fake.new("MeshPart")
 	part.PivotOffset = roblox.CFrame.new()
 	part.Name = layer
+	part.packed = data.mesh
 	local made = {}
 	for i, info in data.bones or {} do
 		local bone = fake.new("Bone")
@@ -42,6 +43,7 @@ local workspace = { CurrentCamera = fake.camera, BulkMoveTo = function(_, parts,
 	end
 end }
 local mobs = fake.new("Folder")
+mobs.Parent = fake.new("Folder")
 local env = {
 	game = { GetService = function(_, name) return if name == "Workspace" then workspace elseif name == "Players" then E.players else replicated end },
 	workspace = workspace, Instance = { new = fake.new }, warn = warn, print = print, task = { spawn = function(f) f() end },

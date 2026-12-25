@@ -29,12 +29,31 @@ local function boss(kind)
 	return m
 end
 
--- 1. Hạn tam giác, số xương
-for name, lim in { BossMocTinh = { 15000, 7000 }, BossRoot = { 1500, 800 }, BossStump = { 3000, 1500 }, BossThorn = { 400, 250 } } do
+-- 1. Hạn tam giác từng mức, mỗi lưới dưới 20.000; xương của từng lớp là con của bộ xương chung, đúng chỗ
+for name, lim in { BossMocTinhHigh = 55000, BossMocTinhMedium = 32000, BossMocTinhLight = 16500, BossMocTinhPotato = 9500, BossRoot = 1600, BossRootLight = 450, BossStump = 3600, BossStumpLight = 1500, BossThorn = 420 } do
 	local d = E.data[name]
-	check(name .. " trong hạn tam giác", d.mesh.triangles <= lim[1] and d.outline.triangles <= lim[2], `{d.mesh.triangles}/{d.outline.triangles}`)
+	local sum, most, place = 0, 0, {}
+	for _, b in d.bones do place[b.name] = b end
+	for key, layer in d.layers do
+		most = math.max(most, layer.mesh.triangles)
+		if key ~= "bloom" then sum += layer.mesh.triangles end -- hoa chỉ hiện khi gai ác mộng đã tan
+		for _, b in layer.bones or {} do
+			local full = place[b.name]
+			check(`{name}.{key} xương {b.name}`, full and full.pos[1] == b.pos[1] and full.pos[2] == b.pos[2] and (b.parent == 0) == (full.parent == 0) and (b.parent == 0 or layer.bones[b.parent].name == d.bones[full.parent].name))
+		end
+	end
+	check(`{name} trong hạn tam giác`, sum <= lim and most <= 20000, `{sum}, lưới to nhất {most}`)
 end
-check("30-60 xương", #E.data.BossMocTinh.bones >= 30 and #E.data.BossMocTinh.bones <= 60, #E.data.BossMocTinh.bones)
+check("30-64 xương", #E.data.BossMocTinhHigh.bones >= 30 and #E.data.BossMocTinhHigh.bones <= 64, #E.data.BossMocTinhHigh.bones)
+for _, quality in { "High", "Medium", "Light", "Potato" } do
+	for _, kind in { "MocTinh", "GocTreMa", "ReTroi" } do
+		local m = Boss.new(kind, stage, quality)
+		m:SetPose(CF.new())
+		for _ = 1, 30 do m:Update(H) end
+		check(`{kind} dựng được ở mức {quality}`, #m.parts >= 1 and sane(m))
+		m:Destroy()
+	end
+end
 
 -- 2. Mọi đòn: không NaN, mốc trúng đúng giờ, tự về dáng nghỉ
 for _, act in { "Sweep", "Roots", "Slam", "Roar", "Rage", "Dazed", "Appear", "Ring", "Defeat", "KhongCo" } do
@@ -121,9 +140,15 @@ do
 	m:SetHpRatio(0.4)
 	for _ = 1, 600 do m:Update(H) end
 	check("dưới nửa máu thì giận", m.anger.x > 0.9 and m.ch.brow > 0.8)
+	local seen = {}
+	for _, item in m.parts do seen[item.name] = item.part.Transparency end
+	check("dưới nửa máu: mạch tím hiện, hai cành gãy gục", seen.cracks < 0.4 and seen.bloom == 1 and m.snap.L.x > 1.4 and m.snap.R.x < -1.5, seen.cracks)
 	m:SetState("Purify")
 	for _ = 1, 330 do m:Update(H) end
 	check("thanh tẩy: ác mộng bong hết, hoa nở", m.darkA < 0.02 and m.bloomA > 0.98 and m.ch.brow < 0)
+	for _, item in m.parts do seen[item.name] = item.part.Transparency end
+	check("thanh tẩy: gai, mắt, mạch tím tắt hẳn, hoa đặc", seen.dark == 1 and seen.eyes == 1 and seen.cracks == 1 and seen.bloom == 0)
+	check("thanh tẩy: đứng thẳng làm cây, không cúi chào", m:GetAnchor("Head").Position.Y > 24.5, m:GetAnchor("Head").Position.Y)
 	m:SetState("Idle") m:SetState("Spawn")
 	m:Update(H)
 	check("dùng lại từ kho: trồi lên từ đầu", m.act and m.act.name == "Appear" and m.sinkS < -25 and m.darkA == 1)
@@ -230,11 +255,12 @@ do
 	look(V3.new(0, 9, 22), V3.new(0, 3, -16))
 	check("boss chen giữa: mờ trong 0,3 giây (kiểm tra mỗi 0,1 giây, chuyển 0,15 giây)", math.abs(run(0.3) - 0.75) < 0.01, parts.mesh.Transparency)
 	local far = true
-	for _, name in { "outline", "dark", "bloom" } do far = far and (parts[name].CFrame.Position - camera.CFrame.Position):Dot(camera.CFrame.LookVector) < -50 end
-	check("viền mực và lớp phụ nằm sau lưng camera", far)
+	check("mọi lớp gỗ cùng mờ", parts.limbs.Transparency == parts.mesh.Transparency and parts.crown.Transparency == parts.mesh.Transparency)
+	for _, name in { "eyes", "dark", "bloom", "cracks" } do far = far and (parts[name].CFrame.Position - camera.CFrame.Position):Dot(camera.CFrame.LookVector) < -50 end
+	check("lớp phụ nằm sau lưng camera", far)
 	look(V3.new(0, 9, 52), V3.new(0, 3, 40))
 	run(1.5)
-	check("hết che: đặc lại, viền về chỗ", parts.mesh.Transparency == 0 and parts.outline.CFrame.Position.Magnitude < 1)
+	check("hết che: đặc lại, lớp phụ về chỗ", parts.mesh.Transparency == 0 and parts.dark.CFrame.Position.Magnitude < 1)
 	look(V3.new(3, 6, 6), V3.new(3, 3, -8))
 	check("camera lọt giữa sáu chân: mờ", math.abs(run(0.3) - 0.75) < 0.01)
 	local touched = 0

@@ -41,7 +41,7 @@ local function takeRoot(parent: Instance): any
 		mob.model.Parent = parent
 		return mob
 	end
-	return BossAnimator.new("ReTroi", parent, "Light")
+	return BossAnimator.new("ReTroi", parent, BossAnimator.level)
 end
 local function giveRoot(mob: any)
 	mob:SetShape(nil)
@@ -59,7 +59,7 @@ local function takeThorn(parent: Instance): MeshPart
 	if not part then
 		if not thornMaster then
 			local data = (require :: any)(Shared:WaitForChild("MeshData"):WaitForChild("BossThorn"))
-			thornMaster = MeshLoader.create(data, "mesh", nil)
+			thornMaster = MeshLoader.create(data.layers.mesh, "mesh", nil)
 		end
 		part = (thornMaster :: MeshPart):Clone()
 	end

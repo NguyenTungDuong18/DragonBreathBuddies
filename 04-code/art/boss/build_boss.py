@@ -1,53 +1,44 @@
-"""Dựng và xuất mesh boss. Chạy trong Blender:
-  blender -b --python art/boss/build_boss.py -- moc|root|stump|thorn|all   (ghi src/shared/MeshData/Boss*.luau)
-  thêm `--look` để chỉ dựng và in số tam giác, không ghi file."""
-import sys, os
-HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.abspath(os.path.join(HERE, '../..'))
-sys.path[:0] = [HERE, os.path.join(ROOT, 'art/lib')]
-import numpy as np
-import meshpack
-import boss_geo as G, boss_moc as M, boss_small as Sm
+"""Nặn, nướng ảnh và xuất mesh boss. Chạy trong Blender:
+  blender -b --python art/boss/build_boss.py -- High|Medium|Light|Potato|root|stump|thorn ... [--nhap thư-mục]   (ghi src/shared/MeshData/Boss*.luau)
+  --nhap: lưu thêm bản nháp <tên>.pkl cho render_boss.py xem, khỏi nặn lại
+Mỗi file: bones = cả bộ xương; layers[tên] = { mesh = lưới, bones = phần xương lớp đó cần, skin = ảnh nướng (MobSkin.luau) }.
+Màu đỉnh vẫn là màu thật để máy không dựng được ảnh thì vẫn đẹp; có ảnh thì MobSkin.white thay bằng trắng."""
+import sys, os, base64, time, pickle
+HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.abspath(os.path.join(HERE, '../..')); sys.path[:0] = [HERE, os.path.join(ROOT, 'art/lib')]
+import numpy as np, zstandard, meshpack
+import boss_moc as M, boss_small as Sm, skin as K
 
-BUDGET = dict(BossMocTinh=(15000, 7000), BossRoot=(1500, 800), BossStump=(3000, 1500), BossThorn=(400, 250))
-def to_roblox(P): return np.stack([-P[..., 0], P[..., 2], P[..., 1]], -1)
+SIZE = dict(High=dict(mesh=768, limbs=768, crown=512), Medium=dict(mesh=384, limbs=384, crown=256))
+def rbx(P): return np.stack([-P[..., 0], P[..., 2], P[..., 1]], -1).astype(np.float32)
 
-def pack_geo(g, skin=True):
-    V, F, N, K, B, W, O = g.out(); nl = len(F)*3; P = to_roblox(V[F].reshape(-1, 3)).astype(np.float32); Nn = to_roblox(N.reshape(-1, 3)).astype(np.float32)
-    Kc = np.concatenate([np.repeat(K, 3, 0), np.ones((nl, 1))], 1).astype(np.float32); return meshpack._pack(P, Nn, Kc, np.zeros((nl, 2), np.float32), B[F].reshape(-1, 4), W[F].reshape(-1, 4), np.arange(nl), False, skin)
-def pack_hull(h, skin=True):
-    V, F, N, _, B, W, O = h.out(); vn = np.zeros_like(V); np.add.at(vn, F.reshape(-1), N.reshape(-1, 3)); vn = G.unit(vn); X = V+vn*O[:, None]; F2 = F[:, ::-1]
-    nl = len(F2)*3; P = to_roblox(X[F2].reshape(-1, 3)).astype(np.float32); Nn = to_roblox((-vn)[F2].reshape(-1, 3)).astype(np.float32)
-    Kc = np.concatenate([np.tile(G.INK, (nl, 1)), np.ones((nl, 1))], 1).astype(np.float32); return meshpack._pack(P, Nn, Kc, np.zeros((nl, 2), np.float32), B[F2].reshape(-1, 4), W[F2].reshape(-1, 4), np.arange(nl), False, skin)
-
-def write(name, bones, layers, look=False, skin=True):
-    """layers: {tên: (geo, hull?)}; mesh có viền thì truyền cặp (mesh, hull)"""
-    parts = []; info = {}
-    for key, g in layers.items():
-        text, nv, nt = (pack_hull if key == 'outline' else pack_geo)(g, skin); parts.append(f'{key}={text}'); info[key] = (nv, nt)
-    idx = {b[0]: i for i, b in enumerate(bones)}; rows = []
-    for n, p, h in bones:
-        x, y, z = to_roblox(np.asarray(h, float)); rows.append(f'{{name="{n}",parent={idx[p]+1 if p else 0},pos={{{x:.5f},{y:.5f},{z:.5f}}}}}')
-    if skin: parts.append('bones={'+','.join(rows)+'}')
-    lim = BUDGET[name]; ok = info['mesh'][1] <= lim[0] and info.get('outline', (0, 0))[1] <= lim[1]
-    path = os.path.join(ROOT, 'src/shared/MeshData', name+'.luau')
-    if not look:
-        open(path, 'w', encoding='utf8').write('-- Tự sinh bởi art/boss/build_boss.py, đừng sửa tay\nreturn {'+',\n'.join(parts)+'}\n')
-    print(f'{name}: '+', '.join(f'{k} {v[1]} tam giác/{v[0]} đỉnh' for k, v in info.items())+f', {len(bones)} xương, '+('đạt ngân sách' if ok else 'QUÁ NGÂN SÁCH')+('' if look else f', {os.path.getsize(path)//1024} KB'))
-    return ok
-
-def make(mod, layer='mesh', hull=False, lod=.5):
-    g = G.Geo(mod.bones(), hull, lod); mod.build(g, layer); return g
-
-def build_all(which, look=False):
-    ok = True
-    if which in ('moc', 'all'):
-        b = M.bones(); mesh, hull = make(M), make(M, hull=True)
-        ok &= write('BossMocTinh', b, dict(mesh=mesh, outline=hull, dark=make(M, 'dark'), bloom=make(M, 'bloom')), look)
-    for key, mod, name in (('root', Sm.Root, 'BossRoot'), ('stump', Sm.Stump, 'BossStump'), ('thorn', Sm.Thorn, 'BossThorn')):
-        if which in (key, 'all'):
-            layers = dict(mesh=make(mod)); layers['outline'] = make(mod, hull=True, lod=.5); ok &= write(name, mod.bones(), layers, look, key != 'thorn')
-    return ok
-
-if __name__ == '__main__':
-    a = sys.argv[sys.argv.index('--')+1:] if '--' in sys.argv else ['all']
-    if not build_all(a[0], '--look' in a): sys.exit(1)
+DRAFT = {}
+def layer(g, bones, size=0, field=None):
+    """một lớp -> chuỗi Luau; bỏ xương không dính tới lớp này (giữ xương cha)"""
+    V, F, N, C, W = (np.concatenate(x) for x in (g.V, g.F, g.N, g.C, g.W)); UV = np.zeros((len(F), 3, 2)); extra = ''; B = None
+    if size:
+        UV, B = K.bake_skin(g, size, field); z = zstandard.ZstdCompressor(level=19).compress(K.skin_bytes(B)); extra = f',skin={{size={size},data="{base64.b64encode(z).decode()}"}}'
+    DRAFT['last'] = (V, F, N, C, W, UV, B); names = [b[0] for b in bones]; use = set(np.nonzero(W.max(0) > 0)[0]); skinned = len(names) > 1
+    for i in sorted(use, reverse=True):
+        while bones[i][1]: i = names.index(bones[i][1]); use.add(i)
+    keep = sorted(use); o = np.argsort(-W[:, keep], 1)[:, :4]; w = np.take_along_axis(W[:, keep], o, 1); w = w/w.sum(1, keepdims=True); o, w = [np.pad(a, ((0, 0), (0, 4-a.shape[1]))) for a in (o, w)]
+    f = F.reshape(-1); uv = np.stack([UV[..., 0], 1-UV[..., 1]], -1).reshape(-1, 2); t, nv, nt = meshpack._pack(rbx(V[f]), rbx(N.reshape(-1, 3)), np.c_[C.reshape(-1, 3), np.ones(len(f))].astype(np.float32), uv.astype(np.float32), o[f].astype(np.uint8), w[f].astype(np.float32), np.arange(len(f)), bool(size), skinned)
+    return f'{{mesh={t}'+(f',bones={rig(bones, keep)}' if skinned else '')+extra+'}', nt
+def rig(bones, keep):
+    names = [bones[i][0] for i in keep]; row = lambda b: '{name="%s",parent=%d,pos={%.4f,%.4f,%.4f}}' % (b[0], names.index(b[1])+1 if b[1] else 0, *rbx(np.array(b[2], float))); return '{'+','.join(row(bones[i]) for i in keep)+'}'
+def write(name, bones, layers, sizes={}, field=None):
+    out = []; info = []; draft = {}
+    for k, g in layers.items(): t, n = layer(g, bones, sizes.get(k, 0), field); out.append(f'{k}={t}'); info.append(f'{k} {n}'); draft[k] = DRAFT['last']
+    path = os.path.join(ROOT, 'src/shared/MeshData', name+'.luau'); open(path, 'w', encoding='utf8', newline='\n').write('-- Tự sinh bởi art/boss/build_boss.py, đừng sửa tay\nreturn {bones='+rig(bones, range(len(bones)))+',\nlayers={'+',\n'.join(out)+'}}\n'); print(f'{name}: '+', '.join(info)+f', {os.path.getsize(path)//1024} KB', flush=True)
+    if DRAFT.get('dir'): pickle.dump((bones, draft), open(os.path.join(DRAFT['dir'], name+'.pkl'), 'wb'))
+def main(which):
+    t = time.time()
+    if '--nhap' in which: DRAFT['dir'] = which[which.index('--nhap')+1]; lv = [x for x in ('High', 'Medium', 'Light', 'Potato') if x in which]
+    if lv:
+        B = M.Boss()
+        for x in lv: write('BossMocTinh'+x, B.b, B.layers(x), SIZE.get(x, {}), B.field)
+    for key, cls, name in (('root', Sm.Root, 'BossRoot'), ('stump', Sm.Stump, 'BossStump'), ('thorn', Sm.Thorn, 'BossThorn')):
+        if key in which:
+            c = cls(); write(name, c.b, c.layers(0), dict(mesh=dict(root=192, stump=384).get(key, 0)), c.field)
+            if key != 'thorn': write(name+'Light', c.b, c.layers(1))
+    print('xong', round(time.time()-t))
+if __name__ == '__main__': main(sys.argv[sys.argv.index('--')+1:])
