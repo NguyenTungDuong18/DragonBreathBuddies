@@ -430,7 +430,7 @@ test("số con cùng ra đòn theo cấp: dưới 5 là 1, dưới 11 là 2, cò
 	local s, player, _, spot, mobs = world("Fire", level)
 	s.services.combat:SetImmune(1, 1e4, s.clock)
 	for i = 1, 10 do
-		mobs:Spawn("MangTinh", spot + Vector3.new(math.cos(i) * 6, -3, math.sin(i) * 6), 5)
+		mobs:Spawn("MangTinh", spot + Vector3.new(math.cos(i * 0.63) * 12, -3, math.sin(i * 0.63) * 12), 5) -- vòng 12 stud: vừa 10 con cỡ mới (bán kính 2,85), không chồng sẵn từ đầu
 	end
 	local most, any, chasing = 0, 0, 0
 	s.run(20, function()

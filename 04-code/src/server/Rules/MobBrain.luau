@@ -258,12 +258,12 @@ function MobBrain.step(mob: Mob, dt: number, now: number, env: Env, rules: Rules
 		local high = target.y - env.ground(mob.x, mob.z) > rules.HighAltitude
 		local chosen = if high and d <= MobBrain.RANGED.range then MobBrain.RANGED else attack
 		-- Còn chồng lên con khác thì tách ra đã: vào thế ra đòn là đứng yên, sẽ chồng suốt cú đánh
-		if now >= mob.nextAttackAt and d <= chosen.range and overlap < 0.15 and env.requestSlot(target.userId) then
+		if now >= mob.nextAttackAt and d <= chosen.range and overlap < mob.def.radius * 0.15 and env.requestSlot(target.userId) then
 			mob.slot = target.userId
 			startAttack(mob, chosen, target, now, env)
 			return
 		end
-		local packed = overlap > 0.1 and d <= attack.range + mob.def.radius * 2 -- vướng con đứng trước: tách ra rồi mới lách tiếp, đừng chen
+		local packed = overlap > mob.def.radius * 0.1 and d <= attack.range + mob.def.radius * 2 -- vướng con đứng trước: tách ra rồi mới lách tiếp, đừng chen
 		if not high and not packed and d > math.max(attack.range * 0.7, mob.def.radius + target.radius + 0.3) then
 			walk(mob, target.x, target.z, speedNow(mob, now) * CHASE, dt, env)
 			spread(mob, env) -- bước tới có thể vừa chen vào con khác
