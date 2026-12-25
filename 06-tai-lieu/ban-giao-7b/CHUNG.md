@@ -86,3 +86,4 @@ Hạn mỗi đội: rung3 8, canh1 10, canh2 8, quai3 12, boss3 8, vfx2 6, để
 - Particle, Beam, ImageLabel không dính lỗi này.
 - Ảnh chưa kịp nạp thì vẫn phải có màu đúng: giữ màu đỉnh hoặc màu MeshPart hợp lý, chỉ gắn bản Clone khi đã nạp xong.
 - Nền chung mới nhất: b7-ghep 5e128f7 (biển phẳng, sảnh, Hoa Lư, âm thanh, LeafSkin + Skins chuẩn, số quái). Mọi đội gộp vào trước lần build tới.
+- Script game cũng KHÔNG ĐỌC được ColorMap/NormalMap. Mẫu Skins phải ghi lại mã ảnh ở `attributes.Maps` (các mã cách nhau dấu cách); script đọc Maps, nạp trước bằng ImageLabel + PreloadAsync, xong mới Clone. Dùng ĐÚNG tên `Maps`: tests/yard soát mọi mẫu theo tên này. Mẫu tham khảo: src/client/World/Skins/TreeLeaf.model.json, hàm uploaded() trong LeafSkin.luau (b7-ghep 5e128f7).
