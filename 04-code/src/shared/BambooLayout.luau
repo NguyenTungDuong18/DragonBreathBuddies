@@ -67,7 +67,7 @@ table.insert(areas, { id = "SanMocTinh", vi = "Sân Mộc Tinh", en = "Mộc Tin
 BambooLayout.Areas = areas
 
 -- Lối vào sân: hướng từ tâm sân ra cổng (về phía Rừng Sâu)
-local ent = { x = 765 - arena.x, z = 1105 - arena.z }
+local ent = { x = BAM.arenaDoor.x - arena.x, z = BAM.arenaDoor.z - arena.z }
 local entLen = sqrt(ent.x ^ 2 + ent.z ^ 2)
 ent.x, ent.z = ent.x / entLen, ent.z / entLen
 BambooLayout.ArenaEntrance = { x = arena.x + ent.x * (arena.radius + BambooLayout.ArenaRim - 2), z = arena.z + ent.z * (arena.radius + BambooLayout.ArenaRim - 2), dx = ent.x, dz = ent.z }
@@ -381,9 +381,9 @@ local function generate(): { Prop }
 	end
 	-- 7. Hoa nở khi vùng được thanh tẩy: quanh rìa trảng
 	for _, c in clearings do
-		ring(c, 1, 14, 3.4, function(x, z, k)
-			if free(x, z, 0.5, 2) and rand() < 0.55 then
-				add("Flower", x, z, 0.8 + rand() * 0.5, nil, c.area)
+		ring(c, 0.5, 8, 2.6, function(x, z, k)
+			if free(x, z, 0.5, 2) and rand() < 0.7 then
+				add("Flower", x, z, 1.1 + rand() * 0.8, nil, c.area)
 			end
 		end)
 	end

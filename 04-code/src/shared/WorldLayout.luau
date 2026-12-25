@@ -192,6 +192,7 @@ BAM.clearings = {
 }
 BAM.arenaY = BAM.deepY - 3 -- sàn sân thấp hơn cao nguyên 3 stud
 BAM.arena = { x = 650, z = 1145, radius = 66 }
+BAM.arenaDoor = { x = 765, z = 1105 } -- lối vào sân mở về phía này
 -- Suối cạn: chuỗi điểm (x, z); lòng suối sâu 1,4 stud dưới mặt nước, lội qua được
 BAM.brooks = { { { 835, 745 }, { 818, 830 }, { 842, 915 }, { 870, 945 }, { 925, 955 }, { 1000, 975 }, { 1050, 990 } } }
 -- Cầu tre bắc qua suối: tâm, hướng (rad, 0 = dọc trục Z), dài, rộng

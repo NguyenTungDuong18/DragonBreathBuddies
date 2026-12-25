@@ -287,7 +287,10 @@ function KarstShape.landMaterial(x: number, y: number, z: number, g: number, own
 	if d < 5 then
 		-- Sàn đá cổ của sân Mộc Tinh: tâm, một vành (có bốn chỗ mọc gốc tre ma) và bốn lối ra
 		local arena = WorldLayout.Bamboo.arena
-		local ax, az = x - arena.x, z - arena.z
+		local ex, ez = WorldLayout.Bamboo.arenaDoor.x - arena.x, WorldLayout.Bamboo.arenaDoor.z - arena.z
+		local el = math.sqrt(ex * ex + ez * ez)
+		local ox, oz = x - arena.x, z - arena.z
+		local ax, az = (ox * ex + oz * ez) / el, (ox * ez - oz * ex) / el -- xoay cho một lối đá chạy ra đúng cổng
 		local ar = math.sqrt(ax * ax + az * az)
 		if ar < arena.radius and (ar < 17 or math.abs(ar - 38) < 5 or math.min(math.abs(ax), math.abs(az)) < 4) then
 			return "Cobblestone"

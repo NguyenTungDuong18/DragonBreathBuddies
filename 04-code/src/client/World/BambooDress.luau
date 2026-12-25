@@ -682,7 +682,8 @@ function BambooDress.step(dt: number, eye: Vector3)
 	end
 	if clock - lastRefresh >= 0.25 or lastRefresh < 0 then
 		lastRefresh = clock
-		local area = BambooLayout.areaAt(eye.X, eye.Z)
+		local camera = Workspace.CurrentCamera
+		local area = if camera then BambooLayout.areaAt(camera.Focus.X, camera.Focus.Z) else nil -- khu của nhân vật, không phải của camera
 		if area ~= currentArea then
 			currentArea = area
 			if tint then
