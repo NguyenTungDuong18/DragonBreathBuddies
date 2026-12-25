@@ -51,6 +51,7 @@ function TravelService.Go(self: TravelService, userId: number, placeId: string, 
 	local place = self.places[placeId]
 	if place and self:Allowed(userId, now) then
 		self.nests:Travel(userId, place)
+		self.combat:Grace(userId, now)
 	end
 end
 

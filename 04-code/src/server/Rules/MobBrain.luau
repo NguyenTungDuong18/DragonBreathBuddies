@@ -1,4 +1,5 @@
 --!strict
+--!native
 -- MobBrain: bộ não một con quái, chạy 10 lần mỗi giây. Thuần logic: đất, người, đòn đều qua Env nên chạy được bằng lune.
 -- Trạng thái khớp thuộc tính State trên mạng: Spawn, Idle, Walk, Windup, Attack, Stagger, Purify.
 local MobBrain = {}
@@ -11,7 +12,8 @@ export type Attack = {
 	radius: number?,
 	angle: number?,
 	width: number?,
-	gaps: { { angle: number, width: number } }?,
+	act: string?,
+	onSelf: boolean?,
 	dive: boolean?,
 }
 export type Def = { damage: number, speed: number, radius: number, aggro: number, leash: number, fly: number?, attack: Attack? }
@@ -22,6 +24,7 @@ export type Mob = {
 	def: Def,
 	hp: number,
 	hpMax: number,
+	seed: number, -- góc riêng của từng con
 	x: number,
 	y: number,
 	z: number,
@@ -32,6 +35,8 @@ export type Mob = {
 	stateUntil: number,
 	nextAttackAt: number,
 	target: number?,
+	foe: number?, -- người vừa đánh mình: đuổi dù đứng ngoài tầm nhìn
+	foeUntil: number,
 	wanderX: number?,
 	wanderZ: number?,
 	slowPct: number,
@@ -41,9 +46,10 @@ export type Mob = {
 	slot: number?, -- người mà quái đang giữ một suất "ra đòn cùng lúc"
 	strike: Strike?,
 }
--- Một đòn đang diễn ra. Với Ring, band lan dần từ tâm.
-export type Strike = { attack: Attack, ox: number, oz: number, yaw: number, started: number, hit: { [number]: boolean }, tx: number, tz: number }
-export type Target = { userId: number, x: number, y: number, z: number, radius: number }
+-- Một đòn đang diễn ra: ra từ (ox, oz); (tx, tz) là tâm vòng của đòn Circle
+export type Strike = { attack: Attack, ox: number, oz: number, yaw: number, tx: number, tz: number }
+-- chasers: số quái đang đuổi người này; maxChasers: quá số đó thì quái khác không kéo tới nữa
+export type Target = { userId: number, x: number, y: number, z: number, radius: number, chasers: number, maxChasers: number }
 export type Env = {
 	ground: (number, number) -> number,
 	walkable: (number, number) -> boolean,
@@ -55,10 +61,10 @@ export type Env = {
 	resolve: (Mob, Strike, now: number) -> (), -- tìm người nằm trong vùng đòn rồi trừ máu
 	random: () -> number,
 }
-export type Rules = { MobSeparation: number, HighAltitude: number }
+export type Rules = { HighAltitude: number }
 
 local CHASE = 1.4 -- đuổi nhanh hơn đi dạo
-local RANGED: Attack = { range = 60, windup = 1, cooldown = 3, shape = "Circle", radius = 4 } -- bắn trả người bay cao
+local RANGED: Attack = { range = 60, windup = 1, cooldown = 3, shape = "Circle", radius = 4, act = "Shoot" } -- bắn trả người bay cao
 local HOME_REACHED = 3
 
 local function setState(mob: Mob, state: string, until_: number)
@@ -82,27 +88,8 @@ local function release(mob: Mob, env: Env)
 	mob.strike = nil
 end
 
--- Đi một bước tới (tx, tz): tự tách khỏi quái bên cạnh, không bước vào chỗ không đi được
-local function walk(mob: Mob, tx: number, tz: number, speed: number, dt: number, env: Env, rules: Rules)
-	local dx, dz = tx - mob.x, tz - mob.z
-	local length = math.sqrt(dx * dx + dz * dz)
-	if length < 1e-3 then
-		return
-	end
-	local step = math.min(speed * dt, length)
-	local nx, nz = mob.x + dx / length * step, mob.z + dz / length * step
-	for _, other in env.neighbors do
-		if other ~= mob then
-			local ox, oz = nx - other.x, nz - other.z
-			local want = (other.def.radius + mob.def.radius) * rules.MobSeparation
-			local d2 = ox * ox + oz * oz
-			if d2 < want * want and d2 > 1e-6 then
-				local d = math.sqrt(d2)
-				nx += ox / d * (want - d) * 0.5
-				nz += oz / d * (want - d) * 0.5
-			end
-		end
-	end
+-- Dời tới (nx, nz) nếu đi được; vướng thì trượt theo một trục
+local function moveTo(mob: Mob, nx: number, nz: number, env: Env)
 	if not env.walkable(nx, nz) then
 		if env.walkable(nx, mob.z) then
 			nz = mob.z
@@ -114,24 +101,81 @@ local function walk(mob: Mob, tx: number, tz: number, speed: number, dt: number,
 	end
 	mob.x, mob.z = nx, nz
 	mob.y = env.ground(nx, nz) + (mob.def.fly or 0)
-	mob.yaw = math.atan2(-dx, -dz)
 end
 
-local function pickTarget(mob: Mob, env: Env): Target?
+local MAX_PUSH = 1.2 -- stud mỗi nhịp, để tách ra êm chứ không bật đi
+
+-- Không chồng lên quái khác và người: chồng bao nhiêu thì lùi ra bấy nhiêu. Nhờ vậy cả bầy tự đứng thành vòng quanh mục tiêu.
+local function spread(mob: Mob, env: Env)
+	local px, pz, r = 0, 0, mob.def.radius
+	local function push(x: number, z: number, want: number, share: number)
+		local dx, dz = mob.x - x, mob.z - z
+		local d2 = dx * dx + dz * dz
+		if d2 < want * want then
+			local d = math.sqrt(d2)
+			if d < 1e-3 then -- trùng khít: mỗi con lùi một hướng riêng
+				dx, dz, d = math.cos(mob.seed), math.sin(mob.seed), 1
+			end
+			local k = (want - d) * share / d
+			px += dx * k
+			pz += dz * k
+		end
+	end
+	local x, z = mob.x, mob.z
+	for _, other in env.neighbors do
+		local reach = r + other.def.radius
+		if math.abs(other.x - x) < reach and math.abs(other.z - z) < reach and other ~= mob then
+			push(other.x, other.z, reach, 0.5)
+		end
+	end
+	for _, p in env.players do
+		local reach = r + p.radius
+		if math.abs(p.x - mob.x) < reach and math.abs(p.z - mob.z) < reach then
+			push(p.x, p.z, reach, 1)
+		end
+	end
+	local length = math.sqrt(px * px + pz * pz)
+	if length > 0.02 then
+		local k = math.min(1, MAX_PUSH / length)
+		moveTo(mob, mob.x + px * k, mob.z + pz * k, env)
+	end
+end
+
+local function walk(mob: Mob, tx: number, tz: number, speed: number, dt: number, env: Env)
+	local dx, dz = tx - mob.x, tz - mob.z
+	local length = math.sqrt(dx * dx + dz * dz)
+	if length > 1e-3 then
+		local step = math.min(speed * dt, length)
+		moveTo(mob, mob.x + dx / length * step, mob.z + dz / length * step, env)
+		mob.yaw = math.atan2(-dx, -dz)
+	end
+end
+
+-- Người gần nhất trong tầm nhìn, hoặc người vừa đánh mình. Người đã có đủ quái đuổi thì bỏ qua.
+local function pickTarget(mob: Mob, env: Env, now: number): Target?
 	local best, bestD = nil :: Target?, math.huge
 	for _, p in env.players do
-		local d = dist(mob.x, mob.z, p.x, p.z)
-		local sticky = p.userId == mob.target
-		if d <= mob.def.aggro * (if sticky then 1.6 else 1) and dist(p.x, p.z, mob.homeX, mob.homeZ) <= mob.def.leash and d < bestD then
+		local dx, dz = p.x - mob.x, p.z - mob.z
+		local d = dx * dx + dz * dz -- bình phương khoảng cách
+		local mine = p.userId == mob.target
+		local see = mob.def.aggro * (if mine then 1.6 else 1)
+		if
+			d < bestD
+			and (p.userId == mob.foe and now < mob.foeUntil or d <= see * see and (mine or p.chasers < p.maxChasers))
+			and dist(p.x, p.z, mob.homeX, mob.homeZ) <= mob.def.leash
+		then
 			best, bestD = p, d
 		end
+	end
+	if best and best.userId ~= mob.target then
+		best.chasers += 1
 	end
 	return best
 end
 
 local function startAttack(mob: Mob, attack: Attack, target: Target, now: number, env: Env)
 	local yaw = math.atan2(-(target.x - mob.x), -(target.z - mob.z))
-	local strike: Strike = { attack = attack, ox = mob.x, oz = mob.z, yaw = yaw, started = now, hit = {}, tx = target.x, tz = target.z }
+	local strike: Strike = { attack = attack, ox = mob.x, oz = mob.z, yaw = yaw, tx = if attack.onSelf then mob.x else target.x, tz = if attack.onSelf then mob.z else target.z }
 	mob.strike = strike
 	mob.yaw = yaw
 	setState(mob, "Windup", now + attack.windup)
@@ -162,19 +206,16 @@ function MobBrain.step(mob: Mob, dt: number, now: number, env: Env, rules: Rules
 	end
 
 	local attack = mob.def.attack
-	-- Đang gồng hoặc đang ra đòn: đứng yên chờ, trừ cú bổ nhào. Vòng gai lan và trúng ngay trong lúc gồng.
+	-- Đang gồng hoặc đang ra đòn: đứng yên chờ, trừ cú bổ nhào.
 	if mob.state == "Windup" then
-		local strike = mob.strike
-		if strike and now >= mob.stateUntil then
-			land(mob, strike, now, env)
-		elseif strike and strike.attack.shape == "Ring" then
-			env.resolve(mob, strike, now)
+		if now >= mob.stateUntil and mob.strike then
+			land(mob, mob.strike, now, env)
 		end
 		return
 	elseif mob.state == "Attack" then
 		local strike = mob.strike
 		if strike and strike.attack.dive then
-			walk(mob, mob.x + -math.sin(strike.yaw) * 100, mob.z + -math.cos(strike.yaw) * 100, strike.attack.range / 0.3, dt, env, rules)
+			walk(mob, mob.x + -math.sin(strike.yaw) * 100, mob.z + -math.cos(strike.yaw) * 100, strike.attack.range / 0.3, dt, env)
 		end
 		if now >= mob.stateUntil then
 			mob.nextAttackAt = now + (if strike then strike.attack.cooldown else 1)
@@ -191,7 +232,7 @@ function MobBrain.step(mob: Mob, dt: number, now: number, env: Env, rules: Rules
 	end
 	if mob.leashing then
 		mob.hp = math.min(mob.hpMax, mob.hp + mob.hpMax * 0.2 * dt)
-		walk(mob, mob.homeX, mob.homeZ, speedNow(mob, now) * CHASE * 1.3, dt, env, rules)
+		walk(mob, mob.homeX, mob.homeZ, speedNow(mob, now) * CHASE * 1.3, dt, env)
 		setState(mob, "Walk", now)
 		if dist(mob.x, mob.z, mob.homeX, mob.homeZ) < HOME_REACHED then
 			mob.leashing = false
@@ -200,7 +241,13 @@ function MobBrain.step(mob: Mob, dt: number, now: number, env: Env, rules: Rules
 		return
 	end
 
-	local target = pickTarget(mob, env)
+	if mob.target or mob.state == "Walk" then
+		spread(mob, env)
+	end
+	local target = pickTarget(mob, env, now)
+	if mob.target and not target then
+		mob.leashing = true -- mục tiêu ngất, vào cổng hoặc bỏ đi: về chỗ và hồi máu
+	end
 	mob.target = if target then target.userId else nil
 	if target and attack then
 		local d = dist(mob.x, mob.z, target.x, target.z)
@@ -211,8 +258,8 @@ function MobBrain.step(mob: Mob, dt: number, now: number, env: Env, rules: Rules
 			startAttack(mob, chosen, target, now, env)
 			return
 		end
-		if not high and d > attack.range * 0.7 then
-			walk(mob, target.x, target.z, speedNow(mob, now) * CHASE, dt, env, rules)
+		if not high and d > math.max(attack.range * 0.7, mob.def.radius + target.radius + 0.3) then
+			walk(mob, target.x, target.z, speedNow(mob, now) * CHASE, dt, env)
 			setState(mob, "Walk", now)
 		elseif mob.state ~= "Idle" then
 			mob.yaw = math.atan2(-(target.x - mob.x), -(target.z - mob.z))
@@ -221,13 +268,14 @@ function MobBrain.step(mob: Mob, dt: number, now: number, env: Env, rules: Rules
 		return
 	end
 
+	mob.hp = math.min(mob.hpMax, mob.hp + mob.hpMax * 0.2 * dt)
 	-- Không có ai: đứng nghỉ rồi đi dạo quanh chỗ sinh
 	if mob.state == "Walk" and mob.wanderX and mob.wanderZ then
 		if dist(mob.x, mob.z, mob.wanderX, mob.wanderZ) < 1 or now >= mob.stateUntil then
 			mob.wanderX, mob.wanderZ = nil, nil
 			setState(mob, "Idle", now + 2 + env.random() * 3)
 		else
-			walk(mob, mob.wanderX, mob.wanderZ, speedNow(mob, now), dt, env, rules)
+			walk(mob, mob.wanderX, mob.wanderZ, speedNow(mob, now), dt, env)
 		end
 	elseif now >= mob.stateUntil and mob.def.speed > 0 then
 		local angle, radius = env.random() * math.pi * 2, 3 + env.random() * 5
@@ -260,6 +308,7 @@ function MobBrain.new(id: string, kind: string, level: number, def: Def, hpMax: 
 		def = def,
 		hp = hpMax,
 		hpMax = hpMax,
+		seed = #id * 1.7 + (tonumber(string.sub(id, 2)) or 0) * 2.4,
 		x = x,
 		y = y,
 		z = z,
@@ -273,6 +322,7 @@ function MobBrain.new(id: string, kind: string, level: number, def: Def, hpMax: 
 		slowUntil = 0,
 		frozenUntil = 0,
 		leashing = false,
+		foeUntil = 0,
 	}
 end
 

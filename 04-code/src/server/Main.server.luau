@@ -66,7 +66,9 @@ local profiles = ProfileService.new({
 local players = PlayerService.new()
 local growth = GrowthService.new(players)
 local plaza = spawnLocation.CFrame + Vector3.new(0, 4, 0)
-local motion: MotionService.MotionService -- cần RewardService, mà RewardService cần MobService, nên gán sau
+-- CombatService gọi ngược hai service này; chúng lại cần CombatService nên gán sau
+local motion: MotionService.MotionService
+local mobs: MobService.MobService
 local combat = CombatService.new(players, {
 	areaAt = BambooLayout.areaAt,
 	gates = BambooLayout.Gates,
@@ -77,11 +79,15 @@ local combat = CombatService.new(players, {
 	allow = function(userId, studs, now)
 		motion:Allow(userId, studs, now)
 	end,
+	kindOf = function(id)
+		local entry = mobs:Get(id)
+		return if entry then entry.kind else id
+	end,
 	refresh = function(userId)
 		growth:Refresh(userId)
 	end,
 })
-local mobs = MobService.new(players, combat, BambooLayout)
+mobs = MobService.new(players, combat, BambooLayout :: any) -- Spawns có thể thiếu levelMin, levelMax
 local rewards = RewardService.new(players, growth, mobs)
 motion = MotionService.new(players, rewards, WorldBuilder.RINGS, spawnLocation.CFrame.Position)
 local breath = BreathService.new(players, combat, mobs)

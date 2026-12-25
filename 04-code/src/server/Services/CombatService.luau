@@ -21,6 +21,7 @@ export type Deps = {
 	fallback: CFrame, -- chỗ tỉnh lại khi không rõ vùng
 	place: (number, CFrame) -> (), -- MotionService:Place
 	allow: (number, number, number) -> (), -- MotionService:Allow (userId, stud, now)
+	kindOf: (string) -> string, -- id quái ("m12") -> loại, để client hiện tên con đã hạ mình
 	refresh: (number) -> (), -- GrowthService:Refresh: tính lại sức khi đổi cấp ép
 }
 type State = {
@@ -166,10 +167,25 @@ function CombatService.IsDown(self: CombatService, userId: number, now: number):
 	return f ~= nil and Fighter.isDown(f, now)
 end
 
-function CombatService.MarkCombat(self: CombatService, userId: number, now: number)
+-- Vừa ra đòn trúng (phun hơi; chiêu tự ghi khi trừ mana)
+function CombatService.MarkAttack(self: CombatService, userId: number, now: number)
 	local f = self.fighters[userId]
 	if f then
-		f.lastCombatAt = now
+		Fighter.attacked(f, now)
+	end
+end
+
+-- Mới ra đòn trong `within` giây. Bị đánh mà không đánh lại thì không tính.
+function CombatService.Attacked(self: CombatService, userId: number, now: number, within: number): boolean
+	local f = self.fighters[userId]
+	return f ~= nil and now - f.lastAttackAt < within
+end
+
+-- Miễn thương lúc vừa tới nơi, mất khi ra đòn
+function CombatService.Grace(self: CombatService, userId: number, now: number)
+	local f = self.fighters[userId]
+	if f then
+		f.graceUntil = now + Config.Combat.ArriveGrace
 	end
 end
 
@@ -192,7 +208,7 @@ function CombatService.DamagePlayer(self: CombatService, userId: number, amount:
 	local payload: Types.PlayerHit = { amount = dealt, from = from or Vector3.zero, kind = kind, hp = f.hp }
 	Remotes.get("PlayerHit"):FireClient(session.player, payload)
 	if downed then
-		local down: Types.PlayerDown = { userId = userId, by = by, untilAt = f.downUntil :: number }
+		local down: Types.PlayerDown = { userId = userId, by = if by then self.deps.kindOf(by) else nil, untilAt = f.downUntil :: number }
 		Remotes.get("PlayerDown"):FireAllClients(down)
 		self:PublishTimers(userId)
 		for _, listener in self.downListeners do
@@ -260,7 +276,7 @@ function CombatService.Revive(self: CombatService, userId: number, now: number)
 	if not f or not session then
 		return
 	end
-	Fighter.revive(f, now)
+	Fighter.revive(f, now, Config.Combat.ArriveGrace)
 	local area = self.areaAt[userId]
 	local gate = if area then self.deps.gates[area] else nil
 	local spot = self.reviveAt[userId]
