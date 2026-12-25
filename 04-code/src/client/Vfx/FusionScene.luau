@@ -42,6 +42,7 @@ local ENTER, DESCEND, LAND = 0.8, 2.1, 2.9 -- bản diễn vào thay rồng th�
 local LOOKS = { "Baby", "Youth", "Adult" }
 -- theo cỡ rồng: bán kính vòng xoắn, độ cao bay lên, tâm thân cách đất
 local ORBIT: { [string]: number } = { Baby = 2.6, Youth = 4.6, Adult = 7.5 }
+local PUSH: { [string]: number } = { Baby = 0.5, Youth = 0.7, Adult = 1.6 } -- vòng xoắn lướt ra xa ống kính bấy nhiêu lần bán kính
 local LIFT: { [string]: number } = { Baby = 4.5, Youth = 6.5, Adult = 9 }
 local CENTER: { [string]: number } = { Baby = 1.2, Youth = 2.8, Adult = 5.5 }
 
@@ -280,7 +281,7 @@ function FusionScene.play(ctx: Ctx): Handle
 			local burst = false
 			local mainLook = lookOf(player, "Main")
 			local big = if ORBIT[lookOf(player, "Companion")] > ORBIT[mainLook] then lookOf(player, "Companion") else mainLook
-			local R, lift = ORBIT[big], LIFT[big]
+			local R, lift, push = ORBIT[big], LIFT[big], PUSH[big] * ORBIT[big]
 			local ahead = look() -- hướng nhìn lúc bắt đầu bện: mốc của vòng xoắn
 			local toward = ahead:Cross(UP) -- từ rồng chính sang rồng phụ
 			local chosen = false
@@ -308,11 +309,12 @@ function FusionScene.play(ctx: Ctx): Handle
 				local open = R * (1 - smooth(k, 0.78, 1))
 				-- rồng phụ hiện ra trên cao để người chơi đứng giữa không che mất
 				local up = UP * (lift * smooth(k, 0, 0.7) + (if side > 0 then 0.55 * lift * (1 - smooth(k, 0, 0.7)) else 0))
+				-- cả vòng lướt ra xa người chơi ở giữa đường; rồng phụ hiện sẵn ở phía xa
+				local forward = ahead * (push * ((if acting then sin(pi * k) ^ 2 else 0) + (if side > 0 then 1 - smooth(k, 0, 0.6) else 0)))
 				if acting then
-					-- cả vòng lướt ra xa người chơi ở giữa đường, không lướt sát ống kính
-					return home + toward * open + radial * open + ahead * (0.7 * R * sin(pi * k)) + up, radial
+					return home + toward * open + radial * open + forward + up, radial
 				end
-				return home + radial * (2 * open) + UP * (lift * (0.8 * sin(pi * k) + 0.55 * (1 - smooth(k, 0, 0.7)))), radial
+				return home + radial * (2 * open) + UP * (lift * (0.8 * sin(pi * k) + 0.55 * (1 - smooth(k, 0, 0.7)))) + forward, radial
 			end
 			-- hướng bay trên vòng xoắn: tiếp tuyến, ngóc lên giữa đường
 			local function heading(k: number, side: number): Vector3
