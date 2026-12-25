@@ -1,9 +1,14 @@
 --!strict
 -- BambooLayout: bản đồ chơi của rừng tre (3 khu + sân Mộc Tinh) bằng số thuần. Đọc từ WorldLayout.Bamboo.
 -- Server (sinh quái), client (hiện quái, dựng cảnh) và bài kiểm tra dùng chung. Chạy được bằng lune.
-local WorldLayout: any = if game
+-- Tính trong tọa độ gốc (WorldLayout.Source); cuối file dời cả rừng ra đảo của nó.
+local World: any = if game
 	then require(game:GetService("ReplicatedStorage").DBB.WorldLayout)
 	else (require :: any)("./WorldLayout")
+local Islands: any = if game
+	then require(game:GetService("ReplicatedStorage").DBB.Islands)
+	else (require :: any)("./Islands")
+local WorldLayout: any = World.Source
 
 local BambooLayout = {}
 
@@ -18,8 +23,11 @@ local sqrt, atan2, floor = math.sqrt, math.atan2, math.floor
 -- Mặt Terrain thật cao hơn landHeight 2 stud (đo 53 điểm bằng raycast trong Studio: trung bình +1,97, lệch tối đa 0,2)
 BambooLayout.SurfaceOffset = WorldLayout.TerrainBias
 
+local home = Islands.of(BAM.arena.x, BAM.arena.z)
+local shiftX, shiftZ = home.x - home.ox, home.z - home.oz
+-- cao độ của đảo thật (đã có bãi biển quanh mép)
 function BambooLayout.groundAt(x: number, z: number): number
-	return (WorldLayout.landHeight(x, z)) + BambooLayout.SurfaceOffset
+	return (World.landHeight(x + shiftX, z + shiftZ)) + BambooLayout.SurfaceOffset
 end
 
 -- Trảng đánh quái (sàn phẳng bán kính 40), có thêm cao độ mặt đất
@@ -148,8 +156,8 @@ BambooLayout.Brooks = BAM.brooks
 
 -- Độ dốc (cao / ngang) quanh một điểm, lấy mẫu cách 2 stud
 local function slopeAt(x: number, z: number): number
-	local dx = (WorldLayout.landHeight(x + 2, z)) - (WorldLayout.landHeight(x - 2, z))
-	local dz = (WorldLayout.landHeight(x, z + 2)) - (WorldLayout.landHeight(x, z - 2))
+	local dx = BambooLayout.groundAt(x + 2, z) - BambooLayout.groundAt(x - 2, z)
+	local dz = BambooLayout.groundAt(x, z + 2) - BambooLayout.groundAt(x, z - 2)
 	return sqrt(dx * dx + dz * dz) / 4
 end
 BambooLayout.slopeAt = slopeAt
@@ -615,4 +623,25 @@ function BambooLayout.walkable(x: number, z: number): boolean
 	return true
 end
 
-return BambooLayout
+-- ===== Dời ra đảo Rừng tre =====
+local placed: any = table.clone(BambooLayout)
+for key, value in BambooLayout :: any do
+	if type(value) == "table" then
+		placed[key] = Islands.moved(value, home)
+	end
+end
+placed.Brooks = World.Bamboo.brooks -- điểm suối viết dạng { x, z }
+for _, key in { "groundAt", "areaAt", "slopeAt", "walkable", "addSolid" } do
+	local fn = (BambooLayout :: any)[key]
+	placed[key] = function(x: number, z: number, ...)
+		return fn(x - shiftX, z - shiftZ, ...)
+	end
+end
+local movedProps: { Prop }? = nil
+function placed.props(): { Prop }
+	local ready: { Prop } = movedProps or Islands.moved(BambooLayout.props(), home)
+	movedProps = ready
+	return ready
+end
+
+return placed :: typeof(BambooLayout)

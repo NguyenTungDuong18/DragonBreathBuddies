@@ -6,7 +6,9 @@ local ServerScriptService = game:GetService("ServerScriptService")
 local Workspace = game:GetService("Workspace")
 
 local Config = require(ReplicatedStorage.DBB.Config)
+local BambooLayout = require(ReplicatedStorage.DBB.BambooLayout)
 local Remotes = require(ReplicatedStorage.DBB.Remotes)
+local WorldLayout = require(ReplicatedStorage.DBB.WorldLayout)
 local MotionRules = require(ServerScriptService.DBB.Rules.MotionRules)
 local RingRules = require(ServerScriptService.DBB.Rules.RingRules)
 local PlayerService = require(ServerScriptService.DBB.Services.PlayerService)
@@ -27,6 +29,7 @@ type State = {
 export type MotionService = typeof(setmetatable({} :: State, MotionService))
 
 local SEA = Config.World.SeaLevel
+local NEAR = 700 -- chỗ đứng khô cũ xa hơn mức này (bay sang đảo khác rồi rơi) thì lên đảo gần nhất
 
 function MotionService.new(
 	players: PlayerService.PlayerService,
@@ -96,6 +99,11 @@ local function stepFooting(self: MotionService, userId: number, session: PlayerS
 			footing.wetSince = now
 		elseif now - since >= Config.World.ShoreDelay then
 			footing.wetSince = nil
+			if (footing.safe - position).Magnitude > NEAR then
+				local id, at = WorldLayout.refuge(position.X, position.Z)
+				local spot = at or if id == "RungTre" then BambooLayout.Gates.BiaRung else nil
+				footing.safe = if spot then Vector3.new(spot.x, spot.y, spot.z) else self.start
+			end
 			moveTo(self, userId, footing.safe + Vector3.new(0, 4, 0))
 			Remotes.get("Notice"):FireClient(session.player, "Shore")
 		end

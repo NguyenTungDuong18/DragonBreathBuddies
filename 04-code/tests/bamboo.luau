@@ -127,7 +127,9 @@ local function trailWalk(g)
 			table.insert(segs, { t.pts[i], t.pts[i + 1] })
 		end
 	end
-	table.insert(segs, { { 812, 882 }, { 848, 880 } })
+	local ax, az = L.move(812, 882)
+	local bx, bz = L.move(848, 880)
+	table.insert(segs, { { ax, az }, { bx, bz } })
 	for _, s in segs do -- vào đường mòn ở đoạn sát cổng
 		local dx, dz = s[2][1] - s[1][1], s[2][2] - s[1][2]
 		local u = math.clamp(((g.x - s[1][1]) * dx + (g.z - s[1][2]) * dz) / (dx * dx + dz * dz), 0, 1)
@@ -255,7 +257,9 @@ check("areaAt: tâm sân là SanMocTinh, cổng là các khu", B.areaAt(A.x, A.z
 
 print("Đi bộ từ cổng")
 -- lưới 4 stud; ván cầu tre coi như đi được
-local STEP, X0, X1, Z0, Z1 = 4, 400, 1160, 690, 1320
+local X0, Z0 = L.move(500, 750) -- một điểm trong rừng; lưới phủ từ góc (400, 690) tọa độ gốc
+X0, Z0 = X0 - 100, Z0 - 60
+local STEP, X1, Z1 = 4, X0 + 760, Z0 + 630
 local nx, nz = (X1 - X0) // STEP + 1, (Z1 - Z0) // STEP + 1
 local function onBridge(x, z)
 	for _, br in B.Bridges do

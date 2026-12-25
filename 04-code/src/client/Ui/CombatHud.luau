@@ -188,6 +188,7 @@ local function buildSlot(action: string): Slot
 	lock.Visible = false
 	UiKit.icon(lock, "Lock", 32, UDim2.new(0.5, 0, 0.5, -8), Vector2.new(0.5, 0.5))
 	local need = UiKit.label(lock, "", 16, C.Text, UDim2.new(1, 0, 0, 18), UDim2.new(0, 0, 1, -20))
+	need.Name = "Can"
 	Strings.bind(need, "Level", Quests.fusion.minLevel)
 	UiKit.outline(need, 1.5)
 	local chip = UiKit.keyChip(button)
@@ -517,6 +518,9 @@ local function updateSlot(slot: Slot, f: Now, shown: boolean, open: boolean)
 	end
 	set(slot.lock, "Visible", not open)
 	if not open then
+		if name == "Fusion" and attr("Level", 1) >= Quests.fusion.minLevel then
+			set((slot.lock :: any).Can, "Text", Strings.get("CompanionOn")) -- đủ cấp, còn thiếu rồng phụ
+		end
 		slot.sweep(1)
 		slot.cooling = false
 		set(slot.seconds, "Text", "")

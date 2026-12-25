@@ -3,7 +3,7 @@
 -- Server dựng khối theo đây, client đặt cảnh theo đây, bài kiểm tra tests/world.luau soi chồng lấn cũng ở đây.
 -- File thuần toán: không dùng API Roblox nên lune chạy được.
 -- Cấu trúc: (1) sân + tổ + Rồng Mẹ, (2) đảo đá vôi (cột) và Động Ngọc, (3) ĐẤT LIỀN bằng bản đồ cao độ (landHeight),
--- (4) công trình, cầu, đường mòn, (5) ngọc, vòng sáng, tên chỗ.
+-- (4) công trình, cầu, đường mòn, (5) ngọc, vòng sáng, tên chỗ, (6) dời thành các đảo (Islands.luau).
 local WorldLayout = {}
 
 export type Point = { x: number, y: number, z: number }
@@ -211,6 +211,7 @@ comp("Spire", 760, -700, 215, 354, 19.1, { tp = 0.22, wob = 0.03, q = 1.25, p = 
 
 -- Sàn phẳng cho công trình: hộp (hx, hz) cộng dải chuyển mượt `blend`
 local pads: { Pad } = {}
+WorldLayout.Pads = pads
 local function pad(x: number, z: number, hx: number, hz: number, blend: number, y: number, round: boolean?)
 	table.insert(pads, { x = x, z = z, hx = hx, hz = hz, blend = blend, y = y, round = round })
 end
@@ -377,9 +378,13 @@ local function slopeWeight(u: number, v: number): number
 end
 
 -- Cao độ mặt đất (y thật) tại (x, z); trả thêm thành phần cao nhất để chọn chất liệu. Dưới đáy thì là Floor.
-function WorldLayout.landHeight(x: number, z: number): (number, Comp?)
+-- own: chỉ tính các thành phần và sàn này (Islands: đất của một đảo)
+function WorldLayout.landHeight(x: number, z: number, own: { [any]: boolean }?): (number, Comp?)
 	local best, owner, top = -100, nil :: Comp?, -100
 	for _, c in comps do
+		if own and not own[c] then
+			continue
+		end
 		local h = compHeight(c, x, z)
 		if h > best - 6 then
 			best = smoothMax(best, h, 6)
@@ -432,6 +437,9 @@ function WorldLayout.landHeight(x: number, z: number): (number, Comp?)
 		end
 	end
 	for _, p in pads do
+		if own and not own[p] then
+			continue
+		end
 		local dx, dz = math.max(math.abs(x - p.x) - p.hx, 0), math.max(math.abs(z - p.z) - p.hz, 0)
 		local d = sqrt(dx * dx + dz * dz)
 		if p.round then
@@ -1283,34 +1291,37 @@ WorldLayout.Sampans = {
 }
 
 -- ===================================================================================================
--- ĐƯỜNG BAY VÒNG SÁNG (đường chính qua mọi vùng, ngược chiều kim đồng hồ từ Tam quan)
+-- ĐƯỜNG BAY VÒNG SÁNG: một lượt quanh Sảnh và rừng đá gần đó, khoảng 125 giây ở tốc độ 45 (các đảo khác quá xa, không đặt vòng)
 -- ===================================================================================================
 WorldLayout.Rings = {
 	{ x = 0, y = 20, z = -98 }, -- lọt ô giữa Tam quan
 	{ x = 20, y = 32, z = -165 },
 	{ x = 150, y = 70, z = -232 },
-	{ x = 255, y = 96, z = -290 }, -- lượn trên lưng Rồng Mẹ
-	{ x = 420, y = 150, z = -330 },
-	{ x = 560, y = 230, z = -520 },
-	{ x = 760, y = 392, z = -630 }, -- quanh đền trên đỉnh Núi Thiên
-	{ x = 533, y = 206, z = -361 },
+	{ x = 255, y = 110, z = -290 }, -- lượn trên lưng Rồng Mẹ
+	{ x = 420, y = 160, z = -360 },
+	{ x = 620, y = 190, z = -330 },
+	{ x = 720, y = 150, z = -120 }, -- vòng ra rừng đá phía Đông
+	{ x = 680, y = 110, z = 90 },
+	{ x = 560, y = 130, z = -60 },
+	{ x = 420, y = 113, z = -227 },
 	{ x = 306, y = 20, z = -92 }, -- Vòm Đông (bay từ Đông Bắc xuống Tây Nam)
-	{ x = 180, y = 40, z = 100 },
-	{ x = 620, y = 90, z = 260 },
-	{ x = 950, y = 160, z = 470 }, -- trên đồi cát Tháp Chăm
-	{ x = 755, y = 135, z = 715 },
-	{ x = 560, y = 110, z = 960 }, -- trên đồi tre
-	{ x = 330, y = 35, z = 660 },
-	{ x = 180, y = 20, z = 640 }, -- lọt cổng Đông thành cổ
-	{ x = 0, y = 132, z = 640 }, -- trên tháp chùa
-	{ x = -180, y = 20, z = 640 }, -- lọt cổng Tây
-	{ x = -420, y = 100, z = 720 },
-	{ x = -640, y = 150, z = 880 }, -- trên đỉnh bậc thang
-	{ x = -860, y = 170, z = 690 },
-	{ x = -1070, y = 110, z = 500 }, -- Mũi Rồng
-	{ x = -780, y = 80, z = 380 },
-	{ x = -480, y = 50, z = 250 }, -- trên làng chài nổi
-	{ x = -250, y = 45, z = 60 },
+	{ x = 190, y = 45, z = 40 },
+	{ x = 270, y = 70, z = 230 },
+	{ x = 200, y = 80, z = 400 },
+	{ x = 0, y = 40, z = 440 }, -- trên bến Nam
+	{ x = -190, y = 70, z = 400 },
+	{ x = -230, y = 20, z = 220 }, -- Vòm Nam
+	{ x = -232, y = 38, z = 125 },
+	{ x = -330, y = 74, z = 50 },
+	{ x = -540, y = 120, z = 40 }, -- vòng ra biển phía Tây
+	{ x = -720, y = 170, z = -200 },
+	{ x = -580, y = 170, z = -450 },
+	{ x = -330, y = 160, z = -600 }, -- rừng đá phía Bắc
+	{ x = -120, y = 170, z = -740 },
+	{ x = 90, y = 190, z = -660 },
+	{ x = 150, y = 190, z = -520 },
+	{ x = 0, y = 196, z = -380 }, -- trên nóc Động Ngọc
+	{ x = -150, y = 110, z = -200 },
 	{ x = -40, y = 34, z = -4 }, -- về lại mặt trống
 } :: { Point }
 
@@ -1369,4 +1380,8 @@ for _, p in WorldLayout.Places do
 	end
 end
 
-return WorldLayout
+-- Mọi số ở trên là tọa độ gốc (một khối đất liền). Bản đồ chơi thật là các đảo tách rời: Islands dời từng phần, một lần, tại đây.
+local Islands: any = if game
+	then require(game:GetService("ReplicatedStorage").DBB.Islands)
+	else (require :: any)("./Islands")
+return Islands.apply(WorldLayout) :: typeof(WorldLayout)
