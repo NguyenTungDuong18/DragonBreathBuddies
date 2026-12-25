@@ -91,7 +91,7 @@ Mob.__index = Mob
 export type Mob = typeof(setmetatable({} :: Fields, Mob))
 
 local SPAWN_TIME, PURIFY_TIME, FLASH_TIME = 0.9, 1.2, 0.08
-local LOD_FAR = 150
+local LOD_FAR = 62 -- xa hơn thì hai khung mới tính một lần
 local SHINE, SHINE_PURE = 3, 6 -- EmissiveStrength của vết nứt: thường, lúc vỏ vỡ
 local WHITE = Color3.new(1, 1, 1)
 local LITE_IN, LITE_OUT = 56, 62 -- xa hơn 62 stud dùng bản gọn, về dưới 56 mới trở lại bản đầy đủ
