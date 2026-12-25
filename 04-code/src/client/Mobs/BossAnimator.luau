@@ -10,10 +10,10 @@
 --  * Tay và chân giải bằng IK hai đoạn (aim từng xương), chân bám đất theo nhịp đi hai nhóm ba chân, không trượt.
 --  * Đòn đánh là đường cong theo thời gian: gồng đến đúng `seconds` thì tay ở giữa vòng quét, rồi quất tiếp và thu về.
 --  * Tóc, râu, ngón: lò xo tắt dần, bị đẩy bởi gia tốc thân và bước chân.
-local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("DBB")
 local MeshLoader = require(Shared:WaitForChild("MeshLoader") :: any) :: any
+local Veil = require(script.Parent.Veil)
 
 local sin, cos, exp, abs, sqrt, atan2, acos, clamp, max, min, pi, floor = math.sin, math.cos, math.exp, math.abs, math.sqrt, math.atan2, math.acos, math.clamp, math.max, math.min, math.pi, math.floor
 local V3, CF, ANG = Vector3.new, CFrame.new, CFrame.Angles
@@ -1141,16 +1141,11 @@ function BossAnimator.new(kind: string, parent: Instance, quality: string): Mob
 	return self
 end
 
--- Mộc Tinh to như ngọn đồi: nằm giữa camera và người chơi (hoặc camera lọt vào thân) thì mờ đi cho thấy đường đánh.
--- Khối che tính theo dáng thật: gầm bụng giữa sáu chân, thân tới đầu, hai tay. Mã thuần, nơi gọi đưa vị trí thế giới.
-local VEIL, VEIL_IN, VEIL_HOLD = 0.75, 0.15, 0.6 -- độ trong khi mờ; giây chuyển; giây thoáng hẳn mới hiện lại (chống nhấp nháy)
+-- Khối che đường nhìn (Veil) theo dáng thật: gầm bụng giữa sáu chân, thân tới đầu, hai tay. Vị trí thế giới.
 local BELLY_R, BELLY_Y = 12.5, 14
 local VEIL_BONES = { { "Root", "Head", 6.5 }, { "Head", "ManeC1", 9 }, { "ArmL1", "ArmL2", 3 }, { "ArmL2", "FingerL2", 3 }, { "ArmR1", "ArmR2", 3 }, { "ArmR2", "FingerR2", 3 } }
 
 function Mob.Covers(self: any, eye: Vector3, head: Vector3): boolean
-	if self.kind ~= "MocTinh" then
-		return false
-	end
 	local a, b = self.worldCF:PointToObjectSpace(eye), self.worldCF:PointToObjectSpace(head)
 	if max(min(abs(a.X), abs(b.X)), min(abs(a.Z), abs(b.Z))) > 60 then
 		return false
@@ -1174,20 +1169,6 @@ function Mob.Covers(self: any, eye: Vector3, head: Vector3): boolean
 		end
 	end
 	return false
-end
-
--- Trả về độ mờ 0..1 của khung này
-local function stepVeil(self: any, camera: Camera?, dt: number): number
-	self.veilAt = (self.veilAt or 0) - dt
-	if self.veilAt <= 0 then
-		self.veilAt = 0.1
-		local player = Players.LocalPlayer
-		local root = player and player.Character and player.Character:FindFirstChild("HumanoidRootPart")
-		self.covered = camera ~= nil and root ~= nil and self:Covers(camera.CFrame.Position, (root :: BasePart).Position + V3(0, 1.5, 0))
-	end
-	self.veilHold = if self.covered then VEIL_HOLD else (self.veilHold or 0) - dt
-	self.veil = clamp((self.veil or 0) + (if self.veilHold > 0 then dt else -dt) / VEIL_IN, 0, 1)
-	return self.veil
 end
 
 function Mob.Update(self: any, dt: number)
@@ -1215,9 +1196,12 @@ function Mob.Update(self: any, dt: number)
 		h.Enabled = false
 	end
 	local dark, bloom = self.darkA, self.bloomA
-	local veil = if self.kind == "MocTinh" then stepVeil(self, camera, dt) else 0
-	-- Viền và lớp phụ mà trong suốt thì lộ khối đen: dời ra sau camera chứ không bật tắt Transparency (Roblox dựng lại cả cụm mesh)
-	local parked = if veil > 0 and camera then CF(camera.CFrame.Position - camera.CFrame.LookVector * 80) else nil
+	local clear, parked = 0, nil :: CFrame?
+	if self.kind == "MocTinh" then
+		clear, parked = Veil.step(self, camera, dt, function(eye, head)
+			return self:Covers(eye, head)
+		end)
+	end
 	for _, item in self.parts do
 		local part: MeshPart = item.part
 		if parked and item.name ~= "mesh" then
@@ -1225,8 +1209,8 @@ function Mob.Update(self: any, dt: number)
 			continue
 		end
 		part:PivotTo(pivot)
-		if item.name == "mesh" and part.Transparency ~= VEIL * veil then
-			part.Transparency = VEIL * veil
+		if item.name == "mesh" and part.Transparency ~= clear then
+			part.Transparency = clear
 		end
 		local visible = true
 		if item.name == "dark" then

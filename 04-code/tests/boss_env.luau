@@ -57,6 +57,7 @@ local function load(name)
 	node(name, result).Parent = mobs
 	return result
 end
+load("Veil")
 E.Boss = load("BossAnimator")
 E.Props = load("BossProps")
 E.stage = fake.new("Folder")
