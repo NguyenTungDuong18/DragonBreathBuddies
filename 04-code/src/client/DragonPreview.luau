@@ -12,6 +12,7 @@ local Palette = require(script.Parent.Palette)
 local Settings = require(script.Parent.Settings)
 local UiKit = require(script.Parent.UiKit)
 
+local C = Palette.Ui
 local DragonPreview = {}
 DragonPreview.__index = DragonPreview
 
@@ -21,7 +22,7 @@ type State = {
 	world: WorldModel,
 	camera: Camera,
 	dragon: any,
-	drawn: Frame?,
+	drawn: ImageLabel?,
 	shown: string,
 	ticket: number,
 	angle: number,
@@ -33,10 +34,11 @@ export type DragonPreview = typeof(setmetatable({} :: State, DragonPreview))
 local DISTANCE: { [string]: number } = { Baby = 7.5, Youth = 17, Adult = 38 }
 local HEIGHT: { [string]: number } = { Baby = 1.5, Youth = 3, Adult = 6 }
 
-function DragonPreview.new(parent: Instance, size: UDim2, position: UDim2): DragonPreview
-	local frame = UiKit.frame(parent, size, position, Palette.Sand, 18)
+function DragonPreview.new(parent: Instance): DragonPreview
+	local frame = UiKit.frame(parent, UDim2.new(), UDim2.new(), C.Row, UiKit.RADIUS)
 	frame.ClipsDescendants = true
-	UiKit.stroke(frame, Palette.Brown, 3)
+	UiKit.stroke(frame, C.Bronze, 1.5).Transparency = 0.3
+	UiKit.drum(frame, UDim2.fromScale(0.5, 0.52), 220, 0.8) -- bệ trống sau lưng rồng
 	local viewport = Instance.new("ViewportFrame")
 	viewport.Size = UDim2.fromScale(1, 1)
 	viewport.BackgroundTransparency = 1
@@ -92,8 +94,8 @@ function DragonPreview.Show(self: DragonPreview, speciesId: string, level: numbe
 	end
 	self:Clear()
 	self.shown = shown
-	self.frame.BackgroundColor3 = if known then Palette.of(info.element).core else Palette.Sand
-	self.drawn = DragonCard.face(self.frame, info.element, info.rarity, known, 130, UDim2.fromScale(0.5, 0.5))
+	self.frame.BackgroundColor3 = if known then C.Row:Lerp(Palette.of(info.element).dark, 0.35) else C.Row
+	self.drawn = DragonCard.face(self.frame, info.id, known, 96, UDim2.fromScale(0.5, 0.5))
 	if not known or not Config.Client.ViewportDragons or not DragonFactory.isReady() then
 		return
 	end

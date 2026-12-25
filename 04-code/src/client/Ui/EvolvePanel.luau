@@ -8,13 +8,15 @@ local Strings = require(script.Parent.Parent.Strings)
 local UiKit = require(script.Parent.Parent.UiKit)
 local Data = require(script.Parent.Data)
 local Guide = require(script.Parent.Guide)
+local Icons = require(script.Parent.Icons)
 local Net = require(script.Parent.Net)
 
 local EvolvePanel = {}
 
+local C = Palette.Ui
 local ROWS = 4
 local window: PanelKit.Window
-local rowFrames: { { frame: Frame, label: TextLabel, where: TextLabel, count: TextLabel, nav: TextButton, mark: Frame } } = {}
+local rowFrames: { { frame: Frame, label: TextLabel, where: TextLabel, count: TextLabel, nav: TextButton, mark: ImageLabel, icon: ImageLabel } } = {}
 local levelLabel: TextLabel
 local evolveButton: TextButton
 local dragonId: string? = nil
@@ -41,7 +43,7 @@ local function refresh()
 		local name = Strings.format("Req_" .. row.kind, targetName(row))
 		if row.kind == "Level" then
 			levelLabel.Text = `{if done then "✓ " else ""}{name}: {math.min(row.have, row.need)}/{row.need}`
-			levelLabel.TextColor3 = if done then Palette.Elements.Wind.dark else Palette.Brown
+			levelLabel.TextColor3 = if done then C.GoodText else C.Text
 			continue
 		end
 		index += 1
@@ -49,8 +51,9 @@ local function refresh()
 		widgets.label.Text = name
 		widgets.where.Text = if done then Strings.get("ReqDone") elseif row.area then Strings.format("ReqWhere", Strings.get("Area_" .. row.area)) else ""
 		widgets.count.Text = `{math.min(row.have, row.need)}/{row.need}`
-		widgets.frame.BackgroundColor3 = if done then Palette.Elements.Wind.light else Palette.Sand
+		widgets.frame.BackgroundColor3 = if done then C.Good:Lerp(C.Row, 0.45) else C.Row
 		widgets.mark.Visible = done
+		Icons.set(widgets.icon, if row.kind == "Item" then row.id elseif row.kind == "Elite" then "Star" else "Sword")
 		widgets.nav.Visible = not done and row.area ~= nil
 		widgets.nav:SetAttribute("Area", row.area)
 	end
@@ -61,31 +64,20 @@ function EvolvePanel.init(gui: ScreenGui)
 	if window then
 		return
 	end
-	window = PanelKit.window(gui, "BangTienHoa", "EvolveTitle", 600, 358)
+	window = PanelKit.window(gui, "BangTienHoa", "EvolveTitle", 600, 358, 820, 500)
 	local body = window.body
-	levelLabel = UiKit.label(body, "", 18, Palette.Brown, UDim2.new(1, -24, 0, 24), UDim2.fromOffset(12, 0))
-	levelLabel.TextXAlignment = Enum.TextXAlignment.Left
+	levelLabel = UiKit.oneLine(UiKit.title(body, "", 20, C.Text, UDim2.new(1, -24, 0, 26), UDim2.fromOffset(4, 0)))
 	for i = 1, ROWS do
-		local frame = UiKit.frame(body, UDim2.new(1, 0, 0, 48), UDim2.fromOffset(0, 26 + (i - 1) * 52), Palette.Sand, 12)
+		local frame = UiKit.row(body, UDim2.new(), UDim2.new())
 		frame.Name = "Dong" .. i
-		local label = UiKit.label(frame, "", 18, Palette.Brown, UDim2.new(1, -250, 0, 24), UDim2.fromOffset(12, 2))
-		label.TextXAlignment = Enum.TextXAlignment.Left
-		label.TextTruncate = Enum.TextTruncate.AtEnd
-		label.TextWrapped = false
-		local where = UiKit.label(frame, "", 16, Palette.Brown, UDim2.new(1, -250, 0, 20), UDim2.fromOffset(12, 25))
-		where.TextXAlignment = Enum.TextXAlignment.Left
-		where.TextTruncate = Enum.TextTruncate.AtEnd
-		where.TextWrapped = false
-		local count = UiKit.label(frame, "", 20, Palette.Brown, UDim2.fromOffset(90, 48), UDim2.new(1, -180, 0, 0))
-		local nav = UiKit.button(frame, "", 16, UDim2.fromOffset(48, 48), UDim2.new(1, -48, 0, 0), Palette.Elements.Wind.light, Palette.Brown)
+		local label = UiKit.oneLine(UiKit.label(frame, "", 18, C.Text, UDim2.new(1, -250, 0, 24), UDim2.new(0, 52, 0.5, -23)))
+		local where = UiKit.oneLine(UiKit.label(frame, "", 16, C.Dim, UDim2.new(1, -250, 0, 20), UDim2.new(0, 52, 0.5, 1)))
+		local count = UiKit.title(frame, "", 22, C.Text, UDim2.new(0, 90, 1, 0), UDim2.new(1, -150, 0, 0))
+		local nav = UiKit.button(frame, "", 16, UDim2.fromOffset(48, 48), UDim2.new(1, -50, 0.5, -24), C.Button, C.Text)
 		nav.Name = "ChiDuong"
-		UiKit.icon(nav, "Map", 30, UDim2.fromScale(0.5, 0.5), Vector2.new(0.5, 0.5))
-		local mark = Instance.new("Frame")
-		mark.BackgroundTransparency = 1
-		mark.Size = UDim2.fromOffset(40, 40)
-		mark.Position = UDim2.new(1, -48, 0, 4)
-		mark.Parent = frame
-		UiKit.icon(mark, "Check", 36, UDim2.fromScale(0.5, 0.5), Vector2.new(0.5, 0.5))
+		UiKit.icon(nav, "Map", 32, UDim2.fromScale(0.5, 0.5), Vector2.new(0.5, 0.5))
+		local mark = UiKit.icon(frame, "Check", 32, UDim2.new(1, -26, 0.5, 0), Vector2.new(0.5, 0.5))
+		local icon = UiKit.icon(frame, "Sword", 32, UDim2.new(0, 10, 0.5, 0), Vector2.new(0, 0.5))
 		nav.Activated:Connect(function()
 			local area = nav:GetAttribute("Area")
 			if type(area) == "string" then
@@ -94,9 +86,9 @@ function EvolvePanel.init(gui: ScreenGui)
 				Guide.navigate(area)
 			end
 		end)
-		rowFrames[i] = { frame = frame, label = label, where = where, count = count, nav = nav, mark = mark }
+		rowFrames[i] = { frame = frame, label = label, where = where, count = count, nav = nav, mark = mark, icon = icon }
 	end
-	evolveButton = UiKit.button(body, "", 22, UDim2.new(1, 0, 0, 48), UDim2.fromOffset(0, ROWS * 52 + 28), Palette.Gold, Palette.Brown)
+	evolveButton = UiKit.button(body, "", 22, UDim2.new(1, 0, 0, 50), UDim2.new(0, 0, 1, -50), C.Gold, C.Ink)
 	Strings.bind(evolveButton, "EvolveNow")
 	evolveButton.Name = "TienHoa"
 	window.focus = evolveButton
@@ -105,6 +97,13 @@ function EvolvePanel.init(gui: ScreenGui)
 			AudioBridge.ui("Buy")
 			Net.fire("Evolve", dragonId)
 			PanelKit.close()
+		end
+	end)
+	PanelKit.arrange(window, function(wide)
+		local height, step = if wide then 72 else 50, if wide then 82 else 52
+		for i, row in rowFrames do
+			row.frame.Position = UDim2.fromOffset(0, (if wide then 36 else 27) + (i - 1) * step)
+			row.frame.Size = UDim2.new(1, 0, 0, height)
 		end
 	end)
 	window.onOpen = refresh

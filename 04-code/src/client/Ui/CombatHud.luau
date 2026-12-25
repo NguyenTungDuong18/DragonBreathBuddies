@@ -500,10 +500,10 @@ local function flash(slot: Slot, color: Color3)
 	end)
 end
 
-type Frame_ = { now: number, mana: number, element: string, colors: Palette.ElementColors, breath: { phase: string, ratio: number } }
+type Now = { now: number, mana: number, element: string, colors: Palette.ElementColors, breath: { phase: string, ratio: number } }
 
 -- shown: ô có mặt trên màn hình; open: chiêu đã mở
-local function updateSlot(slot: Slot, f: Frame_, shown: boolean, open: boolean)
+local function updateSlot(slot: Slot, f: Now, shown: boolean, open: boolean)
 	set(slot.button, "Visible", shown)
 	if not shown then
 		return
@@ -575,8 +575,9 @@ local function stepXp(dt: number)
 	else
 		xpShown = math.min(goal, xpShown + dt * math.max(0.25, (goal - xpShown) * 3))
 	end
-	local at, ratio = math.floor(xpShown), xpShown % 1
-	local glow = if math.floor(goal) > at then 1 else goal % 1
+	local at = math.floor(xpShown)
+	local ratio = if need > 0 then xpShown % 1 else 1 -- cấp tối đa: thanh đầy
+	local glow = if need <= 0 or math.floor(goal) > at then 1 else goal % 1
 	xpFill.Size = UDim2.new(ratio, -4 * ratio, 1, -4)
 	xpGlow.Size = UDim2.new(glow, -4 * glow, 1, -4)
 	set(xpLevel, "Text", Strings.format("Level", at))
@@ -633,7 +634,7 @@ function CombatHud.step(dt: number, view: View?)
 
 	-- Bốn ô. Chưa mở: cảm ứng thì ẩn cho đỡ chật, thanh ngang thì khóa mờ kèm cấp cần đạt
 	local breath = v.breath or { phase = "Ready", ratio = 1 }
-	local f: Frame_ = { now = now, mana = mana, element = element, colors = Palette.of(element), breath = breath }
+	local f: Now = { now = now, mana = mana, element = element, colors = Palette.of(element), breath = breath }
 	local open: { [string]: boolean } = {
 		Breath = true,
 		Skill1 = true,

@@ -21,6 +21,7 @@ local THRESHOLD = Mobs.MocTinh.threshold
 local SCALE = 2 -- thanh góp rộng bằng 2 lần ngưỡng
 local SHOW_RADIUS = 220
 
+local C = Palette.Ui
 local player = Players.LocalPlayer
 local set = Assign.set
 local box: Frame
@@ -66,7 +67,7 @@ local function refreshHp()
 	local share = mine / hpMax
 	local enough = share >= THRESHOLD
 	mineFill.Size = UDim2.fromScale(math.min(1, share / (THRESHOLD * SCALE)), 1)
-	set(mineFill, "BackgroundColor3", if enough then Palette.Gold else Palette.Elements.Wind.mid)
+	set(mineFill, "BackgroundColor3", if enough then C.Gold else C.Good)
 	set(mineLabel, "Text", `{if enough then "✓ " else ""}{string.format("%.1f", share * 100)}%/{THRESHOLD * 100}%`)
 end
 
@@ -79,7 +80,7 @@ local function refreshPhase()
 	local kind = (config:GetAttribute("Kind") :: string?) or "MocTinh"
 	local phase = number(config, "Phase", 1)
 	set(nameLabel, "Text", `{Data.mobName(kind)} · {if immune then Strings.get("BossImmune") else Strings.format("BossPhase", phase)}`)
-	set(hpFill, "BackgroundColor3", if immune then Palette.Sand else Palette.Heart)
+	set(hpFill, "BackgroundColor3", if immune then C.Dim else C.Hp)
 end
 
 local function visibleFor(config: Instance): boolean
@@ -134,29 +135,36 @@ end
 
 function BossBar.init(gui: ScreenGui)
 	Screen.init(gui)
-	box = UiKit.frame(Screen.hud(gui), UDim2.fromOffset(360, 52), UDim2.new(), Palette.Cream, 14)
+	box = UiKit.group(Screen.hud(gui), UDim2.new(), UDim2.new())
 	box.Name = "ThanhBoss"
 	box.Visible = false
-	UiKit.stroke(box, Palette.Brown, 3)
-	nameLabel = UiKit.label(box, "", 16, Palette.Brown, UDim2.new(0.6, 0, 0, 20), UDim2.fromOffset(10, 2))
-	nameLabel.TextXAlignment = Enum.TextXAlignment.Left
-	nameLabel.TextTruncate = Enum.TextTruncate.AtEnd
-	nameLabel.TextWrapped = false
-	mineLabel = UiKit.label(box, "", 16, Palette.Brown, UDim2.new(0.4, -20, 0, 20), UDim2.new(0.6, 10, 0, 2))
+	nameLabel = UiKit.oneLine(UiKit.title(box, "", 22, C.Text, UDim2.new(1, -120, 0, 24), UDim2.fromOffset(2, -4)))
+	UiKit.outline(nameLabel, 2)
+	mineLabel = UiKit.label(box, "", 16, C.Text, UDim2.fromOffset(116, 20), UDim2.new(1, -118, 0, 0))
 	mineLabel.TextXAlignment = Enum.TextXAlignment.Right
-	local bar = UiKit.frame(box, UDim2.new(1, -20, 0, 18), UDim2.fromOffset(10, 22), Palette.Brown, 9)
-	bar.ClipsDescendants = true
-	hpLag = UiKit.frame(bar, UDim2.fromScale(1, 1), UDim2.new(), Palette.Cream, 9)
-	hpFill = UiKit.frame(bar, UDim2.fromScale(1, 1), UDim2.new(), Palette.Heart, 9)
+	UiKit.outline(mineLabel, 1.5)
+	local bar = UiKit.frame(box, UDim2.new(1, 0, 0, 20), UDim2.fromOffset(0, 22), C.Ink, 3)
+	bar.BackgroundTransparency = 0.25
+	UiKit.stroke(bar, C.Bronze, 1.5)
+	local inside = UiKit.group(bar, UDim2.new(1, -4, 1, -4), UDim2.fromOffset(2, 2))
+	hpLag = UiKit.frame(inside, UDim2.fromScale(1, 1), UDim2.new(), C.Flash, 2)
+	hpFill = UiKit.frame(inside, UDim2.fromScale(1, 1), UDim2.new(), C.Hp, 2)
 	hpFill.ZIndex = 2
-	hpText = UiKit.label(bar, "", 16, Palette.Cream, UDim2.fromScale(1, 1), UDim2.new())
-	hpText.ZIndex = 3
-	hpText.TextStrokeColor3 = Palette.Brown
-	hpText.TextStrokeTransparency = 0.2
+	local shine = Instance.new("UIGradient")
+	shine.Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.new(0.6, 0.6, 0.6))
+	shine.Rotation = 90
+	shine.Parent = hpFill
+	for i = 1, 3 do -- vạch 25%, 50%, 75%
+		UiKit.frame(inside, UDim2.new(0, 2, 1, 0), UDim2.new(i / 4, -1, 0, 0), C.Ink, 0).ZIndex = 3
+	end
+	hpText = UiKit.label(bar, "", 16, C.Text, UDim2.fromScale(1, 1), UDim2.new())
+	hpText.ZIndex = 4
+	UiKit.outline(hpText, 1.5)
 	-- Thanh góp: đầy tới nửa chiều rộng là đúng ngưỡng; vạch đứng đánh dấu ngưỡng
-	local mineBar = UiKit.frame(box, UDim2.new(1, -20, 0, 8), UDim2.new(0, 10, 0, 42), Palette.Brown, 4)
-	mineFill = UiKit.frame(mineBar, UDim2.fromScale(0, 1), UDim2.new(), Palette.Elements.Wind.mid, 4)
-	UiKit.frame(mineBar, UDim2.new(0, 3, 1, 4), UDim2.new(1 / SCALE, -1, 0, -2), Palette.Cream, 0).ZIndex = 3
+	local mineBar = UiKit.frame(box, UDim2.new(1, 0, 0, 6), UDim2.fromOffset(0, 45), C.Ink, 3)
+	mineBar.BackgroundTransparency = 0.25
+	mineFill = UiKit.frame(mineBar, UDim2.fromScale(0, 1), UDim2.new(), C.Good, 3)
+	UiKit.frame(mineBar, UDim2.new(0, 3, 1, 4), UDim2.new(1 / SCALE, -1, 0, -2), C.Text, 0).ZIndex = 3
 	Screen.onChanged(function()
 		local item = Screen.item("boss")
 		box.Position = UDim2.fromOffset(item.x, item.y)

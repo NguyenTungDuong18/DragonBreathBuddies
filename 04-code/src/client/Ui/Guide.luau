@@ -25,6 +25,7 @@ local ARRIVE = 18 -- tới gần hơn thế này thì thôi chỉ đường
 local NAVIGATE_SECONDS = 180
 
 local player = Players.LocalPlayer
+local C = Palette.Ui
 local set = Assign.set
 local targets: { [string]: () -> GuiObject? } = {}
 local root: Frame
@@ -121,10 +122,12 @@ local function placeBubble(object: GuiObject)
 	local above = center.Y > screen.Y * 0.5
 	local top = object.AbsolutePosition.Y
 	if above then -- đứng trên cả cụm nút đánh, không che nút nào
-		for _, name in { "Skill1", "Skill2", "Fusion", "Dash" } do
+		for _, name in { "Skill1", "Skill2", "Fusion", "hp" } do
 			top = math.min(top, Screen.item(name).y)
 		end
 	end
+	local corner = ring:FindFirstChildOfClass("UICorner") :: UICorner
+	set(corner, "CornerRadius", if object.AbsoluteSize.X > object.AbsoluteSize.Y + 1 or Screen.input() ~= "Touch" then UDim.new(0, 10) else UDim.new(1, 0))
 	set(ring, "Position", UDim2.fromOffset(center.X, center.Y))
 	set(ring, "Size", UDim2.fromOffset(object.AbsoluteSize.X + 14, object.AbsoluteSize.Y + 14))
 	local x = math.clamp(center.X - width / 2, 8, screen.X - width - 8)
@@ -256,19 +259,19 @@ function Guide.init(screenGui: ScreenGui)
 	root.Size = UDim2.fromScale(1, 1)
 	root.ZIndex = 9
 	root.Parent = gui
-	bubble = UiKit.frame(root, UDim2.fromOffset(240, 56), UDim2.new(), Palette.Cream, 14)
+	bubble = UiKit.frame(root, UDim2.fromOffset(240, 56), UDim2.new(), C.Panel, UiKit.RADIUS)
 	bubble.Visible = false
-	UiKit.stroke(bubble, Palette.Gold, 3)
-	ring = UiKit.ring(root, 60, UDim2.new(), Palette.Gold, 5)
+	UiKit.stroke(bubble, C.Gold, 2)
+	ring = UiKit.ring(root, 60, UDim2.new(), C.Gold, 4)
 	ring.Visible = false
-	tail = UiKit.frame(bubble, UDim2.fromOffset(16, 16), UDim2.new(), Palette.Cream, 3)
+	tail = UiKit.frame(bubble, UDim2.fromOffset(16, 16), UDim2.new(), C.Panel, 2)
 	tail.AnchorPoint = Vector2.new(0.5, 0.5)
 	tail.Rotation = 45
 	tail.ZIndex = 0
-	UiKit.stroke(tail, Palette.Gold, 3)
-	bubbleText = UiKit.label(bubble, "", 16, Palette.Brown, UDim2.new(1, -62, 1, -8), UDim2.fromOffset(8, 4))
+	UiKit.stroke(tail, C.Gold, 2)
+	bubbleText = UiKit.label(bubble, "", 16, C.Text, UDim2.new(1, -66, 1, -8), UDim2.fromOffset(8, 4))
 	bubbleText.ZIndex = 3
-	local skip = UiKit.button(bubble, "×", 24, UDim2.fromOffset(48, 48), UDim2.new(1, -52, 0, 4), Palette.Sand, Palette.Brown)
+	local skip = UiKit.button(bubble, "×", 24, UDim2.fromOffset(48, 48), UDim2.new(1, -52, 0, 4), C.Button, C.Text)
 	skip.ZIndex = 3
 	skip.Activated:Connect(Guide.skip)
 	-- Mũi tên chỉ đường: tròn nhỏ, mũi nhọn xoay theo hướng, số mét bên dưới
@@ -285,11 +288,12 @@ function Guide.init(screenGui: ScreenGui)
 	arrowTip.Size = UDim2.fromScale(1, 1)
 	arrowTip.BackgroundTransparency = 1
 	arrowTip.Parent = arrow
-	UiKit.drop(arrowTip, 0.62, 0.3, Palette.Brown)
-	UiKit.drop(arrowTip, 0.46, 0.31, Palette.Gold)
-	distance = UiKit.label(arrow, "", 16, Palette.Cream, UDim2.fromOffset(80, 20), UDim2.new(0.5, -40, 1, -2))
-	distance.TextStrokeColor3 = Palette.Brown
-	distance.TextStrokeTransparency = 0.2
+	local tip = UiKit.icon(arrowTip, "Down", 0, UDim2.new()) -- hình chỉ xuống, lật lại cho hướng 0 độ là lên
+	tip.Size = UDim2.fromScale(1, 1)
+	tip.Rotation = 180
+	tip.ImageColor3 = C.Gold
+	distance = UiKit.label(arrow, "", 16, C.Text, UDim2.fromOffset(80, 20), UDim2.new(0.5, -40, 1, -2))
+	UiKit.outline(distance, 1.5)
 	targets.Dragons = function()
 		local ok, menu = pcall(require, script.Parent.Parent.MenuBar)
 		return if ok then (menu :: any).button("Dragons") else nil

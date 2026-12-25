@@ -26,6 +26,7 @@ export type Message = {
 	button: { key: string, run: () -> () }?,
 }
 
+local C = Palette.Ui
 local player = Players.LocalPlayer
 local box: Frame
 local stroke: UIStroke
@@ -76,7 +77,7 @@ function Notices.show(message: Message)
 		action.Text = Strings.get(message.button.key)
 	end
 	-- Chữ và nút dùng chung một hàng: có nút thì chữ hẹp lại
-	local width = if message.button then -110 else -20
+	local width = if message.button then -120 else -24
 	titleLabel.Size = UDim2.new(1, width, 0, if message.sub then 22 else 48)
 	titleLabel.TextWrapped = message.sub == nil
 	local align = if message.button or message.sub then Enum.TextXAlignment.Left else Enum.TextXAlignment.Center
@@ -123,15 +124,15 @@ local function onBossEvent(event: any)
 	if kind == "Soon" then
 		Notices.show({
 			title = Strings.format("BossSoon", boss),
-			color = Palette.Gold,
+			color = C.Gold,
 			seconds = math.max(5, (event.at or 0) - Workspace:GetServerTimeNow()),
 			priority = 2,
 			countdownTo = event.at,
 		})
 	elseif kind == "Appear" and not here then
-		Notices.show({ title = Strings.format("BossAppear", boss), color = Palette.Heart, seconds = 12, priority = 3, button = goThere })
+		Notices.show({ title = Strings.format("BossAppear", boss), color = C.Hp, seconds = 12, priority = 3, button = goThere })
 	elseif kind == "Low" and not here then
-		Notices.show({ title = Strings.format("BossLow", boss), color = Palette.Elements.Fire.mid, seconds = 8, priority = 2, button = goThere })
+		Notices.show({ title = Strings.format("BossLow", boss), color = C.Gold, seconds = 8, priority = 2, button = goThere })
 	elseif kind == "Down" then
 		local names: { string } = {}
 		local all = if type(event.names) == "table" then event.names else {}
@@ -140,55 +141,44 @@ local function onBossEvent(event: any)
 		end
 		local more = #all - #names
 		local who = table.concat(names, ", ") .. (if more > 0 then Strings.format("AndMore", more) else "")
-		Notices.show({ title = Strings.format("BossDown", boss), sub = who, color = Palette.Elements.Wind.mid, seconds = 10, priority = 4 })
+		Notices.show({ title = Strings.format("BossDown", boss), sub = who, color = C.Good, seconds = 10, priority = 4 })
 	elseif kind == "Reset" then
-		Notices.show({ title = Strings.format("BossReset", boss), color = Palette.Brown, seconds = 5, priority = 1 })
+		Notices.show({ title = Strings.format("BossReset", boss), color = C.Line, seconds = 5, priority = 1 })
 	end
 end
 
-local function onLevelUp(event: any)
-	if type(event) ~= "table" or event.userId ~= player.UserId then
-		return
-	end
-	local points = event.points or 0
-	local open: (() -> ())? = nil
-	if points > 0 then
-		open = function()
-			local module = script.Parent:FindFirstChild("StatPanel")
-			if module and module:IsA("ModuleScript") then
-				local ok, panel = pcall(require, module)
+-- Nhắc cộng điểm sau khi lên cấp, kèm nút mở bảng Rồng (CombatHud gọi khi chữ lớn đã tan)
+function Notices.points(level: number, points: number)
+	Notices.show({
+		title = Strings.format("Level", level),
+		sub = Strings.format("LevelUpPoints", points),
+		color = C.Gold,
+		seconds = 6,
+		priority = 1,
+		button = {
+			key = "AddPoints",
+			run = function()
+				local ok, panel = pcall(require, script.Parent.StatPanel) -- nạp lúc bấm: StatPanel cần Guide, Guide cần Notices
 				if ok then
 					(panel :: any).toggle()
 				end
-			end
-		end
-	end
-	Notices.show({
-		title = Strings.format("LevelUpTitle", event.level or 0),
-		sub = if points > 0 then Strings.format("LevelUpPoints", points) else nil,
-		color = Palette.Gold,
-		seconds = 6,
-		priority = 1,
-		button = if open then { key = "AddPoints", run = open } else nil,
+			end,
+		},
 	})
 end
 
 function Notices.init(gui: ScreenGui)
 	Screen.init(gui)
-	box = UiKit.frame(gui, UDim2.fromOffset(300, 56), UDim2.new(), Palette.Cream, 14)
+	box, stroke = UiKit.plate(gui, UDim2.fromOffset(300, 56), UDim2.new())
 	box.Name = "BangRon"
 	box.Visible = false
 	box.ZIndex = 8
-	stroke = UiKit.stroke(box, Palette.Gold, 4)
-	titleLabel = UiKit.label(box, "", 18, Palette.Brown, UDim2.new(1, -20, 0, 22), UDim2.fromOffset(10, 4))
-	titleLabel.TextXAlignment = Enum.TextXAlignment.Left
-	titleLabel.TextTruncate = Enum.TextTruncate.AtEnd
-	titleLabel.TextWrapped = false
-	subLabel = UiKit.label(box, "", 16, Palette.Brown, UDim2.new(1, -20, 0, 22), UDim2.fromOffset(10, 28))
-	subLabel.TextXAlignment = Enum.TextXAlignment.Left
-	subLabel.TextTruncate = Enum.TextTruncate.AtEnd
-	subLabel.TextWrapped = false
-	action = UiKit.button(box, "", 16, UDim2.fromOffset(92, 48), UDim2.new(1, -96, 0, 4), Palette.Gold, Palette.Brown)
+	box.BackgroundTransparency = 0.1
+	stroke.Thickness = 2
+	stroke.Transparency = 0
+	titleLabel = UiKit.oneLine(UiKit.label(box, "", 18, C.Text, UDim2.new(1, -24, 0, 22), UDim2.fromOffset(12, 5)))
+	subLabel = UiKit.oneLine(UiKit.label(box, "", 16, C.Gold, UDim2.new(1, -24, 0, 22), UDim2.fromOffset(12, 28)))
+	action = UiKit.button(box, "", 16, UDim2.fromOffset(96, 48), UDim2.new(1, -100, 0, 4), C.Gold, C.Ink)
 	action.Visible = false
 	action.Activated:Connect(function()
 		AudioBridge.ui("Click")
@@ -204,7 +194,6 @@ function Notices.init(gui: ScreenGui)
 		box.Size = UDim2.fromOffset(item.w, item.h)
 	end)
 	Net.on("BossEvent", onBossEvent)
-	Net.on("LevelUp", onLevelUp)
 end
 
 return Notices

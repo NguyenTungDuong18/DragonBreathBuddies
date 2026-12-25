@@ -14,7 +14,8 @@ local Net = require(script.Parent.Net)
 
 local SealPanel = {}
 
-local TIER_COLOR = { Color3.fromHex("C97B3A"), Color3.fromHex("BFC5CC"), Palette.Gold } -- Đồng, Bạc, Vàng
+local C = Palette.Ui
+local TIER_COLOR = { Color3.fromHex("C97B3A"), Color3.fromHex("BFC5CC"), Palette.Ui.Gold } -- Đồng, Bạc, Vàng
 local STAT_KEY: { [string]: string } = { hp = "StatHp", mana = "StatMana", atk = "StatAtk", skill = "StatSkill", both = "StatBoth" }
 
 local window: PanelKit.Window
@@ -25,6 +26,7 @@ local compareLabel: TextLabel
 local equipButton: TextButton
 local mergeButton: TextButton
 local shardLabel: TextLabel
+local shardIcon: ImageLabel
 local exchangeButton: TextButton
 local dragonId: string? = nil
 local selectedId: string? = nil
@@ -83,7 +85,7 @@ local function compare(dragon: Types.Dragon, seal: Types.Seal?): string
 	for _, stat in { "hp", "mana", "atk", "skill" } do
 		local from, to = math.round((before :: any)[stat] * 10) / 10, math.round((after :: any)[stat] * 10) / 10
 		if from ~= to then
-			local color = if to > from then "#1E9C94" else "#D93A2B"
+			local color = if to > from then "#7DEBAC" else "#FF8C7C"
 			table.insert(parts, `{Strings.get(STAT_KEY[stat])} {from} <font color="{color}">{if to > from then "▲" else "▼"} {to}</font>`)
 		end
 	end
@@ -113,16 +115,18 @@ local function refresh()
 		local card = Instance.new("TextButton")
 		card.Name = seal.id
 		card.Text = ""
-		card.BackgroundColor3 = if seal.id == selectedId then Palette.Gold else Palette.Sand
+		card.BackgroundColor3 = if seal.id == selectedId then C.Gold:Lerp(C.Row, 0.45) else C.Row
 		card.BorderSizePixel = 0
 		card.LayoutOrder = i
 		card.Parent = scroll
-		UiKit.corner(card, 12)
-		UiKit.stroke(card, TIER_COLOR[seal.tier], 4)
-		UiKit.icon(card, "Shield", 34, UDim2.fromScale(0.5, 0.4), Vector2.new(0.5, 0.5))
+		card.AutoButtonColor = false
+		UiKit.corner(card, UiKit.RADIUS)
+		UiKit.stroke(card, TIER_COLOR[seal.tier], 2)
+		UiKit.feedback(card)
+		UiKit.icon(card, "Seal", 48, UDim2.fromScale(0.5, 0.4), Vector2.new(0.5, 0.5))
 		for p = 1, seal.tier do -- bậc đếm bằng chấm, không chỉ bằng màu
 			local pip = UiKit.frame(card, UDim2.fromOffset(9, 9), UDim2.new(0.5, (p - (seal.tier + 1) / 2) * 13 - 4, 1, -17), TIER_COLOR[seal.tier], -1)
-			UiKit.stroke(pip, Palette.Brown, 1)
+			UiKit.stroke(pip, C.Ink, 1)
 		end
 		if seal.id == dragon.sealId then
 			UiKit.icon(card, "Check", 20, UDim2.new(1, -22, 0, 2))
@@ -161,19 +165,36 @@ function SealPanel.init(gui: ScreenGui)
 	if window then
 		return
 	end
-	window = PanelKit.window(gui, "BangAn", "SealTitle", 600, 330)
+	window = PanelKit.window(gui, "BangAn", "SealTitle", 600, 330, 820, 480)
 	local body = window.body
-	scroll = PanelKit.grid(body, UDim2.fromOffset(270, 258), UDim2.new(), Vector2.new(78, 76), 8)
-	local x = 282
-	nameLabel = UiKit.label(body, "", 20, Palette.Brown, UDim2.fromOffset(286, 26), UDim2.fromOffset(x, 0))
-	statLabel = UiKit.label(body, "", 17, Palette.Brown, UDim2.fromOffset(286, 22), UDim2.fromOffset(x, 28))
-	compareLabel = UiKit.label(body, "", 16, Palette.Brown, UDim2.fromOffset(286, 44), UDim2.fromOffset(x, 52))
+	scroll = PanelKit.grid(body, Vector2.new(78, 76), 8)
+	nameLabel = UiKit.oneLine(UiKit.title(body, "", 22, C.Text, UDim2.new(), UDim2.new()))
+	statLabel = UiKit.oneLine(UiKit.label(body, "", 17, C.Gold, UDim2.new(), UDim2.new()))
+	compareLabel = UiKit.label(body, "", 16, C.Text, UDim2.new(), UDim2.new())
+	compareLabel.TextXAlignment = Enum.TextXAlignment.Left
+	compareLabel.TextYAlignment = Enum.TextYAlignment.Top
 	compareLabel.RichText = true
-	equipButton = UiKit.button(body, "", 17, UDim2.fromOffset(140, 48), UDim2.fromOffset(x, 100), Palette.Gold, Palette.Brown)
-	mergeButton = UiKit.button(body, "", 16, UDim2.fromOffset(142, 48), UDim2.fromOffset(x + 146, 100), Palette.Elements.Wind.light, Palette.Brown)
-	shardLabel = UiKit.label(body, "", 17, Palette.Brown, UDim2.fromOffset(286, 24), UDim2.fromOffset(x, 158))
-	exchangeButton = UiKit.button(body, "", 17, UDim2.fromOffset(286, 48), UDim2.fromOffset(x, 186), Palette.Elements.Storm.light, Palette.Brown)
+	equipButton = UiKit.button(body, "", 17, UDim2.new(), UDim2.new(), C.Gold, C.Ink)
+	mergeButton = UiKit.button(body, "", 17, UDim2.new(), UDim2.new(), C.Good, C.Text)
+	shardIcon = UiKit.icon(body, "Shard", 32, UDim2.new())
+	shardLabel = UiKit.oneLine(UiKit.label(body, "", 17, C.Text, UDim2.new(), UDim2.new()))
+	exchangeButton = UiKit.button(body, "", 17, UDim2.new(), UDim2.new(), C.Cool, C.Text)
 	Strings.bind(exchangeButton, "ShardExchange")
+	PanelKit.arrange(window, function(wide)
+		local tall = if wide then 408 else 258 -- chiều cao thân
+		local x = if wide then 400 else 282
+		local room = (if wide then 788 else 568) - x
+		UiKit.place(scroll, 0, 0, x - 12, tall)
+		UiKit.place(nameLabel, x, 0, room, 28)
+		UiKit.place(statLabel, x, 28, room, 22)
+		UiKit.place(compareLabel, x, 54, room, if wide then 130 else 44)
+		local y, half = tall - 158, math.floor((room - 8) / 2)
+		UiKit.place(equipButton, x, y, half, 50)
+		UiKit.place(mergeButton, x + half + 8, y, half, 50)
+		UiKit.place(shardIcon, x, y + 62, 32, 32)
+		UiKit.place(shardLabel, x + 40, y + 62, room - 40, 32)
+		UiKit.place(exchangeButton, x, y + 106, room, 50)
+	end)
 	window.focus = equipButton
 	equipButton.Activated:Connect(function()
 		local seal = sealOf(selectedId)
