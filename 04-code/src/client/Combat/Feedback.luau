@@ -128,7 +128,7 @@ local function showNumber(id: string, world: Vector3, amount: number, strong: bo
 	local f = popText(world, numberText(merged.amount), Rules.numberSize(strong, kind, amount), color, stroke)
 	local used: { [number]: boolean } = {}
 	for _, other in active do
-		if other ~= f and (other.id == id or (other.world - world).Magnitude < 5) then -- cả quái đứng sát bên
+		if other ~= f and (other.id == id or (other.world - world).Magnitude < 12) then -- cả quái gần đó: nhìn từ lưng rồng to, 12 stud vẫn đè số
 			used[other.lane] = true
 		end
 	end
