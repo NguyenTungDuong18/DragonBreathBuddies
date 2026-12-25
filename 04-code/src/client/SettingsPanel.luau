@@ -151,6 +151,9 @@ build.Controls = function(page, add)
 	toggleOf("haptics", page, add)
 	sliderOf("touchScale", page, add, 0.1, times)
 	choiceOf("touchLayout", page, add, { "Right", "Left" })
+	if Settings.device() == "Touch" then
+		return -- điện thoại không có phím để đổi
+	end
 	add(Controls.header(page, order(page), Text.get("Set_Keys")))
 	add(Controls.note(page, order(page), function()
 		return keyMessage
