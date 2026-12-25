@@ -78,7 +78,8 @@ local function thumb(out: { [string]: Item }, o: Options, base: number)
 	-- Kéo cụm về trong màn hình nếu người chơi phóng to, dời quá tay
 	local minX, minY = math.huge, math.huge
 	for _, name in Layout.SLOTS do
-		minX, minY = math.min(minX, out[name].x), math.min(minY, out[name].y)
+		local item: Item = out[name]
+		minX, minY = math.min(minX, item.x), math.min(minY, item.y)
 	end
 	if minX < 8 or minY < 4 then
 		cluster(fx + math.max(0, 8 - minX), fy + math.max(0, 4 - minY))
@@ -104,7 +105,7 @@ local function hotbar(out: { [string]: Item }, o: Options)
 	out.down = rect(left + 4 * (slot + gap) + gap, top, slot, slot, true)
 	out.mana = rect(x, top - gap - manaH, barW, manaH)
 	out.hp = rect(x, out.mana.y - 3 - hpH, barW, hpH)
-	out.mountHint = rect(w / 2 - 130, out.hp.y - 38, 260, 32)
+	out.mountHint = rect(w / 2 - 130, out.hp.y - 33, 260, 32)
 end
 
 function Layout.compute(o: Options): { [string]: Item }
@@ -126,12 +127,13 @@ function Layout.compute(o: Options): { [string]: Item }
 	if touch then
 		out.hp, out.mana, out.xp = rect(L + 66, T, 170, 22), rect(L + 66, T + 24, 170, 14), rect(L + 66, T + 40, 170, 20)
 	end
-	out.name = rect(L + face + 8, T, 168, face)
-	local y = T + face + 5
-	out.partner = rect(L, y, 150, 28)
-	out.quest = rect(L, y + 34, 236, 52)
-	out.questSkip = rect(L, y + 90, 148, 48, true) -- chỉ có trong lúc học; băng rôn lùi xuống đây thì đè lên nó vài giây
-	out.questNav = rect(L + 236 - 50, y + 36, 48, 48, true)
+	local short = not touch and h < 400 -- cửa sổ thấp có thanh chiêu: rồng phụ lên nằm dưới tên, nhường chỗ
+	out.name = rect(L + face + 8, T, 168, if short then 30 else face)
+	out.partner = if short then rect(L + face + 8, T + 32, 150, 28) else rect(L, T + face + 5, 150, 28)
+	local y = T + face + (if short then 4 else 39)
+	out.quest = rect(L, y, 236, 52)
+	out.questSkip = rect(L, y + 56, 148, 48, true) -- chỉ có trong lúc học; băng rôn lùi xuống đây thì đè lên nó vài giây
+	out.questNav = rect(L + 236 - 50, y + 2, 48, 48, true)
 
 	-- Trên phải: sáu nút menu một hàng, dưới là ví tiền
 	local mb = math.clamp(math.round(48 * base), Layout.MIN_BUTTON, 52)
@@ -160,7 +162,7 @@ function Layout.compute(o: Options): { [string]: Item }
 	end
 	-- Băng rôn: dưới thanh boss, lệch khỏi khối nhiệm vụ
 	local bannerW = math.min(math.clamp(w - 2 * (gapLeft + 4), 240, 460), w - gapLeft - R)
-	out.banner = rect(math.clamp(w / 2 - bannerW / 2, gapLeft, w - R - bannerW), math.max(out.boss.y + out.boss.h, out.wallet.y + out.wallet.h) + 8, bannerW, 56)
+	out.banner = rect(math.clamp(w / 2 - bannerW / 2, gapLeft, w - R - bannerW), math.max(out.boss.y + out.boss.h, out.wallet.y + out.wallet.h) + (if short then 2 else 8), bannerW, 56)
 	-- Màn chữ lên cấp, tiến hóa: phần ba trên, giữa màn hình, chỉ là chữ nên không chặn bấm
 	local momentY = math.max(out.banner.y, h * 0.14)
 	out.moment = rect(0, momentY, w, math.clamp(h * 0.28, 120, 190))
@@ -180,7 +182,7 @@ function Layout.compute(o: Options): { [string]: Item }
 	return out
 end
 
--- Các mục dùng để kiểm "không đè nhau": không tính khối mẹ chứa nút con và vùng nhảy
+-- Các mục dùng để kiểm "không đè nhau": không tính khối mẹ chứa nút con và vùng nhảy. mountHint nhường chỗ khi có băng rôn (CombatHud)
 Layout.CHECKED = {
 	"me", "hp", "mana", "xp", "partner", "quest", "menu", "wallet", "boss", "banner", "fire", "Skill1", "Skill2", "Fusion", "ride", "down", "mountHint",
 }

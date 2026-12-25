@@ -315,6 +315,7 @@ local function applyLayout()
 	put(meBox, "me")
 	put(nameLabel, "name")
 	nameLabel.Size = UDim2.fromOffset(Screen.item("name").w, 34)
+	rarityLabel.Visible = Screen.item("name").h >= 54
 	nameLabel.Visible = not touch -- cảm ứng: chỗ này là ba thanh đo
 	put(partnerBox, "partner")
 	put(hpMeter.root, "hp")
@@ -656,7 +657,7 @@ function CombatHud.step(dt: number, view: View?)
 		local wide = if touch then 0.56 else 1
 		fuel.Size = UDim2.new(breath.ratio * wide, if touch then 0 else -8 * breath.ratio, 0, 5)
 	end
-	set(mountHint, "Visible", fighting and v.needMount == true and v.targetId ~= nil)
+	set(mountHint, "Visible", fighting and v.needMount == true and v.targetId ~= nil and not Notices.visible())
 	stepXp(dt)
 end
 

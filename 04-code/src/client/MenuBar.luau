@@ -102,7 +102,7 @@ function MenuBar.init(gui: ScreenGui)
 		end)
 		UiKit.tooltip(button, function()
 			local key = keyOf(entry)
-			return Strings.get(entry.title) .. (if key then `  [{if key == Enum.KeyCode.Comma then "," else key.Name}]` else "")
+			return Strings.get(entry.title) .. (if key then `  [{if key == Enum.KeyCode.Comma then "," else key.Name}]` else ""), nil
 		end, true)
 		buttons[entry.name] = button
 	end
@@ -117,7 +117,7 @@ function MenuBar.init(gui: ScreenGui)
 		end
 	end)
 	UserInputService.InputBegan:Connect(function(input, processed)
-		if processed or not bar.Visible or input.KeyCode == Enum.KeyCode.Unknown then
+		if processed or not bar.Visible or input.UserInputType ~= Enum.UserInputType.Keyboard then
 			return
 		end
 		for _, entry in list do

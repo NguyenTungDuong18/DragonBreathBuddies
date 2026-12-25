@@ -1,7 +1,6 @@
 -- Kiểm tra giao diện: chữ đủ hai thứ tiếng, bố cục 5 cỡ màn hình, nút >= 48, bảng vừa điện thoại, HUD không gán thừa.
 -- Chạy: tools/lune.exe run tests/ui
 local fs = require("@lune/fs")
-local luau = require("@lune/luau")
 local roblox = require("@lune/roblox")
 local Layout = require("../src/client/Ui/Layout")
 local En = require("../src/client/Ui/Lang/En")
@@ -170,7 +169,7 @@ end
 
 -- ===== 2. Bố cục năm cỡ màn hình =====
 local SIZES = { { 686, 281 }, { 667, 317 }, { 749, 332 }, { 1024, 710 }, { 1366, 710 }, { 1920, 1022 } } -- 5 cỡ của đặc tả, trừ dải thanh Roblox 58 và tai thỏ (đo thật trong Device Simulator)
-local BUTTONS = { "fire", "Skill1", "Skill2", "Fusion", "Dash", "ride", "down", "questNav", "menuEgg", "menuDragons", "menuMap", "menuBook", "menuNest", "menuSettings" }
+local BUTTONS = { "fire", "Skill1", "Skill2", "Fusion", "ride", "down", "questNav", "menuEgg", "menuDragons", "menuMap", "menuBook", "menuNest", "menuSettings" }
 for _, size in SIZES do
 	for _, input in { "Touch", "Keyboard", "Gamepad" } do
 		local label = `{size[1]}x{size[2]} {input}`
@@ -179,15 +178,22 @@ for _, size in SIZES do
 		for i, a in Layout.CHECKED do
 			for j = i + 1, #Layout.CHECKED do
 				local b = Layout.CHECKED[j]
-				if Layout.overlap(items[a], items[b]) then
+				if Layout.overlap(items[a], items[b]) and not (a == "banner" and b == "mountHint") then
 					table.insert(clash, a .. "x" .. b)
 				end
 			end
-			if input == "Touch" and a ~= "xp" and Layout.overlap(items[a], items.jump) then
+			if input == "Touch" and Layout.overlap(items[a], items.jump) then
 				table.insert(clash, a .. "xnutNhay")
 			end
 		end
 		check("không đè nhau: " .. label, #clash == 0, table.concat(clash, ","))
+		local fire, one, two, fusion, xp, hp = items.fire, items.Skill1, items.Skill2, items.Fusion, items.xp, items.hp
+		if input ~= "Touch" then
+			local flat = fire.y == one.y and one.y == two.y and two.y == fusion.y and fire.x < one.x and one.x < two.x and two.x < fusion.x
+			check("thanh chiêu nằm ngang, giữa dưới: " .. label, flat and math.abs((fire.x + fusion.x + fusion.w) / 2 - size[1] / 2) <= 2 and fire.y > size[2] / 2, `{fire.x} {fusion.x}`)
+			check("máu trên, kinh nghiệm dưới thanh chiêu: " .. label, hp.y + hp.h <= fire.y and xp.y >= fire.y + fire.h and xp.w >= 200, `{hp.y} {fire.y} {xp.y}`)
+		end
+		check("thanh kinh nghiệm đủ to để đọc số: " .. label, xp.w >= 160 and xp.h >= 18, `{xp.w}x{xp.h}`)
 		local small = {}
 		for _, name in BUTTONS do
 			if items[name].w < 48 or items[name].h < 48 then
@@ -208,7 +214,7 @@ check("màn hình dọc, hẹp: tính bố cục không lỗi", pcall(Layout.com
 -- Cỡ nút nhỏ nhất vẫn >= 48 và cụm nút dời được
 do
 	local tiny = Layout.compute({ w = 667, h = 317, input = "Touch", touchScale = 0.7, band = 58 })
-	check("touchScale 0.7 vẫn không có nút dưới 48", tiny.Skill1.w >= 48 and tiny.Dash.w >= 48 and tiny.fire.w >= 48, tiny.Skill1.w)
+	check("touchScale 0.7 vẫn không có nút dưới 48", tiny.Skill1.w >= 48 and tiny.fire.w >= 48, tiny.Skill1.w)
 	local big = Layout.compute({ w = 749, h = 332, input = "Touch", touchScale = 1.5, band = 58 })
 	local clash = {}
 	for i, a in Layout.CHECKED do
@@ -246,7 +252,7 @@ local PHONE_W, PHONE_H = 667 - 16, 375 - 16
 local tooBig, tinyButtons = {}, {}
 for _, path in clientFiles do
 	local text = sourceOf(path)
-	for name, w, h in text:gmatch('PanelKit%.window%(gui, "(%w+)", "[%w_]+", (%d+), (%d+)%)') do
+	for name, w, h in text:gmatch('PanelKit%.window%(gui, "(%w+)", "[%w_]+", (%d+), (%d+), %d+, %d+%)') do
 		if tonumber(w) > PHONE_W or tonumber(h) > PHONE_H then
 			table.insert(tooBig, `{name} {w}x{h} ({path})`)
 		end
@@ -293,246 +299,11 @@ do
 end
 
 -- ===== 5. Chạy thật CombatHud trong Roblox giả =====
-local Instance, Vector2, UDim2, Color3 = roblox.Instance, roblox.Vector2, roblox.UDim2, roblox.Color3
-local clock = 1000
-local queue = {}
-local errors = {}
-local function resume(thread, ...)
-	local ok, err = coroutine.resume(thread, ...)
-	if not ok then
-		table.insert(errors, tostring(err))
-	end
-end
-local task = {
-	spawn = function(f, ...)
-		local thread = if type(f) == "thread" then f else coroutine.create(f)
-		resume(thread, ...)
-		return thread
-	end,
-	delay = function(seconds, f)
-		table.insert(queue, { at = clock + seconds, thread = coroutine.create(f) })
-	end,
-	defer = function(f, ...)
-		resume(coroutine.create(f), ...)
-	end,
-	wait = function(seconds)
-		table.insert(queue, { at = clock + (seconds or 0), thread = coroutine.running() })
-		coroutine.yield()
-		return seconds or 0
-	end,
-}
-local function newSignal()
-	local listeners = {}
-	local signal = {}
-	function signal:Connect(f)
-		local item = { f = f }
-		table.insert(listeners, item)
-		return { Disconnect = function()
-			local i = table.find(listeners, item)
-			if i then
-				table.remove(listeners, i)
-			end
-		end }
-	end
-	function signal:Fire(...)
-		for _, item in table.clone(listeners) do
-			task.spawn(item.f, ...)
-		end
-	end
-	signal.Once = signal.Connect
-	return signal
-end
-local store = {}
-local nextId = 0
-local function dataOf(instance)
-	local id = instance:GetAttribute("__id")
-	if not id then
-		nextId += 1
-		id = nextId
-		instance:SetAttribute("__id", id)
-		store[id] = {}
-	end
-	return store[id]
-end
-local function signalProperty(class, name)
-	roblox.implementProperty(class, name, function(instance)
-		local data = dataOf(instance)
-		data[name] = data[name] or newSignal()
-		return data[name]
-	end)
-end
-local defaults = {}
-local function valueProperty(class, name, default)
-	table.insert(defaults, { class = class, name = name, value = default })
-	roblox.implementProperty(class, name, function(instance)
-		local value = dataOf(instance)[name]
-		if value == nil then
-			return default
-		end
-		return value
-	end, function(instance, value)
-		dataOf(instance)[name] = value
-	end)
-end
-local game = Instance.new("DataModel")
-local localPlayer
-for class, names in {
-	RemoteEvent = { "OnClientEvent", "OnServerEvent" },
-	UnreliableRemoteEvent = { "OnClientEvent", "OnServerEvent" },
-	UserInputService = { "InputBegan", "InputEnded" },
-	GuiButton = { "Activated", "MouseButton1Down", "MouseButton1Up", "MouseLeave" },
-	GuiObject = { "InputBegan", "InputEnded" },
-	ValueBase = { "Changed" },
-	Instance = { "ChildAdded" },
-	RunService = { "Heartbeat", "RenderStepped" },
-	Players = { "PlayerAdded", "PlayerRemoving" },
-} do
-	for _, name in names do
-		signalProperty(class, name)
-	end
-end
-valueProperty("GuiBase2d", "AbsoluteSize", Vector2.new(844, 390))
-valueProperty("TextLabel", "TextFits", true) -- Roblox giả không đo chữ: coi như vừa, bài cỡ chữ tự đặt nhãn nào chật
-valueProperty("TextButton", "TextFits", true)
-valueProperty("TextLabel", "TextBounds", Vector2.zero)
-valueProperty("TextButton", "TextBounds", Vector2.zero)
-valueProperty("GuiBase2d", "AbsolutePosition", Vector2.new(0, 0))
-valueProperty("UserInputService", "PreferredInput", roblox.Enum.PreferredInput.Touch)
-valueProperty("GuiService", "ReducedMotionEnabled", false)
-valueProperty("GuiService", "SelectedObject", nil)
-valueProperty("GuiService", "TouchControlsEnabled", true)
-valueProperty("GuiService", "TopbarInset", roblox.Rect.new(215, 0, 844, 58))
-valueProperty("LocalizationService", "RobloxLocaleId", "en-us")
-local function applyDefaults(instance)
-	for _, item in defaults do
-		if instance:IsA(item.class) then
-			pcall(function()
-				instance[item.name] = item.value
-			end)
-		end
-	end
-	return instance
-end
-local rawNew = Instance.new
-local function newInstance(class)
-	return applyDefaults(rawNew(class))
-end
-localPlayer = newInstance("Player")
-for _, name in { "Players", "UserInputService", "GuiService", "LocalizationService", "RunService", "Workspace", "ReplicatedStorage", "TweenService", "StarterGui", "CollectionService" } do
-	pcall(function()
-		applyDefaults(game:GetService(name))
-	end)
-end
-game:GetService("Players").LocalPlayer = localPlayer
-local function propertySignal(instance, name)
-	local data = dataOf(instance)
-	local key = "ps_" .. name
-	data[key] = data[key] or newSignal()
-	return data[key]
-end
-roblox.implementMethod("Instance", "GetPropertyChangedSignal", function(instance, name)
-	return propertySignal(instance, name)
-end)
-roblox.implementMethod("Instance", "GetAttributeChangedSignal", function(instance, name)
-	return propertySignal(instance, "attr_" .. name)
-end)
-roblox.implementMethod("Instance", "WaitForChild", function(instance, name)
-	return instance:FindFirstChild(name)
-end)
-roblox.implementMethod("RunService", "IsStudio", function()
-	return true
-end)
-roblox.implementMethod("RunService", "IsServer", function()
-	return false
-end)
-roblox.implementMethod("StarterGui", "SetCoreGuiEnabled", function() end)
-roblox.implementMethod("Workspace", "GetServerTimeNow", function()
-	return clock
-end)
-roblox.implementMethod("TweenService", "Create", function(_, instance, _, goal)
-	return { Play = function()
-		for key, value in goal do
-			pcall(function()
-				instance[key] = value
-			end)
-		end
-	end, Cancel = function() end }
-end)
-roblox.implementMethod("GuiService", "GetGuiInset", function()
-	return Vector2.new(0, 58), Vector2.zero
-end)
-roblox.implementMethod("GuiService", "Select", function() end)
-
--- Cây mã nguồn: shared -> ReplicatedStorage.DBB, client -> thư mục Root
-local sources = {}
-local function mount(path, parent, name)
-	local folder = newInstance("Folder")
-	folder.Name = name
-	for _, entry in fs.readDir(path) do
-		local full = path .. "/" .. entry
-		if fs.isDir(full) then
-			if not (entry == "MeshData" or entry == "Vfx" or entry == "World" or entry == "Audio" or entry == "Species" or entry == "Rider") then
-				mount(full, folder, entry)
-			end
-		elseif entry:match("%.luau$") and not entry:match("%.client%.luau$") then
-			local item = newInstance("ModuleScript")
-			item.Name = entry:gsub("%.luau$", "")
-			item:SetAttribute("Path", full)
-			sources[full] = fs.readFile(full)
-			item.Parent = folder
-		end
-	end
-	folder.Parent = parent
-	return folder
-end
-local replicated = game:GetService("ReplicatedStorage")
-mount("src/shared", replicated, "DBB")
-local remotes = newInstance("Folder")
-remotes.Name = "DBBRemotes"
-remotes.Parent = replicated
-local remoteNames = {}
-for list, class in { NAMES = "RemoteEvent", UNRELIABLE = "UnreliableRemoteEvent" } do
-	local text = sources["src/shared/Remotes.luau"]:match(`local {list} = (%b\{})`):gsub("%-%-[^\n]*", "")
-	for name in text:gmatch('"(%w+)"') do
-		remoteNames[name] = true
-		local remote = newInstance(class)
-		remote.Name = name
-		remote.Parent = remotes
-	end
-end
-local root = mount("src/client", newInstance("Folder"), "Root")
-
-local loadedModules = {}
-local env
-local function runModule(item)
-	local path = item:GetAttribute("Path")
-	if loadedModules[path] ~= nil then
-		return loadedModules[path]
-	end
-	local scriptEnv = table.clone(env)
-	scriptEnv.script = item
-	local chunk = luau.load(sources[path], { debugName = path, environment = scriptEnv })
-	local result = chunk()
-	loadedModules[path] = result
-	return result
-end
-env = {
-	game = game,
-	Instance = { new = newInstance },
-	require = runModule,
-	task = task,
-	UDim2 = roblox.UDim2, UDim = roblox.UDim, Vector2 = roblox.Vector2, Vector3 = roblox.Vector3, Color3 = roblox.Color3,
-	Font = roblox.Font, Enum = roblox.Enum, NumberSequence = roblox.NumberSequence, NumberSequenceKeypoint = roblox.NumberSequenceKeypoint,
-	ColorSequence = roblox.ColorSequence, ColorSequenceKeypoint = roblox.ColorSequenceKeypoint, CFrame = roblox.CFrame, Rect = roblox.Rect,
-	TweenInfo = { new = function() return {} end },
-	typeof = function(value)
-		return typeof(value)
-	end,
-	warn = function() end, print = print, os = os, math = math, string = string, table = table, pairs = pairs, ipairs = ipairs, next = next,
-	pcall = pcall, error = error, select = select, tostring = tostring, tonumber = tonumber, type = type, setmetatable = setmetatable,
-	getmetatable = getmetatable, assert = assert, unpack = table.unpack, rawset = rawset, rawget = rawget, utf8 = utf8, coroutine = coroutine,
-	workspace = game:GetService("Workspace"),
-}
+local H = require("./ui_lib")
+local Vector2, UDim2, Color3 = roblox.Vector2, roblox.UDim2, roblox.Color3
+local game, root, remotes, replicated, localPlayer = H.game, H.root, H.remotes, H.replicated, H.localPlayer
+local newInstance, dataOf, propertySignal, runModule = H.newInstance, H.dataOf, H.propertySignal, H.runModule
+local loadedModules, sources, remoteNames, errors = H.loadedModules, H.sources, H.remoteNames, H.errors
 localPlayer:SetAttribute("Element", "Fire")
 localPlayer:SetAttribute("Species", "FireCommon")
 localPlayer:SetAttribute("Level", 12)
@@ -546,10 +317,9 @@ localPlayer:SetAttribute("Stage", 2)
 localPlayer:SetAttribute("CompanionSpecies", "IceCommon")
 localPlayer:SetAttribute("CompanionStage", 2)
 localPlayer:SetAttribute("CompanionLevel", 8)
-localPlayer:SetAttribute("Skill1ReadyAt", clock + 4)
+localPlayer:SetAttribute("Skill1ReadyAt", H.clock + 4)
 localPlayer:SetAttribute("Skill2ReadyAt", 0)
 localPlayer:SetAttribute("FusionReadyAt", 0)
-localPlayer:SetAttribute("DashReadyAt", 0)
 
 local presses = {}
 loadedModules["src/client/Combat/Combat.luau"] = {
@@ -576,12 +346,12 @@ if ok then
 	localPlayer:SetAttribute("CompanionSpecies", nil)
 	pcall(hud.step, 0, { active = true })
 	local fresh = hudOrErr.gui.HudDanh
-	check("người mới: ẩn hẳn chiêu 2 và Hợp Hơi", fresh.Skill1.Visible and not fresh.Skill2.Visible and not fresh.Fusion.Visible, "")
+	check("người mới, cảm ứng: ẩn hẳn chiêu 2 và Hợp Hơi", fresh.Skill1.Visible and not fresh.Skill2.Visible and not fresh.Fusion.Visible, "")
 	localPlayer:SetAttribute("Stage", "Youth")
 	localPlayer:SetAttribute("CompanionSpecies", "IceCommon")
 	local stepOk, stepErr = pcall(function()
 		for _ = 1, 5 do
-			clock += 1 / 60
+			H.clock += 1 / 60
 			hud.step(1 / 60, { active = true })
 		end
 	end)
@@ -607,19 +377,15 @@ if ok then
 		service.PreferredInput = roblox.Enum.PreferredInput[kind]
 		propertySignal(service, "PreferredInput"):Fire()
 		local list = {}
-		for _, name in { "NutPhun", "Skill1", "Skill2", "Fusion", "Dash" } do
-			for _, item in panel[name]:GetChildren() do
-				if item.ClassName == "TextLabel" and item.BackgroundTransparency < 1 then
-					table.insert(list, if item.Visible then item.Text else "-")
-				end
-			end
+		for _, name in { "NutPhun", "Skill1", "Skill2", "Fusion" } do
+			table.insert(list, if panel[name].Phim.Visible then panel[name].Phim.Text else "-")
 		end
 		return table.concat(list, " ")
 	end
 	local pad, keys, touch = chips("Gamepad"), chips("KeyboardAndMouse"), chips("Touch")
-	check("nút hiện đúng nút tay cầm, phím, và không hiện khi chạm", pad == "R2 X Y R1 B" and keys == "E R V X Q" and touch == "- - - - -", `{pad} | {keys} | {touch}`)
+	check("nút hiện đúng nút tay cầm, phím, và không hiện khi chạm", pad == "R2 X Y R1" and keys == "E R V X" and touch == "- - - -", `{pad} | {keys} | {touch}`)
 	hud.step(0, { active = true, down = true })
-	check("ngất: ẩn mọi nút đánh", not (panel.NutPhun.Visible or panel.Skill1.Visible or panel.Dash.Visible), "")
+	check("ngất: ẩn mọi nút đánh", not (panel.NutPhun.Visible or panel.Skill1.Visible or panel.KinhNghiem.Visible == false), "")
 	hud.step(0, { active = true })
 	-- Đổi một giá trị thì chỉ vài thuộc tính được ghi
 	localPlayer:SetAttribute("Hp", 60)
@@ -661,7 +427,7 @@ do
 	-- Phần 3D và âm thanh không thuộc bài này: thay bằng module rỗng, hàm nào cũng gọi được
 	for _, name in { "DragonPreview", "HatchScene", "RideController", "CinemaCamera", "AudioBridge" } do
 		local stub
-		stub = setmetatable({}, { __index = function()
+		stub = setmetatable({ frame = newInstance("Frame") }, { __index = function()
 			return function()
 				return stub
 			end
@@ -727,7 +493,7 @@ do
 		local input = game:GetService("UserInputService")
 		input.PreferredInput = roblox.Enum.PreferredInput.KeyboardAndMouse
 		propertySignal(input, "PreferredInput"):Fire()
-		local chip = gui.NutCuoi:FindFirstChildOfClass("TextLabel")
+		local chip = gui.NutCuoi.Phim
 		local first = chip.Text
 		runModule(root.Settings).set("keys", { Ride = "Z" })
 		check("đổi phím Cưỡi thì chữ trên nút đổi theo", first == "F" and chip.Text == "Z", `{first} {chip.Text}`)
@@ -785,16 +551,8 @@ do
 		mobs.Parent = replicated
 		localPlayer:SetAttribute("Area", "SanMocTinh")
 		for _ = 1, 3 do -- chạy các luồng đang task.wait
-			clock += 1
-			local due = queue
-			queue = {}
-			for _, item in due do
-				if item.at <= clock then
-					resume(item.thread)
-				else
-					table.insert(queue, item)
-				end
-			end
+			H.clock += 1
+			H.flush()
 		end
 		remotes.Hits.OnClientEvent:Fire({ { id = "m1", amount = 40 } })
 		local mine = ""
