@@ -580,6 +580,22 @@ if ok then
 	service.InputEnded:Fire(two)
 	service.InputEnded:Fire(one)
 	check("hai ngón cùng lúc: mỗi ngón giữ đúng nút của mình", table.concat(presses, " ") == "+Breath +Skill1 -Skill1 -Breath", table.concat(presses, " "))
+	-- Tay cầm và bàn phím: chữ trên nút đổi theo kiểu nhập
+	local function chips(kind)
+		service.PreferredInput = roblox.Enum.PreferredInput[kind]
+		propertySignal(service, "PreferredInput"):Fire()
+		local list = {}
+		for _, name in { "NutPhun", "Skill1", "Skill2", "Fusion", "Dash" } do
+			for _, item in panel[name]:GetChildren() do
+				if item.ClassName == "TextLabel" and item.BackgroundTransparency < 1 then
+					table.insert(list, if item.Visible then item.Text else "-")
+				end
+			end
+		end
+		return table.concat(list, " ")
+	end
+	local pad, keys, touch = chips("Gamepad"), chips("KeyboardAndMouse"), chips("Touch")
+	check("nút hiện đúng nút tay cầm, phím, và không hiện khi chạm", pad == "R2 X Y R1 B" and keys == "E R V X Q" and touch == "- - - - -", `{pad} | {keys} | {touch}`)
 	hud.step(0, { active = true, down = true })
 	check("ngất: ẩn mọi nút đánh", not (panel.NutPhun.Visible or panel.Skill1.Visible or panel.Dash.Visible), "")
 	hud.step(0, { active = true })

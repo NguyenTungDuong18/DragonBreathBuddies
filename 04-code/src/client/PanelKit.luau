@@ -178,7 +178,7 @@ function PanelKit.window(gui: ScreenGui, name: string, titleKey: string, width: 
 	PanelKit.fit(gui, panel, width, height, function(lead)
 		title.Position = UDim2.fromOffset(math.max(20, lead + 8), 0)
 		title.Visible = lead == 0 or tabs:FindFirstChildOfClass("TextButton") == nil
-		tabs.Position = UDim2.fromOffset(math.max(150, lead + 8), 5)
+		tabs.Position = UDim2.fromOffset(math.max(178, lead + 8), 5)
 	end)
 	local closeButton = UiKit.button(panel, "X", 22, UDim2.fromOffset(48, 48), UDim2.new(1, -56, 0, 7), Palette.Elements.Fire.light, Palette.Brown)
 	closeButton.Name = "Dong"
@@ -216,7 +216,7 @@ function PanelKit.tabs(window: Window, keys: { string }, width: number, pages: {
 		end)
 		buttons[i] = button
 	end
-	if row.Position.X.Offset > 150 then -- màn hình thấp: hết chỗ cho tiêu đề
+	if row.Position.X.Offset > 178 then -- màn hình thấp: hết chỗ cho tiêu đề
 		window.title.Visible = false
 	end
 	return show
