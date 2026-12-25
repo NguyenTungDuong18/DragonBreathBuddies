@@ -58,6 +58,8 @@ print("== Khóa quái phía trước ==")
 local front = { cand("near", 0, 3, -10), cand("far", 0, 3, -25), cand("behind", 0, 3, 6) }
 check("khóa quái gần nhất phía trước", Rules.pickFront(front, origin, dir, 40, nil) == "near")
 check("không khóa quái sau lưng", Rules.pickFront({ front[3] }, origin, dir, 40, nil) == nil)
+check("trước mặt trống: khóa con sát lưng, gần nhất trước", Rules.pickClosest({ cand("xa", 0, 3, 12), cand("sat", 0, 3, 6) }, origin, 14) == "sat")
+check("sau lưng ngoài 14 stud: không khóa", Rules.pickClosest({ cand("xa", 0, 3, 20) }, origin, 14) == nil)
 check("hết tầm thì nil", Rules.pickFront({ cand("x", 0, 3, -50) }, origin, dir, 40, nil) == nil)
 local pair = { cand("a", -3, 3, -12), cand("b", 3, 3, -11.6) }
 check("đang khóa a, b chỉ gần hơn chút: giữ a", Rules.pickFront(pair, origin, dir, 40, "a") == "a")

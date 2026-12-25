@@ -19,6 +19,7 @@ params.FilterType = Enum.RaycastFilterType.Include
 params.IgnoreWater = true
 local refreshTimer = 0
 local NEAR_LOCK = 28
+local TOUCH_LOCK = 14 -- trước mặt không có ai: con đứng sát người ở bất kỳ hướng nào
 local HEIGHT = 2.5 -- điểm ngắm khi không có quái: ngang miệng rồng
 
 local function refreshParams()
@@ -64,13 +65,14 @@ function Aim.step(dt: number, root: BasePart?, riding: boolean)
 		local cands = MobView.candidates(rootPos, Rules.AIM_RANGE)
 		picked = Rules.pickByRay(cands, origin, dir, Rules.AIM_RANGE + (origin - rootPos).Magnitude, assist, current)
 		if assist and not picked then -- con trỏ không gần quái nào: khóa con gần nhất trước mặt, trong tầm phun
-			picked = Rules.pickFront(cands, rootPos, look, NEAR_LOCK, current)
+			picked = Rules.pickFront(cands, rootPos, look, NEAR_LOCK, current) or Rules.pickClosest(cands, rootPos, TOUCH_LOCK)
 		end
 		local hit = Workspace:Raycast(origin, dir * 300, params)
 		fallback = if hit then hit.Position + Vector3.new(0, HEIGHT, 0) else origin + dir * 80
 	else
 		if assist then
-			picked = Rules.pickFront(MobView.candidates(rootPos, Rules.AIM_RANGE), rootPos, root.CFrame.LookVector, Rules.AIM_RANGE, current)
+			local cands = MobView.candidates(rootPos, Rules.AIM_RANGE)
+			picked = Rules.pickFront(cands, rootPos, root.CFrame.LookVector, Rules.AIM_RANGE, current) or Rules.pickClosest(cands, rootPos, TOUCH_LOCK)
 		end
 		local forward = if riding then look else Vector3.new(look.X, 0, look.Z)
 		forward = if forward.Magnitude > 1e-3 then forward.Unit else root.CFrame.LookVector

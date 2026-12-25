@@ -102,6 +102,18 @@ function Rules.pushOut(x: number, z: number, cx: number, cz: number, radius: num
 	return dx / d * step, dz / d * step
 end
 
+-- Con gần nhất ở mọi hướng (vừa lướt qua lưng quái thì vẫn đánh tiếp được nó)
+function Rules.pickClosest(cands: { Cand }, origin: Vector3, range: number): string?
+	local best: string?, bestDistance = nil, range
+	for _, c in cands do
+		local d = (Vector3.new(c.position.X, origin.Y, c.position.Z) - origin).Magnitude
+		if d <= bestDistance then
+			best, bestDistance = c.id, d
+		end
+	end
+	return best
+end
+
 -- Đệm phím: bấm chiêu khi còn chút hồi thì giữ lại, tới lúc sẵn sàng thì ra ngay
 function Rules.bufferPress(pending: { [string]: number }, action: string, now: number)
 	pending[action] = now + Rules.BUFFER
