@@ -43,6 +43,12 @@ local function image(tex: string): (string, number?)
 	return BUILTIN .. TEX[tex].spare, nil
 end
 
+-- mã ảnh tự vẽ, nil nếu chưa tải lên
+function Soft.own(tex: string): string?
+	local id, _ = image(tex)
+	return if string.sub(id, 1, #BUILTIN) == BUILTIN then nil else id
+end
+
 ----------------------------------------------------------------- công thức hạt
 -- size, alpha (độ trong): các mốc { giây 0..1, giá trị, biên }. glow = LightEmission, lit = ăn ánh sáng cảnh (khói, bụi, lá)
 export type Recipe = {

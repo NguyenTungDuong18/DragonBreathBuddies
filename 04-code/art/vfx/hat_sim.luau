@@ -97,7 +97,7 @@ local function shot()
 		for _, item in node:GetChildren() do
 			if item.ClassName == "Beam" and item.Enabled and item.Attachment0 then
 				local a, b = item.Attachment0.WorldCFrame, item.Attachment1.WorldCFrame
-				if a and b then
+				if a and b and math.max(item.Width0, item.Width1) > 0.01 then
 					local c0, c1 = item.CurveSize0 or 0, item.CurveSize1 or 0
 					local p0, p3 = a.Position, b.Position
 					local p1, p2 = p0 + a.RightVector * c0, p3 - b.RightVector * c1
@@ -109,7 +109,7 @@ local function shot()
 					local keys = {}
 					for i, k in item.Transparency.Keypoints do keys[i] = { k.Time, k.Value } end
 					table.insert(beams, { tex = tex(item.Texture or ""), pts = pts, w0 = item.Width0, w1 = item.Width1, clear = keys, c = rgb(item.Color, 0), le = item.LightEmission, b = item.Brightness or 1, face = item.FaceCamera, side = vec(a.UpVector),
-						off = rawget(item, "offset") or 0, rep = item.TextureLength or 1, z = item.ZOffset or 0 })
+						off = rawget(item, "offset") or 0, rep = if item.TextureMode and item.TextureMode.Name == "Wrap" then (a.Position - b.Position).Magnitude / item.TextureLength else item.TextureLength or 1, z = item.ZOffset or 0 })
 				end
 			elseif item.ClassName == "PointLight" and item.Enabled then
 				table.insert(lamps, { p = vec(item.Parent.WorldPosition or item.Parent.CFrame.Position), b = item.Brightness, r = item.Range, c = { item.Color.R, item.Color.G, item.Color.B } })

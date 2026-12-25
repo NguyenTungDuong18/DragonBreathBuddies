@@ -23,23 +23,24 @@ function Real.new(element, look)
 	function d:GetSeat() return dragon:GetSeat() end
 	function d:GetMouth() return dragon:GetMouth() end
 	-- ma trận da-xương: thế giới * nghịch đảo tư thế nghỉ, 12 số mỗi xương, theo thứ tự data.bones
-	function d:skin()
-		local part = dragon.model:FindFirstChild("mesh")
-		local out = {}
-		local function walk(node, world)
-			for _, bone in node._children do
-				if bone.ClassName == "Bone" then
-					local parentRest = if node.ClassName == "Bone" then Vector3.new(table.unpack(node.rest)) else Vector3.zero
-					local rest = Vector3.new(table.unpack(bone.rest))
-					local w = world * CFrame.new(rest - parentRest) * bone.Transform
-					out[bone.Name] = { (w * CFrame.new(-rest)):GetComponents() }
-					walk(bone, w)
-				end
+	function d:skin() return Real.skinOf(dragon) end
+	return d
+end
+function Real.skinOf(dragon)
+	local part = dragon.model:FindFirstChild("mesh")
+	local out = {}
+	local function walk(node, world)
+		for _, bone in node._children do
+			if bone.ClassName == "Bone" then
+				local parentRest = if node.ClassName == "Bone" then Vector3.new(table.unpack(node.rest)) else Vector3.zero
+				local rest = Vector3.new(table.unpack(bone.rest))
+				local w = world * CFrame.new(rest - parentRest) * bone.Transform
+				out[bone.Name] = { (w * CFrame.new(-rest)):GetComponents() }
+				walk(bone, w)
 			end
 		end
-		walk(part, part.CFrame)
-		return out
 	end
-	return d
+	walk(part, part.CFrame)
+	return out
 end
 return Real

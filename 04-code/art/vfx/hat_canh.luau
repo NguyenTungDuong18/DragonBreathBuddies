@@ -141,4 +141,71 @@ function M.pair(fake, o, actors)
 			{ meshes = pair.meshes, start = function(scene) return pair.start(scene, { ground = g, size = 1, look = function() return Vector3.new(0, 0, -1) end }) end })
 	end
 end
+-- cả màn Hợp Hơi khi ĐANG CƯỠI (ride=0: rồng Bé đứng đất). Rồng chính e, rồng phụ e2, chiêu nổ tại (0, 0, -z)
+function M.fuse(fake, o, actors)
+	local CFrame, Vector3 = fake.roblox.CFrame, fake.roblox.Vector3
+	local Real = require("./realdragon")
+	local e, e2, look = o.e or "Fire", o.e2 or "Wind", o.look or "Adult"
+	local d = dragonAt(fake, actors, e, look)
+	local own = actors[1]
+	for _ = 1, 40 do d:step(1 / 60, 0, false, false, CFrame.new()) end
+	local shown = {}
+	local factory = fake.new("ModuleScript")
+	factory.Name = "DragonFactory"
+	rawset(factory, "value", {
+		isReady = function() return true end,
+		new = function(element, kind, parent) return fake.load(kind .. "Animator").new(element, parent, "High") end,
+		modelOf = function(dragon) return dragon.model end,
+		try = function(dragon, method, ...) if dragon[method] then dragon[method](dragon, ...) end end,
+		dress = function() return nil end,
+		setFade = function(dragon, fade)
+			shown[dragon] = shown[dragon] or { mesh = `Dragon{look}{if #actors > 1 or o.ride ~= 0 then e2 else e}`, dragon = { skin = function() return Real.skinOf(dragon) end } }
+			local i = table.find(actors, shown[dragon])
+			if fade < 0.5 and not i then table.insert(actors, shown[dragon]) elseif fade >= 0.5 and i then table.remove(actors, i) end
+		end,
+	})
+	factory.Parent = fake.client
+	local player = fake.new("Folder")
+	player:SetAttribute("Stage", look)
+	player:SetAttribute("CompanionStage", ({ Baby = 1, Youth = 2, Adult = 3 })[look])
+	player:SetAttribute("Mounted", o.ride ~= 0)
+	rawset(fake.players, "GetPlayerByUserId", function() return player end)
+	local offset, done = CFrame.new(), false
+	return function(t, dt)
+		d:step(dt, 0, offset.Position.Magnitude > 0.1, t > 2.3 and t < 2.8, CFrame.new(offset.Position) * offset.Rotation)
+		if t <= 0.7 or done then return end
+		done = true
+		fake.load("FusionScene").play({ pair = o.id or "FireTornado", mainKey = "p1", getMain = function() return d:GetMouth() end, main = e, companion = e2, aim = Vector3.new(0, 0, -(o.z or 34)), at = fake.clock, duet = false,
+			quality = "High", reduced = false, getPose = function() return CFrame.new() end, hideMain = function(on) if on then table.remove(actors, table.find(actors, own)) else table.insert(actors, own) end end,
+			moveMain = function(to) offset = to or CFrame.new() end, getTargets = function() return { Vector3.new(2, 2, -32), Vector3.new(-6, 2, -38) } end })
+	end
+end
+function M.tele(fake, o)
+	local Vector3 = fake.roblox.Vector3
+	local done
+	return function(t)
+		if t <= 0.7 or done then return end
+		done = true
+		for i, a in { { shape = "Circle", range = 6, radius = 6, angle = 0 }, { shape = "Cone", range = 10, radius = 0, angle = 80 }, { shape = "Line", range = 14, radius = 4, angle = 0 }, { shape = "Ring", range = 11, radius = 3, angle = 0, points = { { angle = 0, width = 45 }, { angle = 180, width = 40 } } } } do
+			a.origin, a.yaw, a.at, a.hitAt = Vector3.new((i - 2.5) * 19, 0, -22), 0, fake.clock, fake.clock + 1
+			fake.load("Telegraph").show(a, { strong = o.strong == 1, reduced = false })
+		end
+	end
+end
+-- hào quang và vệt bay. fly=1: bay nhanh; breath=1: đang phun
+function M.aura(fake, o, actors)
+	local CFrame, Vector3 = fake.roblox.CFrame, fake.roblox.Vector3
+	local d = dragonAt(fake, actors, o.e or "Fire")
+	d:step(1 / 60, 0, false, false, CFrame.new())
+	local opts = { quality = o.q or "High", reduced = false, rarity = o.rarity or "Mythic", mine = true }
+	local aura, trail = fake.load("Aura").attach(d.inner, o.e or "Fire", opts), fake.load("FlightTrail").attach(d.inner, o.e or "Fire", opts)
+	local z = if o.fly then 26 * 2.2 else 0
+	return function(_, dt)
+		if o.fly then z -= 30 * dt end
+		d:step(dt, if o.fly then 30 else 0, o.fly ~= nil, o.breath ~= nil, CFrame.new(0, if o.fly then 6 else 0, z))
+		local info = { speed = if o.fly then 30 else 0, flying = o.fly ~= nil, breathing = o.breath ~= nil, distance = 30 }
+		aura:Update(dt, info)
+		trail:Update(dt, info)
+	end
+end
 return M

@@ -12,6 +12,7 @@ def proj(P):
     d = np.asarray(P, float) - EYE; z = d @ f; zz = np.maximum(z, .1); return np.stack([W / 2 + d @ r / zz * K, H / 2 - d @ u / zz * K], -1), z
 _t = {}
 def tex(n):
+    if n not in _t and n == '': _t[n] = np.ones((8, 8, 4), np.float32)
     if n not in _t:
         im = cv2.imread(TEX + n.lower() + ".png", cv2.IMREAD_UNCHANGED) if os.path.exists(TEX + n.lower() + ".png") else None
         if im is None: # anh co san trong may, doc qua Pillow
@@ -89,7 +90,7 @@ def beam(img, dep, b):
         w0, w1 = (b["w0"] + (b["w1"] - b["w0"]) * v for v in (u0, u1)); s0, s1 = side(p0, i) * w0 / 2, side(p1, i + 1) * w1 / 2
         q, z = proj(np.array([p0 + s0, p1 + s1, p1 - s1, p0 - s0]))
         if z.min() < 1: continue
-        cut = 4 if b["face"] else 1
+        cut = 4 if b["face"] or len({v[1] for v in b['clear']}) > 1 else 1
         for j in range(cut): # chia nho de do trong hai dau muot
             a0, a1 = j / cut, (j + 1) / cut; x0 = ((u0 + (u1 - u0) * a0) * b["rep"] + b["off"]) % 1 * w; span = (u1 - u0) / cut * b["rep"] * w
             k = [c for c in b["clear"]]; c = np.interp(u0 + (u1 - u0) * (a0 + a1) / 2, [v[0] for v in k], [v[1] for v in k])
