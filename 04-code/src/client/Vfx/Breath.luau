@@ -24,7 +24,7 @@ local TIRED = 0.9 -- khói miệng sau khi hết hơi
 type Look = { reach: number, wide: number, core: number, body: number, bit: number, smoke: number, heart: number, light: Color3, hot: Color3, veil: Color3 }
 local hex = Color3.fromHex
 local LOOK: { [string]: Look } = {
-	Fire = { reach = 0.42, wide = 8, core = 42, body = 60, bit = 18, smoke = 7, heart = 0.4, light = hex("FF9A3C"), hot = hex("FFE7A6"), veil = hex("FF7A24") },
+	Fire = { reach = 0.42, wide = 8, core = 42, body = 72, bit = 18, smoke = 7, heart = 0.4, light = hex("FF9A3C"), hot = hex("FFE7A6"), veil = hex("FF7A24") },
 	Ice = { reach = 0.46, wide = 10, core = 20, body = 58, bit = 24, smoke = 9, heart = 0.72, light = hex("9FDDFF"), hot = hex("EAFBFF"), veil = hex("7CC8F4") },
 	Storm = { reach = 0.36, wide = 6, core = 16, body = 44, bit = 20, smoke = 4, heart = 0.86, light = hex("C9B0FF"), hot = hex("FFFBE0"), veil = hex("8E6BE8") },
 	Wind = { reach = 0.44, wide = 10, core = 8, body = 46, bit = 12, smoke = 7, heart = 0.86, light = hex("BFF5E2"), hot = hex("F0FFF9"), veil = hex("8FDCC4") },
@@ -61,7 +61,7 @@ function Breath.start(element: string, getMouth: () -> CFrame, getTarget: () -> 
 	local kind = if LOOK[element] then element else "Fire"
 	local look = LOOK[kind]
 	local level = Kit.LEVEL[quality] or Kit.LEVEL.Medium
-	local soft = Soft.open(level.fx * Kit.particles(), reduced == true)
+	local soft = Soft.open(level.fx * Kit.particles(), reduced == true, true)
 	local detail = level.detail
 	local seed = random:NextNumber(0, 50)
 
@@ -166,7 +166,7 @@ function Breath.start(element: string, getMouth: () -> CFrame, getTarget: () -> 
 		local fast = throw.Magnitude
 		local vent = mouth + dir * 0.5
 		-- thân: cụm to dần, chồng nhiều lớp
-		soft.emit(kind .. "Body", vent + around(random:NextNumber(0, tau), 0.25 * scale), throw, look.body * dt * press, fast, look.wide, (0.82 + 0.14 * press) * scale * (if kind == "Wind" then 1.2 else 1))
+		soft.emit(kind .. "Body", vent + around(random:NextNumber(0, tau), 0.25 * scale), throw, look.body * dt * press, fast, look.wide, (0.95 + 0.14 * press) * scale * (if kind == "Wind" then 1.2 else 1))
 		if detail >= 2 then
 			soft.emit(kind .. "Body", vent + dir * far * 0.3, throw, look.body * 0.4 * dt, fast * 0.62, look.wide * 1.3, 1.05 * scale)
 			soft.emit(kind .. "Smoke", vent + dir * far * random:NextNumber(0.35, 0.9) + over * scale, throw * 0.3 + up * 6, look.smoke * dt, fast * 0.32, 26, 0.9 * scale)
@@ -214,7 +214,7 @@ function Breath.start(element: string, getMouth: () -> CFrame, getTarget: () -> 
 		for i = 1, if detail < 3 then 0 elseif kind == "Storm" then 2 else 4 do
 			local a = i * tau / 4 + 3 * t + seed
 			soft.beam("rush" .. i, vent + around(a, 0.5 * scale), vent + dir * far * rush + around(a + 1.1, 2.3 * scale), {
-				tex = "Stream", w0 = 0.4 * scale, w1 = 2 * scale, clear = 0.3, color = look.hot, glow = 0.7, bright = 1.1, repeats = 18, offset = i * 0.27 - t * 6, soft0 = true, soft1 = true, z = 1.5,
+				tex = "Stream", w0 = 0.4 * scale, w1 = 1.6 * scale, clear = 0.35, color = if i % 2 == 0 then look.hot else look.veil, glow = 0.7, bright = 1.1, repeats = 18, offset = i * 0.27 - t * 6, soft0 = true, soft1 = true, z = 1.5,
 			})
 		end
 		if detail >= 2 then

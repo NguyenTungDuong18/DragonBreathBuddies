@@ -43,7 +43,7 @@ Kit.hash = hash
 local LEVEL = {
 	High = { parts = 60, fx = 1, light = true, detail = 3 },
 	Medium = { parts = 35, fx = 0.55, light = true, detail = 2 },
-	Light = { parts = 15, fx = 0.29, light = false, detail = 1 },
+	Light = { parts = 15, fx = 0.27, light = false, detail = 1 },
 	Potato = { parts = 8, fx = 0.1, light = false, detail = 0 },
 } :: { [string]: { parts: number, fx: number, light: boolean, detail: number } }
 Kit.LEVEL = LEVEL
@@ -187,7 +187,7 @@ function Kit.run(ctx: Ctx, spec: Spec, cleanup: (() -> ())?): Handle
 	}
 	Common.need(spec.meshes)
 	local stage = Common.newStage()
-	local soft = Soft.open(fx, reduced)
+	local soft = Soft.open(fx, reduced, ctx.mine)
 	scene.soft = soft
 
 	-- mảnh sát ống kính thì bỏ: không gì được che màn hình người chơi

@@ -65,11 +65,11 @@ local WHITE = Color3.new(1, 1, 1)
 local RECIPES: { [string]: Recipe } = {
 	-- LỬA: lõi trắng vàng, cụm lửa cuộn, lưỡi lửa, tàn, khói
 	FireCore = { tex = "Glow", size = { { 0, 1.1 }, { 0.4, 2.6, 0.4 }, { 1, 1.2 } }, clear = { { 0, 0.25 }, { 0.4, 0.45 }, { 1, 1 } }, color = { hex("FFF6D8"), hex("FFD873"), hex("FF8A2A") }, life = { 0.2, 0.3 }, glow = 0.5, bright = 0.55, drag = 1, z = 1.5 },
-	FireBody = { tex = "Fire", size = { { 0, 1.2, 0.2 }, { 0.35, 4.2, 0.8 }, { 1, 6.4, 1.1 } }, clear = { { 0, 0.5 }, { 0.12, 0.05 }, { 0.45, 0.25 }, { 0.72, 0.72 }, { 1, 1 } }, color = { WHITE, WHITE, hex("FFB58A") }, life = { 0.42, 0.6 }, glow = 0.25, bright = 1.28, drag = 1.2, rise = 9, spin = 180, turn = 90, play = "OneShot" },
-	FireTrail = { tex = "Fire", size = { { 0, 3.2, 0.5 }, { 0.5, 3, 0.6 }, { 1, 1 } }, clear = { { 0, 0.15 }, { 0.6, 0.35 }, { 1, 1 } }, color = { WHITE, hex("FFC08A"), hex("FF7A3A") }, life = { 0.14, 0.24 }, glow = 0.27, bright = 1.28, drag = 1, rise = 4, spin = 180, turn = 120, play = "OneShot" },
-	FireLick = { tex = "Flame", size = { { 0, 1.6, 0.3 }, { 0.4, 3.4, 0.6 }, { 1, 2.4, 0.4 } }, clear = { { 0, 1 }, { 0.15, 0.08 }, { 0.6, 0.25 }, { 1, 1 } }, color = { WHITE, hex("FFC79A") }, life = { 0.4, 0.7 }, glow = 0.27, bright = 1.2, drag = 2, rise = 7, spin = 12, turn = 20, play = "Loop", rate = 24 },
+	FireBody = { tex = "Fire", size = { { 0, 1.2, 0.2 }, { 0.35, 4.2, 0.8 }, { 1, 6.4, 1.1 } }, clear = { { 0, 0.4 }, { 0.1, 0 }, { 0.5, 0.08 }, { 0.78, 0.5 }, { 1, 1 } }, color = { WHITE, WHITE, hex("FFC79A") }, life = { 0.42, 0.6 }, glow = 0.3, bright = 1.7, drag = 1.2, rise = 9, spin = 180, turn = 90, play = "OneShot" },
+	FireTrail = { tex = "Fire", size = { { 0, 3.2, 0.5 }, { 0.5, 3, 0.6 }, { 1, 1 } }, clear = { { 0, 0.15 }, { 0.6, 0.35 }, { 1, 1 } }, color = { WHITE, hex("FFC08A"), hex("FF7A3A") }, life = { 0.14, 0.24 }, glow = 0.27, bright = 1.7, drag = 1, rise = 4, spin = 180, turn = 120, play = "OneShot" },
+	FireLick = { tex = "Flame", size = { { 0, 1.6, 0.3 }, { 0.4, 3.4, 0.6 }, { 1, 2.4, 0.4 } }, clear = { { 0, 1 }, { 0.15, 0.08 }, { 0.6, 0.25 }, { 1, 1 } }, color = { WHITE, hex("FFC79A") }, life = { 0.4, 0.7 }, glow = 0.27, bright = 1.7, drag = 2, rise = 7, spin = 12, turn = 20, play = "Loop", rate = 24 },
 	FireSmoke = { tex = "Smoke", size = { { 0, 1.8 }, { 0.5, 4.6, 1 }, { 1, 7, 1 } }, clear = { { 0, 1 }, { 0.2, 0.62 }, { 0.6, 0.78 }, { 1, 1 } }, color = { hex("5A3A2C"), hex("3A3230"), hex("2B2A2B") }, life = { 0.8, 1.3 }, lit = 0.6, drag = 1.6, rise = 7, spin = 180, turn = 35, play = "OneShot", z = -1 },
-	FireBoom = { tex = "Fire", size = { { 0, 2 }, { 0.25, 5.4, 1 }, { 1, 7.6, 1.2 } }, clear = { { 0, 0.1 }, { 0.45, 0.08 }, { 0.75, 0.5 }, { 1, 1 } }, color = { WHITE, hex("FFE2C4"), hex("FF9A66") }, life = { 0.55, 0.9 }, glow = 0.23, bright = 1.28, drag = 3.4, rise = 12, spin = 180, turn = 60, play = "OneShot" }, -- cầu lửa nổ
+	FireBoom = { tex = "Fire", size = { { 0, 2 }, { 0.25, 5.4, 1 }, { 1, 7.6, 1.2 } }, clear = { { 0, 0.1 }, { 0.45, 0.08 }, { 0.75, 0.5 }, { 1, 1 } }, color = { WHITE, hex("FFE2C4"), hex("FF9A66") }, life = { 0.55, 0.9 }, glow = 0.23, bright = 1.7, drag = 3.4, rise = 12, spin = 180, turn = 60, play = "OneShot" }, -- cầu lửa nổ
 	FirePlume = { tex = "Smoke", size = { { 0, 2.4 }, { 0.4, 6, 1 }, { 1, 9.5, 1.4 } }, clear = { { 0, 1 }, { 0.25, 0.5 }, { 0.6, 0.72 }, { 1, 1 } }, color = { hex("6A4030"), hex("38302D"), hex("2A2829") }, life = { 1.2, 1.9 }, lit = 0.6, drag = 2, rise = 11, spin = 180, turn = 30, play = "OneShot", z = -2 }, -- cột khói sau vụ nổ
 	FireBit = { tex = "Glow", size = { { 0, 0.34, 0.14 }, { 0.6, 0.26, 0.1 }, { 1, 0 } }, clear = SPARK, color = { hex("FFF1B8"), hex("FFA53A"), hex("E0401C") }, life = { 0.5, 1.1 }, glow = 1, bright = 1.44, drag = 1.4, rise = 5, squash = 0.9, along = true },
 	Ash = { tex = "Glow", size = { { 0, 0.4, 0.2 }, { 0.7, 0.32, 0.15 }, { 1, 0 } }, clear = SPARK, color = { hex("FFD98A"), hex("FF7A2F"), hex("7A1E10") }, life = { 1.2, 1.9 }, glow = 1, bright = 1.28, drag = 1.2, rise = -4 }, -- tàn lửa rơi chậm
@@ -257,12 +257,13 @@ export type Soft = {
 }
 local random = Random.new()
 
--- Trần chung cho mọi hiệu ứng: quá FULL hạt sống thì bớt dần, tới CAP thì thôi bắn thêm (hạt exact vẫn ra)
-local FULL, CAP, SLOT = 360, 560, 0.1
+-- Trần chung cho mọi hiệu ứng (số hạt sống): quá mốc đầu thì bớt dần, tới mốc sau thì thôi bắn thêm (hạt exact vẫn ra).
+-- Hơi thở và chiêu của mình được ưu tiên; trúng đòn, hào quang, chiêu người khác nhường trước.
+local MAIN, REST, SLOT = { 440, 580 }, { 180, 340 }, 0.1
 local dying: { [number]: number } = {} -- số hạt hết đời trong từng khoảng 0,1 giây
 local crowd, swept = 0, 0
 local NEAR = 26 -- gần ống kính hơn chừng này stud thì hạt nhỏ lại, không lấp màn hình
-local function room(): number
+local function room(limit: { number }): number
 	local now = floor(os.clock() / SLOT)
 	if now - swept > 50 then
 		table.clear(dying)
@@ -273,7 +274,7 @@ local function room(): number
 		dying[swept] = nil
 		swept += 1
 	end
-	return math.clamp((CAP - crowd) / (CAP - FULL), 0, 1)
+	return math.clamp((limit[2] - crowd) / (limit[2] - limit[1]), 0, 1)
 end
 
 local function ends(clear: number, soft0: boolean?, soft1: boolean?): NumberSequence
@@ -328,7 +329,8 @@ function Soft.fetch()
 	end
 end
 
-function Soft.open(fx: number, reduced: boolean): Soft
+function Soft.open(fx: number, reduced: boolean, main: boolean?): Soft
+	local limit = if main then MAIN else REST
 	local frame = 0
 	local held: { [string]: { Nozzle } } = {}
 	local bands: { [string]: Strip } = {}
@@ -341,7 +343,7 @@ function Soft.open(fx: number, reduced: boolean): Soft
 	local soft = { fx = fx, big = math.clamp(fx, 0.12, 1) ^ -0.22 }
 
 	function soft.emit(recipe: string, pos: Vector3, dir: Vector3, n: number, speed: number, spread: number, scale: number?, exact: boolean?)
-		local count = if exact then floor(n + 0.5) else floor(n * fx * room() + random:NextNumber())
+		local count = if exact then floor(n + 0.5) else floor(n * fx * room(limit) + random:NextNumber())
 		if count <= 0 then
 			return
 		end
