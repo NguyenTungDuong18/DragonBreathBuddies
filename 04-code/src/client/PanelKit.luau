@@ -53,6 +53,7 @@ function PanelKit.close(silent: boolean?)
 	if window then
 		current = nil
 		GuiService.SelectedObject = nil
+		GuiService.TouchControlsEnabled = true
 		window.onClose()
 		if not silent then
 			AudioBridge.ui("Close")
@@ -84,6 +85,7 @@ function PanelKit.open(window: Window)
 	local overlay = window.overlay
 	closing[overlay] = (closing[overlay] or 0) + 1
 	overlay.Visible = true
+	GuiService.TouchControlsEnabled = false -- cần điều khiển và nút nhảy vẽ đè lên bảng
 	window.onOpen()
 	if Prefs.reduced() then
 		overlay.BackgroundTransparency = 0.5
@@ -137,6 +139,7 @@ function PanelKit.fit(gui: ScreenGui, frame: Frame, width: number, height: numbe
 		end
 	end
 	gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(update)
+	GuiService:GetPropertyChangedSignal("TopbarInset"):Connect(update) -- tới trễ hơn lúc dựng bảng
 	update()
 end
 
@@ -161,7 +164,6 @@ function PanelKit.window(gui: ScreenGui, name: string, titleKey: string, width: 
 	anim.Name = "Mo"
 	anim.Parent = panel
 	UiKit.drum(panel, UDim2.new(1, -6, 1, -6), Vector2.new(1, 1), 44)
-	UiKit.drum(panel, UDim2.fromOffset(6, 6), Vector2.zero, 30)
 
 	local title = UiKit.label(panel, "", 28, Palette.Brown, UDim2.new(1, -90, 0, HEADER), UDim2.fromOffset(20, 0))
 	Strings.bind(title, titleKey)
@@ -173,7 +175,7 @@ function PanelKit.window(gui: ScreenGui, name: string, titleKey: string, width: 
 	tabs.Parent = panel
 	PanelKit.fit(gui, panel, width, height, function(lead)
 		title.Position = UDim2.fromOffset(math.max(20, lead + 8), 0)
-		title.Visible = lead == 0 or #tabs:GetChildren() == 0
+		title.Visible = lead == 0 or tabs:FindFirstChildOfClass("TextButton") == nil
 		tabs.Position = UDim2.fromOffset(math.max(150, lead + 8), 5)
 	end)
 	local closeButton = UiKit.button(panel, "X", 22, UDim2.fromOffset(48, 48), UDim2.new(1, -56, 0, 7), Palette.Elements.Fire.light, Palette.Brown)
