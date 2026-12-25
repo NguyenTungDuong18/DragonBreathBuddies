@@ -110,7 +110,7 @@ def clump(name, lod=0):
         if name == 'Gay' and i != 1:                                                                       # gốc cụt cao và ngọn gục xuống đất
             if i == 0:
                 n = 10 if near else 5; pole(g, (x, -6, z), (x + .6, 27, z + .3), 2, s, n, 7 if near else 16, 0, .2, FOOT); near and splinter(g, V3(x + .6, 26.6, z + .3), UP, 1.6, 3); a, b = V3(x + 1.5, 25.6, z), V3(13.5, -.6, -2.4)
-                pole(g, a, b, 1.6, s + 1, n, 5 if near else 12, -2, .3, DIM); near and splinter(g, a, a - b, 1.4, 5); stalk(g, x - 2.6, z + 1.5, 52, .8, 10, .4, s + 2, lod, .35, 12, 9, 8, 8); stalk(g, x + 1, z + 3, 88, 1.3, 14, -.5, s + 3, lod, .4, 20, 13, 9, 10)
+                pole(g, a, b, 1.6, s + 1, n, 5 if near else 12, -2, .3, DIM); near and splinter(g, a, a - b, 1.4, 5); stalk(g, x - 2.6, z + 1.5, 78, .8, 10, .4, s + 2, lod, .35, 12, 9, 8, 8); stalk(g, x + 1, z + 3, 88, 1.3, 14, -.5, s + 3, lod, .4, 20, 13, 9, 10)
             else: stone(g, (x, .4, z), (3, 2.2, 2.6), s, 2 if near else 0); near and creep(g, [(x - 4, 1.6, z), (x, 2.8, z + 1), (x + 3, 1, z - 1), (x + 5, -1.4, z - 2)], [.3, .6, .5, .2], s)
             continue
         if name == 'Da' and i == 0:                                                                        # tảng đá lớn, rễ ôm, tre mọc sau lưng

@@ -415,9 +415,9 @@ local function generate(): { Prop }
 					look(c.x, c.z, c.r)
 				end
 				look(arena.x, arena.z, arena.radius + 34)
-				local open = near > 62 and near < 84
+				local open = near > 44 and near < 68
 				for _, b in bands do
-					open = open and (x - b[1]) ^ 2 + (z - b[2]) ^ 2 > 100 * 100
+					open = open and (x - b[1]) ^ 2 + (z - b[2]) ^ 2 > 92 * 92
 				end
 				for t = -60, 60, 12 do -- không cắt ngang đường mòn, trảng, nhà, sân
 					local px, pz = x + math.cos(face) * t, z - math.sin(face) * t
