@@ -214,10 +214,20 @@ function Common.hidden(): CFrame
 	return if camera then CFrame.new(camera.CFrame.Position - camera.CFrame.LookVector * PARK) else CFrame.new(0, -PARK, 0)
 end
 
-function Common.newStage(): Stage
+-- key: tên loại hiệu ứng lặp đi lặp lại (phun, trúng đòn...). Stage nhớ những khe lần trước đã dùng và lấy ra hết ngay khung đầu,
+-- nhờ vậy cụm mesh chỉ bị dựng lại một lần thay vì mỗi khung thêm một mảnh.
+type Seed = { mesh: string, sx: number, sy: number, sz: number, transparency: number }
+local habits: { [string]: { [string]: Seed } } = {}
+
+function Common.newStage(key: string?): Stage
 	local pieces: { [string]: Piece } = {}
 	local stamp = 0
 	local lastLive = os.clock()
+	local habit: { [string]: Seed }? = nil
+	if key then
+		habit = habits[key] or {}
+		habits[key] = habit :: any
+	end
 	local ox, oy, oz, scale = 0, 0, 0, 1
 	local eye, gaze = Vector3.zero, -Vector3.zAxis
 
@@ -249,6 +259,10 @@ function Common.newStage(): Stage
 		local part = piece.part
 		-- Mỗi cỡ mới bắt Roblox dựng thêm một bản mesh: chỉ dùng các nấc cố định của SizeLadder
 		sx, sy, sz = SizeLadder.snap(sx), SizeLadder.snap(sy), SizeLadder.snap(sz)
+		-- Mesh có xương đổi Size là dựng lại cả cụm: gom mọi mảnh vào cùng một khung, 4 khung một lần (chỉ độ mập trễ, dáng do xương vẫn mượt)
+		if piece.shown and META[piece.mesh].rest and stamp % 4 ~= 0 then
+			sx, sy, sz = piece.sx, piece.sy, piece.sz
+		end
 		if piece.sx ~= sx or piece.sy ~= sy or piece.sz ~= sz then
 			piece.sx, piece.sy, piece.sz = sx, sy, sz
 			local size = META[piece.mesh].size
@@ -265,9 +279,24 @@ function Common.newStage(): Stage
 		end
 	end
 
+	local function learn(slot: string, piece: Piece, sx: number, sy: number, sz: number, transparency: number)
+		if habit and not piece.shown and not habit[slot] then
+			habit[slot] = { mesh = piece.mesh, sx = sx, sy = sy, sz = sz, transparency = transparency }
+		end
+	end
+
 	local stage = {}
 	function stage.begin(origin: Vector3, newScale: number?)
 		stamp += 1
+		if stamp == 1 and habit then
+			for slot, seed in habit do
+				local piece = pieceFor(slot, seed.mesh)
+				if piece then
+					dress(piece, seed.sx, seed.sy, seed.sz, seed.transparency, 1, 1, 1)
+					piece.stamp = 0 -- chưa ai dùng thì finish giấu đi
+				end
+			end
+		end
 		ox, oy, oz = origin.X, origin.Y, origin.Z
 		scale = newScale or 1
 		local camera = Workspace.CurrentCamera
@@ -293,6 +322,7 @@ function Common.newStage(): Stage
 			return
 		end
 		sx, sy, sz = sx * scale, sy * scale, sz * scale
+		learn(slot, piece, sx, sy, sz, transparency)
 		dress(piece, sx, sy, sz, transparency, r, g, b2)
 		local position = Vector3.new(ox + x * scale, oy + y * scale, oz + z * scale)
 		local frame: CFrame
@@ -326,6 +356,7 @@ function Common.newStage(): Stage
 			return
 		end
 		sx, sy, sz = sx * scale, sy * scale, sz * scale
+		learn(slot, piece, sx, sy, sz, transparency)
 		dress(piece, sx, sy, sz, transparency, r, g, b)
 		local center = META[mesh].center
 		local cx, cy, cz = center[1] * sx, center[2] * sy, center[3] * sz
@@ -353,6 +384,7 @@ function Common.newStage(): Stage
 			return
 		end
 		size = math.max(0.03, size) * scale
+		learn(slot, piece, size, size, size, transparency)
 		dress(piece, size, size, size, transparency, r, g, b)
 		local px, py, pz = ox + x * scale, oy + y * scale, oz + z * scale
 		table.insert(moveParts, piece.part)
