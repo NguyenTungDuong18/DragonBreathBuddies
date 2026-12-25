@@ -300,7 +300,7 @@ local function clearView(dt: number)
 			local body = prop.solidR + 3
 			fade(mesh, if d2 < body * body then 0.85 else 0, dt * 5)
 			if prop.leaf and prop.spec.low then
-				local reach = 8 * prop.s
+				local reach = 10 * prop.s
 				fade(prop.leaf, if d2 < reach * reach then 0.85 else 0, dt * 5)
 			end
 		end

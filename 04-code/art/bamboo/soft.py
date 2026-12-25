@@ -44,8 +44,8 @@ def wall(part):
     g = G()
     for i, (x, z, h, r, lean) in enumerate(WALL):
         b = G(); at, rad = culm(b, x, z, h, r, lean, (rnd(i, 3) - .5) * 1.3, 40 + i, (9, 8, 7, 6, 6)[i] if part == 'near' else 4, part == 'near', 1, 3, 6)
-        if part == 'leaf': crown(g, at, rad, 40 + i, .34, 15 - i, 11 - i, 8.4 - i * .5, .4); continue
-        if part == 'near': branches(b, at, rad, 40 + i, .34, 15 - i, 11 - i)
+        if part == 'leaf': crown(g, at, rad, 40 + i, max(.34, 22 / h), 15 - i, 11 - i, 8.4 - i * .5, .4); continue
+        if part == 'near': branches(b, at, rad, 40 + i, max(.34, 22 / h), 15 - i, 11 - i)
         g.join(b)
     return g
 def bush(part):
