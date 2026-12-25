@@ -77,6 +77,10 @@ function Aim.step(dt: number, root: BasePart?, riding: boolean)
 	if info then
 		point, focus, hasFocus = info.position, info.ground, true
 	else
+		local to = fallback - rootPos
+		if to.Magnitude > 200 then
+			fallback = rootPos + to.Unit * 200 -- server bỏ điểm ngắm quá xa (400 stud)
+		end
 		current, point, hasFocus = nil, fallback, false
 	end
 	MobView.setTargeted(current)

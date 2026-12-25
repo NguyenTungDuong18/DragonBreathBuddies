@@ -118,6 +118,68 @@ local function watch(seconds, each)
 end
 local function empty() return fake.folder() == nil or #fake.folder():GetChildren() == 0 end
 
+-- hình của hai chiêu: Cầu Lửa bật cao rồi nhường chỗ cho quái, Vườn Băng nở thành sóng và khóa chân
+print("== Hình Cầu Lửa, Vườn Băng ==")
+do
+	local META = fake.load("Common").META
+	-- các xương (vị trí thế giới) của mọi mảnh đang hiện có tên mesh
+	local function bonesOf(mesh)
+		local list, parts = {}, 0
+		for _, part in fake.visible() do
+			if part.Name == mesh then
+				parts += 1
+				local rest = META[mesh].rest
+				for _, bone in part:FindFirstChild("root")._children do
+					local i = tonumber(bone.Name:sub(2)) * 3
+					table.insert(list, part.CFrame.Position + Vector3.new(rest[i - 2], rest[i - 1], rest[i]) + bone.Transform.Position)
+				end
+			end
+		end
+		return list, parts
+	end
+	local function count(mesh)
+		local n = 0
+		for _, part in fake.visible() do if part.Name == mesh then n += 1 end end
+		return n
+	end
+	local function cast(id, aim)
+		local Skills, P = fake.load("Skills"), Balance.skills[id]
+		Skills.preload(P.element, "High")
+		settle()
+		Skills.play(id, { origin = ORIGIN, aim = aim, getMouth = function() return CFrame.new(ORIGIN) end, getTargets = function() return { Vector3.new(0, 3, -14), Vector3.new(4, 3, -22) } end,
+			element = P.element, quality = "High", reduced = false, mine = true, seed = 3 })
+		return P
+	end
+	local blast = blastAt("FireBall", Balance.skills.FireBall)
+	cast("FireBall", AIM)
+	local high, wide, low, burst, late = 0, 0, 0, 0, 0
+	local function out(p) return Vector3.new(p.X - AIM.X, 0, p.Z - AIM.Z).Magnitude end
+	watch(5, function(t)
+		local s = t - blast
+		if s > 0.02 and s < 0.12 then burst = math.max(burst, count("VfxFireBurst")) end
+		if s > 0.16 then late = math.max(late, count("VfxFireBurst")) end
+		for _, p in bonesOf("VfxFlameHorn") do
+			if s < 0.4 then high = math.max(high, p.Y) wide = math.max(wide, out(p)) else low = math.max(low, p.Y) end
+		end
+	end)
+	check("Cầu Lửa lõi sáng bung rồi tắt", burst == 1 and late == 0, `{burst} {late}`)
+	check("Cầu Lửa lưỡi lửa cao 5-7,5, trong bán kính nổ", high > 5 and high < 7.5 and wide > 5.5 and wide <= 8.1, `cao {high}, rộng {wide}`)
+	check("Cầu Lửa vùng cháy thấp, không che quái", low > 1 and low < 3, low)
+
+	local P = cast("IceGarden", AIM)
+	local first, all, feet, after = nil, 0, 0, 0
+	watch(5, function(t)
+		local _, n = bonesOf("VfxIceBloom")
+		if n > 0 and not first then first = n end
+		if t > P.delay and t < P.delay + 0.1 then all = math.max(all, n) end
+		if t > P.delay + 0.2 and t < P.delay + P.freezeTime then feet = math.max(feet, count("VfxIceFoot")) end
+		if t > P.delay + P.freezeTime + 0.45 then after = math.max(after, n + count("VfxIceFoot")) end
+	end)
+	check("Vườn Băng 8-10 cụm, nở dần từ trong ra", all >= 8 and all <= 10 and first < all, `{first} rồi {all}`)
+	check("Vườn Băng khóa chân đúng số quái trong vùng", feet == 1, feet)
+	check("Vườn Băng hết giờ thì vỡ gọn", after == 0, after)
+end
+
 print("== Phun hơi không giới hạn ==")
 local BREATH_CAP = { High = 60, Medium = 35, Light = 15, Potato = 8 }
 for _, element in { "Fire", "Wind", "Ice", "Storm" } do
@@ -269,6 +331,7 @@ rawset(factory, "value", {
 	end,
 	modelOf = function(dragon) return dragon.model end,
 	try = function() end,
+	dress = function() return nil end,
 	setFade = function(_, fade) assert(fade >= 0 and fade <= 1, "mờ sai") end,
 })
 factory.Parent = fake.client
@@ -316,7 +379,95 @@ for pair, elements in PAIRS do
 		end
 	end
 end
-check("rồng phụ không rò", dragons.made - dragons.dead <= 1, `{dragons.made} tạo, {dragons.dead} hủy`)
+check("rồng diễn không rò", dragons.made - dragons.dead <= 2, `{dragons.made} tạo, {dragons.dead} hủy`)
+
+-- Hai con xoắn quanh nhau: animator THẬT, bản diễn thay rồng thật, thân không đâm nhau, trả chỗ đúng lúc
+print("== Hợp Hơi: hai rồng xoắn ==")
+do
+	local LOOK = { Youth = "YouthAnimator", Adult = "AdultAnimator" }
+	local stageLook = "Youth"
+	local built, faded = {}, {}
+	for name, fn in { -- cùng một bảng: FusionScene đã giữ nó từ bài trên
+		isReady = function() return true end,
+		new = function(element, look, parent)
+			local dragon = fake.load(LOOK[stageLook]).new(element, parent, "High")
+			table.insert(built, dragon)
+			return dragon
+		end,
+		modelOf = function(dragon) return dragon.model end,
+		try = function(dragon, method, ...) if dragon[method] then dragon[method](dragon, ...) end end,
+		dress = function() return nil end,
+		setFade = function(dragon, fade) faded[dragon] = fade end,
+	} do
+		rawget(factory, "value")[name] = fn
+	end
+	local player = fake.new("Folder")
+	local Players = fake.players
+	local noPlayer = rawget(Players, "GetPlayerByUserId")
+	rawset(Players, "GetPlayerByUserId", function() return player end)
+	for look in LOOK do
+		stageLook = look
+		player:SetAttribute("Stage", look)
+		player:SetAttribute("CompanionStage", if look == "Adult" then 3 else 2)
+		local FusionScene = fake.load("FusionScene")
+		local pose, hides, mounted = CFrame.new(0, 0, 0), {}, false
+		local function play(at)
+			built, faded, hides = {}, {}, {}
+			return FusionScene.play({ pair = "SteamSpring", mainKey = "p1", getMain = function() return CFrame.new(0, 5, -3) end, main = "Fire", companion = "Ice",
+				aim = Vector3.new(0, 0, -30), at = at or fake.clock, duet = false, quality = "High", reduced = false,
+				getPose = function() return if mounted then nil else pose end,
+				hideMain = function(hidden) table.insert(hides, { fake.clock, hidden }) end })
+		end
+		local t0 = fake.clock
+		play()
+		local gap, most, jump, high, prev = 1e9, 0, 0, 0, {}
+		watch(4, function(t)
+			local list = {}
+			for _, dragon in built do
+				if dragon.model.Parent == fake.folder() then table.insert(list, dragon) end
+			end
+			most = math.max(most, #list)
+			for _, dragon in list do
+				local at = dragon:GetSpine(0.45).Position
+				high = math.max(high, at.Y)
+				local old = prev[dragon]
+				if old and faded[dragon] == 0 and t > 0.95 then jump = math.max(jump, (at - old[1] - (old[1] - (old[2] or old[1]))).Magnitude) end
+				prev[dragon] = { at, old and old[1] }
+			end
+			if #list == 2 and t > 0.8 and (faded[list[1]] or 1) < 0.5 and (faded[list[2]] or 1) < 0.5 then
+				for i = 0, 10 do
+					local a, ra = list[1]:GetSpine(i / 10)
+					for j = 0, 10 do
+						local b, rb = list[2]:GetSpine(j / 10)
+						gap = math.min(gap, (a.Position - b.Position).Magnitude - ra - rb)
+					end
+				end
+			end
+		end)
+		check(look .. " có đủ hai con", most == 2, most)
+		check(look .. " hai thân không đâm nhau", gap > 0, gap)
+		check(look .. " bay lên cao", high > 6, high)
+		check(look .. " đường bay không giật", jump < 1.6, jump)
+		check(look .. " ẩn rồng thật rồi trả đúng một lần", #hides == 2 and hides[1][2] and not hides[2][2] and math.abs(hides[1][1] - t0 - 0.8) < 0.05 and math.abs(hides[2][1] - t0 - 2.9) < 0.05, #hides)
+		check(look .. " dọn sạch", empty(), #fake.folder():GetChildren())
+		-- dừng giữa màn, nhảy lên lưng giữa màn: rồng thật phải hiện lại
+		local h = play()
+		watch(1.2)
+		h:Stop()
+		watch(2)
+		check(look .. " Stop thì rồng thật hiện lại", #hides == 2 and not hides[2][2] and empty(), #hides)
+		play()
+		watch(1.2)
+		mounted = true
+		watch(0.05)
+		check(look .. " leo lên lưng thì trả rồng thật ngay", #hides == 2 and not hides[2][2], #hides)
+		watch(4)
+		play() -- đang cưỡi từ đầu
+		watch(4)
+		check(look .. " đang cưỡi thì không diễn thay", #hides == 0 and empty(), #hides)
+	end
+	rawset(Players, "GetPlayerByUserId", noPlayer)
+end
 
 -- chỉ đo phần tính toán của chiêu: Stage rỗng, vì Instance giả chậm hơn Roblox thật nhiều lần (số thật đo trong Studio)
 print("== 12 chiêu cùng lúc ==")

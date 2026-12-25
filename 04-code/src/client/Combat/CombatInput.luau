@@ -8,6 +8,7 @@ local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
 local UserInputService = game:GetService("UserInputService")
 
+local PanelKit = require(script.Parent.Parent.PanelKit)
 local Settings = require(script.Parent.Parent.Settings)
 
 local CombatInput = {}
@@ -65,6 +66,9 @@ local function overGui(): boolean
 end
 
 local function press(action: string)
+	if PanelKit.anyOpen() then
+		return -- đang mở bảng: nút B đóng bảng, X/Y là nút trong bảng, chuột bấm nền bảng; đều không phải đòn đánh
+	end
 	if action == "Breath" and UserInputService:IsMouseButtonPressed(Enum.UserInputType.MouseButton1) and overGui() then
 		return
 	end

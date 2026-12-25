@@ -49,6 +49,7 @@ type Entry = {
 	sleep: number,
 	stopUntil: number,
 	flashes: { number },
+	push: Vector3, -- độ lệch hình để khỏi dính nhau
 	mine: number, -- sát thương mình đã gây
 	shownAt: number, -- lần cuối thanh máu cần hiện
 	barPart: Part?,
@@ -88,6 +89,7 @@ local sizes: any = nil
 local groundAt: ((number, number) -> number)? = nil
 local codec: any = nil
 local evictTimer = 0
+local blobs: { Rules.Blob } = {} -- quái, người và rồng quanh mình trong khung này, để tách hình
 local bossProps: any = nil -- rễ chạy và vòng gai của Mộc Tinh
 local onImpact: ((Vector3, number) -> ())? = nil -- boss dậm chân, đập đất: Feedback rung camera theo khoảng cách
 
@@ -196,16 +198,16 @@ local function makeBar(entry: Entry)
 	part.CanTouch = false
 	part.CastShadow = false
 	local bar = Instance.new("BillboardGui")
-	bar.Size = UDim2.fromOffset(92, 30)
+	bar.Size = UDim2.fromOffset(150, 40)
 	bar.MaxDistance = 90
 	bar.AlwaysOnTop = true
 	bar.Enabled = false
 	bar.Adornee = part
 	local mark = Instance.new("TextLabel")
 	mark.BackgroundTransparency = 1
-	mark.Size = UDim2.fromOffset(92, 14)
+	mark.Size = UDim2.fromOffset(150, 18)
 	mark.Text = "★"
-	mark.TextSize = 14
+	mark.TextSize = 18
 	mark.Font = Enum.Font.GothamBold
 	mark.TextColor3 = Palette.Gold
 	mark.TextStrokeColor3 = Palette.Brown
@@ -214,25 +216,25 @@ local function makeBar(entry: Entry)
 	mark.Parent = bar
 	local level = Instance.new("TextLabel")
 	level.BackgroundTransparency = 1
-	level.Position = UDim2.fromOffset(0, 14)
-	level.Size = UDim2.fromOffset(30, 14)
+	level.Position = UDim2.fromOffset(0, 18)
+	level.Size = UDim2.fromOffset(42, 20)
 	level.Text = "Lv" .. entry.info.level
-	level.TextSize = 13
+	level.TextSize = 18
 	level.Font = Enum.Font.GothamBold
 	level.TextColor3 = Palette.Cream
 	level.TextStrokeColor3 = Palette.Brown
-	level.TextStrokeTransparency = 0.2
+	level.TextStrokeTransparency = 0
 	level.TextXAlignment = Enum.TextXAlignment.Left
 	level.Parent = bar
 	local back = Instance.new("Frame")
-	back.Position = UDim2.fromOffset(32, 17)
-	back.Size = UDim2.fromOffset(60, 9)
+	back.Position = UDim2.fromOffset(42, 20)
+	back.Size = UDim2.fromOffset(106, 16)
 	back.BackgroundColor3 = Palette.Brown
 	back.BorderSizePixel = 0
 	back.Parent = bar
 	local fill = Instance.new("Frame")
-	fill.Position = UDim2.fromOffset(1, 1)
-	fill.Size = UDim2.new(1, -2, 1, -2)
+	fill.Position = UDim2.fromOffset(3, 3)
+	fill.Size = UDim2.new(1, -6, 1, -6)
 	fill.BackgroundColor3 = Palette.of(entry.info.element).mid
 	fill.BorderSizePixel = 0
 	fill.Parent = back
@@ -339,6 +341,7 @@ local function add(config: Instance)
 		sleep = 0,
 		stopUntil = 0,
 		flashes = {},
+		push = Vector3.zero,
 		mine = 0,
 		shownAt = -10,
 	}
@@ -417,6 +420,11 @@ function MobView.init(root: Instance)
 end
 
 ------------------------------------------------------------ mỗi khung hình
+local function syncBoss(boss: any, ratio: number, immune: boolean)
+	boss:SetHpRatio(ratio)
+	boss:SetShield(immune)
+end
+
 local function refresh(entry: Entry, serverNow: number)
 	local c, info = entry.config, entry.info
 	local hp = (c:GetAttribute("Hp") :: number?) or info.hp
@@ -425,10 +433,8 @@ local function refresh(entry: Entry, serverNow: number)
 	end
 	info.hp = hp
 	info.hpMax = (c:GetAttribute("HpMax") :: number?) or info.hpMax
-	local mob = entry.mob
-	if info.boss and mob and mob.SetHpRatio then
-		mob.SetHpRatio(mob, info.hp / math.max(info.hpMax, 1))
-		mob.SetShield(mob, c:GetAttribute("Immune") == true)
+	if info.boss and entry.mob then
+		syncBoss(entry.mob, info.hp / math.max(info.hpMax, 1), c:GetAttribute("Immune") == true)
 	end
 	local state = (c:GetAttribute("State") :: string?) or info.state
 	local frozen = ((c:GetAttribute("FrozenUntil") :: number?) or 0) > serverNow
@@ -446,9 +452,14 @@ local function pose(entry: Entry, dt: number, renderT: number)
 	local x, y, z, yaw = Rules.sample(entry.samples, renderT)
 	local dx, dz = x - entry.lastPose.X, z - entry.lastPose.Z
 	entry.lastPose = Vector3.new(x, y, z)
-	info.ground = entry.lastPose
-	info.position = entry.lastPose + Vector3.new(0, info.height * 0.5, 0)
 	local follow = 1 - math.exp(-14 * dt)
+	local px, pz = 0, 0
+	if entry.speed < 20 and not info.boss and #blobs > 0 then
+		px, pz = Rules.separate({ x = x, z = z, radius = info.radius, id = info.id }, blobs, 2.5)
+	end
+	entry.push = entry.push:Lerp(Vector3.new(px, 0, pz), 1 - math.exp(-9 * dt))
+	info.ground = entry.lastPose + entry.push
+	info.position = info.ground + Vector3.new(0, info.height * 0.5, 0)
 	local d = (yaw - entry.yaw + math.pi) % (2 * math.pi) - math.pi
 	entry.yaw += d * follow
 	entry.speed += ((math.sqrt(dx * dx + dz * dz) / math.max(dt, 1e-3)) - entry.speed) * follow
@@ -474,7 +485,7 @@ local function showBar(entry: Entry, now: number)
 	bar.Enabled = show
 	if show then
 		local ratio = math.clamp(info.hp / math.max(info.hpMax, 1), 0, 1)
-		fill.Size = UDim2.new(ratio, -2 * ratio, 1, -2)
+		fill.Size = UDim2.new(ratio, -6 * ratio, 1, -6)
 		local mark = entry.mark
 		if mark then
 			mark.Visible = entry.mine >= THRESHOLD * info.hpMax
@@ -506,7 +517,8 @@ local function showHitbox(entry: Entry, on: boolean)
 	end
 end
 
-function MobView.step(dt: number, camPos: Vector3)
+-- bodies: người chơi trước, rồi rồng (id rỗng): quái đứng tránh ra, không đè lên
+function MobView.step(dt: number, camPos: Vector3, bodies: { Rules.Blob })
 	local now = os.clock()
 	local serverNow = Net.now()
 	local renderT = now - Rules.INTERP_DELAY
@@ -514,6 +526,19 @@ function MobView.step(dt: number, camPos: Vector3)
 	local cap = CAP[Net.quality()] or 20
 	if Net.potato() then
 		cap = 8
+	end
+	table.clear(blobs)
+	local center = bodies[1]
+	if center then -- chỉ lo quái quanh mình, chỗ xa nhìn không ra
+		for _, body in bodies do
+			table.insert(blobs, body)
+		end
+		for _, info in infos do
+			local pose = entries[info.id].lastPose
+			if info.alive and not info.boss and math.abs(pose.X - center.x) < 14 and math.abs(pose.Z - center.z) < 14 then
+				table.insert(blobs, { x = pose.X, z = pose.Z, radius = info.radius, id = info.id })
+			end
+		end
 	end
 	for _, entry in entries do
 		local info = entry.info
@@ -660,16 +685,16 @@ function MobView.noteDamage(id: string, amount: number)
 	end
 end
 
--- Giật theo hướng đòn và chớp trắng (tối đa 3 lần mỗi giây mỗi con)
-function MobView.hurt(id: string, direction: Vector3, strength: number)
+-- Giật theo hướng đòn và chớp: đòn nặng chớp mạnh; phun hơi chỉ loé nhẹ, thưa, để luôn thấy mặt quái
+function MobView.hurt(id: string, direction: Vector3, strength: number, heavy: boolean)
 	local entry = entries[id]
 	local mob = entry and entry.mob
 	if not entry or not mob then
 		return
 	end
 	mob.Hurt(mob, direction, strength)
-	if Rules.rateAllowed(entry.flashes, os.clock(), if Net.reduced() then 1 else 4) then
-		mob.Flash(mob)
+	if heavy or Rules.rateAllowed(entry.flashes, os.clock(), if Net.reduced() then 1 else 2) then
+		mob.Flash(mob, if heavy then 1 else 0.3)
 	end
 end
 
