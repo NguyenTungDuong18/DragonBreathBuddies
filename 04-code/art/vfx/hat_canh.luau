@@ -68,4 +68,56 @@ function M.hitfx(fake, o, actors)
 		end
 	end
 end
+-- tiến hóa (lúc lộ thân thì đổi sang rồng Trưởng thành), lên rồng, trứng nở
+function M.ascend(fake, o, actors)
+	local CFrame = fake.roblox.CFrame
+	local e = o.e or "Fire"
+	local d = dragonAt(fake, actors, e, "Youth")
+	for _ = 1, 40 do d:step(1 / 60, 0, false, false, CFrame.new()) end
+	local result
+	return function(t, dt)
+		local s = t - 0.7
+		local Ascend = fake.load("Ascend")
+		local cf = CFrame.new(0, if s > 0 then Ascend.lift(s) else 0, 0)
+		if s > 3.1 and #actors == 1 and actors[1].dragon == d and not o.grown then
+			o.grown = true
+			table.clear(actors)
+			d = dragonAt(fake, actors, e, "Adult")
+			for _ = 1, 40 do d:step(1 / 60, 0, false, false, cf) end
+		end
+		d:step(dt, 0, false, false, cf)
+		if s > 0 and not result then
+			result = Ascend.play(function() return cf end, e, { quality = o.q or "High", reduced = false })
+		end
+	end
+end
+function M.mount(fake, o, actors)
+	local CFrame = fake.roblox.CFrame
+	local d = dragonAt(fake, actors, o.e or "Fire", o.look)
+	for _ = 1, 40 do d:step(1 / 60, 0, false, false, CFrame.new()) end
+	local done
+	return function(t, dt)
+		d:step(dt, 0, false, false, CFrame.new())
+		if t > 0.7 and not done then
+			done = true
+			fake.load("MountFx").play(o.kind, if o.kind == "AdultRoar" then d:GetMouth() else CFrame.new(), o.e or "Fire", { quality = "High", reduced = false })
+		end
+	end
+end
+function M.hatch(fake, o)
+	local CFrame = fake.roblox.CFrame
+	fake.load("HatchFx").preload("Ice")
+	local done
+	return function(t)
+		if t > 0.7 and not done then
+			done = true
+			local H, opts = fake.load("HatchFx"), { quality = "High", reduced = false }
+			for i, r in { "Common", "Rare", "Epic", "Legendary", "Mythic" } do
+				local at = CFrame.new((i - 3) * 13, 0, -10)
+				if o.step then H.crack(at, "Ice", r, o.step, opts) else H.burst(at, "Ice", r, opts) end
+				if not o.step then H.pillar(at.Position, r, opts) end
+			end
+		end
+	end
+end
 return M

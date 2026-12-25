@@ -108,6 +108,7 @@ export type Scene = {
 	flow: (slot: string, a: Vector3, b: Vector3, w0: number, w1: number, alpha: number, color: Color3, slide: number) -> (), -- dải khí chảy
 	bolt: (slot: string, a: Vector3, b: Vector3, width: number, alpha: number, id: number, bow: number?, color: Color3?) -> (), -- tia sét đổi dáng 20 lần mỗi giây
 	funnel: (base: Vector3, height: number, r0: number, r1: number, alpha: number, t: number, lean: Vector3?, tint: Color3?) -> (), -- phễu khí xoáy từ đất lên
+	pillar: (slot: string, base: Vector3, height: number, radius: number, alpha: number, colors: { Color3 }) -> (), -- cột sáng ba lớp, đầu trên tan
 	glow: (pos: Vector3, power: number, range: number?) -> (),
 	flash: () -> boolean,
 	hits: (origin: Vector3, dir: Vector3, range: number) -> { Hit }, -- mục tiêu nằm dọc đường bay
@@ -263,6 +264,12 @@ function Kit.run(ctx: Ctx, spec: Spec, cleanup: (() -> ())?): Handle
 			local q, d1 = at(h1, a0 + 1.9)
 			local pull = r * 0.8
 			soft.beam("coil" .. k, p, q, { tex = "Stream", w0 = 1.6 + 2 * h0, w1 = 1.8 + 2.6 * h1, clear = 1 - 0.75 * alpha * fade * sin(pi * lap), color = tint or colors[1], bright = 1.2, repeats = 12, offset = -t * 3 + k * 0.3, bow0 = d0 * pull, bow1 = d1 * pull, soft0 = true, soft1 = true })
+		end
+	end
+	scene.pillar = function(slot, base, height, radius, alpha, hues)
+		for i, w in { 0.34, 0.75, 1.3 } do
+			soft.beam(slot .. i, base, base + Vector3.new(0, height * (1.1 - 0.12 * i), 0), { tex = "Stream", w0 = radius * w * 2, w1 = radius * w * 1.4, clear = 1 - (0.62 - 0.17 * i) * alpha * fade,
+				color = hues[i], bright = 1.5, repeats = max(8, height * 0.8), offset = -scene.t * (2.4 - 0.4 * i), soft1 = true })
 		end
 	end
 	scene.glow = function(pos: Vector3, power: number, range: number?)

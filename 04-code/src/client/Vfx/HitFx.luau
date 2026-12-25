@@ -219,13 +219,7 @@ function HitFx.levelUp(getCFrame: () -> CFrame, element: string, opts: Opts)
 					end
 					scene.emit(el .. "Mote", g + up * 2 * k, up, 44, 34 * k, 40, 1.5)
 				end
-				-- cột sáng: ba lớp, lõi mảnh sáng, vỏ rộng mờ, tan ở đầu trên
-				local tall = H * (0.35 + 0.65 * outCubic(min(1, s / 0.28)))
-				local thin = 1 - 0.55 * smooth(s, 0.3, 1)
-				for i, w in { 0.34, 0.75, 1.3 } do
-					scene.soft.beam("pillar" .. i, g, g + up * tall * (1.1 - 0.12 * i), { tex = "Stream", w0 = R * w * 2 * thin, w1 = R * w * 1.4 * thin, clear = 1 - (0.62 - 0.17 * i) * smooth(s, 0, 0.05) * fade * scene.fade,
-						color = colors[i], bright = 1.5, repeats = H * 0.8, offset = -t * (2.4 - 0.4 * i), soft1 = true })
-				end
+				scene.pillar("pillar", g, H * (0.35 + 0.65 * outCubic(min(1, s / 0.28))), R * (1 - 0.55 * smooth(s, 0.3, 1)), smooth(s, 0, 0.05) * fade, colors)
 				-- ba vệt sáng xoắn quanh thân dâng lên
 				if s < 0.75 then
 					for i = 1, 3 do
