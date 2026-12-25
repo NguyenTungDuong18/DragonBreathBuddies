@@ -38,7 +38,7 @@ Bấm R -> CombatInput -> Combat.press("Skill1") -> Aim chọn hướng, hút nh
 
 - Phun hơi: `BreathStart`, `BreathAim` (không tin cậy, 10 lần/giây), `BreathStop` -> `BreathService`, mỗi 0,2 giây một nhịp.
 - Hợp Hơi: `FusionCast` -> `StoryHandlers` -> `Story` -> `FusionService`; hình ở `Vfx/FusionScene`, `Vfx/Skill/Fusion`. Không có con nào trong tầm thì không tung.
-- Quái đánh người: `MobBrain` gồng -> remote `MobAct` -> client vẽ vệt đỏ (`Vfx/Telegraph`) và động tác -> tới giờ trúng thì server xét vị trí, ai đang lướt thì thoát -> `CombatService.DamagePlayer` -> `PlayerHit`.
+- Quái đánh người: `MobBrain` gồng -> remote `MobAct` -> client vẽ vệt đỏ (`Vfx/Telegraph`) và động tác -> tới giờ trúng thì server xét vị trí -> `CombatService.DamagePlayer` -> `PlayerHit`.
 
 ## Muốn sửa gì thì mở file nào
 
@@ -49,7 +49,7 @@ Bấm R -> CombatInput -> Combat.press("Skill1") -> Aim chọn hướng, hút nh
 | Máu, sát thương, tầm của quái | `src/shared/Balance/Mobs.luau` |
 | Số của 8 chiêu, phun hơi, Hợp Hơi | `src/shared/Balance/Skills.luau` |
 | Boss, vật phẩm và Ấn, nhiệm vụ, điều kiện tiến hóa | `src/shared/Balance/{Boss,Items,Quests,Evolution}.luau` |
-| Đường cong cấp, chỉ số, lướt, hồi máu, cưỡi bay, giá trứng | `src/shared/Config.luau` |
+| Đường cong cấp, chỉ số, hồi máu, cưỡi bay, giá trứng | `src/shared/Config.luau` |
 | Công thức sát thương, ngưỡng thưởng, hình học trúng đòn | `src/shared/CombatRules.luau` |
 | Máu, mana, sức từ điểm chỉ số | `src/shared/StatRules.luau` |
 | Lên cấp, tiến hóa | `src/shared/GrowthRules.luau`, `src/server/Services/GrowthService.luau` |
@@ -58,7 +58,7 @@ Bấm R -> CombatInput -> Combat.press("Skill1") -> Aim chọn hướng, hút nh
 
 | Muốn sửa | File |
 | --- | --- |
-| Máu, ngất, lướt, miễn thương, trói của người chơi | `Rules/Fighter`, `Services/CombatService` |
+| Máu, ngất, miễn thương, trói của người chơi | `Rules/Fighter`, `Services/CombatService` |
 | Quái đi, đuổi, ra đòn; sinh lại | `Rules/MobBrain`, `Services/MobService`; chỗ sinh ở `src/shared/BambooLayout` |
 | Trận Mộc Tinh | `Story/BossService` |
 | Ấn, rồng phụ và tiến hóa, nhiệm vụ, Còi Rồng Cổ, vùng sáng, bảng admin | `Story/{SealService,CompanionService,QuestService,WhistleService,BlessService,AdminService}` |
@@ -85,6 +85,10 @@ Bấm R -> CombatInput -> Combat.press("Skill1") -> Aim chọn hướng, hút nh
 | Muốn sửa | File (trong `src/client`) |
 | --- | --- |
 | Chữ trên màn hình | `Ui/Lang/{Vi,En}` (khóa phải có ở cả hai), bảng Cài đặt `Quality/Text`, nhiệm vụ `src/shared/QuestText` |
+| Màu, cỡ chữ, nút, thanh đo, lời nhắc rê chuột | `Palette.Ui`, `UiKit` |
+| Icon pixel, mặt rồng 20 loài | vẽ ở `art/ui/build_icons.py`, ra `Ui/IconData`, ghép ảnh ở `Ui/Icons` |
+| Chữ lớn lên cấp, tiến hóa | `Ui/Moment`, gọi từ `CombatHud.levelUp`, `evolved` |
+| Xem giao diện không cần Studio | `tools/lune.exe run art/ui/xem`, rồi `python art/ui/xem.py` |
 | HUD lúc đánh, bố cục mọi cỡ máy | `Ui/{CombatHud,Layout,Screen}` |
 | Bảng Rồng, tiến hóa, Ấn, bản đồ, admin | `Ui/{StatPanel,EvolvePanel,SealPanel,MapPanel,AdminPanel}` |
 | Thanh boss, nhiệm vụ, băng rôn, mũi tên hướng dẫn, màn bị hạ | `Ui/{BossBar,QuestTracker,Notices,Guide,DownScreen}` |
