@@ -5,6 +5,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local WorldLayout = require(ReplicatedStorage.DBB.WorldLayout)
 local SceneDress = require(script.Parent.SceneDress)
+local YardDress = require(script.Parent.YardDress)
 
 local SceneList = {}
 
@@ -20,6 +21,9 @@ export type Item = {
 	motion: string?, -- Boat, Lantern, Flame, Cloud, Shaft: xem Ambience
 	light: boolean?, -- false: mức Nhẹ bỏ qua
 	outline: boolean?,
+	nest: number?, -- thuộc chuồng số mấy, chỉ hiện khi cấp chuồng trong [lo, hi] (YardDress, NestDress)
+	lo: number?,
+	hi: number?,
 	shadow: boolean?,
 }
 
@@ -84,7 +88,6 @@ function SceneList.build(): { Item }
 	local s, h = Plaza.Shrine, Plaza.Handbook
 	local shrine = CFrame.new(s.x, APRON, s.z) * CFrame.Angles(0, math.atan2(-s.x, -s.z), 0)
 	local book = CFrame.new(h.x, APRON, h.z) * CFrame.Angles(0, math.atan2(-h.x, -h.z), 0)
-	add("WorldShrine", shrine, math.huge, 1, { shadow = true })
 	add("WorldRoofBia", book * CFrame.new(0, 13.8, 0), math.huge, 1, { shadow = true })
 	add("WorldStele", book * CFrame.new(0, 1.5, 0), 240, 0.94, { outline = true })
 	add("WorldBanyan", CFrame.new(Plaza.Banyan.x, APRON + 1, Plaza.Banyan.z), 420, 1, { shadow = true })
@@ -99,17 +102,7 @@ function SceneList.build(): { Item }
 		add("WorldBrazier", CFrame.new(p.x, APRON, p.z), 220, 1)
 		add("WorldFlame", CFrame.new(p.x, APRON + 3.6, p.z) * CFrame.Angles(0, i, 0), 260, 1, { glow = 0, motion = "Flame" })
 	end
-	-- Dây đèn lồng Hội An giữa các trụ (chừa hai mặt Bắc và Nam cho tầm nhìn)
-	for i = 1, 8 do
-		if i ~= 4 and i ~= 8 then
-			local a, b = (i - 0.5) / 8 * math.pi * 2, (i + 0.5) / 8 * math.pi * 2
-			local p, q = Vector3.new(math.sin(a) * 62, 12.4, math.cos(a) * 62), Vector3.new(math.sin(b) * 62, 12.4, math.cos(b) * 62)
-			for k = 1, 5 do
-				local t = k / 6
-				lantern(p:Lerp(q, t) - Vector3.yAxis * (4 * t * (1 - t) * 3.4), i * 5 + k, 1, 190)
-			end
-		end
-	end
+	YardDress.plaza(add, lantern)
 	for _, x in { -1, 1 } do
 		for k = 0, 2 do
 			lantern((gate * CFrame.new(x * (18.6 + k * 4.4), 13.8, 6.4)).Position, k + 2, 1.15, 220)
@@ -119,15 +112,8 @@ function SceneList.build(): { Item }
 		lantern((book * CFrame.new(x * 8.4, 13.4, 8.4)).Position, 5, 1, 200)
 	end
 
-	-- 3. Mười sáu tổ rồng
-	for _, nest in WorldLayout.Nests do
-		local at = SceneList.nestFrame(nest)
-		add("WorldNestRoof", at * CFrame.new(0, 9.3, -9.5), 420, 1, { shadow = true })
-		add("WorldNestBed", at * CFrame.new(0, 1, -9.5), 130, 0.95)
-		add("WorldLotusStand", at * CFrame.new(9, 1.9, 4), 200, 1.15)
-		add("WorldNestRock", at, 330, 1)
-		add(if nest.index % 4 < 2 then "WorldBamboo" else "WorldPalm", at * CFrame.new(if nest.index % 2 == 0 then 11.4 else -11.4, 0, -11.6) * CFrame.Angles(0, nest.index, 0), 360, 0.95)
-	end
+	-- 3. Mười sáu chuồng và cầu ra chuồng
+	YardDress.nests(add)
 
 	-- 4. Rồng Mẹ và cửa Động Ngọc: hai hình ảnh lớn nhất vịnh
 	local m = WorldLayout.Mother

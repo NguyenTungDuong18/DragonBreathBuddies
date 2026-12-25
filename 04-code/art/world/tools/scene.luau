@@ -119,6 +119,8 @@ return function()
 		require = function(item)
 			if item.Name == "MeshLoader" then
 				return meshLoader
+			elseif item.Name == "BamGate" then -- cần Remote và ProximityPrompt thật
+				return { new = function() end }
 			end
 			local path = item:GetAttribute("Path")
 			if not loaded[path] then

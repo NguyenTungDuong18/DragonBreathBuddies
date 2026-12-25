@@ -1,20 +1,20 @@
 --!strict
--- NestDress: lụa cờ gợn gió và huy hiệu hệ trên 16 tổ, trứng thật trên bệ Chùa Trứng, mặt đồng hồ Rồng Mẹ.
--- Đọc attribute "Element" mà NestKit đặt trên từng tổ.
+-- NestDress: lụa cờ gợn gió, huy hiệu hệ và cấp của 16 chuồng, cổng tre ở sảnh, mặt đồng hồ Rồng Mẹ.
+-- Đọc attribute "Element", "Level" mà NestKit đặt trên từng chuồng.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 
 local WorldLayout = require(ReplicatedStorage.DBB.WorldLayout)
 local Scenery = require(script.Parent.Scenery)
 local SceneList = require(script.Parent.SceneList)
+local YardLayout = require(ReplicatedStorage.DBB.YardLayout)
 
 local NestDress = {}
 
 type Flag = { cloth: BasePart, silk: MeshPart, bones: { Bone }, position: Vector3, phase: number }
-type Nest = { model: Instance, element: any, emblem: MeshPart?, flags: { Flag }, frame: CFrame }
+type Nest = { model: Instance, element: any, level: number, emblem: MeshPart?, flags: { Flag }, frame: CFrame }
 local nests: { [number]: Nest } = {}
-local eggs: { any } = {}
-local eggHome = Vector3.zero
+local props: { [number]: { Scenery.Prop } } = {} -- mesh theo cấp của từng chuồng (YardDress)
 local scanIn = 0
 local REACH = 150
 local clockLabels: { TextLabel } = {}
@@ -42,6 +42,21 @@ local function silkFor(cloth: BasePart, index: number): Flag?
 	return { cloth = cloth, silk = silk, bones = bones, position = cloth.CFrame.Position, phase = index * 1.3 }
 end
 
+-- Món không thuộc cấp hiện tại có tầm nhìn 0 nên Scenery không dựng
+local function setLevel(index: number, level: number)
+	for _, prop in props[index] or {} do
+		local item = prop.item
+		prop.range = if level >= (item.lo :: number) and level <= (item.hi :: number) then item.range else 0
+	end
+end
+-- Lọc lại danh sách ngay, không chờ người chơi đi sang ô khác
+local function refresh()
+	local scenery: any = Scenery
+	if type(scenery.configure) == "function" then
+		scenery.configure({})
+	end
+end
+
 local function scan()
 	local world = Workspace:FindFirstChild("DBBWorld")
 	local folder = world and world:FindFirstChild("ToRong")
@@ -53,7 +68,7 @@ local function scan()
 		if not nest then
 			local model = folder:FindFirstChild("To" .. info.index)
 			if model then
-				local new: Nest = { model = model, element = nil, emblem = nil, flags = {}, frame = SceneList.nestFrame(info) }
+				local new: Nest = { model = model, element = nil, level = 1, emblem = nil, flags = {}, frame = SceneList.nestFrame(info) }
 				nests[info.index] = new
 				nest = new
 			end
@@ -72,6 +87,12 @@ local function scan()
 			for _, flag in nest.flags do
 				flag.silk.Color = flag.cloth.Color
 			end
+			local level = nest.model:GetAttribute("Level")
+			if type(level) == "number" and level ~= nest.level then
+				nest.level = level
+				setLevel(info.index, level)
+				refresh()
+			end
 			local element = nest.model:GetAttribute("Element")
 			if element ~= nest.element then
 				nest.element = element
@@ -83,7 +104,7 @@ local function scan()
 				if original then
 					local emblem = original:Clone()
 					emblem.Name = "HuyHieu"
-					emblem:PivotTo(nest.frame * CFrame.new(0, 10.9, 15.7))
+					emblem:PivotTo(nest.frame * CFrame.new(0, 11.9, WorldLayout.NestPlan.GateZ))
 					emblem.Parent = nest.model
 					nest.emblem = emblem
 				end
@@ -92,48 +113,28 @@ local function scan()
 	end
 end
 
--- Bốn trứng bốn hệ và quả trứng vàng: dùng EggView của đội Loài, thiếu thì bầu tròn đơn giản
-local EGG_COLORS = { Fire = Color3.fromRGB(255, 122, 47), Ice = Color3.fromRGB(111, 200, 242), Storm = Color3.fromRGB(142, 107, 232), Wind = Color3.fromRGB(79, 216, 184) }
-function NestDress.buildEggs(quality: string)
-	local s = WorldLayout.Plaza.Shrine
-	local at = CFrame.new(s.x, -0.5, s.z) * CFrame.Angles(0, math.atan2(-s.x, -s.z), 0)
-	eggHome = at.Position
-	local species = script.Parent.Parent:FindFirstChild("Species")
-	local module = species and species:FindFirstChild("EggView")
-	local ok, view = false, nil :: any
-	if module then
-		ok, view = pcall(require :: any, module)
+-- Gọi một lần sau Scenery.build: chuồng nào cũng hiện cấp 1 trước, scan chỉnh lại theo server; dựng cổng tre đi Bìa Rừng.
+-- shortcut: tên hàm giữ từ Mốc 5 vì WorldView (đội toiuu) đang gọi, đổi thành `build` khi gộp xong các nhánh.
+function NestDress.buildEggs(_quality: string)
+	for _, prop in Scenery.all() do
+		local index = prop.item.nest
+		if index then
+			props[index] = props[index] or {}
+			table.insert(props[index], prop)
+		end
 	end
-	local folder = Instance.new("Folder")
-	folder.Name = "TrungBay"
-	folder.Parent = Workspace
-	for i, element in { "Fire", "Ice", "Storm", "Wind" } do
-		local x = ({ -9.6, -5.4, 5.4, 9.6 })[i]
-		local z = math.sqrt((s.radius + 0.6) ^ 2 - x * x)
-		local pose = at * CFrame.new(x, 3.1, z)
-		local made = false
-		if ok and type(view) == "table" then
-			made = pcall(function()
-				local egg = view.new(element, nil, folder, quality)
-				egg:SetPose(pose)
-				egg:Update(0.03)
-				table.insert(eggs, egg)
-			end)
-		end
-		if not made then
-			local ball = Instance.new("Part")
-			ball.Size = Vector3.new(2.3, 3, 2.3)
-			ball.Color = EGG_COLORS[element]
-			ball.Material = Enum.Material.SmoothPlastic
-			ball.Anchored = true
-			ball.CanCollide = false
-			ball.CanQuery = false
-			local mesh = Instance.new("SpecialMesh")
-			mesh.MeshType = Enum.MeshType.Sphere
-			mesh.Parent = ball
-			ball.CFrame = pose * CFrame.new(0, 1.4, 0)
-			ball.Parent = folder
-		end
+	for index in props do
+		setLevel(index, 1)
+	end
+	refresh()
+	local g = YardLayout.ForestGate
+	local at = CFrame.lookAt(Vector3.new(g.x, -0.5, g.z), Vector3.new(0, -0.5, 0))
+	local module = script.Parent:FindFirstChild("BamGate")
+	local ok, err = pcall(function()
+		(require :: any)(module).new("Plaza", at, Workspace, { target = g.target, label = { vi = "Rừng Tre", en = "Bamboo Forest" } })
+	end)
+	if not ok then
+		warn("[DBB] Cổng tre ở sảnh: " .. tostring(err))
 	end
 end
 
@@ -176,15 +177,6 @@ function NestDress.step(dt: number, clock: number, eye: Vector3)
 					local wave = math.sin(clock * 2.4 + flag.phase - k * 0.9)
 					bone.Transform = CFrame.Angles(0.16 * wave * (0.5 + k * 0.3), 0.08 * wave, 0)
 				end
-			end
-		end
-	end
-	if #eggs > 0 and (eggHome - eye).Magnitude < 110 then
-		for i, egg in eggs do
-			local ok = pcall(egg.Update, egg, dt)
-			if not ok then
-				table.remove(eggs, i)
-				break
 			end
 		end
 	end

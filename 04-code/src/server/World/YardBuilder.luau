@@ -7,6 +7,7 @@ local ServerScriptService = game:GetService("ServerScriptService")
 local Workspace = game:GetService("Workspace")
 
 local WorldLayout = require(ReplicatedStorage.DBB.WorldLayout)
+local YardLayout = require(ReplicatedStorage.DBB.YardLayout)
 local PartKit = require(ServerScriptService.DBB.World.PartKit)
 
 local YardBuilder = {}
@@ -48,17 +49,31 @@ local function floor(yard: Instance)
 	decor(disc(yard, "TamTrong", 5.4, Plaza.DrumTop0 + 10 * Plaza.DrumStep, 0.2, Color3.fromRGB(255, 232, 162)))
 end
 
--- Tám trụ rồng quanh mặt trống, đỡ dây đèn lồng
-local function pillars(yard: Instance)
-	for i = 1, 8 do
-		local a = (i - 0.5) / 8 * math.pi * 2
-		local base = CFrame.new(math.sin(a) * 62, APRON, math.cos(a) * 62) * CFrame.Angles(0, a, 0)
-		part(yard, "De", Vector3.new(3.4, 1.2, 3.4), base * CFrame.new(0, 0.6, 0), C.StoneDark)
-		post(yard, "Cot", 0.8, 11, base * CFrame.new(0, 1.4, 0), C.Lacquer)
-		disc(yard, "Dai", 1.5, APRON + 4.2, 0.8, C.Gilt, base.Position)
-		part(yard, "Mu", Vector3.new(3, 0.8, 3), base * CFrame.new(0, 12.8, 0), C.Jade)
-		glow(ball(yard, "Ngoc", 2.4, (base * CFrame.new(0, 14.4, 0)).Position, C.Glow))
+-- Bốn đôi cột đình: server giữ va chạm và câu đối; cột rồng, đấu củng, xà chạm là mesh YardPortal cùng chỗ
+local function portals(yard: Instance)
+	local p = YardLayout.Portal
+	local model = Instance.new("Model")
+	model.Name = "CotDinh"
+	for i, deg in p.anglesDeg do
+		local a = math.rad(deg)
+		local at = CFrame.new(math.sin(a) * p.radius, APRON, math.cos(a) * p.radius) * CFrame.Angles(0, a + math.pi, 0) -- +Z về giữa trống
+		for _, side in { -1, 1 } do
+			local foot = at * CFrame.new(side * p.halfSpan, 0, 0)
+			solid(part(model, "ChanTang", Vector3.new(5.4, 1.4, 5.4), foot * CFrame.new(0, 0.7, 0), C.Stone))
+			solid(post(model, "Cot", p.columnRadius, p.beamY, foot, C.Lacquer))
+			-- vế phải treo bên phải người đứng giữa trống nhìn ra: phía -X của đôi cột
+			local scroll = decor(part(model, "CauDoi", Vector3.new(2, 11, 0.3), at * CFrame.new(side * p.scrollX, p.beamY - 6.4, 0), C.LacquerDark))
+			for _, y in { -5.7, 5.7 } do
+				decor(part(model, "TrucCauDoi", Vector3.new(2.6, 0.45, 0.6), scroll.CFrame * CFrame.new(0, y, 0), C.Gilt))
+			end
+			local words = string.gsub(p.couplets[i][if side < 0 then 1 else 2], " ", "\n")
+			for _, face in { Enum.NormalId.Front, Enum.NormalId.Back } do
+				PartKit.text(scroll, face, words, C.Gilt, C.BronzeInk)
+			end
+		end
+		solid(part(model, "Xa", Vector3.new(p.beamHalf * 2, 5, 3), at * CFrame.new(0, p.beamY + 2.5, 0), C.Lacquer))
 	end
+	model.Parent = yard
 end
 
 -- Tam quan: bệ cao, ba ô cửa, hai tầng mái, mặt đồng hồ là một chiếc trống đồng treo giữa
@@ -146,7 +161,7 @@ local function clock(yard: Instance)
 	model.Parent = yard
 end
 
--- Hồ sen và Chùa Một Cột: trứng bày trên tám cánh sen quanh hồ
+-- Hồ sen và Chùa Trứng trên đài sen; mái, cánh sen, lan can là mesh YardShrine
 local function shrine(yard: Instance): CFrame
 	local s = Plaza.Shrine
 	local model = Instance.new("Model")
@@ -155,38 +170,35 @@ local function shrine(yard: Instance): CFrame
 	disc(model, "BoHo", s.radius + 1.6, APRON + 0.9, 8, C.Stone, at.Position)
 	disc(model, "GoHo", s.radius + 0.4, APRON + 1.3, 7, C.StoneDark, at.Position)
 	disc(model, "NuocHo", s.radius - 0.8, APRON + 1.36, 5, C.Pond, at.Position)
-	post(model, "TruDa", 2, 9.6, at, C.Stone)
-	disc(model, "DaiTru", 2.6, APRON + 3, 1, C.StoneDark, at.Position)
-	part(model, "SanChua", Vector3.new(14, 1, 14), at * CFrame.new(0, 10, 0), C.Wood)
-	part(model, "VienSan", Vector3.new(14.8, 0.6, 14.8), at * CFrame.new(0, 9.5, 0), C.LacquerDark)
+	local floorY = YardLayout.ShrineFloor
+	solid(post(model, "TruDa", 2.4, 9.6, at, C.Stone))
+	part(model, "SanChua", Vector3.new(15.8, 0.8, 15.8), at * CFrame.new(0, floorY - 0.41, 0), C.Wood)
 	for _, x in { -1, 1 } do
 		for _, z in { -1, 1 } do
-			post(model, "Cot", 0.55, 7, at * CFrame.new(x * 4.4, 10.5, z * 4.4), C.Lacquer)
+			solid(post(model, "Cot", 0.75, 9, at * CFrame.new(x * 6.4, floorY, z * 6.4), C.Lacquer))
 		end
-		part(model, "LanCan", Vector3.new(0.5, 2, 14), at * CFrame.new(x * 6.8, 11.5, 0), C.Lacquer)
-		part(model, "LanCanTruoc", Vector3.new(4, 2, 0.5), at * CFrame.new(x * 4.8, 11.5, 6.8), C.Lacquer)
+		solid(part(model, "LanCan", Vector3.new(0.5, 2.4, 15.4), at * CFrame.new(x * 7.6, floorY + 1.2, 0), C.Lacquer))
+		solid(part(model, "LanCanTruoc", Vector3.new(4.7, 2.4, 0.5), at * CFrame.new(x * 5.25, floorY + 1.2, 7.6), C.Lacquer))
 	end
-	part(model, "LanCanSau", Vector3.new(14, 2, 0.5), at * CFrame.new(0, 11.5, -6.8), C.Lacquer)
-	part(model, "VachSau", Vector3.new(8.4, 6.4, 0.5), at * CFrame.new(0, 13.6, -4.4), C.Cream)
-	solid(part(model, "Mai", Vector3.new(17, 5, 17), at * CFrame.new(0, 19.6, 0), C.Brick))
-	-- Cầu thang từ sân lên chùa
-	local steps = 11
+	solid(part(model, "VachSau", Vector3.new(13, 8.4, 0.6), at * CFrame.new(0, floorY + 4.2, -6), C.Cream))
+	solid(part(model, "Mai", Vector3.new(21, 5, 21), at * CFrame.new(0, 21.6, 0), C.Brick))
+	solid(part(model, "MaiTren", Vector3.new(14, 6, 14), at * CFrame.new(0, 28, 0), C.Brick))
+	-- Cầu thang từ sân lên chùa: 14 bậc thấp hơn 0,8 để đi bộ lên thẳng
+	local steps = 14
 	for i = 1, steps do
 		local t = (i - 0.5) / steps
-		part(model, "Bac", Vector3.new(5, 0.7, 1.35), at * CFrame.new(0, 1 + 9.4 * (1 - t), 7 + 12.4 * t), if i % 2 == 0 then C.Wood else C.WoodLight)
+		part(model, "Bac", Vector3.new(5.4, 0.8, 0.95), at * CFrame.new(0, floorY - 0.4 - (floorY - 0.4) * t, 8 + 11.6 * t), if i % 2 == 0 then C.Wood else C.WoodLight)
 	end
-	for _, x in { -2.8, 2.8 } do
-		local rail = CFrame.lookAt((at * CFrame.new(x, 12.4, 7)).Position, (at * CFrame.new(x, 2.8, 19.4)).Position)
-		part(model, "TayVin", Vector3.new(0.5, 0.6, 15.8), rail * CFrame.new(0, 0, -7.9), C.Lacquer)
-		solid(part(model, "ChanTayVin", Vector3.new(0.4, 3, 15.8), rail * CFrame.new(0, -1.6, -7.9), C.Lacquer))
+	for _, x in { -2.9, 2.9 } do
+		local rail = CFrame.lookAt((at * CFrame.new(x, floorY + 0.8, 8)).Position, (at * CFrame.new(x, 1, 19.6)).Position)
+		solid(part(model, "ChanTayVin", Vector3.new(0.4, 3, 15.4), rail * CFrame.new(0, 0, -7.7), C.Lacquer))
 	end
-	-- Trứng vàng trong chùa và bốn bệ trứng bốn hệ hai bên cầu thang (client đặt trứng thật lên bệ)
-	post(model, "BeTrungVang", 1.5, 1.6, at * CFrame.new(0, 10.5, -1), C.Gilt)
-	for i, x in { -9.6, -5.4, 5.4, 9.6 } do
-		local z = math.sqrt((s.radius + 0.6) ^ 2 - x * x)
-		local foot = at * CFrame.new(x, 1.2, z)
-		post(model, "BeTrung" .. i, 1.25, 1.5, foot, C.StoneMid)
-		disc(model, "DaiSen" .. i, 1.6, (foot.Position.Y + 1.9), 0.5, Color3.fromRGB(255, 176, 196), foot.Position)
+	-- Ba bệ trứng Đồng, Bạc, Vàng: mesh cùng chỗ (YardDress)
+	for kind, v in YardLayout.EggStands do
+		solid(post(model, "BeTrung" .. kind, 2.2, 2.7, at * CFrame.new(v[1], v[2], v[3]), C.StoneMid))
+		if kind ~= "Gold" then
+			post(model, "ChanBe" .. kind, 2.8, v[2] + 1, at * CFrame.new(v[1], -1, v[3]), C.StoneDark)
+		end
 	end
 	model.Parent = yard
 	local stand = (at * CFrame.new(0, 0, s.radius + 6.5)).Position
@@ -323,7 +335,7 @@ end
 export type Stands = { eggStand: CFrame, handbook: CFrame }
 YardBuilder.stands = nil :: Stands?
 
--- Dựng toàn bộ, trả về chỗ xuất hiện và vị trí 6 cụm châu ngọc
+-- Dựng toàn bộ, trả về sân, chỗ xuất hiện, và danh sách châu ngọc (nay luôn rỗng)
 function YardBuilder.build(): (Model, SpawnLocation, { Vector3 })
 	local yard = Instance.new("Model")
 	yard.Name = "DBBYard"
@@ -345,7 +357,7 @@ function YardBuilder.build(): (Model, SpawnLocation, { Vector3 })
 
 	part(yard, "DayBien", Vector3.new(3600, 4, 3600), CFrame.new(0, SEA - 11, 0), Color3.fromRGB(70, 190, 180))
 	lighting()
-	pillars(yard)
+	portals(yard)
 	gate(yard)
 	clock(yard)
 	YardBuilder.stands = { eggStand = shrine(yard), handbook = handbook(yard) }
@@ -354,15 +366,7 @@ function YardBuilder.build(): (Model, SpawnLocation, { Vector3 })
 	signpost(yard)
 	yard:SetAttribute("DuelRadius", Plaza.DuelRadius) -- vòng sao giữa trống dành cho Đấu Hơi Thở
 
-	-- Hai cụm, mỗi cụm 3 viên đủ gần nhau để một Lốc Lửa quét trúng cả ba
-	local crystals: { Vector3 } = {}
-	for _, side in { -1, 1 } do
-		for i = 0, 2 do
-			local a = i / 3 * math.pi * 2
-			table.insert(crystals, Vector3.new(side * 21 + math.sin(a) * 7, 0.1, -8 + math.cos(a) * 7))
-		end
-	end
-	return yard, spawnLocation, crystals
+	return yard, spawnLocation, {} -- châu ngọc đã bỏ ở Mốc 6
 end
 
 return YardBuilder

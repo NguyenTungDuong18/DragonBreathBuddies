@@ -241,7 +241,7 @@ for a, n in L.Nests do
 	assert(flat(n, { x = 0, z = 0 }) + n.radius < L.Radius, "tổ ngoài biên")
 	assert(L.landHeight(n.x, n.z) < SEA, "tổ chạm đất liền")
 end
-check("hai tổ gần nhau nhất vẫn cách tâm ít nhất 58 stud (rộng hơn bản cũ 45); đủ 16 tổ", nearest >= 58 and #L.Nests == 16, nearest)
+check("hai chuồng gần nhau nhất vẫn hở mặt nước ít nhất 5 stud; đủ 16 chuồng", nearest >= 2 * L.NestRadius + 5 and #L.Nests == 16, nearest)
 local overlap
 for a, p in K.ISLETS do
 	for b = a + 1, #K.ISLETS do
@@ -740,29 +740,17 @@ local function standAt(x, z, y)
 	return best
 end
 local lost
-local walkStart = L.NestWalk.bridgeFrom - 6
-for _, n in L.Nests do
-	local side = if n.x < 0 then -1 else 1
-	local a0, a1 = math.rad(L.NestWalk.bridgeDeg) * side, math.atan2(n.x, -n.z)
-	local route = {}
-	for r = walkStart, L.NestWalk.radius do
-		table.insert(route, { math.sin(a0) * r, -math.cos(a0) * r })
-	end
-	for t = 0, 1, 0.01 do
-		local a = a0 + (a1 - a0) * t
-		table.insert(route, { math.sin(a) * L.NestWalk.radius, -math.cos(a) * L.NestWalk.radius })
-	end
-	local r0 = L.NestWalk.radius
-	local r1 = math.sqrt(n.x ^ 2 + n.z ^ 2) + (if n.outer then -12 else 12)
-	for t = 0, 1, 0.05 do
-		local r = r0 + (r1 - r0) * t
-		table.insert(route, { math.sin(a1) * r, -math.cos(a1) * r })
-	end
+for i, n in L.Nests do
+	-- lên cầu ở mép sân (cầu nhánh thì từ giữa cầu chính), qua cổng, tới bậc nhà
+	local b = L.NestBridges[i]
+	local back = if b.from then 0 else 6
+	local dx, dz = (n.x - b.ax) / (b.length + n.radius), (n.z - b.az) / (b.length + n.radius)
 	local y = 0
-	for _, p in route do
-		local g2 = standAt(p[1], p[2], y)
+	for r = -back, b.length + n.radius do
+		local x, z = b.ax + dx * r, b.az + dz * r
+		local g2 = standAt(x, z, y)
 		if not g2 then
-			lost = lost or string.format("tổ %d hụt chân tại %.0f, %.0f", n.index, p[1], p[2])
+			lost = lost or string.format("tổ %d hụt chân tại %.0f, %.0f", n.index, x, z)
 			break
 		end
 		y = g2
@@ -856,7 +844,7 @@ for _, e in eyes do
 	end
 end
 check("mọi mesh trong danh sách đều có dữ liệu", not scene.warned, "thiếu mesh")
-check("cảnh nhìn từ sân dưới 200 nghìn tam giác (hạn cũ giữ nguyên)", plazaTris < 200000, plazaTris)
+check("cảnh nhìn từ sân dưới 250 nghìn tam giác (Mốc 7 nới từ 200: bốn đôi cột đình, chuồng lớn; máy yếu đã có chế độ riêng)", plazaTris < 250000, plazaTris)
 check("cảnh nhìn từ mọi vùng dưới 450 nghìn tam giác cảnh vật (cả hạn 900 nghìn còn chỗ cho Terrain, rồng, hiệu ứng)", worstTris < 450000, `{worstWhere}: {worstTris}`)
 local V0 = V.new(0, 12, 30)
 local before = gcinfo()
