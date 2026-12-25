@@ -48,10 +48,10 @@ WorldLayout.Plaza = {
 	DrumRadius = 60, -- mặt trống
 	Radius = 100, -- sân đá quanh mặt trống
 	EdgeRadius = 110, -- mép ngoài của bậc thang xuống nước
-	Spawn = { x = 0, y = 0.69, z = 20 }, -- nhìn về Bắc
+	Spawn = { x = 0, y = 0.55, z = 20 }, -- nhìn về Bắc
 	DuelRadius = 19, -- vòng giữa để dành cho Đấu Hơi Thở (mốc 6)
-	-- Tam quan đứng trên bệ cao, ô giữa rộng 26 cao 26: rồng Trưởng thành bay lọt
-	Gate = { x = 0, z = -98, base = 4, openWidth = 26, openHeight = 26, halfWidth = 31 },
+	-- Tam quan đứng trên bệ cao; số đo của mesh gốc, phần trên bệ phóng `scale` lần: ô giữa thành 36 x 36
+	Gate = { x = 0, z = -98, base = 4, openWidth = 26, openHeight = 26, halfWidth = 31, scale = 1.4 },
 	Shrine = { x = -58, y = 0, z = -58, radius = 15 }, -- Chùa Một Cột giữa hồ sen
 	Handbook = { x = 58, y = 0, z = -58, radius = 13 }, -- bia đá trên lưng rùa
 	Banyan = { x = 70, y = 0, z = 38 },
@@ -60,11 +60,9 @@ WorldLayout.Plaza = {
 	-- Hai trống đồng đứng canh đầu cầu Nam
 	Monuments = { { x = -40, z = 170, yaw = math.pi }, { x = 40, z = 170, yaw = math.pi } }, -- hai bên cầu Nam, cách sân 70 stud
 	Bridgehead = { x = 0, z = 104 },
-	-- Mặt trống: đĩa Part chồng nhau, mặt trên cách nhau DrumStep (bảng TOPS trong art/world/drum.py khớp số này);
-	-- mesh WorldDrum* đã tự nâng 0,07 so với đĩa trong art/world/drum.py nên DrumLift = 0
+	-- Mặt trống: tầng thứ i của YardBuilder cao DrumTop0 + i * DrumStep; mesh YardDrum nằm trên các đĩa 0,07 (bảng TIER trong art/yard/build_yard.py)
 	DrumTop0 = -0.36,
 	DrumStep = 0.1,
-	DrumLift = 0,
 }
 
 -- ===== 16 tổ rồng: mỗi tổ là một đảo nhỏ bán kính 40 quanh quảng trường, nối sân bằng cầu ván thẳng =====
@@ -74,7 +72,7 @@ WorldLayout.NestRadius = 40
 type NestSpot = { x: number, z: number, turn: number?, from: number?, at: number? } -- turn: lệch góc chân cầu trên vành sân; from, at: cầu rẽ nhánh từ cầu của tổ `from`
 local NEST_SPOTS: { NestSpot } = {
 	{ x = -138, z = -78 }, { x = 156, z = -48 }, { x = -126, z = 96 }, { x = 144, z = 72 },
-	{ x = -168, z = 6, turn = 0.06 }, { x = 72, z = -174, turn = -0.13 }, { x = -108, z = 204 }, { x = 180, z = -132 },
+	{ x = -168, z = 6, turn = 0.06 }, { x = 72, z = -174, turn = -0.25 }, { x = -108, z = 204 }, { x = 180, z = -132 },
 	{ x = -240, z = 96, turn = -0.12 }, { x = 198, z = 144, turn = -0.5 }, { x = -258, z = 6, from = 9, at = 0.67 }, { x = 156, z = -222, from = 8, at = 0.34 },
 	{ x = -228, z = -300, turn = -0.06 }, { x = 114, z = 270, from = 10, at = 0.69 }, { x = -276, z = -132, from = 13, at = 0.28 }, { x = 258, z = 210, from = 14, at = 0.37 },
 }
@@ -159,7 +157,7 @@ do
 end
 
 -- ===== Rồng Mẹ ngủ cuộn tròn, lưng tựa Núi Rồng Mẹ =====
-WorldLayout.Mother = { x = 255, z = -290, radius = 66, top = 62, yaw = -0.7 }
+WorldLayout.Mother = { x = 291, z = -268, radius = 89, top = 84, yaw = -0.7, scale = 1.35 } -- scale: khớp MOTHER_K trong art/world/build_world.py
 
 -- ===================================================================================================
 -- ĐẤT LIỀN: bản đồ cao độ ghép từ các thành phần (đoạn xương + bán kính). Một nguồn duy nhất cho server (Terrain),
@@ -929,17 +927,17 @@ end
 -- ===================================================================================================
 -- { rộng (X), cao (Y), sâu (Z) } theo hợp đồng với đội mesh: gốc ở chân giữa vật, mặt trước hướng +Z
 WorldLayout.Footprint = {
-	WorldPagodaTower = { 34, 110, 34 },
+	WorldPagodaTower = { 46, 110, 46 },
 	WorldGateGrand = { 90, 60, 20 },
-	WorldWallSeg = { 40, 18, 8 },
+	WorldWallSeg = { 60, 22, 9 },
 	WorldWallTower = { 16, 34, 16 },
 	WorldCommunalHouse = { 60, 34, 34 },
 	WorldTemple = { 50, 46, 50 },
 	WorldStoneBridge = { 14, 8, 60 },
 	WorldStiltHouse = { 24, 20, 18 },
-	WorldMarketStall = { 10, 10, 8 },
 	WorldChamTower = { 20, 58, 20 },
-	WorldLighthouse = { 18, 80, 18 },
+	WorldChamGreat = { 44, 112, 44 }, -- vật mốc vùng Chăm; tiền sảnh và bậc nhô thêm 11 stud về phía trước
+	WorldLighthouse = { 34, 140, 34 },
 	WorldDragonStatue = { 24, 60, 24 },
 	WorldDrumMonument = { 46, 52, 18 },
 	WorldWaterPavilion = { 26, 26, 26 },
@@ -989,14 +987,14 @@ do
 	-- đoạn tường: lấp khoảng giữa chòi góc (rộng 16) và cổng (rộng 90), kéo giãn cho vừa
 	local function wall(fromA: number, toA: number, fixed: number, alongX: boolean, yaw: number)
 		local length = math.abs(toA - fromA)
-		local n = math.max(1, math.floor(length / 36 + 0.5))
+		local n = math.max(1, math.floor(length / 56 + 0.5))
 		local seg = length / n
 		for i = 1, n do
 			local a = math.min(fromA, toA) + (i - 0.5) * seg
 			if alongX then
-				put("WorldWallSeg", a, fixed, yaw, R, { sx = seg / 40 })
+				put("WorldWallSeg", a, fixed, yaw, R, { sx = seg / 60 })
 			else
-				put("WorldWallSeg", fixed, a, yaw, R, { sx = seg / 40 })
+				put("WorldWallSeg", fixed, a, yaw, R, { sx = seg / 60 })
 			end
 		end
 	end
@@ -1031,11 +1029,10 @@ end
 
 -- ---- Tháp Chăm trên đồi cát ----
 do
+	-- một tháp chính khổng lồ, hai tháp phụ hai bên
 	for i, p in { { 950, 574 }, { 920, 622 }, { 984, 626 } } do
-		put("WorldChamTower", p[1], p[2], faceTo(p[1], p[2], 950, 700) + (i - 2) * 0.15, "ThapCham", { y = SEA + 54 })
+		put(if i == 1 then "WorldChamGreat" else "WorldChamTower", p[1], p[2], faceTo(p[1], p[2], 950, 700) + (i - 2) * 0.15 * math.min(i - 1, 1), "ThapCham", { y = SEA + 54 })
 	end
-	put("WorldStoneLantern", 925, 590, 0, "ThapCham", { y = SEA + 54 })
-	put("WorldStoneLantern", 975, 590, 0, "ThapCham", { y = SEA + 54 })
 end
 
 -- ---- Mũi Rồng: hải đăng và tượng rồng ----
@@ -1133,14 +1130,26 @@ do
 	for i, p in ring do
 		table.insert(WorldLayout.RaftHouses, { x = v.x + p[1] + rand() * 8, z = v.z + p[2] + rand() * 8, yaw = rand() * math.pi * 2, tint = i % 3 + 1 })
 	end
-	local m = WorldLayout.Market
-	local ca, sa = math.cos(m.yaw), math.sin(m.yaw)
-	for i = 1, 8 do
-		local u = ((i - 1) % 4 - 1.5) * 16
-		local w = (if i <= 4 then -1 else 1) * 12
-		local x, z = m.x + u * ca - w * sa, m.z + u * sa + w * ca
-		put("WorldMarketStall", x, z, m.yaw + (if i <= 4 then 0 else math.pi), "LangChai", { on = "sea", y = SEA + 2 })
+	-- Cầu ván nối mỗi nhà vào nhà gần nhất đã có, thêm một cầu sang chợ: { x0, z0, x1, z1 } hai đầu ván
+	local houses, walks = WorldLayout.RaftHouses, {} :: { { number } }
+	WorldLayout.RaftWalks = walks
+	for i = 2, #houses do
+		local b, a = houses[i], houses[1]
+		for j = 2, i - 1 do
+			if (houses[j].x - b.x) ^ 2 + (houses[j].z - b.z) ^ 2 < (a.x - b.x) ^ 2 + (a.z - b.z) ^ 2 then
+				a = houses[j]
+			end
+		end
+		local dx, dz = b.x - a.x, b.z - a.z
+		local length = math.sqrt(dx * dx + dz * dz)
+		if length > 24 then
+			local k = 11 / length -- chừa bán kính sàn bè ở hai đầu
+			table.insert(walks, { a.x + dx * k, a.z + dz * k, b.x - dx * k, b.z - dz * k })
+		end
 	end
+	local m = WorldLayout.Market
+	table.insert(walks, { v.x - 20, v.z + 60, m.x + 16, m.z - m.depth / 2 })
+	WorldLayout.LiftNet = { x = -350, z = 205, yaw = 0.5 } -- giàn vó khổng lồ, vật mốc của làng chài
 	put("WorldWaterPavilion", m.x + 56, m.z + 40, 0, "LangChai", { on = "sea", y = SEA + 2 })
 end
 put("WorldWaterPavilion", 40, 262, math.pi / 2, "CauNam", { on = "sea", y = SEA + 2 })
@@ -1238,10 +1247,10 @@ WorldLayout.Stacks = {} :: { { x: number, z: number, size: number, yaw: number }
 do
 	local rand = rng(4242)
 	local n = 0
-	while n < 44 do
+	while n < 24 do -- ít mà lớn: mỗi cụm là một mốc giữa vịnh
 		local a, d = rand() * math.pi * 2, 160 + sqrt(rand()) * 1300
 		local x, z = math.cos(a) * d, math.sin(a) * d
-		local size = 0.9 + rand() * 1.5
+		local size = 1.7 + rand() * 2.2
 		if not blocked(x, z, size * 14) then
 			n += 1
 			table.insert(WorldLayout.Stacks, { x = x, z = z, size = size, yaw = rand() * math.pi * 2 })

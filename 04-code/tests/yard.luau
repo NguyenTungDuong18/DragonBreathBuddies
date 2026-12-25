@@ -150,6 +150,7 @@ local function count(root)
 	return n
 end
 local low = count(home)
+local saved = scene.require(W.PartKit).saved -- đo ngay sau khi dựng, trước khi đổi cấp
 for i = 1, 16 do
 	kit.setLevel(i, 5)
 end
@@ -252,6 +253,52 @@ for i, pose in poses do
 	end
 end
 check("chủ chuồng đứng cách ổ số 1 đúng 6 stud", stood == nil, stood)
+
+-- Mỗi nhóm khối ghép bằng UnionAsync khi chạy trong Studio (Lune không có), PartKit.saved đếm số khối sẽ bớt
+print(`       ghép khối trong Studio bớt được {saved}, sảnh và 16 chuồng cấp 1 còn {count(yard) + low - saved}`)
+check("sảnh dưới 90 khối và 16 chuồng dưới 200 khối sau khi ghép", yardParts + low - saved < 290, yardParts + low - saved)
+-- Hai lỗi chỉ lộ trong Studio (25/12): skin có ColorMap xoá hẳn màu đỉnh, cả sảnh trắng toát; script game ghi ColorMap lúc chạy thì bị chặn quyền
+do
+	local skin = fs.readFile("src/client/World/Skins/SceneTrim.model.json")
+	check("skin SceneTrim chỉ có pháp tuyến (giữ màu đỉnh)", skin:find("NormalMap") ~= nil and not skin:find("ColorMap"), skin)
+	local source = fs.readFile("src/client/World/LeafSkin.luau")
+	check("LeafSkin không đụng ColorMap, NormalMap lúc chạy", not source:find("%.ColorMap") and not source:find("%.NormalMap") and not source:find("skin%[%w+%]"), "")
+	local lack
+	for _, name in fs.readDir("src/client/World/Skins") do
+		local text = fs.readFile("src/client/World/Skins/" .. name)
+		local maps = text:match('"Maps": "([^"]*)"') or ""
+		for uri in text:gmatch('Map": "([^"]+)"') do
+			lack = lack or (not maps:find(uri, 1, true) and name)
+		end
+	end
+	check("mỗi mẫu trong World/Skins khai đủ mã ở attribute Maps", not lack, lack)
+end
+
+-- Mặt trống (thay bài so đĩa chồng đĩa ở tests/world: nay chỉ còn 5 đĩa va chạm dưới một mesh): mesh cao hơn đĩa cùng bán kính 0,03 tới 0,15
+do
+	local tiers = {}
+	for r, y in fs.readFile("art/yard/build_yard.py"):match("TIER = (%b[])"):gmatch("%(([%d%.]+), ([%-%d%.]+)%)") do
+		table.insert(tiers, { tonumber(r), tonumber(y) })
+	end
+	local bad, discs = nil, {}
+	for _, p in yard:GetChildren() do
+		if p.Name:match("^Vanh%d") then
+			table.insert(discs, { p.Size.Y / 2, p.CFrame.Y + p.Size.X / 2 })
+		end
+	end
+	for _, t in tiers do
+		local top = -9
+		for _, d in discs do
+			if t[1] <= d[1] then
+				top = math.max(top, d[2])
+			end
+		end
+		if t[1] < 60 and (t[2] - top < 0.03 or t[2] - top > 0.15) then
+			bad = `bán kính {t[1]}: mesh {t[2]}, đĩa {top}`
+		end
+	end
+	check("mesh mặt trống nằm sát trên đĩa va chạm ở mọi tầng", #tiers > 10 and #discs == 5 and bad == nil, bad or #discs)
+end
 
 print("Mesh")
 local over, missing

@@ -11,27 +11,35 @@ local YardLayout = require(ReplicatedStorage.DBB.YardLayout)
 
 local NestDress = {}
 
-type Flag = { cloth: BasePart, silk: MeshPart, bones: { Bone }, position: Vector3, phase: number }
+type Flag = { silk: MeshPart, bones: { Bone }, position: Vector3, phase: number }
 type Nest = { model: Instance, element: any, level: number, emblem: MeshPart?, flags: { Flag }, frame: CFrame }
 local nests: { [number]: Nest } = {}
 local props: { [number]: { Scenery.Prop } } = {} -- mesh theo cấp của từng chuồng (YardDress)
 local scanIn = 0
-local REACH = 150
+local REACH, SEEN = 150, 420 -- cờ gợn trong REACH, xa hơn SEEN thì gỡ khỏi cảnh
+-- Màu cờ từng hệ; chuồng trống thì cờ vải mộc
+local BANNER: { [string]: Color3 } = {
+	Fire = Color3.fromRGB(178, 54, 38),
+	Ice = Color3.fromRGB(104, 168, 200),
+	Storm = Color3.fromRGB(88, 64, 152),
+	Wind = Color3.fromRGB(44, 134, 124),
+}
+local EMPTY = Color3.fromRGB(196, 180, 152)
 local clockLabels: { TextLabel } = {}
 local clockModel: Instance? = nil
 
-local function silkFor(cloth: BasePart, index: number): Flag?
+-- Hai lá cờ lụa hai bên cổng (cột cờ nằm trong mesh YardIsle)
+local function silkFor(frame: CFrame, side: number, index: number): Flag?
 	local original = Scenery.original("WorldBanner")
 	if not original then
 		return nil
 	end
 	local silk = original:Clone()
 	silk.Name = "LuaCo"
-	silk.Color = cloth.Color
+	silk.Color = EMPTY
 	silk.CastShadow = false
-	silk:PivotTo(cloth.CFrame * CFrame.new(0, 5, 0))
-	silk.Parent = cloth
-	cloth.LocalTransparencyModifier = 1
+	local top = frame * CFrame.new(side * 12.7, 16, 36.2)
+	silk:PivotTo(top)
 	local bones: { Bone } = {}
 	for i = 1, 3 do
 		local bone = silk:FindFirstChild("B" .. i, true)
@@ -39,7 +47,7 @@ local function silkFor(cloth: BasePart, index: number): Flag?
 			table.insert(bones, bone)
 		end
 	end
-	return { cloth = cloth, silk = silk, bones = bones, position = cloth.CFrame.Position, phase = index * 1.3 }
+	return { silk = silk, bones = bones, position = top.Position, phase = index * 1.3 }
 end
 
 -- Món không thuộc cấp hiện tại có tầm nhìn 0 nên Scenery không dựng
@@ -66,18 +74,13 @@ local function scan()
 			end
 		end
 		if nest then
-			if #nest.flags < 2 then
-				for _, child in nest.model:GetChildren() do
-					if child.Name == "LuaHe" and child:IsA("BasePart") and not child:FindFirstChild("LuaCo") then
-						local flag = silkFor(child, info.index)
-						if flag then
-							table.insert(nest.flags, flag)
-						end
+			if #nest.flags == 0 then
+				for _, side in { -1, 1 } do
+					local flag = silkFor(nest.frame, side, info.index)
+					if flag then
+						table.insert(nest.flags, flag)
 					end
 				end
-			end
-			for _, flag in nest.flags do
-				flag.silk.Color = flag.cloth.Color
 			end
 			local level = nest.model:GetAttribute("Level")
 			if type(level) == "number" and level ~= nest.level then
@@ -88,6 +91,9 @@ local function scan()
 			local element = nest.model:GetAttribute("Element")
 			if element ~= nest.element then
 				nest.element = element
+				for _, flag in nest.flags do
+					flag.silk.Color = BANNER[element] or EMPTY
+				end
 				if nest.emblem then
 					nest.emblem:Destroy()
 					nest.emblem = nil
@@ -163,7 +169,12 @@ function NestDress.step(dt: number, clock: number, eye: Vector3)
 	end
 	for _, nest in nests do
 		for _, flag in nest.flags do
-			if (flag.position - eye).Magnitude < REACH then
+			local far = (flag.position - eye).Magnitude
+			local home = if far < SEEN then nest.model else nil
+			if flag.silk.Parent ~= home then
+				flag.silk.Parent = home
+			end
+			if far < REACH then
 				for k, bone in flag.bones do
 					local wave = math.sin(clock * 2.4 + flag.phase - k * 0.9)
 					bone.Transform = CFrame.Angles(0.16 * wave * (0.5 + k * 0.3), 0.08 * wave, 0)
