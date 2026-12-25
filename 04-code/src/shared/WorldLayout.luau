@@ -69,39 +69,95 @@ WorldLayout.Plaza = {
 	DrumLift = 0,
 }
 
--- ===== 16 tổ rồng: hai cánh cung Đông và Tây, chừa trống hướng Bắc (cổng) và Nam (cầu) =====
-local INNER, OUTER, WALK = 155, 205, 180
-local NEST_FROM, NEST_TO = 52, 140
-local NEST_STEP = (NEST_TO - NEST_FROM) / 7
-WorldLayout.NestWalk = {
-	radius = WALK,
-	width = 8,
-	y = 0.6,
-	fromDeg = NEST_FROM,
-	toDeg = NEST_TO, -- tính từ hướng Bắc
-	bridgeDeg = NEST_FROM + 3 * NEST_STEP, -- đúng góc một ô ngoài: không đụng tổ trong
-	bridgeFrom = 96,
+-- ===== 16 tổ rồng: mỗi tổ là một đảo nhỏ bán kính 40 quanh quảng trường, nối sân bằng cầu ván thẳng =====
+-- Chỗ đảo do bài kiểm tra tests/yard.luau soi: không chồng
+-- nhau, đảo đá, thuyền, vòng bay, Rồng Mẹ, cầu Nam, lối Tam quan; cầu không cắt đảo nào. Tổ lẻ ở Tây, chẵn ở Đông.
+WorldLayout.NestRadius = 40
+type NestSpot = { x: number, z: number, turn: number?, from: number?, at: number? } -- turn: lệch góc chân cầu trên vành sân; from, at: cầu rẽ nhánh từ cầu của tổ `from`
+local NEST_SPOTS: { NestSpot } = {
+	{ x = -138, z = -78 }, { x = 156, z = -48 }, { x = -126, z = 96 }, { x = 144, z = 72 },
+	{ x = -168, z = 6, turn = 0.06 }, { x = 72, z = -174, turn = -0.13 }, { x = -108, z = 204 }, { x = 180, z = -132 },
+	{ x = -240, z = 96, turn = -0.12 }, { x = 198, z = 144, turn = -0.5 }, { x = -258, z = 6, from = 9, at = 0.67 }, { x = 156, z = -222, from = 8, at = 0.34 },
+	{ x = -228, z = -300, turn = -0.06 }, { x = 114, z = 270, from = 10, at = 0.69 }, { x = -276, z = -132, from = 13, at = 0.28 }, { x = 258, z = 210, from = 14, at = 0.37 },
 }
-WorldLayout.NestRadius = 18
+export type NestBridge = { index: number, ax: number, az: number, bx: number, bz: number, length: number, from: number? }
+WorldLayout.NestWalk = { width = 8, y = 0.6, startRadius = 98 } -- cầu ván rộng 8, mặt ván cao 0,6, chân cầu ở mép sân đá
 WorldLayout.Nests = {} :: { Nest }
-for i = 1, 16 do
-	local side = if i % 2 == 1 then -1 else 1 -- lẻ bên Tây, chẵn bên Đông
-	local slot = floor((i - 1) / 2)
-	local outer = slot % 2 == 1
-	local a = math.rad(NEST_FROM + slot * NEST_STEP) * side
-	local r = if outer then OUTER else INNER
-	local x, z = math.sin(a) * r, -math.cos(a) * r
-	-- Cửa tổ quay về lối đi: tổ trong quay ra ngoài, tổ ngoài quay vào trong. yaw = 0 thì cửa ở phía +Z của tổ.
-	local dx, dz = if outer then -x else x, if outer then -z else z
+WorldLayout.NestBridges = {} :: { NestBridge }
+for i, spot in NEST_SPOTS do
+	local x, z = spot.x, spot.z
+	local ax, az
+	if spot.from then
+		local p, t = WorldLayout.NestBridges[spot.from], spot.at :: number
+		local q = NEST_SPOTS[spot.from]
+		ax, az = p.ax + (q.x - p.ax) * t, p.az + (q.z - p.az) * t
+	else
+		local a = math.atan2(x, z) + (spot.turn or 0)
+		ax, az = math.sin(a) * WorldLayout.NestWalk.startRadius, math.cos(a) * WorldLayout.NestWalk.startRadius
+	end
+	local dx, dz = ax - x, az - z
+	local length = sqrt(dx * dx + dz * dz)
+	-- Cửa đảo (+Z cục bộ) quay về chân cầu; đầu cầu chạm mép đảo
 	WorldLayout.Nests[i] = {
 		index = i,
 		x = x,
-		y = if outer then 3.4 else 0.6,
+		y = WorldLayout.NestWalk.y,
 		z = z,
 		yaw = math.atan2(dx, dz),
 		radius = WorldLayout.NestRadius,
-		outer = outer,
+		outer = sqrt(x * x + z * z) > 230,
 	}
+	WorldLayout.NestBridges[i] = { index = i, ax = ax, az = az, bx = x + dx / length * WorldLayout.NestRadius, bz = z + dz / length * WorldLayout.NestRadius, length = length - WorldLayout.NestRadius, from = spot.from }
+end
+
+-- Bố cục một đảo, tọa độ cục bộ: gốc ở tâm đảo, mặt đảo y = 0, +Z là phía cổng (quay về chân cầu).
+-- Mesh trong art/yard/plan.py dùng đúng các số này (tests/yard.luau đối chiếu).
+export type NestLevel = { slots: number, pedestals: number, forge: boolean?, herb: boolean?, ponds: boolean?, statues: boolean? }
+WorldLayout.NestPlan = {
+	GateZ = 33, -- tâm cổng tam quan nhỏ
+	GateBay = 14, -- ô giữa rộng 14, cao 18: người và rồng bạn đi qua thoải mái
+	House = { z = -2, width = 22, depth = 18, floorY = 1.4 }, -- nhà đình: nền cao 1,4
+	Slots = { { 0, -1 }, { -6.5, -6 }, { 6.5, -6 }, { 0, -8.5 } }, -- ổ ấp (x, z) trong nhà, mở dần theo cấp
+	Stand = { 0, 5 }, -- chủ tổ đứng, nhìn thẳng ổ số 1 cách đúng 6 stud
+	PedestalRing = 27,
+	PedestalRadius = 10, -- rồng Trưởng thành dài 33 nằm cuộn thế Nghỉ vừa trong bệ
+	PedestalHeight = 1.6,
+	PedestalAngles = { -106, 106, 156, -156, 56, -56 }, -- độ, từ +Z sang +X; mở dần theo cấp
+	Pond = { { -10.5, 24 }, { 10.5, 24 } }, -- hồ sen hai bên lối vào, bán kính 4
+	Statues = { { -33.6, 5.3 }, { 33.6, 5.3 } },
+	Forge = { -27, -22.6 },
+	Herb = { 27, -22.6 },
+	Wall = { 18.6, 27.5 }, -- tường thành tích ngay sau cổng, bên phải lối vào, nhìn ra lối đi
+	Levels = {
+		-- ổ ấp, bệ, và các khu mở theo cấp
+		{ slots = 1, pedestals = 3 },
+		{ slots = 2, pedestals = 3, forge = true },
+		{ slots = 2, pedestals = 4, forge = true, herb = true, ponds = true },
+		{ slots = 3, pedestals = 4, forge = true, herb = true, ponds = true, statues = true },
+		{ slots = 4, pedestals = 6, forge = true, herb = true, ponds = true, statues = true },
+	} :: { NestLevel },
+}
+
+-- Chỗ tổ và lối đi của Mốc 5: đảo phụ và đá biển đã nướng sẵn (CliffSpots, WorldScatter) theo vùng cấm này nên giữ nguyên,
+-- để không phải nướng lại cả vịnh. Đảo tổ mới tránh các đảo phụ này (tests/yard.luau).
+local LEGACY_NESTS: { { number } } = {}
+local LEGACY_WALK: { { number } } = {}
+do
+	local from, to, walk = 52, 140, 180
+	local step = (to - from) / 7
+	for i = 1, 16 do
+		local side = if i % 2 == 1 then -1 else 1
+		local slot = floor((i - 1) / 2)
+		local a = math.rad(from + slot * step) * side
+		local r = if slot % 2 == 1 then 205 else 155
+		table.insert(LEGACY_NESTS, { math.sin(a) * r, -math.cos(a) * r })
+	end
+	for side = -1, 1, 2 do
+		for deg = from, to, 4 do
+			local a = math.rad(deg) * side
+			table.insert(LEGACY_WALK, { math.sin(a) * walk, -math.cos(a) * walk })
+		end
+	end
 end
 
 -- ===== Rồng Mẹ ngủ cuộn tròn, lưng tựa Núi Rồng Mẹ =====
@@ -775,26 +831,15 @@ WorldLayout.MistGates = {} :: { { zone: string, x: number, y: number, z: number,
 -- ===================================================================================================
 -- Bộ lọc vị trí tự do (dùng để rải đảo phụ và đá biển): trả true nếu chỗ này đã có thứ khác
 -- ===================================================================================================
-local function walkPoints(): { { number } }
-	local list: { { number } } = {}
-	local w = WorldLayout.NestWalk
-	for side = -1, 1, 2 do
-		for deg = w.fromDeg, w.toDeg, 4 do
-			local a = math.rad(deg) * side
-			table.insert(list, { math.sin(a) * w.radius, -math.cos(a) * w.radius })
-		end
-	end
-	return list
-end
-local WALK_POINTS = walkPoints()
+local WALK_POINTS = LEGACY_WALK
 
 local function blocked(x: number, z: number, r: number): boolean
 	local d = sqrt(x * x + z * z)
 	if d < WorldLayout.Plaza.EdgeRadius + r + 45 or d + r > WorldLayout.Radius - 140 then
 		return true
 	end
-	for _, n in WorldLayout.Nests do
-		if (x - n.x) ^ 2 + (z - n.z) ^ 2 < (n.radius + r + 16) ^ 2 then
+	for _, n in LEGACY_NESTS do
+		if (x - n[1]) ^ 2 + (z - n[2]) ^ 2 < (18 + r + 16) ^ 2 then
 			return true
 		end
 	end
@@ -1277,8 +1322,8 @@ WorldLayout.Places = {
 	{ key = "Plaza", vi = "Quảng trường Trống Đồng", en = "Bronze Drum Plaza", x = 0, y = 4, z = 20, yaw = 0 },
 	{ key = "EggShrine", vi = "Chùa Trứng Một Cột", en = "One-Pillar Egg Shrine", x = -41, y = 4, z = -41, yaw = math.pi / 4 },
 	{ key = "Handbook", vi = "Bia Sổ Tay Rồng", en = "Dragon Handbook Stele", x = 41, y = 4, z = -41, yaw = -math.pi / 4 },
-	{ key = "NestsWest", vi = "Xóm Tổ Tây", en = "West Nests", x = -180, y = 5, z = -4, yaw = math.pi / 2 },
-	{ key = "NestsEast", vi = "Xóm Tổ Đông", en = "East Nests", x = 180, y = 5, z = -4, yaw = -math.pi / 2 },
+	{ key = "NestsWest", vi = "Xóm Tổ Tây", en = "West Nests", x = (WorldLayout.NestBridges[5].ax + WorldLayout.NestBridges[5].bx) / 2, y = 5, z = (WorldLayout.NestBridges[5].az + WorldLayout.NestBridges[5].bz) / 2, yaw = math.pi / 2 },
+	{ key = "NestsEast", vi = "Xóm Tổ Đông", en = "East Nests", x = (WorldLayout.NestBridges[2].ax + WorldLayout.NestBridges[2].bx) / 2, y = 5, z = (WorldLayout.NestBridges[2].az + WorldLayout.NestBridges[2].bz) / 2, yaw = -math.pi / 2 },
 	{ key = "Mother", vi = "Rồng Mẹ say ngủ", en = "Sleeping Mother Dragon", x = 255, y = 12, z = -222, yaw = 0 },
 	{ key = "MotherMtn", vi = "Núi Rồng Mẹ", en = "Mother Dragon Mountain", x = 255, y = 250, z = -460, yaw = 0 },
 	{ key = "Cave", vi = "Động Ngọc", en = "Jade Cave", x = 0, y = 30, z = -205, yaw = 0 },
