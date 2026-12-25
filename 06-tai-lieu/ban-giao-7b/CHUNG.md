@@ -17,7 +17,7 @@ Khối theo nhóm: DBBWorld 1713 (ToRong 910 trong đó 501 vô hình, CongTrinh
 
 ## Bài học Studio mới (đo hôm nay)
 - `CreateSurfaceAppearanceAsync` chỉ nhận nội dung từ `EditableImage`. KHÔNG nhận bản đóng băng của `CreateDataModelContentAsync`, KHÔNG nhận `Content.fromUri`. Đã sửa ở MobSkin, LeafSkin.
-- Ảnh đã tải lên: `Instance.new("SurfaceAppearance")` rồi gán thẳng `ColorMap = "rbxassetid://..."`, `NormalMap`, `RoughnessMap` lúc chạy là ĐƯỢC. Đây là đường chính: nhẹ, nét, không tốn bộ nhớ. `EditableImage` là dự phòng khi thiếu mã.
+- (ĐÃ SAI, xem mục "ẢNH TRÊN MESH" cuối file) Gán ColorMap lúc chạy chỉ được trong execute_luau, script của game không được.
 - Ảnh chưa tải được (chờ Dương mở quyền). Ảnh mới cần tải: PNG tối đa 1024, gộp atlas, đặt ở `W7/cho-tai/<Khoa>.png`, khai khóa rỗng trong `ImageIds.luau`, báo trong báo cáo. Không tự tải.
 - Dịch chuyển nhân vật khi thử: `require(game.ReplicatedStorage.DBB.Remotes).get("Travel"):FireServer("Plaza"|"BiaRung"|"SuoiDomDom"|"RungSau"|"SanMocTinh")` ở client. Đặt CFrame bị server kéo về. Vào game phải bấm chọn trứng trước.
 - Đo: `04-code/tools-py/do.luau`. Số ms chỉ đáng tin khi máy vắng, nên đội dùng SỐ KHỐI, TAM GIÁC, LỆNH VẼ; điều phối đo ms.
@@ -75,3 +75,13 @@ Hạn mỗi đội: rung3 8, canh1 10, canh2 8, quai3 12, boss3 8, vfx2 6, để
 - canh2 làm chủ `WorldLayout.luau` và việc dời đảo. Đội khác muốn đổi số bản đồ thì gửi canh2. Không viết cứng tọa độ thế giới trong mã, lấy từ WorldLayout / BambooLayout.
 - rung3 giữ BambooLayout và phần rừng trong tọa độ CŨ; canh2 cộng độ dời sau.
 - Rơi xuống biển: MotionService đã có sẵn việc đưa lên bờ sau 1 giây (Config.World.ShoreDelay). Dùng lại, không viết mới.
+
+## LỖI CHUNG: ảnh đã tải không hiện (canh1 đo, 22:35)
+`ContentProvider:PreloadAsync({ "rbxassetid://..." })` với CHUỖI luôn trả Failure cho ảnh, nên mã rơi về dự phòng. Truyền SurfaceAppearance thì không gọi callback. Cách đúng: `local l = Instance.new("ImageLabel"); l.Image = uri; ContentProvider:PreloadAsync({ l }, callback)`. Mỗi đội sửa file của mình (MobSkin, BossAnimator, Vfx/Soft); LeafSkin do canh1 sửa ở b7-canh, rung3 lấy về, không sửa riêng. Sửa xong nhìn lại trong Studio là ảnh TẢI LÊN đang hiện, không phải bản dự phòng.
+- Bóng quái mẫu: tắt CastShadow mọi mesh, một Part + SpecialMesh Sphere trong thân làm khối đổ bóng (606 nghìn xuống 5,6 nghìn tam giác).
+
+## ẢNH TRÊN MESH: cách đúng duy nhất (canh1 đo, 22:45, thay mọi chỉ dẫn trước)
+- Script trong game KHÔNG được ghi SurfaceAppearance.ColorMap/NormalMap ("lacking capability Plugin"). Phép thử qua `execute_luau` có quyền Plugin nên cho kết quả giả. Chỉ tin kết quả do script của game tự làm khi bấm Play.
+- Cách làm: đặt sẵn SurfaceAppearance trong file game bằng Rojo, mỗi ảnh một file `src/client/World/Skins/<Khóa>.model.json` (ColorMap, NormalMap, AlphaMode...), lúc chạy chỉ `Clone()` rồi gắn vào mesh; muốn nhuộm thì đổi `.Color`. Mọi đội dùng chung thư mục này, mỗi đội thêm file của mình, không sửa file đội khác.
+- Particle, Beam, ImageLabel không dính lỗi này.
+- Ảnh chưa kịp nạp thì vẫn phải có màu đúng: giữ màu đỉnh hoặc màu MeshPart hợp lý, chỉ gắn bản Clone khi đã nạp xong.

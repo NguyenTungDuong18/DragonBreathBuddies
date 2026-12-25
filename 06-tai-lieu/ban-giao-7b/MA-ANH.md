@@ -22,8 +22,12 @@ ForestFloor = "rbxassetid://109489158737283"
 ForestFloorN = "rbxassetid://80632859119429"
 BambooAtlas = "rbxassetid://111127344440791"
 BambooAtlasN = "rbxassetid://89970566083375"
-# Đã dùng 29/80. Bolt, Stream là bản xoay dọc cho Beam. BambooLeaf/Bark/BarkN đã bỏ.
+# Đã dùng 33/80. Bolt, Stream là bản xoay dọc cho Beam. BambooLeaf/Bark/BarkN đã bỏ.
 DrumFace = "rbxassetid://79885226091041"
 DrumFaceN = "rbxassetid://111291350186412"
 SceneTrimN = "rbxassetid://138961670811680"
 TreeLeaf = "rbxassetid://73578893684548"
+MobNho = "rbxassetid://99761812400025"
+MobNhoE = "rbxassetid://114589322259304"
+MobTreTramDot = "rbxassetid://109926699078804"
+MobTreTramDotE = "rbxassetid://79273348949666"
