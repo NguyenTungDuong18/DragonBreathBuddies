@@ -50,8 +50,8 @@ WorldLayout.Plaza = {
 	EdgeRadius = 110, -- mép ngoài của bậc thang xuống nước
 	Spawn = { x = 0, y = 0.69, z = 20 }, -- nhìn về Bắc
 	DuelRadius = 19, -- vòng giữa để dành cho Đấu Hơi Thở (mốc 6)
-	-- Tam quan đứng trên bệ cao, ô giữa rộng 26 cao 26: rồng Trưởng thành bay lọt
-	Gate = { x = 0, z = -98, base = 4, openWidth = 26, openHeight = 26, halfWidth = 31 },
+	-- Tam quan đứng trên bệ cao; số đo của mesh gốc, phần trên bệ phóng `scale` lần: ô giữa thành 36 x 36
+	Gate = { x = 0, z = -98, base = 4, openWidth = 26, openHeight = 26, halfWidth = 31, scale = 1.4 },
 	Shrine = { x = -58, y = 0, z = -58, radius = 15 }, -- Chùa Một Cột giữa hồ sen
 	Handbook = { x = 58, y = 0, z = -58, radius = 13 }, -- bia đá trên lưng rùa
 	Banyan = { x = 70, y = 0, z = 38 },
@@ -60,11 +60,9 @@ WorldLayout.Plaza = {
 	-- Hai trống đồng đứng canh đầu cầu Nam
 	Monuments = { { x = -40, z = 170, yaw = math.pi }, { x = 40, z = 170, yaw = math.pi } }, -- hai bên cầu Nam, cách sân 70 stud
 	Bridgehead = { x = 0, z = 104 },
-	-- Mặt trống: đĩa Part chồng nhau, mặt trên cách nhau DrumStep (bảng TOPS trong art/world/drum.py khớp số này);
-	-- mesh WorldDrum* đã tự nâng 0,07 so với đĩa trong art/world/drum.py nên DrumLift = 0
+	-- Mặt trống: tầng thứ i của YardBuilder cao DrumTop0 + i * DrumStep; mesh YardDrum nằm trên các đĩa 0,07 (bảng TIER trong art/yard/build_yard.py)
 	DrumTop0 = -0.36,
 	DrumStep = 0.1,
-	DrumLift = 0,
 }
 
 -- ===== 16 tổ rồng: mỗi tổ là một đảo nhỏ bán kính 40 quanh quảng trường, nối sân bằng cầu ván thẳng =====
@@ -74,7 +72,7 @@ WorldLayout.NestRadius = 40
 type NestSpot = { x: number, z: number, turn: number?, from: number?, at: number? } -- turn: lệch góc chân cầu trên vành sân; from, at: cầu rẽ nhánh từ cầu của tổ `from`
 local NEST_SPOTS: { NestSpot } = {
 	{ x = -138, z = -78 }, { x = 156, z = -48 }, { x = -126, z = 96 }, { x = 144, z = 72 },
-	{ x = -168, z = 6, turn = 0.06 }, { x = 72, z = -174, turn = -0.13 }, { x = -108, z = 204 }, { x = 180, z = -132 },
+	{ x = -168, z = 6, turn = 0.06 }, { x = 72, z = -174, turn = -0.25 }, { x = -108, z = 204 }, { x = 180, z = -132 },
 	{ x = -240, z = 96, turn = -0.12 }, { x = 198, z = 144, turn = -0.5 }, { x = -258, z = 6, from = 9, at = 0.67 }, { x = 156, z = -222, from = 8, at = 0.34 },
 	{ x = -228, z = -300, turn = -0.06 }, { x = 114, z = 270, from = 10, at = 0.69 }, { x = -276, z = -132, from = 13, at = 0.28 }, { x = 258, z = 210, from = 14, at = 0.37 },
 }
@@ -159,7 +157,7 @@ do
 end
 
 -- ===== Rồng Mẹ ngủ cuộn tròn, lưng tựa Núi Rồng Mẹ =====
-WorldLayout.Mother = { x = 255, z = -290, radius = 66, top = 62, yaw = -0.7 }
+WorldLayout.Mother = { x = 291, z = -268, radius = 89, top = 84, yaw = -0.7, scale = 1.35 } -- scale: khớp MOTHER_K trong art/world/build_world.py
 
 -- ===================================================================================================
 -- ĐẤT LIỀN: bản đồ cao độ ghép từ các thành phần (đoạn xương + bán kính). Một nguồn duy nhất cho server (Terrain),
@@ -1238,10 +1236,10 @@ WorldLayout.Stacks = {} :: { { x: number, z: number, size: number, yaw: number }
 do
 	local rand = rng(4242)
 	local n = 0
-	while n < 44 do
+	while n < 24 do -- ít mà lớn: mỗi cụm là một mốc giữa vịnh
 		local a, d = rand() * math.pi * 2, 160 + sqrt(rand()) * 1300
 		local x, z = math.cos(a) * d, math.sin(a) * d
-		local size = 0.9 + rand() * 1.5
+		local size = 1.7 + rand() * 2.2
 		if not blocked(x, z, size * 14) then
 			n += 1
 			table.insert(WorldLayout.Stacks, { x = x, z = z, size = size, yaw = rand() * math.pi * 2 })

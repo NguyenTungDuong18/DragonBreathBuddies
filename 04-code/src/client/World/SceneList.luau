@@ -64,27 +64,21 @@ function SceneList.build(): { Item }
 		})
 	end
 
-	-- 1. Mặt trống Đông Sơn: ghép vòng từ các mảnh cung
-	-- Nhuộm về màu đồng cho phù điêu chìm vào nền: để nguyên màu kem thì nhìn từ dưới đất như mảnh vụn trắng rải khắp sân
-	local bronze = Color3.fromRGB(214, 184, 132)
-	add("WorldDrumStar", CFrame.new(0, 0, 0), 260, 1, { tint = bronze })
-	for i = 0, 5 do
-		add("WorldDrumLac", CFrame.new(0, 0, 0) * CFrame.Angles(0, -i / 6 * math.pi * 2, 0), 230, 1, { tint = bronze })
-		add("WorldDrumDeer", CFrame.new(0, 0, 0) * CFrame.Angles(0, -i / 6 * math.pi * 2, 0), 230, 1, { light = false, tint = bronze })
-	end
-	for i = 0, 7 do
-		add("WorldDrumBoat", CFrame.new(0, 0, 0) * CFrame.Angles(0, -i / 8 * math.pi * 2, 0), 230, 1, { tint = bronze })
-	end
-	for i = 0, 11 do
-		add("WorldDrumGeo", CFrame.new(0, 0, 0) * CFrame.Angles(0, -i / 12 * math.pi * 2, 0), 230, 1, { light = false, tint = bronze })
-	end
+	-- 1. Mặt trống Đông Sơn và sân lát quanh nó: mỗi thứ một mesh
+	add("YardDrum", CFrame.new(0, 0, 0), math.huge, 1)
+	add("YardPlaza", CFrame.new(0, APRON + 0.05, 0), math.huge, 1)
 
 	-- 2. Công trình quanh sân
 	local g = Plaza.Gate
 	local gate = CFrame.new(g.x, g.base, g.z)
-	add("WorldGateTop", gate, math.huge, 1, { shadow = true })
-	for _, x in { -15.4, 15.4 } do
-		add("WorldStairDragon", gate * CFrame.new(x, -4.5, 8.2), 260, 1)
+	local k = g.scale
+	add("WorldGateTop", gate, math.huge, k, { shadow = true })
+	add("YardTamQuan", gate, math.huge, k, { shadow = true })
+	for _, x in { -14.7, 14.7 } do
+		for _, z in { -4.4, 4.4 } do
+			add("YardDragonPillar", gate * CFrame.new(x * k, 0, z * k) * CFrame.Angles(0, if z > 0 then 0 else math.pi, 0), 700, k, { shadow = true })
+		end
+		add("WorldStairDragon", gate * CFrame.new(x * 1.12, -4.5, 8.2 * k), 260, 1.1)
 	end
 	local s, h = Plaza.Shrine, Plaza.Handbook
 	local shrine = CFrame.new(s.x, APRON, s.z) * CFrame.Angles(0, math.atan2(-s.x, -s.z), 0)
@@ -105,16 +99,22 @@ function SceneList.build(): { Item }
 	end
 	YardDress.plaza(add, lantern)
 	for _, x in { -1, 1 } do
-		for k = 0, 2 do
-			lantern((gate * CFrame.new(x * (18.6 + k * 4.4), 13.8, 6.4)).Position, k + 2, 1.15, 220)
-		end
-		lantern((gate * CFrame.new(x * 8.5, 25.6, 5)).Position, 0, 2, 320)
+		lantern((gate * CFrame.new(x * 23 * k, 13 * k, 5.4 * k)).Position, 3, 2.2, 320)
+		lantern((gate * CFrame.new(x * 8.5 * k, 23.4 * k, 4.6 * k)).Position, 0, 2.6, 400)
 		lantern((shrine * CFrame.new(x * 7.6, 17.6, 7.6)).Position, 1, 1, 200)
 		lantern((book * CFrame.new(x * 8.4, 13.4, 8.4)).Position, 5, 1, 200)
 	end
 
 	-- 3. Mười sáu chuồng và cầu ra chuồng
 	YardDress.nests(add)
+	-- Vòng bay: ngọc bích đai đồng, sợi lửa vàng bên trong cho dễ thấy từ xa. Quay theo hướng vòng trước tới vòng sau
+	local rings = WorldLayout.Rings
+	for i, r in rings do
+		local a, b = rings[math.max(1, i - 1)], rings[math.min(#rings, i + 1)]
+		local at = CFrame.new(r.x, r.y, r.z) * CFrame.Angles(0, math.atan2(b.x - a.x, b.z - a.z), 0)
+		add("YardRing", at, 260, 1)
+		add("YardRingGlow", at, 900, 1, { glow = 0.15 })
+	end
 
 	-- 4. Rồng Mẹ và cửa Động Ngọc: hai hình ảnh lớn nhất vịnh
 	local m = WorldLayout.Mother

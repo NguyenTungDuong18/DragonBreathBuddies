@@ -5,7 +5,6 @@ import kit
 from kit import *
 JOBS = {}
 def load_jobs():
-    import drum; JOBS.update(drum.JOBS)
     for mod in ('towers', 'halls', 'lesser', 'far', 'field'):
         try: __import__(mod); JOBS.update(sys.modules[mod].JOBS)
         except ModuleNotFoundError as e:

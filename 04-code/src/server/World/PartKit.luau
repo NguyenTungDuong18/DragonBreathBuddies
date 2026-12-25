@@ -142,6 +142,9 @@ function PartKit.merge(name: string, parts: { BasePart }, key: string?, frame: C
 			end
 		end
 		if first.Parent then
+			for _, tag in first:GetTags() do
+				made:AddTag(tag)
+			end
 			made.Parent = first.Parent
 			for _, p in parts do
 				p:Destroy()
@@ -150,6 +153,26 @@ function PartKit.merge(name: string, parts: { BasePart }, key: string?, frame: C
 			made:Destroy() -- nhóm đã bị gỡ (đổi cấp chuồng) trong lúc ghép
 		end
 	end)
+end
+
+-- Ghép mọi khối trơn (không mang chữ, đèn, điểm gắn) ngay dưới `parent` theo từng nhóm cùng vật liệu, độ trong và va chạm
+function PartKit.pack(parent: Instance)
+	local groups: { [string]: { BasePart } } = {}
+	local order: { string } = {}
+	for _, p in parent:GetChildren() do
+		if p.ClassName == "Part" and #p:GetChildren() == 0 then
+			local b = p :: BasePart
+			local key = if b.Transparency == 1 then `an {b.CanCollide} {b.CanQuery}` else `{b.Material} {b.Transparency} {b.CanCollide} {b.CanQuery} {b.CastShadow}`
+			if not groups[key] then
+				groups[key] = {}
+				table.insert(order, key)
+			end
+			table.insert(groups[key], b)
+		end
+	end
+	for _, key in order do
+		PartKit.merge(groups[key][1].Name, groups[key])
+	end
 end
 
 -- Chữ trên một mặt khối. Trả về TextLabel để đổi chữ sau.

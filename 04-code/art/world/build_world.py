@@ -127,63 +127,6 @@ def banner():
     return m
 
 # ---------- mặt trống: mỗi mảnh là một cung, client xoay ghép vòng ----------
-def arc_plate(m, pts, rc, a0, thick, face, side, y=0.0, mir=1):
-    """pts (dọc cung, ra ngoài) quanh bán kính rc; đi theo chiều kim đồng hồ nhìn từ trên"""
-    from mathutils.geometry import tessellate_polygon
-    n = len(pts); P = []
-    for x, r in pts: a = a0 + mir * x / rc; P.append(V3(math.sin(a) * (rc + r), 0, -math.cos(a) * (rc + r)))
-    T = [tuple(t) for t in tessellate_polygon([[(p[0], p[2], 0) for p in P]])]; F = []; C = []
-    for t in T:
-        a, b, c = [P[i] for i in t]; F.append(t if np.cross(b - a, c - a)[1] > 0 else t[::-1]); C.append(face)
-    ar = sum(P[i][0] * P[(i + 1) % n][2] - P[(i + 1) % n][0] * P[i][2] for i in range(n))
-    for i in range(n): j = (i + 1) % n; f = (n + i, i, j, n + j); F.append(f if ar < 0 else f[::-1]); C.append(side)
-    m.add([p + V3(0, y + thick, 0) for p in P] + [p + V3(0, y, 0) for p in P], F, C, False)
-def grow(pts, k):
-    """nới đa giác ra k để làm viền mực"""
-    n = len(pts); ar = sum(pts[i][0] * pts[(i + 1) % n][1] - pts[(i + 1) % n][0] * pts[i][1] for i in range(n)); s = 1 if ar > 0 else -1; o = []
-    for i in range(n):
-        a, b, c = np.array(pts[i - 1], float), np.array(pts[i], float), np.array(pts[(i + 1) % n], float); d1, d2 = b - a, c - b; d1 /= np.linalg.norm(d1); d2 /= np.linalg.norm(d2)
-        nn = np.array([d1[1] + d2[1], -d1[0] - d2[0]]) * s; l = np.linalg.norm(nn); q = b + (nn / l * k * min(1.8, 2 / max(l, .5)) if l > .1 else 0); o.append(tuple(q))
-    return o
-def fig(m, pts, rc, a, ox=0, oy=0, k=1.0, face=BRZL):
-    p = [(x * k + ox, y * k + oy) for x, y in pts]; arc_plate(m, grow(p, .28), rc, a, .1, BRZ, BRZ); arc_plate(m, p, rc, a, .22, face, BRZM)
-LAC = [(-6, .4), (-3.4, .9), (-1.6, .8), (.2, 1.0), (1.6, 1.7), (2.8, 2.2), (4.2, 2.5), (6.6, 2.2), (4.4, 1.7), (3.2, 1.2), (2.2, .4), (1, -.4), (-.6, -.7), (-2.6, -.4), (-5.6, -.9)]
-LACW = [(-.8, .4), (.6, .8), (.2, 3.2), (-1.4, 5.2), (-3.6, 5.8), (-2.6, 3.4), (-1.8, 1.8)]; LACW2 = [(-.9, -.2), (.4, -.4), (-.6, -2.8), (-2.4, -4.2), (-4, -4.4), (-2.8, -2.4)]
-CREST = [(3.2, 2.3), (2.2, 4), (.8, 4.4), (1.8, 3), (2.4, 2)]
-DEER = [(-3.2, 0), (-3, -2.6), (-2.4, -2.6), (-2.2, -.6), (.9, -.6), (1.2, -2.6), (1.8, -2.6), (1.9, .2), (2.7, 1.5), (3.9, 1.3), (4, 1.9), (3, 2.6), (3.3, 4.3), (2.5, 3.4), (1.7, 4.3), (2, 2.6), (1.1, 1), (-2.6, 1), (-3.6, 1.4)]
-MAN = [(-.9, -2.6), (-.35, -2.6), (0, -1), (.4, -2.6), (1, -2.6), (.6, -.2), (.7, .7), (1.9, 1.3), (1.7, 1.8), (.5, 1.5), (.5, 2), (1, 2.6), (.4, 4.8), (.1, 3), (-.7, 4.6), (-.5, 2.4), (-.5, .5), (-1.3, .1), (-1.1, -.4), (-.5, -.2)]
-HULL = [(-13, 2.6), (-14.6, 3.6), (-14, 1), (-11, -1.6), (-6, -2.7), (6, -2.7), (11, -1.6), (14, 1), (14.8, 3.8), (12.6, 2.4), (10, 0), (5, -.6), (-5, -.6), (-10, 0)]
-def drum_lac():
-    m = M(); rc = 27.2
-    for i in range(2): a = (i + .5) / 12 * 6.283; fig(m, LACW2, rc, a, face=BRZM); fig(m, LAC, rc, a); fig(m, LACW, rc, a, face=BRZL); fig(m, CREST, rc, a, face=(255, 246, 210))
-    return m                                              # 6 mảnh
-def drum_deer():
-    m = M(); rc = 39
-    for i in range(3): a = (i + .5) / 18 * 6.283; fig(m, DEER if i % 3 != 1 else MAN, rc, a, 0, -.6, 1.05 if i % 3 != 1 else 1.0)
-    return m                                              # 6 mảnh
-def drum_boat():
-    m = M(); rc = 48.6; a = 6.283 / 16
-    fig(m, HULL, rc, a, 0, -1); fig(m, [(-12.4, -.9), (12.4, -.9), (8, -2.6), (-8, -2.6)], rc, a, 0, -.6, .8, BRZM)
-    for x in (-7.5, -3.8, 0, 3.8, 7.5): fig(m, MAN, rc, a, x, 1, .78 if x else .9, (255, 246, 210) if not x else BRZL)
-    fig(m, [(-.2, -3), (.2, -3), (.2, 3), (-.2, 3)], rc, a, 10.4, .6, 1, BRZM); return m       # 8 mảnh
-def drum_geo():
-    m = M(); s = 6.283 / 12
-    for i in range(3):
-        a = (i + .5) / 3 * s; arc_plate(m, [(-2, -2.4), (2, -2.4), (0, 2.6)], 57, a, .22, BRZL, BRZM)
-        c = [(math.cos(t) * 1.15, math.sin(t) * 1.15) for t in np.linspace(0, 6.283, 9)[:-1]]
-        arc_plate(m, c, 34.6 + 0, a, .2, BRZL, BRZM); arc_plate(m, [(x * .72, y * .72) for x, y in c], 18.4, a, .2, BRZ, BRZ)
-    return m                                              # 12 mảnh
-def drum_star():
-    m = M(); n = 14
-    for i in range(n):
-        a = i / n * 6.283; o = lambda r, d: V3(math.sin(a + d) * r, 0, -math.cos(a + d) * r); d = math.pi / n
-        A, B, T, K = o(5, -d), o(5, d), o(16.6, 0), o(5, 0) + V3(0, .55, 0); up = V3(0, .02, 0)
-        m.upface([A + up, T + up, K, B + up], [(0, 1, 2), (2, 1, 3)], [BRZL, BRZM])
-        q = lambda r, e: V3(math.sin(a + d + e) * r, .05, -math.cos(a + d + e) * r)            # lông công giữa các tia
-        m.upface([q(8.4, 0), q(15.2, -.13), q(16.4, 0), q(15.2, .13)], [(0, 1, 2, 3)], [BRZ]); m.upface([V3(0, .04, 0) + q(12.4, 0), V3(0, .04, 0) + q(14.8, -.065), V3(0, .04, 0) + q(15.6, 0), V3(0, .04, 0) + q(14.8, .065)], [(0, 1, 2, 3)], [BRZM])
-    m.lathe([(5.3, .02), (5.2, .5), (3.6, .85), (.1, 1)], 14, lambda i, j: (255, 246, 210) if i else BRZL); return m
-
-# ---------- cây cối, đá, sen, đèn ----------
 def bamboo():
     m = M()
     for i in range(7):
@@ -341,6 +284,7 @@ def big_head(m, cols, mane, eyes, jaw=0.0, k=1.0, moss=True):
     return H
 def coil(t):
     a = -.5 + t * math.pi * 2 * 1.18; r = 56 - 22 * t; b = 3 + 11 * min(1, t * 1.9) ** .7; return V3(math.sin(a) * r, -4 + b * .45, math.cos(a) * r), b
+MOTHER_K = 1.35                                              # phóng quanh mặt biển y = -4; khớp WorldLayout.Mother.scale
 def mother():
     m = M(); MN = [(255, 214, 122), (246, 148, 84), (208, 92, 76)]; C = JADE; n = 14; N = 66
     P = [coil(t)[0] for t in np.linspace(.0, 1, N)]; R = [coil(t)[1] for t in np.linspace(.0, 1, N)]
@@ -370,7 +314,7 @@ def mother():
         for q in (-1, 0, 1, 2): e = unit(d + np.cross(d, (0, 1, 0)) * (q - .5) * .42); m.tube([f + e * 2, f + e * 6 + V3(0, .6, 0), f + e * 8.6 - V3(0, .8, 0)], [2, 1.8, 1.4], C[0], 6); m.blade(f + e * 8, f + e * 12.4 - V3(0, 2, 0), 1.1, .9, [CREAM, WHITE], bend=(0, .8, 0), side=np.cross(e, (0, 1, 0)), n=3)
     m.w = {'Goc': 1.0}; T = P[0]; d = unit(P[0] - P[1])       # chùm lông đuôi
     for i in range(7): a = (i - 3) * .3; e = rotY(a) @ d; m.blade(T, T + e * (15 - abs(i - 3) * 2) + V3(0, 4 + (i % 2) * 3, 0), 2.6, 1, [MN[2], MN[1], MN[0], (255, 244, 206)], bend=(0, 3, 0), side=(0, 1, 0) if i % 2 else np.cross(e, (0, 1, 0)), n=5)
-    H = big_head(m, JADE, MN, 'closed'); m.w = {'Dau': 1.0}; H.W = [None] * len(H.V); m.join(H, rotX(.1), (0, 24.4, 17)); m.w = None; return m
+    H = big_head(m, JADE, MN, 'closed'); m.w = {'Dau': 1.0}; H.W = [None] * len(H.V); m.join(H, rotX(.1), (0, 24.4, 17)); m.w = None; return m.warp(lambda v: V3(0, -4, 0) + (v - V3(0, -4, 0)) * MOTHER_K)
 def cave_mouth():
     """Cửa Động Ngọc: hàm rồng đá ôm miệng hang bán kính 27 (tâm cao 31). Gốc ở mặt biển y = 0, tâm cửa; +Z ra ngoài"""
     m = M(); S = [(206, 216, 222), (166, 180, 194), (112, 126, 150)]; MN = [(178, 240, 208), (98, 196, 168), (48, 138, 134)]; R = []; n = 26
@@ -400,12 +344,12 @@ L4 = [('B0', None, (0, 0, 0)), ('B1', 'B0', (0, -3.33, 0)), ('B2', 'B1', (0, -6.
 JOBS = {
     'WorldGateTop': (gate_top, {}), 'WorldStele': (stele, {'outline': .1}), 'WorldRoofBia': (lambda: roof(21, 21, 7.4, 2.4, 1.15), {}),
     'WorldStairDragon': (stair_dragon, {'outline': .09}), 'WorldLotusStand': (lotus_stand, {}),
-    'WorldBanner': (banner, {'bones': L4}), 'WorldDrumLac': (drum_lac, {}), 'WorldDrumDeer': (drum_deer, {}), 'WorldDrumBoat': (drum_boat, {}), 'WorldDrumGeo': (drum_geo, {}), 'WorldDrumStar': (drum_star, {}),
+    'WorldBanner': (banner, {'bones': L4}),
     'WorldBamboo': (bamboo, {}), 'WorldLotus': (lotus, {}),
     'WorldBrazier': (brazier, {}), 'WorldFlame': (flame, {}), 
     'WorldJunk': (junk, {}), 'WorldSampan': (sampan, {}), 'WorldRaftRoof': (raft_roof, {}), 'WorldBird': (bird, {'bones': [('Body', None, (0, 0, 0)), ('WingL', 'Body', (-.3, .15, 0)), ('WingR', 'Body', (.3, .15, 0))]}),
     'WorldStalactite': (stalactite, {}), 'WorldStalagmite': (stalagmite, {}), 'WorldCluster': (cluster, {}), 'WorldShroom': (shroom, {}), 'WorldShaft': (shaft, {}), 'WorldFall': (fall, {}), 'WorldBuffalo': (buffalo, {'outline': .07}),
-    'WorldMother': (mother, {'outline': .34, 'ink': (.09, .22, .27), 'bones': [('Goc', None, (0, 0, 0)), ('ThoA', 'Goc', (0, 0, 0)), ('ThoB', 'Goc', (0, 0, 0)), ('Dau', 'Goc', (0, 16, 12))]}),
+    'WorldMother': (mother, {'outline': .34, 'ink': (.09, .22, .27), 'bones': [('Goc', None, (0, 0, 0)), ('ThoA', 'Goc', (0, 0, 0)), ('ThoB', 'Goc', (0, 0, 0)), ('Dau', 'Goc', (0, 16 * MOTHER_K, 12 * MOTHER_K))]}),
     'WorldCaveMouth': (cave_mouth, {'outline': .4, 'ink': (.13, .18, .27)}), 'WorldCaveEyes': (cave_eyes, {}),
 }
 for _k in 'ABC': JOBS['WorldLantern' + _k] = (lambda k=_k: lantern(k), {})

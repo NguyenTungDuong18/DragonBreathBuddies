@@ -157,15 +157,12 @@ for name, old in OLD do
 	end
 end
 
+-- Mốc 7B: 33 mảnh WorldDrum* (23.000 tam giác) thay bằng một mesh YardDrum khoác ảnh đúc nổi, nên thay bài ghép vòng cũ
 print("Mặt trống")
-local drum = {}
-for _, n in { "DrumStar", "DrumLac", "DrumDeer", "DrumBoat", "DrumGeo" } do
-	local d = load("World" .. n)
-	drum[n] = d
-	check(n .. " hợp lệ, bán kính ngoài <= 60", d ~= nil and d.bad == 0 and d.degenerate == 0 and math.max(math.abs(d.lo[1]), math.abs(d.hi[1]), math.abs(d.lo[3]), math.abs(d.hi[3])) <= 61.4, "")
-end
-local sum = drum.DrumStar.triangles + 6 * (drum.DrumLac.triangles + drum.DrumDeer.triangles) + 8 * drum.DrumBoat.triangles + 12 * drum.DrumGeo.triangles
-check("mặt trống ghép đủ <= 24000 tam giác", sum <= 24000, sum)
+local drum = load("YardDrum")
+check("YardDrum hợp lệ, phủ đúng bán kính 61,5, dưới 4000 tam giác", drum ~= nil and drum.bad == 0 and drum.degenerate == 0 and math.abs(drum.hi[1] - 61.5) < 0.2 and drum.triangles < 4000, drum and drum.triangles)
+check("YardDrum khoác ảnh DrumFace", fs.readFile("src/shared/MeshData/YardDrum.luau"):find('skin="DrumFace"', 1, true) ~= nil, "")
+local sum = drum.triangles
 
 -- Hai mặt phẳng hướng lên chồng nhau trên cùng (x, z) mà cách nhau dưới 0,06 stud sẽ nhấp nháy (z-fighting): đếm trên lưới 0,5 stud
 local function zfight(name: string): number
@@ -225,7 +222,7 @@ local function zfight(name: string): number
 	end
 	return bad
 end
-for _, n in { "DrumStar", "DrumLac", "DrumDeer", "DrumBoat", "DrumGeo", "DrumMonument" } do
+for _, n in { "DrumMonument" } do
 	local bad = zfight("World" .. n)
 	check(n .. ": hai mặt phẳng chồng cách nhau < 0,045 stud (z-fighting) không quá 10 ô lưới 0,5", bad <= 10, bad) -- chỉ còn vài ô chạm mép của hai mảng nổi
 end
