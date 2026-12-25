@@ -1016,7 +1016,7 @@ if soak then
 		humanoid.MoveDirection = Vector3.new(1, 0, 0)
 		advance(1)
 		humanoid.MoveDirection = Vector3.zero
-		-- Đánh nhau trong rừng: phun, chiêu, lướt, hạ được con nào hay con đó; rồi về Quảng trường
+		-- Đánh nhau trong rừng: phun (tự lên rồng), chiêu, hạ được con nào hay con đó; rồi về Quảng trường
 		debugAction("God")
 		debugAction("Mana")
 		debugAction("BiaRung")
@@ -1038,8 +1038,6 @@ if soak then
 				press("R")
 			elseif second % 7 == 2 then
 				press("V")
-			elseif second % 5 == 3 then
-				press("Q")
 			end
 			advance(1)
 		end
