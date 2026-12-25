@@ -24,10 +24,5 @@ return {
 	BambooBarkN = "", -- pháp tuyến của vỏ tre
 	LightShaft = "", -- vệt nắng, cho Beam (dự phòng: ảnh khói có sẵn)
 	LeafFall = "", -- 2x2 khung lá rơi, cho ParticleEmitter (thiếu thì không có lá rơi)
-	-- Cảnh ngoài rừng: art/world/tex/<tên>.png, vẽ bằng art/world/paint_scene.py
-	TreeLeaf = "", -- atlas 4 ô: chùm lá rộng, kim thông, tàu cọ (và vỏ cây), khóm cỏ (dự phòng: MeshData/TexTree)
-	SceneTrimN = "", -- pháp tuyến 4 dải ngói, gạch, gỗ, đá; không có ảnh màu vì ColorMap xoá màu đỉnh của mesh
-	-- Mặt trống đồng: vẽ bằng art/world/paint_drum.py (thiếu thì mesh dùng màu đỉnh)
-	DrumFace = "",
-	DrumFaceN = "",
+	-- Ảnh trên mesh cảnh (TreeLeaf, SceneTrim, DrumFace) nằm ở World/Skins/*.model.json: script không được ghi ColorMap lúc chạy
 } :: { [string]: string }

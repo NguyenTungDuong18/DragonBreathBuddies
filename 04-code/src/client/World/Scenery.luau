@@ -362,6 +362,7 @@ local function refresh(eye: Vector3)
 	end
 	if seen ~= version then
 		for _, prop in fresh do
+			prop.shown = false -- bỏ khoảng đệm của mức cũ, kẻo vật ở sát ranh giữ mãi (tests/quality soi); step bật lại ngay
 			if prop.part and not wanted(prop, eye) then
 				free(prop) -- đổi cài đặt thì gỡ ngay, không chờ vòng xét
 			end
