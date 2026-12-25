@@ -587,7 +587,15 @@ function FusionScene.play(ctx: Ctx): Handle
 						castHandle = Kit.run(kitCtx(if pair == Fusion.Resonance then main else companion), {
 							meshes = pair.meshes,
 							start = function(inner: Kit.Scene)
-								return pair.start(inner, { ground = ground, size = size, look = look })
+								local shot = { ground = ground, size = size, look = look }
+								local step, bang = pair.start(inner, shot), pair.bang
+								return function(at: number): boolean
+									if bang and at >= bang[1] then
+										inner.finale(shot.ground, bang[2] * size, main, companion)
+										bang = nil
+									end
+									return step(at)
+								end
 							end,
 						})
 					end

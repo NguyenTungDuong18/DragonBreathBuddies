@@ -32,7 +32,7 @@ local LOOK: { [string]: Look } = {
 
 local LINGER = { Fire = "FireLick", Ice = "IceSmoke", Storm = "StormArc", Wind = "Roll" } :: { [string]: string }
 
-local REACH = 20 -- luồng ngắn nhất (stud), tầm trúng là 26
+local REACH = 26 -- luồng luôn dài hết tầm trúng, khoảng một thân rồng Trưởng thành
 local random = Random.new()
 local rayParams = RaycastParams.new()
 rayParams.FilterType = Enum.RaycastFilterType.Exclude
@@ -168,7 +168,7 @@ function Breath.start(element: string, getMouth: () -> CFrame, getTarget: () -> 
 		-- thân: cụm to dần, chồng nhiều lớp
 		soft.emit(kind .. "Body", vent + around(random:NextNumber(0, tau), 0.25 * scale), throw, look.body * dt * press, fast, look.wide, (0.95 + 0.14 * press) * scale * (if kind == "Wind" then 1.2 else 1))
 		if detail >= 2 then
-			soft.emit(kind .. "Body", vent + dir * far * 0.3, throw, look.body * 0.4 * dt, fast * 0.62, look.wide * 1.3, 1.05 * scale)
+			soft.emit(kind .. "Rim", vent + dir, throw, look.body * 0.4 * dt, fast * 0.95, look.wide * 1.2, 1.1 * scale)
 			soft.emit(kind .. "Smoke", vent + dir * far * random:NextNumber(0.35, 0.9) + over * scale, throw * 0.3 + up * 6, look.smoke * dt, fast * 0.32, 26, 0.9 * scale)
 		end
 		-- lõi: sáng, nhanh, hẹp
@@ -237,7 +237,7 @@ function Breath.start(element: string, getMouth: () -> CFrame, getTarget: () -> 
 				soft.emit(LINGER[kind], wall + Vector3.new(cos(9 * t) * r, 0.9, sin(9 * t) * r), up, 14 * dt, 1.5, 20, 0.7 * scale)
 			end
 		end
-		soft.light(vent + dir * far * 0.45, (2.4 + 0.5 * sin(23 * t) + 0.3 * sin(41 * t)) * rush, look.light, 26 + 6 * scale)
+		soft.light(vent + dir * far * 0.45, (4 + 0.5 * sin(23 * t) + 0.3 * sin(41 * t)) * rush, look.light, 26 + 6 * scale)
 		soft.finish()
 		return true
 	end, function()

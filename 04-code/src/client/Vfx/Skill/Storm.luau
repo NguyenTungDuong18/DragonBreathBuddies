@@ -79,7 +79,7 @@ Storm.StormChain = {
 					scene.emit("StormArc", a:Lerp(head, scene.rng:NextNumber()), dir, 30 * dt * fade, 2, 180, 1.2)
 					if lt >= step and not struck[k] then
 						struck[k] = true
-						scene.spark(b, UP, 24, 40, 80, 1.7)
+						scene.spark(b, UP, 36, 40, 80, 1.7)
 						scene.core(b, UP, 3, 2, 180, 3)
 						scene.body(b, UP, 5, 14, 180, 1)
 						scene.puff(b, UP, 3, 8, 70, 1)

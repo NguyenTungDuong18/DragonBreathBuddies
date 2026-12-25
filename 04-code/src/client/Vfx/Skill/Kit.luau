@@ -127,6 +127,7 @@ export type Scene = {
 	spark: (pos: Vector3, dir: Vector3, n: number, speed: number, spread: number, size: number?) -> (),
 	puff: (pos: Vector3, dir: Vector3, n: number, speed: number, spread: number, size: number?) -> (),
 	burst: (pos: Vector3, radius: number) -> (), -- va chạm: chớp, sóng xung kích, đất đá, bụi; một lần
+	finale: (pos: Vector3, radius: number, a: string, b: string) -> (), -- cú kết Hợp Hơi, hai hệ
 	flat: (slot: string, tex: string, center: Vector3, radius: number, turn: number, alpha: number, color: Color3?, glow: number?) -> (), -- ảnh trải đất, alpha 0..1
 	flow: (slot: string, a: Vector3, b: Vector3, w0: number, w1: number, alpha: number, color: Color3, slide: number) -> (), -- dải khí chảy
 	bolt: (slot: string, a: Vector3, b: Vector3, width: number, alpha: number, id: number, bow: number?, color: Color3?) -> (), -- tia sét đổi dáng 20 lần mỗi giây
@@ -224,6 +225,9 @@ function Kit.run(ctx: Ctx, spec: Spec, cleanup: (() -> ())?): Handle
 	-- ít mà to: { tên hạt, nhân số lượng, nhân cỡ }
 	for key, layer in { body = { "Body", 0.7, 1.15 }, core = { "Core", 0.7, 1.1 }, spark = { "Bit", 0.45, 1.4 }, puff = { "Smoke", 0.45, 1.2 } } :: { [string]: { any } } do
 		scene[key] = function(pos: Vector3, dir: Vector3, n: number, speed: number, spread: number, size: number?)
+			if key == "body" then
+				scene.emit(element .. "Rim", pos, if dir.Magnitude < 1e-3 then Vector3.yAxis else dir, n * 0.25, speed, spread, size)
+			end
 			scene.emit(element .. layer[1], pos, if dir.Magnitude < 1e-3 then Vector3.yAxis else dir, n * layer[2], speed, spread, (size or 1) * layer[3])
 		end
 	end
@@ -245,6 +249,21 @@ function Kit.run(ctx: Ctx, spec: Spec, cleanup: (() -> ())?): Handle
 			scene.emit("Roll", pos + Vector3.new(0, 0.6, 0), Vector3.yAxis, 8, radius * 1.6, 85, radius / 8)
 		end
 		scene.emit("Rubble", pos + Vector3.new(0, 0.4, 0), Vector3.yAxis, 7, 22 + radius * 1.6, 48, 1.4 + radius / 9)
+	end
+	-- Cú kết của Hợp Hơi: vòng lửa hai màu khép kín bung ra, cột khí dựng lên ở giữa
+	scene.finale = function(pos: Vector3, radius: number, a: string, b: string)
+		scene.burst(pos, radius)
+		soft.emit(b .. "GroundRing", pos + Vector3.new(0, 0.5, 0), Vector3.yAxis, 1, 0.1, 0, radius * 0.8, true)
+		local n = if level.detail >= 3 then 18 elseif level.detail == 2 then 12 else 6
+		for i = 1, n do
+			local angle = i / n * pi * 2 + seed
+			local out = Vector3.new(cos(angle), 0.12, sin(angle))
+			soft.emit((if i % 2 == 0 then a else b) .. "Body", pos + out * radius * 0.3 + Vector3.new(0, 1.4, 0), out, 1, radius * 2.4, 4, radius / (n * 0.55), true)
+		end
+		scene.emit(a .. "Rim", pos, Vector3.yAxis, 4, 40, 18, 1.8)
+		scene.emit(a .. "Body", pos, Vector3.yAxis, 6, 52, 14, 1.8)
+		scene.emit(b .. "Body", pos, Vector3.yAxis, 4, 36, 26, 1.6)
+		soft.emit(a .. "Core", pos + Vector3.new(0, 3, 0), Vector3.yAxis, 2, 4, 90, radius / 3, true)
 	end
 	scene.flat = function(slot: string, tex: string, center: Vector3, radius: number, turn: number, alpha: number, color: Color3?, glow: number?)
 		soft.flat(slot, tex, center, radius, turn, color or colors[2], 1 - alpha * fade, glow)
