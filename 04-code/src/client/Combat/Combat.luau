@@ -7,6 +7,7 @@ local Bursts = require(script.Parent.Parent.Bursts)
 local DragonController = require(script.Parent.Parent.DragonController)
 local EffectsController = require(script.Parent.Parent.EffectsController)
 local Palette = require(script.Parent.Parent.Palette)
+local RideCamera = require(script.Parent.Parent.RideCamera)
 local RideController = require(script.Parent.Parent.RideController)
 local Aim = require(script.Parent.Aim)
 local CombatInput = require(script.Parent.CombatInput)
@@ -80,6 +81,9 @@ local function tryFire(action: string)
 			end
 			point = info.position
 			faceId, faceUntil = target, os.clock() + 1.8 -- người quay theo mục tiêu tới lúc chiêu giáng
+			RideCamera.turnTo(function(): Vector3?
+				return MobView.positionOf(info.id)
+			end, 1.5)
 		end
 		Predict.fire(action, point, target)
 		foughtAt = os.clock()
