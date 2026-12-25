@@ -5,7 +5,7 @@ local process = require("@lune/process")
 local roblox = require("@lune/roblox")
 local fake = require("../art/vfx/fakeblox")
 local SRC = process.cwd .. (if process.cwd:sub(-1) == "/" or process.cwd:sub(-1) == "\\" then "" else "/") .. "src/"
-local E = { fake = fake, roblox = roblox, data = {}, live = 0 }
+local E = { fake = fake, roblox = roblox, data = {}, live = 0, players = {} }
 
 for _, name in { "BossMocTinh", "BossRoot", "BossStump", "BossThorn" } do
 	E.data[name] = luau.load(luau.compile(fs.readFile(SRC .. "shared/MeshData/" .. name .. ".luau")), { debugName = name })()
@@ -43,7 +43,7 @@ local workspace = { CurrentCamera = fake.camera, BulkMoveTo = function(_, parts,
 end }
 local mobs = fake.new("Folder")
 local env = {
-	game = { GetService = function(_, name) return if name == "Workspace" then workspace else replicated end },
+	game = { GetService = function(_, name) return if name == "Workspace" then workspace elseif name == "Players" then E.players else replicated end },
 	workspace = workspace, Instance = { new = fake.new }, warn = warn, print = print, task = { spawn = function(f) f() end },
 	require = function(item) return rawget(item, "value") end,
 }
