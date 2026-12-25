@@ -59,7 +59,7 @@ tools/luau-lsp.exe analyze --defs=tools/globalTypes.d.luau --sourcemap=sourcemap
 | Hình, tiếng | `skillfx vfx3 perf_fx adult species ride audio` | 2-70 giây |
 | Bản đồ | `yard bamboo congtrinh` | dưới 40 giây |
 | Bản đồ, bài dài | `world` | khoảng 130 giây, chạy nền |
-| Cả game | `sim`, `sim real`, `sim soak` | SIMTIME |
+| Cả game | `sim`, `sim real`, `sim soak` | khoảng 75, 120, 165 giây, chạy nền |
 
 Chạy song song 6 bài một lúc thì cả nhóm ngắn xong trong khoảng 1,5 phút. **Tin mã thoát, đừng tin dòng cuối**: `quality` và `adult` không in dòng tổng có số, và các bài khác nhau in dòng tổng khác nhau. `kit`, `server_lib`, `storyfake`, `boss_env`, `ride_lib`, `ride_scene`, `ride_trace` là đồ dùng chung, không phải bài kiểm.
 
