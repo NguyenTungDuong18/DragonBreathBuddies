@@ -318,6 +318,27 @@ do
 	watch(3)
 end
 
+print("== Hạ cả đàn giữa lúc tung chiêu ==")
+do
+	-- mã cũ: 5 con tan cùng lúc bắn gần 4.000 đốm, chiếm hết trần, Bão Cuốn mất phễu
+	local function vortex(kills)
+		local n = 0
+		fake.load("Skills").play("WindVortex", { origin = ORIGIN, aim = Vector3.new(0, 5, -14), getMouth = function() return CFrame.new(ORIGIN) end, getTargets = function() return {} end, element = "Wind", quality = "High", reduced = false, mine = true, seed = 7 })
+		fake.onEmit = function(e, c) if e.RotSpeed and e.RotSpeed.Max == 700 then n += c end end -- WindWall: thành phễu
+		for i = 1, 150 do
+			if i % 30 == 1 then
+				for _ = 1, kills do fake.load("HitFx").purify(Vector3.new(0, 3, -10), 5, { quality = "High", reduced = false, toward = ORIGIN }) end
+			end
+			fake.frame(H)
+		end
+		fake.onEmit = nil
+		for _ = 1, 120 do fake.frame(H) end
+		return n
+	end
+	local alone, crowd = vortex(0), vortex(5)
+	check("hạ cả đàn không làm mất phễu gió", alone > 60 and crowd > alone * 0.8, `{alone} một mình, {crowd} khi hạ 25 con`)
+end
+
 print("== Hợp Hơi ==")
 -- DragonFactory giả: đếm tạo, hủy, xem rồng phụ có bị bỏ quên không
 local dragons = { made = 0, dead = 0 }

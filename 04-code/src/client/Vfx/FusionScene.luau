@@ -600,6 +600,9 @@ function FusionScene.play(ctx: Ctx): Handle
 						})
 					end
 				end
+				if t < CAST then
+					Soft.hold(scene.soft) -- máy ít bộ nhớ hay bỏ ảnh dải: nạp lại trước lúc nổ
+				end
 				if not kicked and t >= CAST then
 					kicked = true
 					if mine and not stopped then

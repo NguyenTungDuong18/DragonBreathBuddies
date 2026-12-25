@@ -542,16 +542,19 @@ function Soft.open(fx: number, reduced: boolean, main: boolean?): Soft
 	return soft :: Soft
 end
 
--- Vẽ mỗi ảnh dải một chấm li ti trước ống kính một lúc: ảnh vào bộ nhớ hình trước, lần dùng đầu không hiện ô trắng
+-- Vẽ mỗi ảnh dải một chấm li ti trước ống kính: ảnh vào bộ nhớ hình trước, lúc dùng thật không hiện ô trắng
+function Soft.hold(soft: Soft)
+	local camera = Workspace.CurrentCamera
+	if camera then
+		for i, tex in { "Ring", "Swirl", "Drum", "Scorch", "Frost", "Stream", "Bolt" } do
+			soft.flat("hold" .. i, tex, camera.CFrame * Vector3.new(i * 0.2 - 0.8, 0, -8), 0.06, 0, WHITE, 0.9, 0, camera.CFrame.RightVector, camera.CFrame.UpVector)
+		end
+	end
+end
 function Soft.prime()
 	local soft = Soft.open(1, false)
 	for _ = 1, 90 do
-		local camera = Workspace.CurrentCamera
-		if camera then
-			for i, tex in { "Ring", "Swirl", "Drum", "Scorch", "Frost", "Stream", "Bolt" } do
-				soft.flat("prime" .. i, tex, camera.CFrame * Vector3.new(i * 0.2 - 0.8, 0, -8), 0.06, 0, WHITE, 0.9, 0, camera.CFrame.RightVector, camera.CFrame.UpVector)
-			end
-		end
+		Soft.hold(soft)
 		soft.finish()
 		task.wait()
 	end
