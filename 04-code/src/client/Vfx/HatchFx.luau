@@ -16,7 +16,7 @@ local UP = Vector3.yAxis
 HatchFx.BURST_AT = 0.6
 HatchFx.PILLAR_TIME = 7
 local RANK: { [string]: number } = { Common = 1, Rare = 2, Epic = 3, Legendary = 4, Mythic = 5 }
-local SHELL: { [string]: { number } } = { Fire = { 1, 0.82, 0.68 }, Wind = { 0.80, 1, 0.92 }, Ice = { 0.82, 0.94, 1 }, Storm = { 0.90, 0.84, 1 } }
+local SHELL: { [string]: Color3 } = { Fire = Color3.fromHex("FFD1AD"), Wind = Color3.fromHex("CCFFEB"), Ice = Color3.fromHex("D1F0FF"), Storm = Color3.fromHex("E6D6FF") }
 
 local function run(at: Vector3, element: string, opts: Options, meshes: { string }, start: (Kit.Scene) -> (number) -> boolean)
 	local el = if Kit.PALETTE[element] then element else "Fire"

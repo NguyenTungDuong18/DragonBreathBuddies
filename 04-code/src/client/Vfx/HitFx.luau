@@ -15,7 +15,7 @@ local HitFx = {}
 
 export type Opts = { quality: string, reduced: boolean, strong: boolean?, toward: any? }
 
-local sin, cos, pi, tau, min = math.sin, math.cos, math.pi, math.pi * 2, math.min
+local sin, cos, tau, min = math.sin, math.cos, math.pi * 2, math.min
 local smooth, hash, outCubic = Kit.smooth, Kit.hash, Kit.outCubic
 local up = Vector3.yAxis
 local random = Random.new()
@@ -98,7 +98,7 @@ function HitFx.purify(position: Vector3, height: number, opts: Opts)
 	end
 	target()
 	local seed = random:NextNumber(0, 50)
-	local ctx = { origin = position, aim = position, element = "Fire", quality = opts.quality, reduced = opts.reduced == true, mine = true, seed = random:NextInteger(1, 90) }
+	local ctx: Kit.Ctx = { origin = position, aim = position, element = "Fire", quality = opts.quality, reduced = opts.reduced == true, mine = true, seed = random:NextInteger(1, 90) }
 	Kit.run(ctx, {
 		meshes = {},
 		start = function(scene: Kit.Scene)

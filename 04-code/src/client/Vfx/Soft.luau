@@ -56,9 +56,6 @@ export type Recipe = {
 	glow: number?, lit: number?, bright: number?, drag: number?, rise: number?, spin: number?, turn: number?, squash: number?,
 	along: boolean?, across: boolean?, play: string?, rate: number?, z: number?,
 }
-local FADE = { { 0, 1 }, { 0.12, 0.1 }, { 0.55, 0.35 }, { 1, 1 } }
-local THIN = { { 0, 1 }, { 0.15, 0.55 }, { 0.5, 0.68 }, { 1, 1 } }
-local POP = { { 0, 0 }, { 0.5, 0.25 }, { 1, 1 } }
 local SPARK = { { 0, 0 }, { 0.7, 0.1 }, { 1, 1 } }
 local WHITE = Color3.new(1, 1, 1)
 

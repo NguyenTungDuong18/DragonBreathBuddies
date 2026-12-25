@@ -344,12 +344,12 @@ def frost():
     return go
 
 def drum():
-    """mat trong dong: lay dung hoa van mesh VfxDrum* cu, thanh anh sang chieu xuong dat (thay viec ve khoi)"""
+    """mat trong dong: lay dung hoa van mesh cu o hoa-van/, thanh anh sang chieu xuong dat (thay viec ve khoi)"""
     def go(p):
         import base64, re
         s = 2048; im = Image.new("L", (s, s), 0); d = ImageDraw.Draw(im); half = 0; got = []
         for name in ("Core", "Dots", "Lac", "Deer", "Rim"):
-            t = open(os.path.join(OUT, "../../../src/shared/MeshData/VfxDrum%s.luau" % name)).read()
+            t = open(os.path.join(OUT, "../hoa-van/VfxDrum%s.luau" % name)).read()
             k = float(re.search(r"scale=([\d.e-]+)", t)[1]); g = lambda n, ty, w: np.frombuffer(base64.b64decode(re.search(n + '="([^"]*)"', t)[1]), ty).reshape(-1, w)
             P, C, T = g("pos", np.int16, 3) * k, g("col", np.uint8, 4)[:, :3].mean(1) / 255, g("tri", np.uint16, 3).astype(int); got.append((P, C, T)); half = max(half, np.abs(P[:, [0, 2]]).max())
         for P, C, T in got:

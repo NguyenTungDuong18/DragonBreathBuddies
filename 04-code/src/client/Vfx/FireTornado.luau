@@ -26,9 +26,10 @@ function FireTornado.play(position: Vector3, opts: Options)
 		quality = LOWER[quality]
 	end
 	active += 1
+	local from = opts.from or {}
 	local k = math.clamp(opts.scale or 1, 0.2, 3)
 	local ground = Vector3.new(position.X, Kit.ground(position, 0), position.Z)
-	local ctx = { origin = ground, aim = ground, element = "Fire", quality = quality, reduced = opts.reduced == true, mine = true, seed = random:NextInteger(1, 90) }
+	local ctx: Kit.Ctx = { origin = ground, aim = ground, element = "Fire", quality = quality, reduced = opts.reduced == true, mine = true, seed = random:NextInteger(1, 90) }
 	Kit.run(ctx, {
 		meshes = {},
 		start = function(scene: Kit.Scene)
@@ -46,7 +47,7 @@ function FireTornado.play(position: Vector3, opts: Options)
 				if t < IMPACT then -- hai luồng hơi xoắn vào nhau
 					local u = (t / IMPACT) ^ 1.35
 					for i = 1, 2 do
-						local start = (opts.from and opts.from[i]) or ground + Vector3.new(if i == 1 then -20 else 20, 6, 0)
+						local start = from[i] or ground + Vector3.new(if i == 1 then -20 else 20, 6, 0)
 						local e = u * u * (3 - 2 * u)
 						local a = u * tau * 1.5 + i * math.pi
 						local at = start:Lerp(ground + UP * 2.4, e) + Vector3.new(cos(a), 0.6 * sin(a) + 0.4, sin(a)) * (5 * sin(math.pi * u))

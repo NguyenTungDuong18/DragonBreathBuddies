@@ -1,8 +1,6 @@
 --!strict
 -- Bursts: các mảnh hiệu ứng nhỏ dùng lại: mảnh văng, vòng lan, tia lấp lánh.
-local Debris = game:GetService("Debris")
-local TweenService = game:GetService("TweenService")
-local Workspace = game:GetService("Workspace")
+local Soft = require(script.Parent.Vfx.Soft)
 
 local Bursts = {}
 
@@ -21,51 +19,40 @@ function Bursts.block(name: string, size: Vector3, color: Color3): Part
 	return p
 end
 
--- Mảnh nhỏ bắn tung ra rồi rơi xuống
-function Bursts.shards(position: Vector3, colors: { Color3 }, count: number, speed: number)
-	for i = 1, count do
-		local shard = Bursts.block("Manh", Vector3.new(0.5, 1 + math.random() * 0.8, 0.5), colors[i % #colors + 1])
-		shard.CFrame = CFrame.new(position) * CFrame.Angles(math.random() * 6, math.random() * 6, 0)
-		shard.Parent = Workspace
-		local angle = i / count * math.pi * 2
-		shard.AssemblyLinearVelocity = Vector3.new(math.cos(angle) * speed, speed * 1.5 + math.random() * 18, math.sin(angle) * speed)
-		shard.AssemblyAngularVelocity = Vector3.new(math.random(-12, 12), math.random(-12, 12), 0)
-		Debris:AddItem(shard, 0.9)
+-- Hiệu ứng nhỏ chạy bằng hạt của Soft: chọn bộ màu có sẵn gần nhất với màu được đưa
+local function spray(color: Color3, draw: (Soft.Soft, string) -> ())
+	local best, hue = math.huge, "Common"
+	for name, colors in Soft.HUE do
+		local c = colors[2]
+		local d = (c.R - color.R) ^ 2 + (c.G - color.G) ^ 2 + (c.B - color.B) ^ 2
+		if d < best then
+			best, hue = d, name
+		end
 	end
+	local soft = Soft.open(1, false)
+	draw(soft, hue)
+	soft.close() -- hạt đang bay tự tan
 end
 
--- Vòng tròn phẳng lan ra trên mặt đất
-function Bursts.ring(position: Vector3, color: Color3, radius: number, seconds: number)
-	local ring = Bursts.block("Vong", Vector3.new(0.25, 2, 2), color)
-	ring.Shape = Enum.PartType.Cylinder
-	ring.Anchored = true
-	ring.Transparency = 0.15
-	ring.CFrame = CFrame.new(position) * CFrame.Angles(0, 0, math.pi / 2)
-	ring.Parent = Workspace
-	TweenService:Create(ring, TweenInfo.new(seconds, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {
-		Size = Vector3.new(0.1, radius * 2, radius * 2),
-		Transparency = 1,
-	}):Play()
-	Debris:AddItem(ring, seconds + 0.1)
+-- Tia sáng nhỏ bắn tung ra rồi rơi xuống
+function Bursts.shards(position: Vector3, colors: { Color3 }, count: number, speed: number)
+	spray(colors[1], function(soft, hue)
+		soft.emit(hue .. "Mote", position, Vector3.yAxis, count * 2, speed * 1.8, 70, 1.5, true)
+	end)
+end
+
+-- Vòng khí lan ra trên mặt đất (hạt tự lan trong nửa giây, _seconds giữ cho nơi gọi cũ)
+function Bursts.ring(position: Vector3, color: Color3, radius: number, _seconds: number)
+	spray(color, function(soft, hue)
+		soft.emit(hue .. "GroundRing", position, Vector3.yAxis, 1, 0.1, 0, radius / 0.84, true)
+	end)
 end
 
 function Bursts.sparkle(position: Vector3, color: Color3, count: number, speed: number)
-	local anchor = Instance.new("Attachment")
-	anchor.WorldPosition = position
-	anchor.Parent = Workspace.Terrain
-	local emitter = Instance.new("ParticleEmitter")
-	emitter.Texture = "rbxasset://textures/particles/sparkles_main.dds"
-	emitter.Color = ColorSequence.new(Color3.new(1, 1, 1), color)
-	emitter.Size = NumberSequence.new(1.2, 0)
-	emitter.Lifetime = NumberRange.new(0.5, 1)
-	emitter.Speed = NumberRange.new(speed * 0.5, speed)
-	emitter.SpreadAngle = Vector2.new(180, 180)
-	emitter.Drag = 2
-	emitter.LightEmission = 0.4
-	emitter.Enabled = false
-	emitter.Parent = anchor
-	emitter:Emit(count)
-	Debris:AddItem(anchor, 1.2)
+	spray(color, function(soft, hue)
+		soft.emit(hue .. "Mote", position, Vector3.yAxis, count, speed, 180, 1.4, true)
+		soft.emit(hue .. "Halo", position, Vector3.yAxis, 1, 0.5, 90, 0.8, true)
+	end)
 end
 
 return Bursts

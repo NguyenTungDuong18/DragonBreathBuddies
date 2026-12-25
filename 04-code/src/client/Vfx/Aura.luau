@@ -33,8 +33,9 @@ local GAS: { [string]: { { any } } } = {
 
 -- khung của rồng tại u (0 đầu .. 1 chóp đuôi), bán kính thân; rồng thiếu GetSpine thì lấy tạm miệng và yên
 local function spineOf(dragon: any, u: number): (CFrame, number)
-	if dragon.GetSpine then
-		local cf, r = dragon:GetSpine(u)
+	local read: any = dragon.GetSpine
+	if read then
+		local cf, r = read(dragon, u)
 		return cf, r or 1
 	end
 	return dragon:GetMouth():Lerp(dragon:GetSeat(), u), 1
@@ -59,7 +60,7 @@ function Aura.attach(dragon: any, element: string, opts: Options): Handle
 			return
 		end
 		-- vầng sau đầu: mặt trống mỏng, thở nhẹ
-		local head = if dragon.GetAnchor then dragon:GetAnchor("Head") else dragon:GetMouth()
+		local head = if dragon.GetAnchor ~= nil then (dragon :: any):GetAnchor("Head") else dragon:GetMouth()
 		local power = (0.42 + 0.06 * sin(1.7 * t) + 0.16 * heat + 0.5 * pulse) * seen
 		local size = (if rare then 4.3 else 3.7) * (1 + 0.35 * pulse)
 		local behind = head.Position - head.LookVector * 1.8 + head.UpVector * 0.5
