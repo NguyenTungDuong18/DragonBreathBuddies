@@ -1,7 +1,7 @@
 {
   "className": "SurfaceAppearance",
   "properties": {
-    "ColorMap": "",
-    "EmissiveMaskContent": ""
+    "ColorMap": "rbxassetid://109926699078804",
+    "EmissiveMaskContent": "rbxassetid://79273348949666"
   }
 }
