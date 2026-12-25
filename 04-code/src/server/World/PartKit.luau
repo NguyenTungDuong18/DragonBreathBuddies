@@ -101,27 +101,27 @@ end
 
 -- Gộp nhiều khối đứng yên cùng vật liệu thành MỘT khối ghép (UnionAsync), chạy nền; màu và va chạm từng khối giữ nguyên.
 -- key, frame: nhóm giống hệt nhau (16 chuồng) chỉ ghép một lần rồi nhân bản theo frame. Máy không ghép được thì giữ khối rời.
-local shared: { [string]: { made: any, at: CFrame } | false } = {}
+local shared: { [string]: any } = {} -- { made, at }, hoặc false khi đang ghép
 local warned = false
 PartKit.saved = 0 -- số khối bớt được khi ghép xong hết (bài kiểm tra đọc)
 function PartKit.merge(name: string, parts: { BasePart }, key: string?, frame: CFrame?)
-	local first = parts[1]
+	local first, share = parts[1], key or ""
 	if #parts < 2 then
 		return
 	end
 	PartKit.saved += #parts - 1
 	task.spawn(function()
-		while key and shared[key] == false do
+		while key and shared[share] == false do
 			task.wait()
 		end
-		local known = if key then shared[key] else nil
+		local known = if key then shared[share] else nil
 		local made: any = nil
 		if known and frame then
 			made = known.made:Clone()
 			made.CFrame = frame * known.at
 		else
 			if key then
-				shared[key] = false
+				shared[share] = false
 			end
 			for _ = 1, 600 do -- UnionAsync đòi khối đã nằm trong Workspace; nhóm được gắn vào cảnh sau khi dựng xong
 				if first:IsDescendantOf(game:GetService("Workspace")) then
@@ -133,7 +133,7 @@ function PartKit.merge(name: string, parts: { BasePart }, key: string?, frame: C
 				return (first :: any):UnionAsync(table.move(parts, 2, #parts, 1, {}), Enum.CollisionFidelity.PreciseConvexDecomposition, Enum.RenderFidelity.Automatic)
 			end)
 			if key then
-				shared[key] = nil
+				shared[share] = nil
 			end
 			if not ok then
 				if not warned then
@@ -149,7 +149,7 @@ function PartKit.merge(name: string, parts: { BasePart }, key: string?, frame: C
 			made.Material, made.Transparency, made.CastShadow = first.Material, first.Transparency, first.CastShadow
 			made.CanCollide, made.CanQuery, made.CanTouch = first.CanCollide, first.CanQuery, false
 			if key and frame then
-				shared[key] = { made = made:Clone(), at = frame:ToObjectSpace(made.CFrame) }
+				shared[share] = { made = made:Clone(), at = frame:ToObjectSpace(made.CFrame) }
 			end
 		end
 		if first.Parent then
