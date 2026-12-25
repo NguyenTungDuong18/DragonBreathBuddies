@@ -3,7 +3,6 @@
 -- WorldView gọi: build(level), step(dt, eye), setQuality(opts). Chiến đấu gọi: setBossBeam(on), setBossAlive(on), setBlessed(on).
 -- Vị trí mọi vật đến từ BambooLayout (cùng nguồn với server). Chỉ hiện vật ở gần: mỗi 0,25 giây xét lại, rồi dựng dần gần trước xa sau.
 local CollectionService = game:GetService("CollectionService")
-local Lighting = game:GetService("Lighting")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
@@ -13,6 +12,7 @@ local BambooLayout = require(ReplicatedStorage.DBB.BambooLayout)
 local MeshLoader = require(ReplicatedStorage.DBB.MeshLoader)
 local Remotes = require(ReplicatedStorage.DBB.Remotes)
 local BamGate = require(script.Parent.BamGate)
+local LightRig = require(script.Parent.LightRig)
 
 local BambooDress = {}
 
@@ -62,7 +62,6 @@ local beam: { core: Part, halo: Part, light: ParticleEmitter }? = nil
 local stump: MeshPart? = nil
 local stumpBlock: Part? = nil
 local ambient: { anchor: Part, low: Part, flies: ParticleEmitter, mist: ParticleEmitter, motes: ParticleEmitter }? = nil
-local tint: ColorCorrectionEffect? = nil
 
 local function language(): string
 	local ok, value = pcall(function()
@@ -661,11 +660,6 @@ function BambooDress.build(level: string?)
 			light.Parent = orb
 		end
 	end
-	local effect = Instance.new("ColorCorrectionEffect")
-	effect.Name = "DBBBlessed"
-	effect.Enabled = false
-	effect.Parent = Lighting
-	tint = effect
 	lastRefresh = -1
 	-- tin về boss có thể tới trước khi dựng xong
 	BambooDress.setBossBeam(beamOn)
@@ -695,29 +689,14 @@ function BambooDress.step(dt: number, eye: Vector3)
 				inst:PivotTo(CFrame.new(p.x, p.y + (blessAmount - 1) * 3.2, p.z) * CFrame.Angles(0, p.yaw, 0))
 			end
 		end
-		if tint then
-			local k = blessAmount * (if currentArea then 1 else 0)
-			tint.TintColor = Color3.new(1, 1 - 0.05 * k, 1 - 0.22 * k)
-			tint.Saturation = 0.18 * k
-			tint.Brightness = 0.05 * k
-			tint.Enabled = blessAmount > 0
-		end
+		LightRig.setBless(blessAmount)
 		lastRefresh = -1
 	end
 	if clock - lastRefresh >= 0.25 or lastRefresh < 0 then
 		lastRefresh = clock
 		local camera = Workspace.CurrentCamera
 		local area = if camera then BambooLayout.areaAt(camera.Focus.X, camera.Focus.Z) else nil -- khu của nhân vật, không phải của camera
-		if area ~= currentArea then
-			currentArea = area
-			if tint then
-				local k = blessAmount * (if area then 1 else 0)
-				tint.TintColor = Color3.new(1, 1 - 0.05 * k, 1 - 0.22 * k)
-				tint.Saturation = 0.18 * k
-				tint.Brightness = 0.05 * k
-				tint.Enabled = k > 0
-			end
-		end
+		currentArea = area
 		refresh()
 		updateAmbient(BambooLayout.groundAt(eye.X, eye.Z))
 	end
