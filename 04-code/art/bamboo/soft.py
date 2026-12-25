@@ -1,6 +1,6 @@
 """Tre khổng lồ, lá, đá, rễ, đấu trường, cổng, miếu: mesh mềm có UV dựng bằng geo.py. build_bamboo.py gọi SOFT."""
 from geo import *
-ROCK = ((150, 154, 146), (74, 80, 80)); MOSSY = (74, 94, 48); BROWN = ((122, 98, 72), (56, 44, 36)); W1 = np.ones(3); INK = (36, 28, 44)
+ROCK = ((150, 154, 146), (74, 80, 80)); MOSSY = (74, 94, 48); BROWN = ((112, 101, 82), (50, 46, 41)); W1 = np.ones(3); INK = (36, 28, 44)
 def flat3(a): return V3(math.sin(a), 0, math.cos(a))
 
 def culm(g, x, z, h, r0, lean, yaw, seed, sides=10, fine=True, wrap=2, seg0=4.0, seg1=7.5):
@@ -43,7 +43,7 @@ WALL = ((-2.6, .4, 86, 1.25, 17), (1.1, -1.2, 70, .95, 14), (3.4, 1.2, 58, .72, 
 def wall(part):
     g = G()
     for i, (x, z, h, r, lean) in enumerate(WALL):
-        b = G(); at, rad = culm(b, x, z, h, r, lean, (rnd(i, 3) - .5) * 1.3, 40 + i, 8 if part == 'near' else 5, part == 'near', 1, 2.6, 5.2)
+        b = G(); at, rad = culm(b, x, z, h, r, lean, (rnd(i, 3) - .5) * 1.3, 40 + i, (9, 8, 7, 6, 6)[i] if part == 'near' else 4, part == 'near', 1, 3, 6)
         if part == 'leaf': crown(g, at, rad, 40 + i, .34, 15 - i, 11 - i, 8.4 - i * .5, .4); continue
         if part == 'near': branches(b, at, rad, 40 + i, .34, 15 - i, 11 - i)
         g.join(b)
@@ -118,7 +118,7 @@ def root(g, pts, R, seed, m=14, sides=10, moss=.55, cols=BROWN):
     g.tube(P, R, sides, col, None, False, bump)
 def boulder():
     """tảng đá lớn cao 15: hai khối tựa nhau, rễ ôm"""
-    g = G(); g.rock((0, 6, 0), (8.6, 9.2, 7.6), 21, ROCK, MOSSY, 4, .34, .3); g.rock((7.6, 2.8, 2.4), (5, 4.6, 5.4), 22, ROCK, MOSSY, 3, .3, .3); g.rock((-6.6, 1.6, 4.4), (3.4, 2.8, 3), 23, ROCK, MOSSY, 3)
+    g = G(); g.rock((0, 6, 0), (8.6, 9.2, 7.6), 21, ROCK, MOSSY, 3, .34, .3); g.rock((7.6, 2.8, 2.4), (5, 4.6, 5.4), 22, ROCK, MOSSY, 2, .3, .3); g.rock((-6.6, 1.6, 4.4), (3.4, 2.8, 3), 23, ROCK, MOSSY, 2)
     for i in range(3): a = i * 1.5 + .4; root(g, [flat3(a) * 2 + UP * 14.6, flat3(a) * 6.8 + UP * 12, flat3(a + .2) * 9 + UP * 5, flat3(a + .1) * 12 - UP], [.5, .8, .7, .4], i, 10, 7)
     return g
 def arch():
@@ -139,7 +139,7 @@ def old_face(x, y, k=1.0):
     return k * (-1.0 * (e(-1.7, 1, .95, .6) + e(1.7, 1, .95, .6)) + .45 * (e(-1.7, .82, .8, .16) + e(1.7, .82, .8, .16)) + .95 * (e(-1.8, 2.25, 1.5, .45) + e(1.8, 2.25, 1.5, .45)) + 1.35 * e(0, 0, .62, 1.4) - 1.0 * e(0, -2.15, 1.7, .36) + .55 * e(0, -3.1, 1.5, .5) + .35 * (e(-2.6, -.8, .7, 1) + e(2.6, -.8, .7, 1)))
 def stump():
     """gốc cổ thụ giữa sân khi Mộc Tinh ngủ: thân xoắn thớ, miệng gãy lởm chởm, mặt khắc nhìn về -Z, rễ tỏa ra"""
-    g = G(); n = 64; m = 26; V = []; C = []; hi, lo, ms = C3((126, 98, 70)), C3((48, 37, 31)), C3(MOSSY); top = lambda a: 11 + 2.4 * rough(flat3(a) * 2 + UP * 3, 4)[0] + 1.6 * rough(flat3(a) * 6, 6)[0]
+    g = G(); n = 64; m = 26; V = []; C = []; hi, lo, ms = C3((124, 108, 84)), C3((48, 42, 37)), C3(MOSSY); top = lambda a: 11 + 2.4 * rough(flat3(a) * 2 + UP * 3, 4)[0] + 1.6 * rough(flat3(a) * 6, 6)[0]
     for i in range(m):
         for j in range(n):
             a = j / n * 6.283; y = -.8 + (top(a) + .8) * i / (m - 1); f = math.atan2(math.sin(a), -math.cos(a)); ridge = abs(math.sin(a * 6.5 + y * .22 + .5 * math.sin(a * 3))) ** .6; calm = min(1, abs(f) / .8) ** 2
@@ -170,7 +170,7 @@ def ring_steps():
     return g
 def pillar():
     """thân cổ thụ chết khổng lồ vây sân Mộc Tinh: bán kính 9, cao 128, thớ sâu, bạnh vè, dây leo to quấn quanh"""
-    g = G(); hi, lo, ms = C3((116, 94, 72)), C3((40, 32, 30)), C3(MOSSY); n = 34; H = [-3, 0, 3, 7, 12, 19, 28, 40, 54, 70, 88, 108, 128]; V = []; C = []
+    g = G(); hi, lo, ms = C3((108, 98, 82)), C3((40, 37, 35)), C3(MOSSY); n = 34; H = [-3, 0, 3, 7, 12, 19, 28, 40, 54, 70, 88, 108, 128]; V = []; C = []
     for i, y in enumerate(H):
         for j in range(n):
             a = j / n * 6.283; w = abs(math.sin(a * 3.5 + y * .012 + .4 * math.sin(a * 2))); r = (7.4 - .022 * y + 6.5 * math.exp(-max(0, y) / 7) * (.35 + w)) + 1.5 * w ** .7 - .8 + .7 * rough(flat3(a) * 3 + UP * y * .07, 2)[0]

@@ -40,9 +40,9 @@ LightRig.Looks = {
 	},
 	-- Bìa Rừng: nắng vàng xuyên thân tre, sương mỏng ấm
 	BiaRung = {
-		ambient = { 92, 98, 82 }, outdoor = { 122, 128, 106 }, brightness = 3.8, diffuse = 0.7, exposure = 0.2,
-		density = 0.35, offset = 0.05, haze = 2, glare = 0.5, air = { 214, 218, 178 }, decay = { 116, 134, 96 },
-		tint = { 255, 247, 226 }, saturation = 0.02, contrast = 0.16, bloom = 0.42, rays = 0.14, far = 0.12,
+		ambient = { 92, 98, 90 }, outdoor = { 122, 128, 116 }, brightness = 3.8, diffuse = 0.7, exposure = 0.2,
+		density = 0.35, offset = 0.05, haze = 2, glare = 0.5, air = { 214, 220, 196 }, decay = { 122, 140, 112 },
+		tint = { 255, 250, 238 }, saturation = 0.02, contrast = 0.16, bloom = 0.42, rays = 0.14, far = 0.12,
 	},
 	-- Suối Đom Đóm: mát, ẩm, xanh lam
 	SuoiDomDom = {

@@ -296,7 +296,7 @@ local function generate(): { Prop }
 		end
 	end
 	-- Vật cao: Wall là khóm năm thân 38-86 stud, Tall và Old là tre khổng lồ 112 và 134 stud. Ngọn ngả về hướng -Z của vật.
-	local TRUNK = { Wall = 2.8, Tall = 2.2, Old = 2.8, Broken = 2.4 }
+	local TRUNK = { Wall = 2.8, Tall = 2.2, Old = 2.8, Broken = 2.4 } :: { [string]: number }
 	local brook = BAM.brooks[1]
 	local function tree(kind: string, x: number, z: number, s: number, area: string, yaw: number)
 		for i = 1, 2 do -- đoạn suối từ cầu tre lên thác để trống cho thấy thác
@@ -398,7 +398,7 @@ local function generate(): { Prop }
 	end
 	-- Tầng thấp chỉ để nhìn: bụi tre lùn, dương xỉ, cỏ, lá khô, rễ nổi. Không chặn đường, không lấn vào trảng.
 	for _, c in clearings do
-		for _, row in { { "RootLow", 3.2, 2.5, 19 }, { "Bush", 5, 10, 9 }, { "Fern", 1.2, 9, 4.6 }, { "Grass", 0.8, 7, 4 }, { "Litter", 1, 14, 9 }, { "Fern", 11, 14, 8 } } :: { { any } } do
+		for _, row: any in { { "RootLow", 3.2, 2.5, 19 }, { "Bush", 5, 10, 9 }, { "Fern", 1.2, 9, 4.6 }, { "Grass", 0.8, 7, 4 }, { "Litter", 1, 14, 9 }, { "Fern", 11, 14, 8 } } :: { { any } } do
 			ring(c, row[2], row[3], row[4], function(x, z, k)
 				if free(x, z, 0.5, if row[1] == "Bush" or row[1] == "RootLow" then 4.5 else 1) then
 					add(row[1], x, z, 0.75 + rand() * 0.55, nil, c.area, if row[1] == "RootLow" then math.atan2(x - c.x, z - c.z) else nil)
