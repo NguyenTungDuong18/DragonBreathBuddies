@@ -50,6 +50,22 @@ local function fillSea()
 	end
 end
 
+-- Đất rừng tre: vật liệu Terrain tùy biến, mỗi loại một slot riêng (23-27) nên không đổi màu nơi khác.
+-- variant: tên MaterialVariant trong MaterialService (ảnh ForestFloor); chưa có thì dùng vật liệu gốc nhuốm màu.
+local FOREST: { [string]: { slot: number, base: Enum.Material, color: Color3, variant: string? } } = {
+	ForestLitter = { slot = 23, base = Enum.Material.LeafyGrass, color = Color3.fromRGB(112, 92, 62), variant = "RungLaMuc" },
+	ForestMoss = { slot = 24, base = Enum.Material.LeafyGrass, color = Color3.fromRGB(74, 96, 48) },
+	ForestMud = { slot = 25, base = Enum.Material.Mud, color = Color3.fromRGB(84, 68, 52) },
+	ForestPath = { slot = 26, base = Enum.Material.Cobblestone, color = Color3.fromRGB(132, 128, 112) },
+	ForestStone = { slot = 27, base = Enum.Material.Cobblestone, color = Color3.fromRGB(112, 114, 108) },
+}
+local function setupForest()
+	for _, m in FOREST do
+		local variant = if m.variant and game:GetService("MaterialService"):FindFirstChild(m.variant) then m.variant else ""
+		Workspace.Terrain:SetMaterialSlot(m.slot, m.base, variant, if variant == "" then m.color else Color3.new(1, 1, 1))
+	end
+end
+
 local function setupTerrain()
 	local terrain = Workspace.Terrain
 	terrain:SetMaterialColor(Enum.Material.Limestone, Color3.fromRGB(150, 154, 150))
@@ -63,6 +79,7 @@ local function setupTerrain()
 	terrain:SetMaterialColor(Enum.Material.Mud, Color3.fromRGB(78, 84, 54)) -- ruộng nước
 	terrain:SetMaterialColor(Enum.Material.Rock, Color3.fromRGB(108, 112, 110))
 	terrain:SetMaterialColor(Enum.Material.Cobblestone, Color3.fromRGB(144, 134, 116))
+	setupForest()
 	terrain.WaterColor = Color3.fromRGB(22, 88, 92)
 	terrain.WaterTransparency = 0.35
 	terrain.WaterReflectance = 0.6
@@ -71,6 +88,12 @@ local function setupTerrain()
 end
 
 local MATERIAL: { [string]: Enum.Material } = {
+	-- WriteVoxels chỉ nhận vật liệu gốc; slot rừng được tô đè ngay sau đó (paintForest)
+	ForestLitter = Enum.Material.LeafyGrass,
+	ForestMoss = Enum.Material.LeafyGrass,
+	ForestMud = Enum.Material.Mud,
+	ForestPath = Enum.Material.Cobblestone,
+	ForestStone = Enum.Material.Cobblestone,
 	Limestone = Enum.Material.Limestone,
 	LeafyGrass = Enum.Material.LeafyGrass,
 	Grass = Enum.Material.Grass,
@@ -126,6 +149,19 @@ local function writeIslet(islet: KarstShape.Islet)
 	Workspace.Terrain:WriteVoxels(region, VOXEL, materials, occupancy)
 end
 
+-- Tô slot rừng lên các ô vừa ghi. slots: { [i]: { [j]: { [k]: slot } } }, chỉ có ô rừng
+local function paintForest(region: Region3, slots: { [number]: { [number]: { [number]: number } } })
+	local voxels = Workspace.Terrain:ReadVoxelChannels(region, VOXEL, { "SolidMaterialIndex", "SolidOccupancy" })
+	for i, plane in slots do
+		for j, row in plane do
+			for k, slot in row do
+				voxels.SolidMaterialIndex[i][j][k] = slot
+			end
+		end
+	end
+	Workspace.Terrain:WriteVoxelChannels(region, VOXEL, { SolidMaterialIndex = voxels.SolidMaterialIndex, SolidOccupancy = voxels.SolidOccupancy })
+end
+
 -- Ô đất liền: tính cao độ từng cột một lần (kèm viền 1 ô để suy ra độ dốc) rồi lấp ô theo cột.
 local function writeLand(islet: KarstShape.Islet)
 	local bottom = KarstShape.BOTTOM
@@ -149,6 +185,7 @@ local function writeLand(islet: KarstShape.Islet)
 	end
 	local tunnels = KarstShape.tunnelsNear(islet)
 	local karsts = (islet :: any).karsts
+	local slots: { [number]: { [number]: { [number]: number } } } = {}
 	local materials: { any } = table.create(n)
 	local occupancy: { any } = table.create(n)
 	for i = 1, n do
@@ -181,7 +218,16 @@ local function writeLand(islet: KarstShape.Islet)
 					if rock then
 						my[k] = MATERIAL[KarstShape.material(karst, x, y, z, kd)]
 					else
-						my[k] = MATERIAL[KarstShape.landMaterial(x, y, z, g, owners[i][k], slope, trails[i][k])]
+						local kind = KarstShape.landMaterial(x, y, z, g, owners[i][k], slope, trails[i][k])
+						my[k] = MATERIAL[kind]
+						local special = FOREST[kind]
+						if special then
+							local plane = slots[i] or {}
+							slots[i] = plane
+							local row = plane[j] or {}
+							plane[j] = row
+							row[k] = special.slot
+						end
 					end
 					oy[k] = fill
 				else
@@ -198,7 +244,11 @@ local function writeLand(islet: KarstShape.Islet)
 		end
 	end
 	local low = Vector3.new(x0, bottom, z0)
-	Workspace.Terrain:WriteVoxels(Region3.new(low, low + Vector3.new(n, ny, n) * VOXEL), VOXEL, materials, occupancy)
+	local region = Region3.new(low, low + Vector3.new(n, ny, n) * VOXEL)
+	Workspace.Terrain:WriteVoxels(region, VOXEL, materials, occupancy)
+	if next(slots) then
+		paintForest(region, slots)
+	end
 end
 
 -- Suối cạn: đất lấp dở ô lưới 4 stud nên nước của ô đó không nổi lên mặt; rót thêm một lớp mỏng vào ô ngay trên

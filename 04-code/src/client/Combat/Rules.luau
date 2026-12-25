@@ -10,6 +10,7 @@ Rules.STICKY = 0.65 -- khóa theo hướng nhìn: điểm của mục tiêu đan
 Rules.STICKY_STUD = 1.5 -- ngắm bằng tia: quái khác phải lệch tia ít hơn mục tiêu đang giữ chừng này (stud) mới được đổi
 Rules.FRONT_COS = 0.26 -- cảm ứng, tay cầm: khóa quái trong nón khoảng 75 độ trước mặt
 Rules.BUFFER = 0.2 -- đệm phím (giây)
+Rules.MOUNT_BUFFER = 1.2 -- bấm chiêu lúc còn dưới đất: giữ tới khi lên xong rồng
 Rules.INTERP_DELAY = 0.12 -- quái hiện trễ chừng này so với gói mới nhất để chuyển động mượt
 Rules.SHAKE_MAX = 0.45 -- biên độ rung camera tối đa (stud)
 Rules.SHAKE_TIME = 0.3 -- rung từ đầy tới hết không quá chừng này (giây)
@@ -70,12 +71,12 @@ function Rules.pickFront(cands: { Cand }, origin: Vector3, look: Vector3, range:
 end
 
 -- Mục tiêu của Hợp Hơi: con đang nhắm nếu trong tầm, không thì con gần nhất ở MỌI hướng (tính tới mép thân). nil = đừng tung.
-export type Foe = { id: string, kind: string, alive: boolean, ground: Vector3, radius: number }
+export type Foe = { id: string, kind: string, shown: boolean, ground: Vector3, radius: number }
 function Rules.fusionTarget(list: { Foe }, origin: Vector3, range: number, current: string?): string?
 	local best: string? = nil
 	local bestD = range
 	for _, foe in list do
-		if foe.alive and foe.kind ~= "ReTroi" then -- rễ đang trói người: phun hơi là đủ
+		if foe.shown and foe.kind ~= "ReTroi" then -- rễ đang trói người: phun hơi là đủ
 			local dx, dz = foe.ground.X - origin.X, foe.ground.Z - origin.Z
 			local d = math.sqrt(dx * dx + dz * dz) - foe.radius
 			if d <= range and foe.id == current then
@@ -102,7 +103,7 @@ function Rules.pushOut(x: number, z: number, cx: number, cz: number, radius: num
 	return dx / d * step, dz / d * step
 end
 
--- Con gần nhất ở mọi hướng (vừa lướt qua lưng quái thì vẫn đánh tiếp được nó)
+-- Con gần nhất ở mọi hướng (vừa chạy qua lưng quái thì vẫn đánh tiếp được nó)
 function Rules.pickClosest(cands: { Cand }, origin: Vector3, range: number): string?
 	local best: string?, bestDistance = nil, range
 	for _, c in cands do
@@ -115,8 +116,8 @@ function Rules.pickClosest(cands: { Cand }, origin: Vector3, range: number): str
 end
 
 -- Đệm phím: bấm chiêu khi còn chút hồi thì giữ lại, tới lúc sẵn sàng thì ra ngay
-function Rules.bufferPress(pending: { [string]: number }, action: string, now: number)
-	pending[action] = now + Rules.BUFFER
+function Rules.bufferPress(pending: { [string]: number }, action: string, now: number, seconds: number?)
+	pending[action] = now + (seconds or Rules.BUFFER)
 end
 
 -- true = bắn ngay bây giờ
@@ -243,22 +244,6 @@ function Rules.mergeNumber(old: Number?, now: number, amount: number, strong: bo
 		return { amount = old.amount + amount, at = old.at, strong = old.strong or strong, kind = kind }, true
 	end
 	return { amount = amount, at = now, strong = strong, kind = kind }, false
-end
-
--- Một điểm có nằm trong vùng đòn của quái không (cùng hình học với vệt đỏ, bán kính người 1 stud)
-function Rules.inShape(act: { shape: string, origin: Vector3, yaw: number, range: number, radius: number, angle: number }, p: Vector3): boolean
-	local vx, vz = p.X - act.origin.X, p.Z - act.origin.Z
-	local d = math.sqrt(vx * vx + vz * vz)
-	local fx, fz = -math.sin(act.yaw), -math.cos(act.yaw)
-	if act.shape == "Circle" then
-		return d <= math.max(act.radius, 0) + 1
-	elseif act.shape == "Cone" then
-		return d <= act.range + 1 and (d < 1 or (vx * fx + vz * fz) / d >= math.cos(math.rad(act.angle / 2)))
-	elseif act.shape == "Line" then
-		local along = vx * fx + vz * fz
-		return along >= -1 and along <= act.range + 1 and math.abs(vx * fz - vz * fx) <= act.radius / 2 + 1
-	end
-	return d <= act.range + 1 -- Ring: vòng lan qua hết vùng
 end
 
 -- Đoán trúng của một chiêu: quái nào trúng và sau bao nhiêu giây, để chớp, khựng, tiếng nổ đúng lúc hình chạm quái.

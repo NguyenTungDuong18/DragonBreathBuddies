@@ -20,7 +20,7 @@ end
 function Scene:mount(o)
 	o = o or {}
 	self.choreo = Choreo.start({ kind = self.kind, rig = self.rig, style = self.style, root = self.root, velocity = o.velocity or V3.zero, dragon = self.pose, seat = self.seat,
-		floor = if o.air then nil else 0, ground = function() return 0 end, reduced = o.reduced == true, late = o.late == true })
+		floor = if o.air then nil else 0, ground = function() return 0 end, reduced = o.reduced == true, late = o.late == true, quick = o.quick == true })
 	self.mounted, self.blend = true, 0
 	return self.choreo
 end

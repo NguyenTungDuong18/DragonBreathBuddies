@@ -5,6 +5,7 @@ local Load = (require :: any)(if script then (script :: any).Parent.Parent.Story
 local Config = Load.shared("Config")
 local CombatRules = Load.shared("CombatRules")
 local StatRules = Load.shared("StatRules")
+local GrowthRules = Load.shared("GrowthRules")
 local Quests = Load.shared("Balance/Quests")
 
 local FusionService = {}
@@ -76,6 +77,9 @@ function FusionService.Cast(self: FusionService, userId: number, aim: { x: numbe
 	local main = session and session.main
 	if not main or not session.element or not position or not finite(aim) then
 		return "Locked"
+	end
+	if GrowthRules.needMount(main.stage, ctx.attr(userId, "Mounted") == true) then
+		return "Mount"
 	end
 	local companion, rule = session.companion, Quests.fusion
 	local lent = false

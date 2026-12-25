@@ -90,7 +90,7 @@ RunService:BindToRenderStep("XemClock", Enum.RenderPriority.Camera.Value, functi
 	local pace = if pauseAt and clock >= pauseAt then 0 else slow
 	if pace ~= Common.pace then
 		Common.pace = pace
-		for _, item in Common.getFolder():GetDescendants() do
+		for _, item in require(Vfx.Soft).host():GetDescendants() do
 			if item:IsA("ParticleEmitter") then item.TimeScale = pace end
 		end
 	end
@@ -117,7 +117,6 @@ function handlers.stopAll() for _, h in live do h:Stop() end table.clear(live) p
 -- bốn hệ phun cạnh nhau, đầu lắc qua lại
 function handlers.breath(c)
 	local Breath = require(Vfx.Breath)
-	for _, names in require(Vfx.Choreo).BREATH_MESHES do Common.need(names) end
 	task.wait(c.wait or 4)
 	go(c)
 	for i, e in c.elements or { "Fire", "Wind", "Ice", "Storm" } do
@@ -127,8 +126,13 @@ function handlers.breath(c)
 		table.insert(live, Breath.start(e, function() return mouth end, function()
 			t += 1 / 60
 			return Vector3.new(x + (c.sway or 0) * math.sin(3 * t), 4, -(c.dist or 24))
-		end, c.quality or "High", false))
+		end, c.quality or "High", false, function() return c.k or 1.5 end))
 	end
+end
+function handlers.ascend(c)
+	require(Vfx.Ascend).preload(c.element or "Fire")
+	task.wait(1) go(c)
+	require(Vfx.Ascend).play(function() return CFrame.new(v3(c.at or { 0, 0, 0 })) end, c.element or "Fire", { quality = "High", reduced = false })
 end
 function handlers.hits(c)
 	local HitFx = require(Vfx.HitFx)
@@ -144,13 +148,12 @@ function handlers.hits(c)
 		end
 	end
 end
-function handlers.fx(c) -- purify, dash, levelUp, heal
+function handlers.fx(c) -- purify, levelUp, heal
 	local HitFx = require(Vfx.HitFx)
 	local e = c.element or "Fire"
 	local o = { quality = c.quality or "High", reduced = false, toward = c.toward and v3(c.toward) }
 	local function run()
 		if c.what == "purify" then HitFx.purify(v3(c.at), c.h or 5, o)
-		elseif c.what == "dash" then HitFx.dash(CFrame.new(v3(c.at)), CFrame.new(v3(c.to)), e, o)
 		elseif c.what == "levelUp" then HitFx.levelUp(function() return CFrame.new(v3(c.at)) end, e, o)
 		else HitFx.heal(function() return CFrame.new(v3(c.at)) end, o) end
 	end

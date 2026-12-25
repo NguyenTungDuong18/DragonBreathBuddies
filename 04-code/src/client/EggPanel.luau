@@ -20,11 +20,14 @@ local EggPanel = {}
 local player = Players.LocalPlayer
 local window: PanelKit.Window
 local element = Config.Elements[1]
+local C = Palette.Ui
 local ZONE = 1 -- V2 chỉ còn một loại trứng
 local tiles: { [string]: { button: TextButton, stroke: UIStroke } } = {}
 local oddsLabels: { [string]: { name: TextLabel, percent: TextLabel } } = {}
 local pityLabel: TextLabel
 local buyButton: TextButton
+local chooseLabel: TextLabel
+local oddsRows: { Frame } = {}
 
 local function gold(): number
 	local stats = player:FindFirstChild("leaderstats")
@@ -48,8 +51,10 @@ local function refresh()
 		return
 	end
 	for name, tile in tiles do
-		tile.stroke.Thickness = if name == element then 6 else 2
-		tile.stroke.Color = if name == element then Palette.of(name).dark else Palette.Brown
+		local on = name == element
+		tile.stroke.Thickness = if on then 4 else 1
+		tile.stroke.Color = if on then Palette.of(name).light else C.Line
+		tile.button.BackgroundColor3 = C.Row:Lerp(Palette.of(name).dark, if on then 0.6 else 0.25)
 	end
 	local left = Config.Egg.PityAt - view.pity
 	local guaranteed = left <= 1
@@ -63,25 +68,17 @@ local function refresh()
 	local price = if #view.dragons == 0 then 0 else Config.ZoneStats[ZONE].eggPrice
 	buyButton.Text = `{Strings.get("EggBuy")}   {price}`
 	local enough = gold() >= price
-	buyButton.BackgroundColor3 = if enough then Palette.Gold else Palette.Sand
-	buyButton.TextTransparency = if enough then 0 else 0.4
+	UiKit.choose(buyButton, enough)
 end
 
 local function buildLeft(body: Frame)
-	UiKit.label(body, Strings.get("EggChoose"), 19, Palette.Brown, UDim2.fromOffset(270, 26), UDim2.fromOffset(0, 0))
-	for i, name in Config.Elements do
-		local colors = Palette.of(name)
-		local x, y = (i - 1) % 2, math.floor((i - 1) / 2)
-		local button = UiKit.button(body, "", 18, UDim2.fromOffset(128, 118), UDim2.fromOffset(x * 140 + 3, 30 + y * 128), colors.core, colors.ink)
+	chooseLabel = UiKit.oneLine(UiKit.title(body, Strings.get("EggChoose"), 20, C.Text, UDim2.new(), UDim2.new()))
+	for _, name in Config.Elements do
+		local button = UiKit.button(body, "", 18, UDim2.new(), UDim2.new(), C.Row, C.Text)
 		button.Name = "Trung" .. name
-		local egg = Instance.new("Frame")
-		egg.BackgroundTransparency = 1
-		egg.Size = UDim2.fromOffset(76, 76)
-		egg.Position = UDim2.fromOffset(26, 6)
-		egg.Parent = button
-		UiKit.egg(egg, colors.light, colors.dark, colors.mid)
-		UiKit.icon(button, name :: UiKit.Icon, 28, UDim2.fromOffset(6, 6))
-		UiKit.label(button, Strings.get(name), 19, colors.ink, UDim2.new(1, 0, 0, 28), UDim2.new(0, 0, 1, -32))
+		UiKit.egg(button, name, UDim2.new(1, -40, 1, -40), UDim2.new(0.5, 0, 0, 6))
+		UiKit.icon(button, name, 32, UDim2.fromOffset(6, 6))
+		UiKit.outline(UiKit.title(button, Strings.get(name), 20, C.Text, UDim2.new(1, 0, 0, 28), UDim2.new(0, 0, 1, -32)), 1.5)
 		tiles[name] = { button = button, stroke = button:FindFirstChildOfClass("UIStroke") :: UIStroke }
 		button.Activated:Connect(function()
 			AudioBridge.ui("Click")
@@ -93,20 +90,19 @@ local function buildLeft(body: Frame)
 end
 
 local function buildRight(body: Frame)
-	local x = 296 -- cột phải rộng 312
-	for i, rarity in Species.RARITIES do
-		local row = UiKit.frame(body, UDim2.fromOffset(300, 32), UDim2.fromOffset(x, (i - 1) * 37 + 3), Color3.new(1, 1, 1), 9)
-		DragonCard.paint(row, rarity)
-		UiKit.stroke(row, Palette.Brown, 1.5)
-		local name = UiKit.label(row, "", 16, Palette.Brown, UDim2.new(1, -72, 1, 0), UDim2.fromOffset(10, 0))
-		name.TextWrapped = false
-		name.TextXAlignment = Enum.TextXAlignment.Left
-		local percent = UiKit.label(row, "", 18, Palette.Brown, UDim2.new(0, 62, 1, 0), UDim2.new(1, -68, 0, 0))
+	for _, rarity in Species.RARITIES do
+		local row = UiKit.row(body, UDim2.new(), UDim2.new())
+		local bar = UiKit.frame(row, UDim2.new(0, 5, 1, -8), UDim2.fromOffset(4, 4), Color3.new(1, 1, 1), 2)
+		DragonCard.paint(bar, rarity)
+		local name = UiKit.oneLine(UiKit.label(row, "", 16, C.Text, UDim2.new(1, -86, 1, 0), UDim2.fromOffset(18, 0)))
+		DragonCard.paintText(name, rarity)
+		local percent = UiKit.title(row, "", 18, C.Text, UDim2.new(0, 62, 1, 0), UDim2.new(1, -70, 0, 0))
 		percent.TextXAlignment = Enum.TextXAlignment.Right
 		oddsLabels[rarity] = { name = name, percent = percent }
+		table.insert(oddsRows, row)
 	end
-	pityLabel = UiKit.label(body, "", 16, Palette.Brown, UDim2.fromOffset(300, 40), UDim2.fromOffset(x, 192))
-	buyButton = UiKit.button(body, "", 24, UDim2.fromOffset(300, 48), UDim2.fromOffset(x, 238), Palette.Gold, Palette.Brown)
+	pityLabel = UiKit.label(body, "", 16, C.Gold, UDim2.new(), UDim2.new())
+	buyButton = UiKit.button(body, "", 24, UDim2.new(), UDim2.new(), C.Gold, C.Ink)
 	buyButton.Name = "Ap"
 	UiKit.icon(buyButton, "Gold", 34, UDim2.new(1, -46, 0.5, 0), Vector2.new(0, 0.5))
 	buyButton.Activated:Connect(function()
@@ -124,9 +120,24 @@ local function buildRight(body: Frame)
 end
 
 function EggPanel.init(gui: ScreenGui)
-	window = PanelKit.window(gui, "BangTrung", "EggTitle", 640, 358)
+	window = PanelKit.window(gui, "BangTrung", "EggTitle", 640, 358, 900, 540)
 	buildLeft(window.body)
 	buildRight(window.body)
+	PanelKit.arrange(window, function(wide)
+		local tall = if wide then 468 else 286
+		local cell, high = if wide then 196 else 134, if wide then 210 else 122
+		UiKit.place(chooseLabel, 0, 0, 2 * cell + 10, 26)
+		for i, name in Config.Elements do
+			UiKit.place(tiles[name].button, (i - 1) % 2 * (cell + 10) + 3, 32 + (i - 1) // 2 * (high + 10), cell, high)
+		end
+		local x = 2 * cell + 34
+		local room = (if wide then 868 else 608) - x
+		for i, row in oddsRows do
+			UiKit.place(row, x, 3 + (i - 1) * (if wide then 60 else 37), room, if wide then 50 else 32)
+		end
+		UiKit.place(pityLabel, x, tall - 102, room, 44)
+		UiKit.place(buyButton, x, tall - 54, room, 52)
+	end)
 	window.onOpen = function()
 		refresh()
 		HatchScene.preload(element)

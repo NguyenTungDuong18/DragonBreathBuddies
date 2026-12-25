@@ -114,7 +114,7 @@ function HatchScene.init(gui: ScreenGui)
 	cineGui.DisplayOrder = 30
 	cineGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 	cineGui.Parent = gui.Parent
-	skipButton = UiKit.button(cineGui, Strings.get("Skip"), 20, UDim2.fromOffset(130, 52), UDim2.new(1, -20, 1, -20), Palette.Cream, Palette.Brown)
+	skipButton = UiKit.button(cineGui, Strings.get("Skip"), 20, UDim2.fromOffset(130, 52), UDim2.new(1, -20, 1, -20), Palette.Ui.Button, Palette.Ui.Text)
 	skipButton.Name = "NutBoQua"
 	skipButton.AnchorPoint = Vector2.new(1, 1)
 	skipButton.ZIndex = 10
@@ -529,42 +529,43 @@ local function choose(scene: Scene)
 end
 
 local function showCard(scene: Scene)
+	local C = Palette.Ui
 	local payload = scene.payload
 	local info = Species.get(payload.species) :: Species.Info
-	local frame = UiKit.frame(cineGui, UDim2.fromOffset(420, 172), UDim2.new(0.5, 0, 1, -16), Palette.Cream, 22)
+	local frame = UiKit.frame(cineGui, UDim2.fromOffset(420, 172), UDim2.new(0.5, 0, 1, -16), C.Panel, UiKit.RADIUS)
 	frame.Name = "TheNoTrung"
 	frame.AnchorPoint = Vector2.new(0.5, 1)
 	frame.Active = true
 	frame.ZIndex = 10
-	DragonCard.paint(UiKit.stroke(frame, Color3.new(1, 1, 1), 7), payload.rarity)
+	DragonCard.paint(UiKit.stroke(frame, Color3.new(1, 1, 1), 3), payload.rarity)
 	card = frame
-	local ribbon = UiKit.frame(frame, UDim2.fromOffset(190, 34), UDim2.new(0.5, -95, 0, -18), Color3.new(1, 1, 1), 12)
+	local ribbon = UiKit.frame(frame, UDim2.fromOffset(190, 34), UDim2.new(0.5, -95, 0, -18), Color3.new(1, 1, 1), 4)
 	DragonCard.paint(ribbon, payload.rarity)
-	UiKit.stroke(ribbon, Palette.Brown, 3)
-	UiKit.label(ribbon, Strings.get(payload.rarity), 20, Palette.Brown, UDim2.fromScale(1, 1), UDim2.new())
-	UiKit.icon(frame, payload.element :: UiKit.Icon, 44, UDim2.fromOffset(18, 28))
-	UiKit.label(frame, Strings.pick(info.name), 32, Palette.Brown, UDim2.new(1, -140, 0, 44), UDim2.fromOffset(70, 26))
+	UiKit.stroke(ribbon, C.Ink, 2)
+	UiKit.title(ribbon, Strings.get(payload.rarity), 20, C.Ink, UDim2.fromScale(1, 1), UDim2.new())
+	UiKit.icon(frame, payload.species, 64, UDim2.fromOffset(16, 26))
+	UiKit.title(frame, Strings.pick(info.name), 32, C.Text, UDim2.new(1, -170, 0, 44), UDim2.fromOffset(85, 22))
 	DragonCard.pips(frame, payload.rarity, 11, UDim2.new(0.5, 0, 0, 80))
 	if payload.isNew then
-		local tag = UiKit.frame(frame, UDim2.fromOffset(72, 32), UDim2.new(1, -78, 0, 12), Palette.Heart, 10)
+		local tag = UiKit.frame(frame, UDim2.fromOffset(72, 32), UDim2.new(1, -78, 0, 12), C.Bad, 4)
 		tag.Rotation = 8
-		UiKit.label(tag, Strings.get("New"), 20, Palette.Cream, UDim2.fromScale(1, 1), UDim2.new())
+		UiKit.label(tag, Strings.get("New"), 20, C.Text, UDim2.fromScale(1, 1), UDim2.new())
 	end
 	if payload.isFirst then
-		local go = UiKit.button(frame, Strings.get("FirstGo"), 24, UDim2.new(1, -40, 0, 56), UDim2.fromOffset(20, 100), Palette.Gold, Palette.Brown)
+		local go = UiKit.button(frame, Strings.get("FirstGo"), 24, UDim2.new(1, -40, 0, 56), UDim2.fromOffset(20, 100), C.Gold, C.Ink)
 		go.Name = "DiThoi"
 		go.Activated:Connect(function()
 			choose(scene)
 		end)
 		return
 	end
-	local later = UiKit.button(frame, Strings.get("Later"), 20, UDim2.fromOffset(120, 56), UDim2.fromOffset(20, 100), Palette.Sand, Palette.Brown)
+	local later = UiKit.button(frame, Strings.get("Later"), 20, UDim2.fromOffset(120, 56), UDim2.fromOffset(20, 100), C.Button, C.Text)
 	later.Name = "DeSau"
 	later.Activated:Connect(function()
 		AudioBridge.ui("Close")
 		finish(scene)
 	end)
-	local main = UiKit.button(frame, Strings.get("MakeMain"), 20, UDim2.fromOffset(248, 56), UDim2.fromOffset(152, 100), Palette.Gold, Palette.Brown)
+	local main = UiKit.button(frame, Strings.get("MakeMain"), 20, UDim2.fromOffset(248, 56), UDim2.fromOffset(152, 100), C.Gold, C.Ink)
 	main.Name = "ChonChinh"
 	main.Activated:Connect(function()
 		choose(scene)

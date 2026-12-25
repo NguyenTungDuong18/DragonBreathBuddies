@@ -220,7 +220,7 @@ function lib.start(options: any?)
 	cache[server.World.YardBuilder] = { { build = function()
 		return new("Folder"), quietPart(CFrame.new(0, 1, 0))
 	end } }
-	cache[server.World.WorldBuilder] = { { RINGS = {}, build = function()
+	cache[server.World.WorldBuilder] = { { RINGS = { Vector3.new(0, 900, 0) }, build = function()
 		return {}
 	end } }
 	cache[server.World.NestKit] = { {} }
@@ -334,6 +334,17 @@ function lib.start(options: any?)
 		table.clear(s.sent)
 	end
 	return s
+end
+
+-- Quái gọi tay trong bài kiểm: bỏ qua lúc trồi từ đất (chưa ai đánh được)
+function lib.skipRise(mobs: any)
+	mobs.Spawn = function(self, ...)
+		local id = getmetatable(self).__index.Spawn(self, ...)
+		if id then
+			self:Get(id).brain.state = "Idle"
+		end
+		return id
+	end
 end
 
 return lib

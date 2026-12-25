@@ -1,5 +1,5 @@
 --!strict
--- Telegraph: vệt báo đòn của quái. Vẽ bằng Beam trải trên đất, không Part nào ngoài một chỗ bám.
+-- Telegraph: vệt báo đòn của quái. Vẽ bằng Beam trải trên đất, không Part nào ngoài một chỗ bám. Mép là dải sáng mềm, lòng loang đậm dần ra mép.
 --   Telegraph.show(act: MobAct, { strong, reduced, safe }) -> { Stop }. safe: chế độ mù màu, xanh đậm và vàng thay đỏ cam, luôn đậm và có gạch chéo
 -- Phần tô chạy từ tâm ra và chạm mép đúng lúc act.hitAt (giờ server). Hình khớp hàm trúng ở CombatRules:
 --   Circle: bán kính range.  Cone: range, góc cả nón angle (độ), hướng yaw.  Line: dài range, rộng radius, hướng yaw.
@@ -8,6 +8,7 @@ local Workspace = game:GetService("Workspace")
 
 local Common = require(script.Parent.Common)
 local Kit = require(script.Parent.Skill.Kit)
+local Soft = require(script.Parent.Soft)
 
 local Telegraph = {}
 
@@ -30,7 +31,9 @@ type Board = { part: Part, strips: { Strip }, used: number }
 local boards: { Board } = {}
 local MAX_IDLE = 8 -- giữ lại tối đa chừng này bảng rảnh, nhiều hơn thì bỏ hẳn
 
-local function strip(board: Board, color: Color3, transparency: NumberSequence, order: number): Strip
+-- edge: dải mép, dùng ảnh khí chảy nên hai bên tan mềm (chưa có ảnh thì dải trơn)
+local softEdge: string? = Soft.own("Stream")
+local function strip(board: Board, color: Color3, transparency: NumberSequence, order: number, edge: boolean?): Strip
 	board.used += 1
 	local s = board.strips[board.used]
 	if not s then
@@ -41,7 +44,8 @@ local function strip(board: Board, color: Color3, transparency: NumberSequence, 
 		beam.Segments = 1
 		beam.CurveSize0, beam.CurveSize1 = 0, 0
 		beam.LightInfluence = 0
-		beam.LightEmission = 0
+		beam.TextureMode = Enum.TextureMode.Wrap
+		beam.TextureLength = 9
 		beam.Parent = board.part
 		s = { a = a, b = b, beam = beam }
 		board.strips[board.used] = s
@@ -49,6 +53,9 @@ local function strip(board: Board, color: Color3, transparency: NumberSequence, 
 	s.beam.Color = ColorSequence.new(color)
 	s.beam.Transparency = transparency
 	s.beam.ZOffset = order -- lớp trên vẽ sau
+	local soft = edge and softEdge
+	s.beam.Texture = soft or ""
+	s.beam.LightEmission = if soft then 0.35 else 0
 	s.beam.Enabled = true
 	return s
 end
@@ -107,10 +114,10 @@ function Telegraph.show(act: Act, opts: { strong: boolean, reduced: boolean, saf
 	local facing = -act.yaw -- góc quay theo chiều +x, 0 nhìn về -Z
 	local center = at(0, 0)
 
-	local baseTr = flat(if strong then 0.5 else 0.62)
+	local baseTr = if strong then flat(0.5) else NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.86), NumberSequenceKeypoint.new(1, 0.56) })
 	local fillTr = NumberSequence.new({ NumberSequenceKeypoint.new(0, if strong then 0.5 else 0.8), NumberSequenceKeypoint.new(1, if strong then 0.12 else 0.3) })
 	local edgeTr = flat(if strong then 0 else 0.1)
-	local edgeWidth = if strong then 0.55 else 0.4
+	local edgeWidth = (if strong then 0.55 else 0.4) * (if softEdge then 2.2 else 1) -- ảnh mềm chỉ đậm ở giữa
 	local updates: { (number) -> () } = {} -- nhận phần đã đầy 0..1
 
 	local function safe(angle: number): boolean -- góc (rad) nằm trong khe của vòng
@@ -141,14 +148,14 @@ function Telegraph.show(act: Act, opts: { strong: boolean, reduced: boolean, saf
 				lay(fill, p, p:Lerp(q, f), half * 2, half * 2)
 			end)
 			for s = -1, 1, 2 do
-				lay(strip(own, EDGE, edgeTr, 0.1), p + side * (half * s), q + side * (half * s), edgeWidth, edgeWidth)
+				lay(strip(own, EDGE, edgeTr, 0.1, true), p + side * (half * s), q + side * (half * s), edgeWidth, edgeWidth)
 			end
 		end
 		local tip = mids[parts + 1]
-		lay(strip(own, EDGE, edgeTr, 0.1), tip - side * half, tip + side * half, edgeWidth, edgeWidth)
-		lay(strip(own, EDGE, edgeTr, 0.1), center - side * half, center + side * half, edgeWidth, edgeWidth)
+		lay(strip(own, EDGE, edgeTr, 0.1, true), tip - side * half, tip + side * half, edgeWidth, edgeWidth)
+		lay(strip(own, EDGE, edgeTr, 0.1, true), center - side * half, center + side * half, edgeWidth, edgeWidth)
 		-- mũi tên chạy trước phần tô: biết ngay đòn đi hướng nào
-		local left, right = strip(own, EDGE, edgeTr, 0.12), strip(own, EDGE, edgeTr, 0.12)
+		local left, right = strip(own, EDGE, edgeTr, 0.12, true), strip(own, EDGE, edgeTr, 0.12, true)
 		table.insert(updates, function(u: number)
 			local nose = at(facing, R * u)
 			local back = nose - dir * min(half, R * u)
@@ -164,7 +171,7 @@ function Telegraph.show(act: Act, opts: { strong: boolean, reduced: boolean, saf
 			for s = -1, 1, 2 do
 				local edge = facing + rad(gap.angle + s * gap.width / 2)
 				table.insert(cuts, start + (edge - start) % (2 * math.pi))
-				lay(strip(own, EDGE, edgeTr, 0.1), center, at(edge, R), edgeWidth, edgeWidth)
+				lay(strip(own, EDGE, edgeTr, 0.1, true), center, at(edge, R), edgeWidth, edgeWidth)
 			end
 		end
 		table.sort(cuts)
@@ -186,10 +193,10 @@ function Telegraph.show(act: Act, opts: { strong: boolean, reduced: boolean, saf
 			local far = at(mid, rim)
 			if not open then
 				lay(strip(own, BASE, if ring then flat(if strong then 0.72 else 0.86) else baseTr, 0), center, far, 0, chord)
-				lay(strip(own, EDGE, edgeTr, 0.1), p0, p1, edgeWidth, edgeWidth)
+				lay(strip(own, EDGE, edgeTr, 0.1, true), p0, p1, edgeWidth, edgeWidth)
 				if ring then
 					local band = strip(own, FILL, flat(if strong then 0.05 else 0.2), 0.05)
-					local front = strip(own, EDGE, edgeTr, 0.1)
+					local front = strip(own, EDGE, edgeTr, 0.1, true)
 					table.insert(updates, function(u: number)
 						local outer = max(0.05, R * u)
 						local inner = max(0, outer - thick)
@@ -206,8 +213,8 @@ function Telegraph.show(act: Act, opts: { strong: boolean, reduced: boolean, saf
 			end
 		end
 		if shape == "Cone" and full < 350 then
-			lay(strip(own, EDGE, edgeTr, 0.1), center, at(start, R), edgeWidth, edgeWidth)
-			lay(strip(own, EDGE, edgeTr, 0.1), center, at(start + rad(full), R), edgeWidth, edgeWidth)
+			lay(strip(own, EDGE, edgeTr, 0.1, true), center, at(start, R), edgeWidth, edgeWidth)
+			lay(strip(own, EDGE, edgeTr, 0.1, true), center, at(start + rad(full), R), edgeWidth, edgeWidth)
 		end
 	end
 

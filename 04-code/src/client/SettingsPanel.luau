@@ -209,7 +209,7 @@ local function refresh()
 		item.update()
 	end
 	for name, button in tabButtons do
-		button.BackgroundColor3 = if name == current then Palette.Elements.Wind.light else Palette.Sand
+		UiKit.choose(button, name == current)
 	end
 end
 
@@ -224,8 +224,8 @@ function SettingsPanel.select(name: string)
 		page.BorderSizePixel = 0
 		page.Position = UDim2.fromOffset(0, 58)
 		page.Size = UDim2.new(1, 0, 1, -58)
-		page.ScrollBarThickness = 8
-		page.ScrollBarImageColor3 = Palette.Brown
+		page.ScrollBarThickness = 6
+		page.ScrollBarImageColor3 = Palette.Ui.Bronze
 		page.AutomaticCanvasSize = Enum.AutomaticSize.Y
 		page.CanvasSize = UDim2.new()
 		page.Parent = window.body
@@ -248,9 +248,9 @@ function SettingsPanel.select(name: string)
 end
 
 function SettingsPanel.init(gui: ScreenGui)
-	window = PanelKit.window(gui, "BangCaiDat", "Settings", 640, 358)
+	window = PanelKit.window(gui, "BangCaiDat", "Settings", 640, 358, 860, 560)
 	for i, name in TABS do
-		local button = UiKit.button(window.body, Text.get("Set_" .. name), 16, UDim2.new(1 / #TABS, -4, 0, 48), UDim2.new((i - 1) / #TABS, 2, 0, 2), Palette.Sand, Palette.Brown)
+		local button = UiKit.button(window.body, Text.get("Set_" .. name), 16, UDim2.new(1 / #TABS, -4, 0, 48), UDim2.new((i - 1) / #TABS, 2, 0, 2), Palette.Ui.Button, Palette.Ui.Text)
 		button.Name = "Tab" .. name
 		button.TextWrapped = true
 		button.Activated:Connect(function()

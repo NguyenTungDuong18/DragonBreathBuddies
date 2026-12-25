@@ -380,7 +380,7 @@ end
 -- Đoán trước: trúng đích thì phản hồi ngay, không đợi server. Số sát thương vẫn lấy từ server.
 function Feedback.predictHit(id: string, origin: Vector3, kind: string)
 	local info = MobView.get(id)
-	if info and info.alive then
+	if info and info.shown then
 		impact(info, origin, kind, false)
 	end
 end
@@ -392,6 +392,9 @@ function Feedback.onHit(hit: Net.Hit, origin: Vector3)
 		return
 	end
 	MobView.noteDamage(hit.id, hit.amount)
+	if info.alive and not info.shown then
+		return -- chưa có hình (vết đốt, chiêu quét rộng): số bay ra từ chỗ trống trông như lỗi
+	end
 	showNumber(hit.id, hitPoint(info, origin) + Vector3.new(0, if info.boss then 1 else info.height * 0.35, 0), hit.amount, hit.strong, hit.kind, myElement())
 	if hit.kind ~= "Burn" and (foreseen[hit.id .. hit.kind] or 0) < os.clock() then
 		impact(info, origin, hit.kind, hit.strong) -- cháy âm ỉ thì chỉ hiện số
@@ -421,25 +424,6 @@ function Feedback.onPlayerHit(payload: Net.PlayerHit)
 	Feedback.hurtEdge(payload.from)
 	Feedback.rumble(0.8, 0.15)
 	cue("PlayerHurt", root.Position, 0.15)
-end
-
--- Né sát thành công: một tiếng riêng, rung nhẹ, rồng khoái chí. Không khựng để người chơi phản công ngay.
-function Feedback.perfectDodge()
-	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
-	if root and root:IsA("BasePart") then
-		cue("DashPerfect", root.Position, 0.5)
-		Feedback.rumble(0.3, 0.1)
-		DragonController.cheer(myKey, 0.8)
-		popText(root.Position + Vector3.new(0, 3, 0), Net.text("PerfectDodge", "Né đẹp!"), 26, Palette.of(myElement()).light, Palette.of(myElement()).ink)
-	end
-end
-
--- Lướt: vệt mờ từ chỗ cũ tới chỗ mới
-function Feedback.dash(from: CFrame, to: CFrame)
-	if hitFx and type(hitFx.dash) == "function" then
-		fx("dash", from, to, myElement(), { quality = Net.quality(), reduced = Net.reduced() })
-	end
-	Feedback.shake(to.Position - from.Position, 0.1)
 end
 
 function Feedback.levelUp(key: string, element: string)

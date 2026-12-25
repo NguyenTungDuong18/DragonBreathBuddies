@@ -15,8 +15,16 @@ return function(options)
 	end
 	method("Terrain", "SetMaterialColor", function() end)
 	method("Terrain", "FillBlock", function() end)
+	method("Terrain", "SetMaterialSlot", function() end)
 	method("Terrain", "ReadVoxelChannels", function()
-		return { LiquidOccupancy = {} }
+		local function grid(depth)
+			return setmetatable({}, { __index = function(t, k)
+				local v = if depth > 1 then grid(depth - 1) else nil
+				rawset(t, k, v)
+				return v
+			end })
+		end
+		return { LiquidOccupancy = {}, SolidMaterialIndex = grid(3), SolidOccupancy = {} }
 	end)
 	method("Terrain", "WriteVoxelChannels", function() end)
 	method("Terrain", "WriteVoxels", function(_, region, _, materials, occupancy)
@@ -129,13 +137,17 @@ return function(options)
 			end }
 		end },
 		require = function(item)
-			if item.Name == "MeshLoader" then
+			if options.modules and options.modules[item.Name] then
+				return options.modules[item.Name]
+			elseif item.Name == "MeshLoader" then
 				return meshLoader
-			elseif item.Name == "LeafSkin" then -- ảnh cần EditableImage thật
+			elseif item.Name == "LeafSkin" then -- cần EditableImage thật
 				return { load = function()
 					return true
-				end, put = function(mesh)
-					instance.new("SurfaceAppearance").Parent = mesh
+				end, put = function(mesh, _, tint)
+					local skin = roblox.Instance.new("SurfaceAppearance")
+					skin.Color = tint or roblox.Color3.new(1, 1, 1)
+					skin.Parent = mesh
 					return true
 				end }
 			elseif item.Name == "BamGate" then -- cần Remote và ProximityPrompt thật

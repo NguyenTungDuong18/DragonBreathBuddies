@@ -9,6 +9,7 @@ local UiKit = require(script.Parent.Parent.UiKit)
 local Assign = require(script.Parent.Assign)
 local Data = require(script.Parent.Data)
 local Guide = require(script.Parent.Guide)
+local Icons = require(script.Parent.Icons)
 local Net = require(script.Parent.Net)
 local Notices = require(script.Parent.Notices)
 local Prefs = require(script.Parent.Prefs)
@@ -16,12 +17,13 @@ local Screen = require(script.Parent.Screen)
 
 local QuestTracker = {}
 
+local C = Palette.Ui
 local set = Assign.set
 local box: Frame
 local titleLabel: TextLabel
 local progressLabel: TextLabel
 local nav: TextButton
-local navIcon: Frame
+local navIcon: ImageLabel
 local skip: TextButton
 local skipAsked = 0 -- giờ bấm lần đầu; lần hai trong SURE_SECONDS mới bỏ thật
 local SURE_SECONDS = 4
@@ -48,44 +50,34 @@ local function refresh()
 	local counted = def.goal > 1
 	set(titleLabel, "Text", def.hint)
 	set(titleLabel, "TextWrapped", not counted)
-	set(titleLabel, "Size", UDim2.new(1, -66, 0, if counted then 24 else 48))
+	set(titleLabel, "Size", UDim2.new(1, -72, 0, if counted then 24 else 48))
 	set(progressLabel, "Text", if counted then `{have}/{def.goal}` else "")
-	set(progressLabel, "TextColor3", if complete then Palette.Elements.Wind.dark else Palette.Brown)
+	set(progressLabel, "TextColor3", if complete then C.GoodText else C.Gold)
 	set(nav, "Visible", complete or goalPlace ~= nil)
-	set(nav, "BackgroundColor3", if complete then Palette.Gold else Palette.Elements.Wind.light)
+	set(nav, "BackgroundColor3", if complete then C.Good else C.Button)
 	if id ~= questId then
 		questId = id
 		if have == 0 then
-			Notices.show({ title = def.line, color = Palette.Gold, seconds = 7, priority = 1 })
+			Notices.show({ title = def.line, color = C.Gold, seconds = 7, priority = 1 })
 		end
 	elseif complete == wasComplete then
 		return
 	end
-	navIcon:ClearAllChildren()
-	UiKit.icon(navIcon, if complete then "Check" else "Map", 32, UDim2.fromScale(0.5, 0.5), Vector2.new(0.5, 0.5))
+	Icons.set(navIcon, if complete then "Check" else "Map")
 end
 
 function QuestTracker.init(gui: ScreenGui)
 	Screen.init(gui)
-	box = UiKit.frame(Screen.hud(gui), UDim2.fromOffset(236, 52), UDim2.new(), Palette.Cream, 12)
+	box = UiKit.plate(Screen.hud(gui), UDim2.new(), UDim2.new())
 	box.Name = "NhiemVu"
-	box.BackgroundTransparency = 0.12
 	box.Visible = false
-	UiKit.stroke(box, Palette.Brown, 2)
-	titleLabel = UiKit.label(box, "", 16, Palette.Brown, UDim2.new(1, -66, 0, 24), UDim2.fromOffset(8, 2))
-	titleLabel.TextXAlignment = Enum.TextXAlignment.Left
-	titleLabel.TextTruncate = Enum.TextTruncate.AtEnd
-	titleLabel.TextWrapped = false
-	progressLabel = UiKit.label(box, "", 16, Palette.Brown, UDim2.new(1, -66, 0, 24), UDim2.fromOffset(8, 26))
-	progressLabel.TextXAlignment = Enum.TextXAlignment.Left
-	progressLabel.TextTruncate = Enum.TextTruncate.AtEnd
-	progressLabel.TextWrapped = false
-	nav = UiKit.button(box, "", 16, UDim2.fromOffset(48, 48), UDim2.new(1, -50, 0, 2), Palette.Elements.Wind.light, Palette.Brown)
+	local bar = UiKit.frame(box, UDim2.new(0, 3, 1, -10), UDim2.fromOffset(4, 5), C.Gold, 2)
+	bar.Name = "Vach"
+	titleLabel = UiKit.oneLine(UiKit.label(box, "", 16, C.Text, UDim2.new(1, -72, 0, 24), UDim2.fromOffset(14, 2)))
+	progressLabel = UiKit.oneLine(UiKit.label(box, "", 16, C.Gold, UDim2.new(1, -72, 0, 24), UDim2.fromOffset(14, 25)))
+	nav = UiKit.button(box, "", 16, UDim2.fromOffset(48, 48), UDim2.new(1, -50, 0, 2), C.Button, C.Text)
 	nav.Name = "NutChiDuong"
-	navIcon = Instance.new("Frame")
-	navIcon.BackgroundTransparency = 1
-	navIcon.Size = UDim2.fromScale(1, 1)
-	navIcon.Parent = nav
+	navIcon = UiKit.icon(nav, "Map", 32, UDim2.fromScale(0.5, 0.5), Vector2.new(0.5, 0.5))
 	nav.Activated:Connect(function()
 		AudioBridge.ui("Click")
 		if complete and questId then
@@ -94,7 +86,7 @@ function QuestTracker.init(gui: ScreenGui)
 			Guide.navigate(goalPlace)
 		end
 	end)
-	skip = UiKit.button(Screen.hud(gui), "", 16, UDim2.fromOffset(148, 48), UDim2.new(), Palette.Sand, Palette.Brown)
+	skip = UiKit.button(Screen.hud(gui), "", 16, UDim2.fromOffset(148, 48), UDim2.new(), C.Button, C.Text)
 	skip.Name = "BoHuongDan"
 	skip.TextWrapped = true
 	skip.Visible = false

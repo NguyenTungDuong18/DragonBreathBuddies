@@ -1,0 +1,10 @@
+import sys,subprocess,time
+sys.path.insert(0,sys.argv[1]+'/wt/cong-cu'); import chupnen as c
+from PIL import Image
+D=sys.argv[1]; h=c.tim(int(sys.argv[2])); n=int(sys.argv[3]); dt=float(sys.argv[4]); fs=[];t0=time.time();ts=[]
+for i in range(n):
+    while time.time()-t0<i*dt: time.sleep(.005)
+    c.chup(h,D+'/s.png'); fs.append(Image.open(D+'/s.png').crop((138,155,1570,788)).copy()); ts.append(round(time.time()-t0,2))
+w,hh=716,316; cols=2; W=Image.new('RGB',(w*cols,hh*((n+1)//cols)))
+for i,f in enumerate(fs): W.paste(f.resize((w,hh)),((i%cols)*w,(i//cols)*hh))
+W.save(D+'/p.jpg',quality=85); print(ts)

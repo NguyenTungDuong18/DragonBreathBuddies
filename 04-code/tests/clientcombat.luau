@@ -66,7 +66,7 @@ check("đang khóa a, b chỉ gần hơn chút: giữ a", Rules.pickFront(pair, 
 check("hạ xong a thì chuyển sang b", Rules.pickFront({ pair[2] }, origin, dir, 40, "a") == "b")
 
 print("== Hợp Hơi tự chọn mục tiêu ==")
-local function foe(id, x, z, r, kind, alive) return { id = id, kind = kind or "TreGay", alive = alive ~= false, ground = Vector3.new(x, 0, z), radius = r or 2 } end
+local function foe(id, x, z, r, kind, shown) return { id = id, kind = kind or "TreGay", shown = shown ~= false, ground = Vector3.new(x, 0, z), radius = r or 2 } end
 check("không có con trỏ trúng: lấy con gần nhất dù ở sau lưng", Rules.fusionTarget({ foe("a", 0, -40), foe("b", 0, 20) }, origin, 45, nil) == "b")
 check("đang nhắm con trong tầm thì giữ", Rules.fusionTarget({ foe("a", 0, -40), foe("b", 0, 20) }, origin, 45, "a") == "a")
 check("đang nhắm con ngoài tầm thì đổi sang con gần", Rules.fusionTarget({ foe("a", 0, -58), foe("b", 0, 20) }, origin, 45, "a") == "b")
@@ -229,20 +229,6 @@ check("ngắm trùng chỗ đứng không ra số hỏng", (function()
 	end
 	return true
 end)())
-
-print("== Vùng đòn của quái (né sát) ==")
-local function shape(kind, extra)
-	local act = { shape = kind, origin = Vector3.new(0, 0, 0), yaw = 0, range = 10, radius = 4, angle = 80 }
-	for k, v in extra or {} do
-		act[k] = v
-	end
-	return act
-end
-check("nón: trước mặt trúng, sau lưng không", Rules.inShape(shape("Cone"), Vector3.new(0, 0, -6)) and not Rules.inShape(shape("Cone"), Vector3.new(0, 0, 6)))
-check("nón: lệch quá góc thì không", not Rules.inShape(shape("Cone"), Vector3.new(6, 0, -3)))
-check("vạch: trong bề rộng trúng, ngoài thì không", Rules.inShape(shape("Line"), Vector3.new(2, 0, -8)) and not Rules.inShape(shape("Line"), Vector3.new(5, 0, -8)))
-check("vạch: quay theo yaw", Rules.inShape(shape("Line", { yaw = math.pi / 2 }), Vector3.new(-8, 0, 0)))
-check("tròn: theo bán kính", Rules.inShape(shape("Circle"), Vector3.new(4, 0, 0)) and not Rules.inShape(shape("Circle"), Vector3.new(6, 0, 0)))
 
 print("== Số không đè nhau, quái không dính nhau ==")
 check("cột số: giữa trước, rồi hai bên", Rules.numberLane({}) == 0 and Rules.numberLane({ [0] = true }) == 1 and Rules.numberLane({ [0] = true, [1] = true }) == -1)

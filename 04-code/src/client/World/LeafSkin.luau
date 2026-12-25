@@ -61,13 +61,7 @@ local function embedded(name: string): any
 	local tex = (require :: any)(module)
 	local image = AssetService:CreateEditableImage({ Size = Vector2.new(tex.w, tex.h) }) :: any
 	image:WritePixelsBuffer(Vector2.zero, Vector2.new(tex.w, tex.h), LeafSkin.unpack(tex, EncodingService:Base64Decode(buffer.fromstring(tex.px))))
-	local content = Content.fromObject(image)
-	local status, frozen = AssetService:CreateDataModelContentAsync(content)
-	if status == Enum.CreateContentResult.Success then
-		image:Destroy()
-		return frozen
-	end
-	return content
+	return Content.fromObject(image) -- CreateSurfaceAppearanceAsync chỉ nhận EditableImage, không nhận bản đóng băng
 end
 
 -- Chuẩn bị một loại ảnh (yield). Gọi trước khi put. Trả về false nếu máy không dựng được.

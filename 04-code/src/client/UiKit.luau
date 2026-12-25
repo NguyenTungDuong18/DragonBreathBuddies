@@ -1,23 +1,48 @@
 --!strict
--- UiKit: các mảnh ghép giao diện dùng lại: khung bo tròn, chữ, nút, biểu tượng vẽ bằng Frame.
+-- UiKit: các mảnh ghép giao diện dùng lại: tấm nền, chữ, nút, thanh đo, icon, lời nhắc khi rê chuột.
+-- Bảng cỡ dùng chung: chữ UiKit.TEXT, góc bo UiKit.RADIUS, màu Palette.Ui. Bảng nào cũng lấy từ đây.
+local AudioBridge = require(script.Parent.AudioBridge)
 local Assign = require(script.Parent.Ui.Assign)
+local Icons = require(script.Parent.Ui.Icons)
 local Palette = require(script.Parent.Palette)
 local Prefs = require(script.Parent.Ui.Prefs)
 
 local UiKit = {}
 
+local C = Palette.Ui
+
 UiKit.set = Assign.set
 UiKit.MIN_BUTTON = 48
+UiKit.TEXT = { Small = 16, Body = 18, Head = 21, Title = 28, Hero = 84 }
+UiKit.RADIUS = 6
 
-local FONT = Font.fromEnum(Enum.Font.Nunito) -- Nunito có đủ dấu tiếng Việt
-FONT.Weight = Enum.FontWeight.ExtraBold
+-- Hai phông đều có sẵn trong Roblox và đủ dấu tiếng Việt
+local BODY = Font.fromEnum(Enum.Font.BuilderSans)
+BODY.Weight = Enum.FontWeight.Bold
+local TITLE = Font.fromEnum(Enum.Font.Oswald)
+TITLE.Weight = Enum.FontWeight.Bold
 
-export type Icon = "Fire" | "Ice" | "Storm" | "Wind" | "Gold" | "Heart" | "Egg" | "Dragon" | "Book" | "Nest" | "Gear" | "Lock" | "Map" | "Shield" | "Check" | "Flask"
+export type Icon = string -- tên trong Ui/IconData
 
-function UiKit.corner(parent: Instance, radius: number)
+local function shade(from: number, to: number): ColorSequence
+	return ColorSequence.new(Color3.new(from, from, from), Color3.new(to, to, to))
+end
+local IDLE, HOVER, PRESSED = shade(1, 0.78), shade(1, 0.94), shade(0.72, 0.82)
+
+local function gradient(parent: Instance, color: ColorSequence): UIGradient
+	local new = Instance.new("UIGradient")
+	new.Color = color
+	new.Rotation = 90
+	new.Parent = parent
+	return new
+end
+
+-- radius < 0 nghĩa là bo tròn hoàn toàn
+function UiKit.corner(parent: Instance, radius: number): UICorner
 	local corner = Instance.new("UICorner")
 	corner.CornerRadius = if radius < 0 then UDim.new(1, 0) else UDim.new(0, radius)
 	corner.Parent = parent
+	return corner
 end
 
 function UiKit.stroke(parent: Instance, color: Color3, thickness: number): UIStroke
@@ -29,7 +54,6 @@ function UiKit.stroke(parent: Instance, color: Color3, thickness: number): UIStr
 	return stroke
 end
 
--- radius < 0 nghĩa là bo tròn hoàn toàn
 function UiKit.frame(parent: Instance, size: UDim2, position: UDim2, color: Color3, radius: number): Frame
 	local frame = Instance.new("Frame")
 	frame.Size = size
@@ -39,6 +63,38 @@ function UiKit.frame(parent: Instance, size: UDim2, position: UDim2, color: Colo
 	frame.Parent = parent
 	UiKit.corner(frame, radius)
 	return frame
+end
+
+-- Khung không nền, để gom đồ
+function UiKit.group(parent: Instance, size: UDim2, position: UDim2): Frame
+	local group = Instance.new("Frame")
+	group.BackgroundTransparency = 1
+	group.Size = size
+	group.Position = position
+	group.Parent = parent
+	return group
+end
+
+-- Tấm nền tối trong, viền mảnh, sáng dần lên trên
+function UiKit.plate(parent: Instance, size: UDim2, position: UDim2): (Frame, UIStroke)
+	local plate = UiKit.frame(parent, size, position, C.Panel, UiKit.RADIUS)
+	plate.BackgroundTransparency = 0.2
+	gradient(plate, IDLE)
+	local stroke = UiKit.stroke(plate, C.Line, 1)
+	stroke.Transparency = 0.25
+	return plate, stroke
+end
+
+-- Một dòng trong danh sách
+function UiKit.row(parent: Instance, size: UDim2, position: UDim2): Frame
+	local row = UiKit.frame(parent, size, position, C.Row, 4)
+	UiKit.stroke(row, C.Line, 1).Transparency = 0.55
+	return row
+end
+
+function UiKit.place(object: GuiObject, x: number, y: number, w: number, h: number)
+	object.Position = UDim2.fromOffset(x, y)
+	object.Size = UDim2.fromOffset(w, h)
 end
 
 -- Cỡ chữ người chơi chọn (textScale). Bố cục giữ nguyên: mỗi nhãn nhớ cỡ gốc và chỉ lớn tới khi đầy chỗ của nó,
@@ -70,7 +126,7 @@ function UiKit.refitText(root: Instance)
 end
 
 local function styleText(label: TextLabel | TextButton, text: string, size: number, color: Color3)
-	label.FontFace = FONT
+	label.FontFace = BODY
 	label.Text = text
 	label.TextColor3 = color
 	UiKit.textSize(label, size)
@@ -94,42 +150,156 @@ function UiKit.label(parent: Instance, text: string, textSize: number, color: Co
 	return label
 end
 
+-- Chữ tiêu đề, tên, con số lớn
+function UiKit.title(parent: Instance, text: string, textSize: number, color: Color3, size: UDim2, position: UDim2): TextLabel
+	local label = UiKit.label(parent, text, textSize, color, size, position)
+	label.FontFace = TITLE
+	return label
+end
+
+-- Một dòng canh trái, dài quá thì cắt bằng dấu ba chấm
+function UiKit.oneLine<T>(label: T & TextLabel): T & TextLabel
+	label.TextXAlignment = Enum.TextXAlignment.Left
+	label.TextTruncate = Enum.TextTruncate.AtEnd
+	label.TextWrapped = false
+	return label
+end
+
+-- Viền tối quanh chữ, cho chữ nằm thẳng trên cảnh
+function UiKit.outline(label: TextLabel | TextButton, thickness: number): UIStroke
+	local stroke = Instance.new("UIStroke")
+	stroke.Color = C.Ink
+	stroke.Thickness = thickness
+	stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Contextual
+	stroke.Parent = label
+	return stroke
+end
+
+-- Rê chuột hoặc chọn bằng tay cầm: viền vàng, sáng lên. Nhấn: lún, tối đi.
+-- UIScale "Lun" là cái DUY NHẤT của nút; Roblox chỉ ăn một UIScale mỗi khung.
+function UiKit.feedback(button: GuiButton, stroke: UIStroke?, tint: UIGradient?)
+	local scale = Instance.new("UIScale")
+	scale.Name = "Lun"
+	scale.Parent = button
+	local idleColor, idleThickness = C.Line, 1
+	local over = false
+	local function paint(pressed: boolean)
+		scale.Scale = if pressed then 0.94 else 1
+		if tint then
+			tint.Color = if pressed then PRESSED elseif over then HOVER else IDLE
+		end
+	end
+	local function enter()
+		if not button.Active or over then
+			return
+		end
+		over = true
+		AudioBridge.ui("Hover")
+		if stroke then
+			idleColor, idleThickness = stroke.Color, stroke.Thickness
+			stroke.Color, stroke.Thickness = C.Flash, 2
+		end
+		paint(false)
+	end
+	local function leave()
+		if over and stroke then
+			stroke.Color, stroke.Thickness = idleColor, idleThickness
+		end
+		over = false
+		paint(false)
+	end
+	button.MouseEnter:Connect(enter)
+	button.MouseLeave:Connect(leave)
+	button.SelectionGained:Connect(enter)
+	button.SelectionLost:Connect(leave)
+	button.MouseButton1Down:Connect(function()
+		paint(button.Active)
+	end)
+	button.MouseButton1Up:Connect(function()
+		paint(false)
+	end)
+end
+
 function UiKit.button(parent: Instance, text: string, textSize: number, size: UDim2, position: UDim2, color: Color3, textColor: Color3): TextButton
 	local button = Instance.new("TextButton")
 	button.Size = size
 	button.Position = position
 	button.BackgroundColor3 = color
 	button.BorderSizePixel = 0
-	button.AutoButtonColor = true
+	button.AutoButtonColor = false
+	button.TextWrapped = true
 	styleText(button, text, textSize, textColor)
 	button.Parent = parent
-	UiKit.corner(button, 16)
-	UiKit.stroke(button, Palette.Brown, 2)
-	UiKit.pressFeedback(button)
+	UiKit.corner(button, UiKit.RADIUS)
+	local stroke = UiKit.stroke(button, color:Lerp(Color3.new(1, 1, 1), 0.3), 1)
+	UiKit.feedback(button, stroke, gradient(button, IDLE))
 	return button
+end
+
+-- Nút đang chọn: vàng, chữ tối. Không chọn: xám, chữ sáng
+function UiKit.choose(button: TextButton, on: boolean)
+	Assign.set(button, "BackgroundColor3", if on then C.Gold else C.Button)
+	Assign.set(button, "TextColor3", if on then C.Ink else C.Text)
 end
 
 -- Nút tắt: mờ đi và không bấm được
 function UiKit.enable(button: TextButton, on: boolean)
 	button.Active = on
-	button.AutoButtonColor = on
 	button.TextTransparency = if on then 0 else 0.55
-	button.BackgroundTransparency = if on then 0 else 0.5
+	button.BackgroundTransparency = if on then 0 else 0.6
+	local stroke = button:FindFirstChildOfClass("UIStroke")
+	if stroke then
+		stroke.Transparency = if on then 0 else 0.7
+	end
 end
 
--- Nút lún xuống ngay lúc chạm (dưới 0,1 giây), nhả ra là về cỡ cũ
-function UiKit.pressFeedback(button: GuiButton)
-	local scale = Instance.new("UIScale")
-	scale.Name = "Lun"
-	scale.Parent = button
-	button.MouseButton1Down:Connect(function()
-		scale.Scale = 0.93
-	end)
-	local function release()
-		scale.Scale = 1
+-- Lời nhắc khi rê chuột: một dòng tên, một dòng phụ. `below` = hiện dưới nút
+function UiKit.tooltip(button: GuiButton, text: () -> (string, string?), below: boolean)
+	local tip: Frame? = nil
+	local function hide()
+		if tip then
+			tip:Destroy()
+			tip = nil
+		end
 	end
-	button.MouseButton1Up:Connect(release)
-	button.MouseLeave:Connect(release)
+	button.MouseEnter:Connect(function()
+		hide()
+		local title, sub = text()
+		local plate = UiKit.plate(button, UDim2.fromOffset(0, if sub then 48 else 28), UDim2.new(0.5, 0, if below then 1 else 0, if below then 8 else -8))
+		plate.Name = "Nhac"
+		plate.AnchorPoint = Vector2.new(0.5, if below then 0 else 1)
+		plate.BackgroundTransparency = 0.05
+		plate.AutomaticSize = Enum.AutomaticSize.X
+		plate.ZIndex = 30
+		local pad = Instance.new("UIPadding")
+		pad.PaddingLeft, pad.PaddingRight = UDim.new(0, 10), UDim.new(0, 10)
+		pad.Parent = plate
+		for i, line in { title, sub } :: { string } do
+			local label = UiKit.label(plate, line, 16, if i == 1 then C.Text else C.Dim, UDim2.fromOffset(0, 22), UDim2.fromOffset(0, 3 + (i - 1) * 20))
+			label.AutomaticSize = Enum.AutomaticSize.X
+			label.TextWrapped = false
+		end
+		tip = plate
+	end)
+	button.MouseLeave:Connect(hide)
+	button.MouseButton1Down:Connect(hide)
+end
+
+-- Phím tắt ở góc trái trên của một ô
+function UiKit.keyChip(parent: Instance): TextLabel
+	local chip = UiKit.label(parent, "", 16, C.Text, UDim2.fromOffset(22, 20), UDim2.fromOffset(-5, -7))
+	chip.Name = "Phim"
+	chip.BackgroundTransparency = 0
+	chip.BackgroundColor3 = C.Ink
+	chip.TextWrapped = false
+	chip.AutomaticSize = Enum.AutomaticSize.X
+	chip.ZIndex = 8
+	UiKit.corner(chip, 4)
+	UiKit.stroke(chip, C.Bronze, 1)
+	local pad = Instance.new("UIPadding")
+	pad.PaddingLeft, pad.PaddingRight = UDim.new(0, 5), UDim.new(0, 5)
+	pad.Parent = chip
+	return chip
 end
 
 -- Vòng tròn rỗng (viền), tâm tại `position` theo AnchorPoint 0.5
@@ -141,36 +311,32 @@ function UiKit.ring(parent: Instance, diameter: number, position: UDim2, color: 
 	return ring
 end
 
--- Vòng quay hồi chiêu: phủ tối phần chưa xong. Trả về hàm nhận tiến độ 0..1 (1 = xong, vòng tối biến mất).
--- Hai nửa vòng, mỗi nửa một UIGradient xoay quanh tâm; chỉ ghi khi bước góc đổi (2 độ).
-function UiKit.radial(parent: GuiObject, color: Color3, transparency: number): (number) -> ()
+-- Vòng quay hồi chiêu: phủ tối phần chưa xong. Trả về hàm nhận tiến độ 0..1 (1 = xong, lớp tối biến mất).
+-- Hai nửa, mỗi nửa một UIGradient xoay quanh tâm nên dùng được cho cả ô vuông lẫn tròn; chỉ ghi khi bước góc đổi (2 độ).
+function UiKit.radial(parent: GuiObject, color: Color3, transparency: number, radius: number): ((number) -> (), { UICorner })
 	local gradients: { UIGradient } = {}
+	local corners: { UICorner } = {}
 	local halves = { { x = 0.5, inner = -1 }, { x = 0, inner = 0 } } -- phải trước, trái sau
-	local holder = Instance.new("Frame")
+	local holder = UiKit.group(parent, UDim2.fromScale(1, 1), UDim2.new())
 	holder.Name = "VongQuay"
-	holder.Size = UDim2.fromScale(1, 1)
-	holder.BackgroundTransparency = 1
-	holder.Parent = parent
+	holder.Visible = false
 	for _, half in halves do
-		local clip = Instance.new("Frame")
-		clip.Size = UDim2.fromScale(0.5, 1)
-		clip.Position = UDim2.fromScale(half.x, 0)
-		clip.BackgroundTransparency = 1
+		local clip = UiKit.group(holder, UDim2.fromScale(0.5, 1), UDim2.fromScale(half.x, 0))
 		clip.ClipsDescendants = true
-		clip.Parent = holder
-		local disc = UiKit.frame(clip, UDim2.fromScale(2, 1), UDim2.fromScale(half.inner, 0), color, -1)
+		local disc = UiKit.frame(clip, UDim2.fromScale(2, 1), UDim2.fromScale(half.inner, 0), color, radius)
 		disc.BackgroundTransparency = transparency
-		local gradient = Instance.new("UIGradient")
-		gradient.Transparency = NumberSequence.new({
+		table.insert(corners, disc:FindFirstChildOfClass("UICorner") :: UICorner)
+		local sweep = Instance.new("UIGradient")
+		sweep.Transparency = NumberSequence.new({
 			NumberSequenceKeypoint.new(0, 1),
 			NumberSequenceKeypoint.new(0.499, 1),
 			NumberSequenceKeypoint.new(0.5, 0),
 			NumberSequenceKeypoint.new(1, 0),
 		})
-		gradient.Parent = disc
-		table.insert(gradients, gradient)
+		sweep.Parent = disc
+		table.insert(gradients, sweep)
 	end
-	local last = -1
+	local last = 360
 	return function(progress: number)
 		local angle = math.round(math.clamp(progress, 0, 1) * 180) * 2
 		if angle == last then
@@ -180,18 +346,27 @@ function UiKit.radial(parent: GuiObject, color: Color3, transparency: number): (
 		holder.Visible = angle < 360
 		gradients[1].Rotation = math.clamp(angle, 0, 180)
 		gradients[2].Rotation = math.clamp(angle, 180, 360)
-	end
+	end, corners
 end
 
--- Thanh đo có lớp trễ: phần mất đi tụt từ từ phía sau. Trả về hàm nhận tỉ lệ 0..1.
-export type Meter = { root: Frame, fill: Frame, lag: Frame, set: (ratio: number) -> () }
-function UiKit.meter(parent: Instance, size: UDim2, position: UDim2, color: Color3, lagColor: Color3?): Meter
-	local root = UiKit.frame(parent, size, position, Palette.Brown, -1)
-	local lag = UiKit.frame(root, UDim2.new(1, -4, 1, -4), UDim2.fromOffset(2, 2), lagColor or Palette.Cream, -1)
-	local fill = UiKit.frame(root, UDim2.new(1, -4, 1, -4), UDim2.fromOffset(2, 2), color, -1)
-	lag.ZIndex = 1
-	fill.ZIndex = 2
-	local shown = 1
+-- Thanh đo có lớp trễ sáng phía sau: phần vừa mất tụt từ từ. set nhận tỉ lệ 0..1.
+export type Meter = { root: Frame, fill: Frame, lag: Frame, text: TextLabel, set: (ratio: number) -> () }
+function UiKit.meter(parent: Instance, color: Color3, textSize: number): Meter
+	local root = UiKit.frame(parent, UDim2.new(), UDim2.new(), C.Ink, 4)
+	root.BackgroundTransparency = 0.25
+	UiKit.stroke(root, C.Ink, 1).Transparency = 0.2
+	local function layer(tint: Color3, z: number): Frame
+		local bar = UiKit.frame(root, UDim2.new(1, -4, 1, -4), UDim2.fromOffset(2, 2), tint, 3)
+		bar.ZIndex = z
+		return bar
+	end
+	local lag, fill = layer(color:Lerp(Color3.new(1, 1, 1), 0.62), 1), layer(color, 2)
+	gradient(fill, shade(1, 0.62))
+	local text = UiKit.label(root, "", textSize, C.Text, UDim2.fromScale(1, 1), UDim2.new())
+	text.ZIndex = 5
+	text.TextWrapped = false
+	UiKit.outline(text, 1.5)
+	local shown = -1 -- lần đầu: cả hai lớp vào thẳng chỗ
 	local function apply(ratio: number)
 		local clamped = math.clamp(ratio, 0, 1)
 		if clamped ~= shown then
@@ -203,7 +378,7 @@ function UiKit.meter(parent: Instance, size: UDim2, position: UDim2, color: Colo
 			end
 		end
 	end
-	return { root = root, fill = fill, lag = lag, set = apply }
+	return { root = root, fill = fill, lag = lag, text = text, set = apply }
 end
 
 -- Đưa lớp trễ lại gần giá trị thật; trả về true nếu còn đang chạy
@@ -217,155 +392,40 @@ function UiKit.meterStep(meter: Meter, dt: number, ratio: number): boolean
 	return false
 end
 
--- Hoa văn mặt trống Đông Sơn ở góc bảng: vài vòng đồng tâm mảnh và tia sao
-function UiKit.drum(parent: Instance, position: UDim2, anchor: Vector2, diameter: number)
-	local box = Instance.new("Frame")
-	box.Name = "DongSon"
-	box.BackgroundTransparency = 1
-	box.Size = UDim2.fromOffset(diameter, diameter)
-	box.Position = position
-	box.AnchorPoint = anchor
-	box.Active = false
-	box.Parent = parent
-	for i = 1, 3 do
-		UiKit.ring(box, diameter * (1.0 - (i - 1) * 0.3), UDim2.fromScale(0.5, 0.5), Palette.Gold, if i == 2 then 2 else 1).BackgroundTransparency = 1
-	end
-	for i = 0, 3 do
-		UiKit.bar(box, 0.5, 0.5, 0.9, 0.06, Palette.Gold, i * 45)
-	end
-	UiKit.bar(box, 0.5, 0.5, 0.2, 0.2, Palette.Gold)
+-- Mặt trống Đông Sơn vẽ mảnh, mờ, sau tiêu đề
+function UiKit.drum(parent: Instance, position: UDim2, diameter: number, transparency: number): ImageLabel
+	local drum = UiKit.icon(parent, "Drum", diameter, position, Vector2.new(0.5, 0.5))
+	drum.Name = "DongSon"
+	drum.ImageColor3 = C.Bronze
+	drum.ImageTransparency = transparency
+	return drum
 end
 
--- Giọt nước: hình tròn có một góc nhọn quay lên trên
-local function drop(parent: Instance, scale: number, y: number, color: Color3)
-	local shape = Instance.new("Frame")
-	shape.AnchorPoint = Vector2.new(0.5, 0.5)
-	shape.Position = UDim2.fromScale(0.5, y)
-	shape.Size = UDim2.fromScale(scale, scale)
-	shape.BackgroundColor3 = color
-	shape.BorderSizePixel = 0
-	shape.Rotation = 45
-	local corner = Instance.new("UICorner")
-	corner.CornerRadius = UDim.new(1, 0)
-	corner.TopLeftRadius = UDim.new(0, 0)
-	corner.Parent = shape
-	shape.Parent = parent
+-- Icon pixel 32x32 (Ui/IconData); nét nhất ở cỡ 32, 48, 64, 96
+function UiKit.icon(parent: Instance, name: Icon, pixels: number, position: UDim2, anchor: Vector2?): ImageLabel
+	local label = Instance.new("ImageLabel")
+	label.Name = "Hinh"
+	label.BackgroundTransparency = 1
+	label.Size = UDim2.fromOffset(pixels, pixels)
+	label.Position = position
+	label.AnchorPoint = anchor or Vector2.zero
+	Icons.set(label, name)
+	label.Parent = parent
+	return label
 end
 
-local function bar(parent: Instance, x: number, y: number, width: number, height: number, color: Color3, rotation: number?)
-	local shape = UiKit.frame(parent, UDim2.fromScale(width, height), UDim2.fromScale(x, y), color, -1)
-	shape.AnchorPoint = Vector2.new(0.5, 0.5)
-	shape.Rotation = rotation or 0
+-- Trứng của một hệ, vuông theo cạnh ngắn, treo ở giữa mép trên
+function UiKit.egg(parent: Instance, element: string, size: UDim2, position: UDim2)
+	local egg = UiKit.icon(parent, "Egg" .. element, 0, position, Vector2.new(0.5, 0))
+	egg.Size = size
+	egg.ScaleType = Enum.ScaleType.Fit
 end
 
-UiKit.drop = drop
-UiKit.bar = bar
-
--- Quả trứng lấp đầy khung: vỏ, viền dưới sẫm hơn và ba đốm
-function UiKit.egg(parent: Instance, shell: Color3, shade: Color3, spot: Color3)
-	bar(parent, 0.5, 0.55, 0.7, 0.86, shade)
-	bar(parent, 0.5, 0.52, 0.64, 0.8, shell)
-	bar(parent, 0.38, 0.4, 0.14, 0.14, spot)
-	bar(parent, 0.6, 0.55, 0.18, 0.18, spot)
-	bar(parent, 0.42, 0.72, 0.12, 0.12, spot)
-end
-
-function UiKit.icon(parent: Instance, name: Icon, pixels: number, position: UDim2, anchor: Vector2?): Frame
-	local box = Instance.new("Frame")
-	box.Size = UDim2.fromOffset(pixels, pixels)
-	box.Position = position
-	box.AnchorPoint = anchor or Vector2.zero
-	box.BackgroundTransparency = 1
-	box.Parent = parent
-	local fire, wind = Palette.Elements.Fire, Palette.Elements.Wind
-	if name == "Fire" then
-		drop(box, 0.68, 0.56, fire.dark)
-		drop(box, 0.5, 0.62, fire.mid)
-		drop(box, 0.3, 0.7, fire.light)
-	elseif name == "Wind" then
-		bar(box, 0.46, 0.28, 0.6, 0.15, wind.dark)
-		bar(box, 0.54, 0.5, 0.84, 0.15, wind.mid)
-		bar(box, 0.4, 0.72, 0.52, 0.15, wind.dark)
-	elseif name == "Ice" then
-		-- Bông tuyết: ba thanh bắt chéo và tâm sáng
-		local ice = Palette.Elements.Ice
-		for i = 0, 2 do
-			bar(box, 0.5, 0.5, 0.82, 0.15, if i == 1 then ice.mid else ice.dark, i * 60)
-		end
-		bar(box, 0.5, 0.5, 0.3, 0.3, ice.core)
-	elseif name == "Storm" then
-		-- Tia sét: ba thanh gấp khúc
-		local storm = Palette.Elements.Storm
-		bar(box, 0.52, 0.28, 0.2, 0.52, storm.dark, 28)
-		bar(box, 0.5, 0.5, 0.5, 0.18, storm.mid, 0)
-		bar(box, 0.48, 0.72, 0.2, 0.52, storm.dark, 28)
-	elseif name == "Gold" then
-		drop(box, 0.64, 0.56, Palette.Brown)
-		drop(box, 0.5, 0.57, Palette.Gold)
-		drop(box, 0.24, 0.6, fire.core)
-	elseif name == "Egg" then
-		UiKit.egg(box, Palette.Sand, Palette.Brown, Palette.Gold)
-	elseif name == "Dragon" then
-		drop(box, 0.5, 0.36, wind.dark)
-		bar(box, 0.28, 0.3, 0.12, 0.4, Palette.Gold, -24)
-		bar(box, 0.72, 0.3, 0.12, 0.4, Palette.Gold, 24)
-		bar(box, 0.5, 0.6, 0.74, 0.62, wind.mid)
-		bar(box, 0.5, 0.76, 0.46, 0.28, wind.core)
-		bar(box, 0.34, 0.55, 0.13, 0.2, wind.ink)
-		bar(box, 0.66, 0.55, 0.13, 0.2, wind.ink)
-	elseif name == "Book" then
-		UiKit.frame(box, UDim2.fromScale(0.42, 0.68), UDim2.fromScale(0.08, 0.16), fire.dark, 5)
-		UiKit.frame(box, UDim2.fromScale(0.42, 0.68), UDim2.fromScale(0.5, 0.16), fire.mid, 5)
-		bar(box, 0.29, 0.36, 0.24, 0.08, fire.core)
-		bar(box, 0.29, 0.52, 0.24, 0.08, fire.core)
-		bar(box, 0.71, 0.36, 0.24, 0.08, fire.core)
-		bar(box, 0.71, 0.52, 0.24, 0.08, fire.core)
-	elseif name == "Nest" then
-		-- Mái cong và thân nhà
-		bar(box, 0.31, 0.36, 0.56, 0.16, fire.dark, -34)
-		bar(box, 0.69, 0.36, 0.56, 0.16, fire.dark, 34)
-		UiKit.frame(box, UDim2.fromScale(0.56, 0.4), UDim2.fromScale(0.22, 0.46), Palette.Sand, 4)
-		UiKit.frame(box, UDim2.fromScale(0.2, 0.28), UDim2.fromScale(0.4, 0.58), Palette.Brown, 3)
-	elseif name == "Flask" then
-		-- Bình thử nghiệm: cổ, thân tròn, nước tím
-		bar(box, 0.5, 0.12, 0.46, 0.12, Palette.Brown)
-		bar(box, 0.5, 0.3, 0.26, 0.36, Palette.Brown)
-		bar(box, 0.5, 0.66, 0.66, 0.6, Palette.Brown)
-		bar(box, 0.5, 0.72, 0.46, 0.34, Palette.Elements.Storm.mid)
-		bar(box, 0.4, 0.66, 0.12, 0.12, Palette.Cream)
-	elseif name == "Gear" then
-		for i = 0, 3 do
-			bar(box, 0.5, 0.5, 0.9, 0.2, Palette.Brown, i * 45)
-		end
-		bar(box, 0.5, 0.5, 0.64, 0.64, Palette.Brown)
-		bar(box, 0.5, 0.5, 0.28, 0.28, Palette.Cream)
-	elseif name == "Map" then
-		-- Tờ bản đồ gấp ba, đường đi và cọc đỏ
-		for i = 0, 2 do
-			UiKit.frame(box, UDim2.fromScale(0.3, 0.64), UDim2.fromScale(0.06 + i * 0.29, 0.18), if i == 1 then Palette.Elements.Wind.light else Palette.Elements.Wind.mid, 3)
-		end
-		bar(box, 0.34, 0.66, 0.34, 0.07, Palette.Brown, -30)
-		bar(box, 0.62, 0.6, 0.3, 0.07, Palette.Brown, 25)
-		drop(box, 0.3, 0.38, Palette.Heart)
-	elseif name == "Shield" then
-		-- Khiên: thân tròn đáy nhọn
-		drop(box, 0.74, 0.5, Palette.Brown)
-		drop(box, 0.58, 0.52, Palette.Gold)
-		bar(box, 0.5, 0.46, 0.08, 0.5, Palette.Brown)
-	elseif name == "Check" then
-		bar(box, 0.34, 0.6, 0.3, 0.14, Palette.Elements.Wind.dark, 45)
-		bar(box, 0.58, 0.5, 0.6, 0.14, Palette.Elements.Wind.dark, -50)
-	elseif name == "Lock" then
-		local ring = UiKit.frame(box, UDim2.fromScale(0.44, 0.5), UDim2.fromScale(0.28, 0.12), Palette.Cream, -1)
-		ring.BackgroundTransparency = 1
-		UiKit.stroke(ring, Palette.Brown, math.max(2, pixels * 0.1))
-		UiKit.frame(box, UDim2.fromScale(0.68, 0.48), UDim2.fromScale(0.16, 0.42), Palette.Gold, 4)
-	else
-		-- Trái tim: hai thanh bo tròn bắt chéo
-		bar(box, 0.38, 0.5, 0.36, 0.66, Palette.Heart, -45)
-		bar(box, 0.62, 0.5, 0.36, 0.66, Palette.Heart, 45)
-	end
-	return box
+-- Icon lấp đầy khung vuông `parent`
+function UiKit.iconFill(parent: Instance, name: Icon, inset: number): ImageLabel
+	local label = UiKit.icon(parent, name, 0, UDim2.fromOffset(inset, inset))
+	label.Size = UDim2.new(1, -2 * inset, 1, -2 * inset)
+	return label
 end
 
 return UiKit
