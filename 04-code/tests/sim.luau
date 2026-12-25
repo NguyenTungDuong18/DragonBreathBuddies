@@ -1340,6 +1340,7 @@ do
 		key("X", false)
 		advance(1 / 30)
 	end
+	advance(0.3) -- lần từ chối ở trên còn chặn tiếng báo trong 0,25 giây
 	press()
 	check("Hợp Hơi khi chưa có rồng phụ: khóa, không gửi", #sent == 0 and Combat.lastDenied().slot == 3, #sent)
 	local real = Store.get()
