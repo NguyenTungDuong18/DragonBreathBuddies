@@ -45,7 +45,7 @@ def husk(light='94683F', mid='5A3A28', dark='2A1B1B', moss=.25, tip=.62, glow=0.
     def paint(c, cap=False):
         if cap: return _broken(c)
         ax = np.abs(c.x); f = fbm(c.c * 6, c.s * .6, c.k, 3); vein = np.abs(((c.c * 10 + .5 * noise(c.s * 1.5, c.c * 2, c.k)) % 1) - .5) * 2; vein = 1 - (1 - vein) * step(.25, .7, noise(c.c * 3, c.s * 1.2, c.k + 2)); fine = noise(c.c * 34, c.s * 2.2, c.k); C = mix(B, A, np.clip(f * 1.3 - .15 + .2 * (fine - .5), 0, 1)); C = C * (.78 + .26 * step(.1, .6, vein))[:, None]; h = .018 * vein + .008 * fine
-        C = mix(C, rgb('C79C61'), step(.72, .98, ax + .22 * (fine - .5)) * .55 * step(.05, .3, c.t)); C = mix(C, D, step(.16, 0, c.t) * .7)
+        C = mix(C, rgb('D6B57A'), step(.66, .94, ax + .22 * (fine - .5)) * .75 * step(.05, .3, c.t)); C = mix(C, D, step(.16, 0, c.t) * .7)
         C = mix(C, rgb('2A1720'), step(tip - .16, tip + .16, c.t + .24 * (f - .5)) * .92); C = mix(C, rgb('5B3E7E'), step(.86, 1, c.t) * .5)
         cr = crack(c.c * 2.6, c.s * .5, c.k, .045) * step(.5, .62, noise(c.c * 1.3, c.s * .9, c.k + 9)); C = mix(C, NIGHT, np.clip(cr * 1.7, 0, 1) * .85); h = h - .035 * cr
         return _finish(c, C, h, np.zeros(len(f)), np.full(len(f), .72), moss, 0, glow)

@@ -33,7 +33,7 @@ def skull(p):
 def eye(x, y, z): u, v = y + 1.45, z - 12.10; a = .38; p, q = u * math.cos(a) + v * math.sin(a), -u * math.sin(a) + v * math.cos(a); return step(1.25, .65, np.sqrt((p / .42) ** 2 + (q / .23) ** 2)) * (np.abs(x) > .35)
 
 def build(M):
-    rs = np.random.RandomState(21); A = S.culm(live='6F7F3A', deep='333F1F', dead='9A7A47', dry=.45, moss=.5, glow=.22, nodes=(.06, .90), belly='A8935C'); B = S.culm(live='7F8840', deep='3E4524', dead='A68550', dry=.6, moss=.35, glow=.12, nodes=(.06, .90), belly='B39C62'); T = S.culm(live='66763A', deep='2F3B1F', dead='8A6D42', dry=.4, moss=.6, glow=.04, nodes=(.06, .92), damp=1.2)
+    rs = np.random.RandomState(21); A = S.culm(live='6F7F3A', deep='333F1F', dead='9A7A47', dry=.45, moss=.5, glow=.10, nodes=(.06, .90), belly='A8935C'); B = S.culm(live='7F8840', deep='3E4524', dead='A68550', dry=.6, moss=.35, glow=.05, nodes=(.06, .90), belly='B39C62'); T = S.culm(live='66763A', deep='2F3B1F', dead='8A6D42', dry=.4, moss=.5, glow=0, nodes=(.06, .92), damp=1.2)
     SP, SP2 = S.splint(moss=.1), S.splint('B0935C', '6E5A32', '2A2318', tip=.72, moss=.2); HN = S.claw('4A3A28', 'C7B27C', '1E131E'); CL = S.claw('3A2B20', 'B59E6A', '180F1A'); CO = S.cord(.7); LF, LF2 = S.leaf(dead=.55), S.leaf('6F7438', '474A24', '261F18', dead=.3); PL = S.husk('80562F', '4B3022', '24181A', moss=.25, tip=.66); RT = S.root(moss=.4)
     dent = lambda t, th, P: 1 + .09 * (noise(P[..., 0] * 1.4, P[..., 1] * 1.4, P[..., 2] * 1.1) - .5) + .02 * np.sin(th * 6)
     def culm(a, b, r, bone, p, u=12, jag=.0, chart=None, up=(0, -1, 0), lite=(4, 8), disp=dent, n=7, r1=None):
@@ -80,13 +80,13 @@ def build(M):
         for off, y, ln in ((-.42, -.2, 1.5), (-.12, -.35, 1.85), (.2, -.32, 1.75), (.46, -.12, 1.4), (-.5 * sx, .15, 1.1)): b = p + [off, y, -.3]; M.horn([b + [0, 0, .15], b + [off * .6, -.35, -ln * .35], b + [off * .9, -.38, -ln * .7], b + [off * .8, .02, -ln]], .2, h, CL, u=5, n=5, chart='vuot', lite=(3, 3))
         P = [J[0] + (J[1] - J[0]) * t + np.array([math.cos(t * 12 * sx), math.sin(t * 12 * sx), 0]) * .72 for t in np.linspace(.12, .95, 10)]; M.tube(P, [.02, .09, .10, .02], f'Arm{L}1', CO, u=4, n=12, caps=(False, False), chart='day', small=True)
     # dây ác mộng quấn thân, nấm
-    P = [np.array([math.sin(a), -math.cos(a), 0]) * (np.interp(z, (.9, 3, 5, 6.5, 7.9), (1.72, 1.45, 1.36, 1.5, 1.85))) + [0, 0, z] for a, z in zip(np.linspace(.8, 10.5, 26), np.linspace(2.2, 7.4, 26))]; M.tube(P, [.02, .11, .12, .13, .11, .02], ('hat', (0, 0, 1), [('Spine1', 2.3), ('Spine2', 3.7), ('Spine3', 5.1), ('Spine4', 6.5), ('Spine5', 7.9)]), CO, u=4, n=30, caps=(False, False), lite=(14, 3), chart='day')
+    P = [np.array([math.sin(a), -math.cos(a), 0]) * (np.interp(z, (.9, 3, 5, 6.5, 7.9), (1.72, 1.45, 1.36, 1.5, 1.85))) + [0, 0, z] for a, z in zip(np.linspace(.8, 10.5, 26), np.linspace(2.2, 7.4, 26))]; M.tube(P, [.02, .11, .12, .13, .11, .02], ('hat', (0, 0, 1), [('Spine1', 2.3), ('Spine2', 3.7), ('Spine3', 5.1), ('Spine4', 6.5), ('Spine5', 7.9)]), CO, u=4, n=28, caps=(False, False), lite=(14, 3), chart='day')
     for a, z, r, b in ((2.3, 4.6, .55, 'Spine2'), (2.6, 4.1, .4, 'Spine2'), (4.0, 6.9, .5, 'Spine4'), (1.4, 1.6, .5, 'Root')): q = np.array([math.sin(a), -math.cos(a), 0]); c = q * 1.45 + [0, 0, z]; M.tube([c - [0, 0, .10], c, c + [0, 0, .13], c + [0, 0, .22]], [r * .4, r, r * .75, 0], b, S.shroom, u=9, n=5, caps=(False, False), small=True, hard=70, chart='nam')
     # đầu mãng xà: sọ và mõm một khối dài, sống mũi gồ, gò mày đè lên mắt
     def head(t, th, P):
         x, y, z = P[..., 0], P[..., 1], P[..., 2]; top = np.cos(th); ridge = .10 * step(.35, .05, np.abs(x)) * step(.2, .9, top) + .16 * step(.30, .05, np.abs(z - 12.42)) * step(.3, .15, np.abs(y + 1.4)) * (np.abs(x) > .3); nostr = .16 * step(.3, .1, np.hypot(np.abs(x) - .30, (z - 11.98))) * step(-2.1, -2.35, y); return 1 + ridge + nostr - .26 * eye(x, y, z) + .05 * (noise(x * 2, y * 2, z * 2) - .5) - .10 * step(.4, .9, -top)
-    HB = S.culm(live='7A8440', deep='3A4022', dead='A08150', dry=.6, moss=.3, glow=.12, nodes=(.30,), belly='B79F66')
-    M.tube([(0, 1.05, 11.85), (0, .3, 12.0), (0, -.6, 12.0), (0, -1.5, 11.88), (0, -2.4, 11.74), (0, -2.95, 11.58)], [.55, 1.05, 1.2, 1.14, .96, .78, .68, .60, .0], 'Head', skull(HB), u=18, n=20, flat=(.78, 1.10), up=(0, 0, 1), disp=head, caps=(True, False), hard=70, lite=(8, 9))
+    HB = S.culm(live='7A8440', deep='3A4022', dead='A08150', dry=.6, moss=.3, glow=.0, nodes=(.30,), belly='B79F66')
+    M.tube([(0, 1.05, 11.85), (0, .3, 12.0), (0, -.6, 12.0), (0, -1.5, 11.88), (0, -2.4, 11.74), (0, -2.95, 11.58)], [.55, 1.05, 1.2, 1.14, .96, .78, .68, .60, .0], 'Head', skull(HB), u=18, n=19, flat=(.78, 1.10), up=(0, 0, 1), disp=head, caps=(True, False), hard=70, lite=(8, 9))
     M.tube([(0, .35, 11.25), (0, -.6, 11.0), (0, -1.5, 10.86), (0, -2.4, 10.95)], [.72, .74, .64, .50, .0], 'Head', B, u=10, n=9, flat=(.42, 1.18), up=(0, 0, 1), disp=dent, caps=(True, False), lite=(4, 6))  # hàm dưới há
     mw = lambda c, cap=False: (mix(np.tile(rgb('1A0B1C'), (len(c.t), 1)), S.VIOLET, step(.4, .0, c.t) * .8), np.zeros(len(c.t)), step(.4, .0, c.t) * .7, np.full(len(c.t), .4)); M.tube([(0, .1, 11.5), (0, -1.0, 11.36), (0, -2.1, 11.30)], [.62, .55, .34], 'Head', mw, u=8, n=5, flat=(.45, 1.0), up=(0, 0, 1), lite=(3, 5))
     for sx in (-1, 1):
@@ -103,5 +103,5 @@ def build(M):
     for x, ln in ((-.28, .9), (0, 1.35), (.25, 1.0)): M.blade([(x, -2.0, 10.95), (x * 1.3, -2.15, 10.9 - ln * .5), (x * 1.2, -1.85, 10.9 - ln)], [.12, .15, 0], 'Head', LF2, (0, -1, 0), thick=.05, n=5, m=1, jag=.35, chart='rau2')
     for y, z, ln in ((.75, 12.55, .8), (.2, 12.95, .95), (-.45, 12.95, .7)): M.horn([(0, y, z - .1), (0, y + ln * .35, z + ln * .5), (0, y + ln * .9, z + ln * .8)], .16, 'Head', HN, u=5, n=5, chart='gai')
 
-META = dict(kind='TreTramDot', height=14.2, radius=4.3, eyes=[('Head', (-.80, -1.50, 12.10), (.16, .46, .20), 0), ('Head', (.80, -1.50, 12.10), (.16, .46, .20), 0)],
+META = dict(kind='TreTramDot', height=14.2, radius=4.3, eyes=[('Head', (-.74, -1.47, 12.08), (.16, .36, .15), 0), ('Head', (.74, -1.47, 12.08), (.16, .36, .15), 0)],
             anchors=dict(Head=('Head', (0, -1.6, 11.9)), Center=('Spine3', (0, 0, 5.8)), Mouth=('Head', (0, -2.4, 11.2)), Foot=('Root', (0, 0, 0))))

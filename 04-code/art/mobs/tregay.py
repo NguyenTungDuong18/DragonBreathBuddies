@@ -66,7 +66,7 @@ def build(M):
     front = np.r_[np.linspace(-np.pi, -1.0, 5)[:-1], np.linspace(-1.0, 1.0, 18), np.linspace(1.0, np.pi, 5)[1:]]
     def fdisp(t, th, P):
         x, z, f = P[..., 0], P[..., 2], P[..., 1] < -.95; e, m, s = eye(x, z) * f, maw(x, z) * f, split(x, z) * f; brow = .10 * step(.16, .0, np.abs(z - 6.70 - .32 * np.abs(x))) * f; jaw = .10 * step(.2, .0, np.abs(z - 5.84)) * f; cheek = -.08 * step(.2, 0, np.abs(z - 6.22)) * step(.2, .5, np.abs(x)) * f; return dent(t, th, P) * (1 + brow + jaw + cheek - .22 * e - .30 * m - .16 * s)
-    M.tube([(.10, -.80, 5.50), (.04, -.78, 5.9), (0, -.72, 6.45), (-.05, -.58, 7.1)], [.27, .47, .60, .58, .55, .60, .56, .62], 'Head', face, u=len(front) - 1, n=16, up=(0, -1, 0), thetas=front, disp=fdisp, jag=.55, hollow=.5, caps=(True, True), hard=70, lite=(8, 10))
+    M.tube([(.10, -.80, 5.50), (.04, -.78, 5.9), (0, -.72, 6.45), (-.05, -.58, 7.1)], [.27, .47, .60, .58, .55, .60, .56, .62], 'Head', face, u=len(front) - 1, n=15, up=(0, -1, 0), thetas=front, disp=fdisp, jag=.55, hollow=.5, caps=(True, True), hard=70, lite=(8, 10))
     c = np.array([-.05, -.60, 7.02])
     for i in range(11):
         a = 2 * math.pi * i / 11 + .2 + rs.uniform(-.15, .15); d = np.array([math.sin(a), -math.cos(a), 0]); ln = (.95 if math.cos(a) < .2 else .5) * rs.uniform(.6, 1.3); M.blade([c + d * .60 - [0, 0, .14], c + d * .68 + [0, 0, ln * .5], c + d * (.70 + .28 * ln) + [0, 0, ln]], [.15, .13, .07, 0], 'Head', (SP, G[1], SP2)[i % 3], d, thick=.05, cup=.2, n=5, m=1, jag=.2, chart=f'mien{i % 3}', small=i % 2 == 1)

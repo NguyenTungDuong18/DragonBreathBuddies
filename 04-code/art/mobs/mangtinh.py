@@ -8,15 +8,15 @@ BONES = [('Root', None, (0, 0, .55)), ('Belly', 'Root', (0, 0, .85)), ('Chest', 
          ('Sheath1', 'Belly', (0, 0, .9)), ('Sheath2', 'Chest', (0, 0, 1.4)), ('Sheath3', 'Head', (0, 0, 2.0)),
          ('LegFL', 'Root', (-.55, -.45, .62)), ('LegFR', 'Root', (.55, -.45, .62)), ('LegBL', 'Root', (-.5, .5, .62)), ('LegBR', 'Root', (.5, .5, .62)),
          ('ArmL', 'Chest', (-1.0, -.35, 1.3)), ('ArmR', 'Chest', (1.0, -.35, 1.3)), ('BrowL', 'Head', (-.46, -.95, 2.07)), ('BrowR', 'Head', (.46, -.95, 2.07))]
-ZS = np.array([.35, .6, .9, 1.25, 1.65, 2.05, 2.45, 2.85, 3.3]); RS = np.array([.6, .92, 1.08, 1.12, 1.05, .9, .62, .36, .14])
+ZS = np.array([.35, .6, .9, 1.25, 1.65, 2.05, 2.45, 2.85, 3.3]); RS = np.array([.56, .82, .97, 1.03, 1.0, .88, .60, .34, .13])
 SPINE = ('hat', (0, 0, 1), [('Root', .5), ('Belly', .85), ('Chest', 1.35), ('Head', 1.8), ('Tip', 2.75)])
 def axis(z): k = max(z - 2.2, 0); return np.array([.10 * k, .22 * k * k, z])  # ngọn vẹo ra sau
 
-EYES = ((-.36, 1.93), (.38, 1.90))
+EYES = ((-.38, 1.97), (.40, 1.94))
 def eye(x, z):  # hốc mắt xếch, trong thấp ngoài cao
     o = 0
     for (ex, ez), g in zip(EYES, (-1, 1)):
-        u, v = (x - ex) * g, z - ez; a = .5; p, q = u * math.cos(a) + v * math.sin(a), -u * math.sin(a) + v * math.cos(a); o = np.maximum(o, step(1.25, .62, np.sqrt((p / .27) ** 2 + (q / .14) ** 2)))
+        u, v = (x - ex) * g, z - ez; a = .5; p, q = u * math.cos(a) + v * math.sin(a), -u * math.sin(a) + v * math.cos(a); o = np.maximum(o, step(1.25, .62, np.sqrt((p / .32) ** 2 + (q / .19) ** 2)))
     return o
 def maw(x, z):  # miệng rách theo thớ: mép lởm chởm, lệch
     top = 1.52 + .05 * np.sin(x * 23) + .16 * x + .30 * x * x; bot = 1.17 + .07 * np.sin(x * 19 + 1) + .55 * x * x + .05 * x
@@ -26,14 +26,14 @@ def flesh(c, cap=False):
     C, h, e, r = S.culm(live='B9A56A', deep='6E5A34', dead='8B6A40', dry=.45, moss=.0, glow=.25, nodes=())(c); x, z = c.P[:, 0], c.P[:, 2]; front = c.P[:, 1] < -.2
     E = eye(x, z) * front; m = maw(x, z) * front; rim = np.clip(step(.0, .3, eye(x, z)) + step(.0, .3, maw(x, z)), 0, 1) * front
     C = mix(C, rgb('3A2226'), step(1.75, 1.2, np.abs(x) * 1.2 + .3 * np.abs(z - 1.7)) * .25 * front); C = mix(C, rgb('47222E'), rim * .85); C = mix(C, rgb('0C070F'), np.maximum(E, m)); deep = m * step(.25, 0, np.abs(z - 1.33 - .3 * x * x)) * step(.5, .1, np.abs(x))
-    C = mix(C, S.VIOLET * .8, deep * .75 * noise(x * 9, z * 13)); return C, h * (1 - np.maximum(E, m)), np.maximum(e * (1 - np.maximum(E, m)), deep * .6 * noise(x * 9, z * 13)), r
+    C = mix(C, S.VIOLET, deep * (.4 + .6 * noise(x * 9, z * 13))); return C, h * (1 - np.maximum(E, m)), np.maximum(e * (1 - np.maximum(E, m)), deep * (.35 + .65 * noise(x * 9, z * 13))), r
 
 def build(M):
     front = np.r_[np.linspace(-np.pi, -1.1, 6)[:-1], np.linspace(-1.05, 1.05, 23), np.linspace(1.1, np.pi, 6)[1:]]
     def disp(t, th, P):
         x, z, f = P[..., 0], P[..., 2], (P[..., 1] < -.2); e = eye(x, z) * f; m = maw(x, z) * f; lump = .05 * np.sin(th * 5 + z * 2) + .07 * (noise(x * 2, P[..., 1] * 2, z * 2) - .5)
         brow = .10 * step(.45, .1, np.abs(z - 2.16 - .3 * np.abs(x))) * f * step(.8, .3, np.abs(x)); lip = .06 * (step(.22, .02, np.abs(z - 1.6 - .3 * x * x)) + step(.2, .02, np.abs(z - 1.08 - .5 * x * x))) * f * step(.8, .5, np.abs(x))
-        return 1 + lump + brow + lip - .24 * e - .34 * m
+        return 1 + lump + brow + lip - .20 * e - .34 * m
     zz = np.r_[ZS]; M.tube([axis(z) for z in zz], RS, SPINE, flesh, u=len(front) - 1, n=26, up=(0, -1, 0), thetas=front, disp=disp, caps=(True, False), hard=75, lite=(12, 14))
     # răng dăm: mọc lởm chởm từ hai mép rách
     R = lambda z: float(np.interp(z, ZS, RS))
@@ -42,8 +42,8 @@ def build(M):
     for x, ln, up in ((-.45, .20, 0), (-.27, .34, 0), (-.06, .2, 0), (.14, .27, 0), (.36, .36, 0), (.5, .18, 0), (-.36, .24, 1), (-.13, .33, 1), (.07, .2, 1), (.27, .3, 1), (.47, .2, 1)):
         a = math.asin(x / 1.1); z = 1.2 + .55 * x * x if up else 1.56 + .3 * x * x + .14 * x; p, d = on(a, z, .97); g = 1 if up else -1; M.horn([p - [0, 0, .06 * g], p + d * .06 + [0, 0, ln * .55 * g], p + d * .02 + [.02 * g, 0, ln * g]], .075, 'Head' if not up else 'Chest', tooth, u=5, n=4, small=abs(x) > .4, chart='rang')
     # giáp bẹ: ba tầng, mũi cong ra như móc, tấm to tấm nhỏ, có tấm gãy
-    rs = np.random.RandomState(4); shell = [S.husk(), S.husk('8A5D36', '573522', '2A1A1B', moss=.55), S.husk('A5743F', '6D452A', glow=.0, moss=.1)]
-    for bone, z, n, a0, w, h, out in (('Sheath1', .5, 8, .0, .56, .82, .36), ('Sheath2', 1.12, 6, .95, .60, 1.12, .46), ('Sheath3', 1.72, 5, 1.05, .52, 1.2, .40)):
+    rs = np.random.RandomState(4); shell = [S.husk('A87C48', '6B4A2C'), S.husk('6B4A30', '42291F', '20151A', moss=.6), S.husk('BC9455', '7E5A33', moss=.1)]
+    for bone, z, n, a0, w, h, out in (('Sheath1', .5, 8, .0, .54, .80, .62), ('Sheath2', 1.08, 6, .98, .60, 1.18, .82), ('Sheath3', 1.72, 5, 1.05, .52, 1.25, .66)):
         for i in range(n):
             a = 2 * math.pi * i / n if bone == 'Sheath1' else a0 + (2 * math.pi - 2 * a0) * i / (n - 1); a += rs.uniform(-.08, .08); hh = h * rs.uniform(.82, 1.18); ww = w * rs.uniform(.9, 1.1); broken = (bone, i) in (('Sheath2', 1), ('Sheath3', 3), ('Sheath1', 5)); ft = bone == 'Sheath1' and math.cos(a) > .6
             if ft: hh *= .62
@@ -58,7 +58,7 @@ def build(M):
         p, d = on(a, z, 1.); M.horn([p, p + d * ln * .6 + [0, 0, .08], p + d * ln + [0, 0, ln * .75]], .11, 'Chest' if z < 1.8 else 'Head', S.claw(), u=6, n=5, small=z == 1.35, chart='gai')
     # mày: hai tấm bẹ cứng sập xuống che nửa hốc mắt
     for g, b in ((-1, 'BrowL'), (1, 'BrowR')):
-        p = [np.array([g * .06, -1.02, 1.93]), np.array([g * .36, -1.10, 2.10]), np.array([g * .72, -.88, 2.30]), np.array([g * (1.05 if g < 0 else .92), -.62, 2.62])]; M.blade(p, [.10, .17, .17, .12, .0], b, S.husk('6F4527', '43281D', '20141A', tip=.72, moss=0), (0, -.86, .5), thick=.12, cup=.15, n=7, m=2, jag=.1, lite_n=4)
+        p = [np.array([g * .05, -.95, 2.06]), np.array([g * .36, -.97, 2.30]), np.array([g * .72, -.76, 2.54]), np.array([g * (1.2 if g < 0 else 1.02), -.50, 3.0])]; M.blade(p, [.09, .14, .16, .12, .0], b, S.husk('6F4527', '43281D', '20141A', tip=.72, moss=0), (0, -.7, .7), thick=.12, cup=.15, n=7, m=2, jag=.1, lite_n=4)
     # ngọn: mũi giáo xoắn với lá non rách
     for i, (a, ln, w) in enumerate(((.4, 1.05, .30), (2.4, 1.2, .32), (4.4, .95, .28))):
         b = axis(2.55); d = np.array([math.sin(a), -math.cos(a), 0]); t = axis(3.05) + [0, .02, 0]; M.blade([b + d * .5, b + d * .36 + [0, 0, .4], t + d * .12, t + d * (-.02 if i == 1 else .08) + [.05, .16, ln * .55]], [w, w * 1.05, w * .6, 0], 'Tip', S.husk('8E8040', '5C5A2B', '2C2A1C', tip=.8, moss=.2), d, thick=.08, cup=.4, n=7, m=2, jag=.1)
@@ -86,5 +86,5 @@ def build(M):
     for a, z, r in ((2.35, 2.35, .24), (2.62, 2.15, .17), (4.2, 1.2, .2)):
         p, d = on(a, z, 1.); c = p + d * .14; M.tube([c - [0, 0, .05], c, c + [0, 0, .06], c + [0, 0, .10]], [r * .4, r, r * .75, .0], 'Head' if z > 1.8 else 'Chest', S.shroom, u=8, n=5, caps=(False, False), small=True, hard=70, chart='nam')
 
-META = dict(kind='MangTinh', height=3.8, radius=1.4, eyes=[('Head', (EYES[0][0], -.80, EYES[0][1]), (.21, .10, .12), -28), ('Head', (EYES[1][0], -.80, EYES[1][1]), (.21, .10, .12), 28)],
+META = dict(kind='MangTinh', height=3.8, radius=1.4, eyes=[('Head', (EYES[0][0], -.80, EYES[0][1]), (.24, .12, .13), -28), ('Head', (EYES[1][0], -.80, EYES[1][1]), (.24, .12, .13), 28)],
             anchors=dict(Head=('Head', (0, -.4, 2.3)), Center=('Belly', (0, 0, 1.4)), Mouth=('Head', (0, -1.1, 1.35)), Foot=('Root', (0, 0, 0))))

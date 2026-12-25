@@ -210,7 +210,7 @@ def bake(M, S, reach=1.2, tint=None):
         c = Ctx(); c.P, c.N, c.s, c.c, c.t, c.x, c.ao, c.seed = att['P'][m], N[m], att['s'][m], att['c'][m], att['t'][m], att['x'][m], ao[m], p['seed']; c.w, c.h = p['size']; c.k = p['seed'] * 61.7
         C, h, e, r = p['paint'](c); col[m] = C; H[m] = h; emi[m] = e; rgh[m] = r
     # gộp AO: hốc ngả tím lạnh, chỗ hở ngả sáng; ánh trời nhẹ từ trên
-    k = np.clip(ao, 0, 1) ** 1.25; sky = .84 + .2 * (N[..., 2] * .5 + .5); shade = (.2 + .8 * k)[..., None] * sky[..., None]; cold = np.array([.80, .84, 1.0]); col = col * shade * (cold + (1 - cold) * k[..., None]) * (1 - emi[..., None]) + col * emi[..., None]; col = np.clip(col, 0, 1)
+    k = np.clip(ao, 0, 1) ** 1.25; sky = .84 + .2 * (N[..., 2] * .5 + .5); shade = 1.28 * (.24 + .76 * k)[..., None] * sky[..., None]; cold = np.array([.80, .84, 1.0]); col = col * shade * (cold + (1 - cold) * k[..., None]) * (1 - emi[..., None]) + col * emi[..., None]; col = np.clip(col, 0, 1)
     spread(mask, [H], 3); d = lay[0]; gy, gx = np.gradient(H); nx, ny = -gx * d, gy * d; ln = np.sqrt(nx ** 2 + ny ** 2 + 1); nx, ny = nx / ln, ny / ln
     nx[~mask] = ny[~mask] = 0; full = spread(mask, [col, nx, ny, emi, rgh], 5); avg = col[mask].mean(0); col[~full] = avg
     return dict(S=S, lay=lay, col=col, nx=nx, ny=ny, emi=emi, rgh=rgh, density=d, used=mask.mean(), parts=parts)
