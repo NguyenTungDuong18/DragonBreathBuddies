@@ -18,6 +18,7 @@ local params = RaycastParams.new()
 params.FilterType = Enum.RaycastFilterType.Include
 params.IgnoreWater = true
 local refreshTimer = 0
+local NEAR_LOCK = 28
 local HEIGHT = 2.5 -- điểm ngắm khi không có quái: ngang miệng rồng
 
 local function refreshParams()
@@ -62,6 +63,9 @@ function Aim.step(dt: number, root: BasePart?, riding: boolean)
 		local origin, dir = pointerRay(camera)
 		local cands = MobView.candidates(rootPos, Rules.AIM_RANGE)
 		picked = Rules.pickByRay(cands, origin, dir, Rules.AIM_RANGE + (origin - rootPos).Magnitude, assist, current)
+		if assist and not picked then -- con trỏ không gần quái nào: khóa con gần nhất trước mặt, trong tầm phun
+			picked = Rules.pickFront(cands, rootPos, look, NEAR_LOCK, current)
+		end
 		local hit = Workspace:Raycast(origin, dir * 300, params)
 		fallback = if hit then hit.Position + Vector3.new(0, HEIGHT, 0) else origin + dir * 80
 	else
