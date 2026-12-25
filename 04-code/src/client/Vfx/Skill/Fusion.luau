@@ -21,10 +21,10 @@ export type Cast = { ground: Vector3, size: number, look: () -> Vector3 }
 type Def = { meshes: { string }, start: (scene: Kit.Scene, cast: Cast) -> (number) -> boolean }
 local Fusion: { [string]: Def } = {}
 
-local FIRE, STORM = { 1, 1, 1 }, { 0.95, 0.85, 1 }
+local PLAIN, STORM = { 1, 1, 1 }, { 0.95, 0.85, 1 } -- PLAIN: giữ màu gốc của mesh
 
 -- một dải 14 xương đứng, xoắn quanh trục: từ đất lên cao height, bán kính r0 dưới, r1 trên
-local function column(scene: Kit.Scene, slot: string, mesh: string, base: Vector3, height: number, r0: number, r1: number, a0: number, twist: number, tr: number, tint: { number }?)
+local function column(scene: Kit.Scene, slot: string, mesh: string, base: Vector3, height: number, r0: number, r1: number, a0: number, twist: number, tr: number, tint: { number }?, size: number?)
 	for j = 1, 14 do
 		local h = 1 - (j - 1) / 13 -- xương 1 ở đỉnh
 		local a = a0 + twist * h
@@ -34,7 +34,7 @@ local function column(scene: Kit.Scene, slot: string, mesh: string, base: Vector
 		PX[j], PY[j], PZ[j] = q.X, q.Y, q.Z
 		NX[j], NY[j], NZ[j] = radial.X, 0, radial.Z
 	end
-	scene.strand(slot, mesh, 14, tr, tint)
+	scene.strand(slot, mesh, 14, tr, tint, size)
 end
 
 Fusion.SteamSpring = {
@@ -51,12 +51,12 @@ Fusion.SteamSpring = {
 			-- cột nước nóng phun thẳng, bập bùng theo nhịp hồi máu
 			local height = 20 * k * rise * (1 + 0.07 * sin(t * tau / 0.3))
 			for i = 1, cols do
-				column(scene, "col" .. i, "VfxAuMist", g, height, 1.3 * k, 4.5 * k, i * tau / cols + 4 * t, 1.5, 1 - 0.75 * alive)
+				column(scene, "col" .. i, "VfxAuMist", g, height, 1.4 * k, 4.8 * k, i * tau / cols + 5 * t, 4.4, 1 - 0.7 * alive, PLAIN, 1.2)
 			end
 			for i = 1, min(2, cols) do -- lửa ở chân cột
-				column(scene, "heat" .. i, "VfxAuFlame", g, 7 * k * rise, 2.6 * k, 1.5 * k, i * pi - 6 * t, 2.5, 1 - 0.8 * alive, FIRE)
+				column(scene, "heat" .. i, "VfxAuFlame", g, 7 * k * rise, 2.6 * k, 1.5 * k, i * pi - 6 * t, 2.5, 1 - 0.8 * alive, PLAIN)
 			end
-			scene.disc("sig", "VfxAuSigilFire", g, FLAT_A, FLAT_B, R * rise, 0.8 * t, 1 - 0.6 * alive, FIRE)
+			scene.disc("sig", "VfxAuSigilFire", g, FLAT_A, FLAT_B, R * rise, 0.8 * t, 1 - 0.6 * alive, PLAIN)
 			-- hơi tràn ra sát đất tới đúng mép vùng hồi máu
 			for i = 1, rings do
 				local a = i * tau / rings + 0.3 * t
@@ -67,7 +67,7 @@ Fusion.SteamSpring = {
 					PX[j], PY[j], PZ[j] = q.X, q.Y, q.Z
 					NX[j], NY[j], NZ[j] = -d.Z, 0, d.X
 				end
-				scene.strand("roll" .. i, "VfxAuMistS", 8, 1 - 0.45 * alive)
+				scene.strand("roll" .. i, "VfxAuMistS", 8, 1 - 0.45 * alive, PLAIN)
 			end
 			if not burst then
 				burst = true
@@ -117,9 +117,9 @@ Fusion.PlasmaCannon = {
 					PX[j], PY[j], PZ[j] = q.X, q.Y, q.Z
 					NX[j], NY[j], NZ[j] = radial.X, radial.Y, radial.Z
 				end
-				scene.strand("s" .. n, if zig then "VfxAuZig" else "VfxAuFlame", 14, 1 - 0.85 * alive, if zig then STORM else FIRE)
+				scene.strand("s" .. n, if zig then "VfxAuZig" else "VfxAuFlame", 14, 1 - 0.85 * alive, if zig then STORM else PLAIN)
 			end
-			scene.disc("ma", "VfxAuSigilFire", m + dir * 1.5, right, up, 3.4 * k, 6 * t, 1 - 0.85 * alive, FIRE)
+			scene.disc("ma", "VfxAuSigilFire", m + dir * 1.5, right, up, 3.4 * k, 6 * t, 1 - 0.85 * alive, PLAIN)
 			scene.disc("mb", "VfxAuDrums", m + dir * 0.4, right, up, 4.6 * k, 0, 1 - 0.8 * alive, STORM)
 			scene.put("hit", "VfxDrumCore", 0, cast.ground.X, cast.ground.Y, cast.ground.Z, 0, 0, 5 * t, 1.4 * k, 1.4 * k, 1.4 * k, 1 - alive, 1, 1, 1)
 			if alive > 0.5 then
@@ -176,7 +176,7 @@ Fusion.CrystalRain = {
 						PX[j], PY[j], PZ[j] = q.X, q.Y, q.Z
 						NX[j], NY[j], NZ[j] = 0, 0, 1
 					end
-					scene.strand("z" .. i, "VfxAuZigS", 8, z / 0.14, FIRE)
+					scene.strand("z" .. i, "VfxAuZigS", 8, z / 0.14, PLAIN)
 				end
 			end
 			scene.glow(g + UP * 5, alive)
@@ -186,13 +186,13 @@ Fusion.CrystalRain = {
 }
 
 Fusion.AuroraSnow = {
-	meshes = { "VfxAuSilk", "VfxAuMist", "VfxAuSigilIce", "VfxFlake" },
+	meshes = { "VfxAuMist", "VfxAuSigilIce", "VfxFlake" },
 	start = function(scene: Kit.Scene, cast: Cast)
 		local g, k = cast.ground, cast.size
 		local R = 24 * k
 		local curtains = if scene.detail >= 3 then 6 elseif scene.detail == 2 then 4 else 2
 		local flakes = if scene.detail >= 3 then 10 elseif scene.detail == 2 then 6 else 2
-		local HUES = { { 0.6, 1, 0.85 }, { 0.7, 0.85, 1 }, { 0.95, 0.75, 1 } }
+		local HUES = { { 0.45, 1.1, 0.7 }, { 0.6, 0.85, 1 }, { 1.05, 0.65, 1.05 } } -- lục, lam, tím
 		return function(t: number): boolean
 			local alive = smooth(t, 0, 0.25) * (1 - smooth(t, 1.9, 2.4))
 			scene.disc("sig", "VfxAuSigilIce", g, FLAT_A, FLAT_B, R * outCubic(min(1, t / 0.4)), 0.25 * t, 1 - 0.6 * alive)
@@ -209,7 +209,7 @@ Fusion.AuroraSnow = {
 				end
 				AuraChoreo.strandBones(14)
 				local hue = HUES[i % 3 + 1]
-				scene.skin("cur" .. i, if i % 2 == 0 then "VfxAuSilk" else "VfxAuMist", PX[7], PY[7], PZ[7], 2.6 * k, 1 - 0.6 * alive, hue[1], hue[2], hue[3], 14)
+				scene.skin("cur" .. i, "VfxAuMist", PX[7], PY[7], PZ[7], 2.6 * k, 1 - 0.6 * alive, hue[1], hue[2], hue[3], 14)
 			end
 			for i = 1, flakes do
 				local u = (t * 0.45 + i / flakes) % 1
@@ -244,14 +244,14 @@ Fusion.ThunderSpout = {
 			for i = 1, strands do
 				for j = 1, 14 do
 					local h = 1 - (j - 1) / 13
-					local a = 8 * t + h * 2.2 + i * tau / strands
+					local a = 9 * t + h * 5.4 + i * tau / strands
 					local r = (1.4 + (R * 0.62 - 1.4) * h ^ 1.6) * (1 + 0.08 * sin(9 * t - 6 * h + i))
 					local radial = Vector3.new(cos(a), 0, sin(a))
 					local q = at - lean * (h * h) + radial * r + UP * (22 * k * grow * h + 0.2)
 					PX[j], PY[j], PZ[j] = q.X, q.Y, q.Z
 					NX[j], NY[j], NZ[j] = radial.X, 0, radial.Z
 				end
-				scene.strand("w" .. i, "VfxAuSilk", 14, 1 - 0.72 * alive, { 0.7, 0.85, 1 })
+				scene.strand("w" .. i, "VfxAuSilk", 14, 1 - 0.72 * alive, if i % 2 == 0 then { 1.1, 0.6, 1.1 } else { 0.7, 0.85, 1 }, 1.5) -- gió xen tím sét
 			end
 			-- sét chạy dọc lõi vòi
 			for i = 1, if scene.detail >= 2 then 2 else 1 do
@@ -262,7 +262,7 @@ Fusion.ThunderSpout = {
 					PX[j], PY[j], PZ[j] = q.X, q.Y, q.Z
 					NX[j], NY[j], NZ[j] = 0, 0, 1
 				end
-				scene.strand("z" .. i, "VfxAuZig", 14, 1 - 0.9 * alive, FIRE)
+				scene.strand("z" .. i, "VfxAuZig", 14, 1 - 0.9 * alive, PLAIN, 1.6)
 			end
 			scene.disc("sig", "VfxAuSigilWind", at, FLAT_A, FLAT_B, R * grow, -2.4 * t, 1 - 0.65 * alive)
 			scene.put("drum", "VfxDrumCore", 0, at.X, at.Y + 0.1, at.Z, 0, 0, 5 * t, k, k, k, 1 - alive, 0.95, 0.8, 1)
