@@ -16,11 +16,32 @@ Palette.Elements = {
 	Wind = { core = hex("F4FFFB"), light = hex("A9F5DC"), mid = hex("4FD8B8"), dark = hex("1E9C94"), ink = hex("0F3D46") },
 } :: { [string]: ElementColors }
 
+-- Chữ và hạt trong cảnh 3D
 Palette.Cream = hex("FFF6E3")
-Palette.Sand = hex("F3DDB3")
 Palette.Brown = hex("5A3420")
 Palette.Gold = hex("F2A81D")
-Palette.Heart = hex("EF4D5F")
+
+-- Giao diện: nền đá đen ánh rêu, viền đồng mảnh, chữ trắng ngà
+Palette.Ui = {
+	Ink = hex("080C0E"), -- viền chữ, nền thanh đo
+	Panel = hex("11191C"),
+	Row = hex("1D292D"),
+	Button = hex("35454B"),
+	Line = hex("5A6C70"),
+	Bronze = hex("B08A50"),
+	Text = hex("F6F2E6"),
+	Dim = hex("A9B7B6"),
+	Gold = hex("F2B53A"), -- nút chính, đang chọn
+	Good = hex("2F9A68"),
+	GoodText = hex("7DEBAC"),
+	Cool = hex("2F6FA6"),
+	Bad = hex("B23A34"),
+	BadText = hex("FF8C7C"),
+	Hp = hex("DE3F3F"),
+	Mana = hex("3C8DEB"),
+	Xp = hex("F0A22E"),
+	Flash = hex("FFF3C4"), -- phần vừa mất hoặc vừa nhận
+}
 
 Palette.SafeElements = {
 	Fire = { core = hex("FFF1B8"), light = hex("FFC23D"), mid = hex("E66100"), dark = hex("A33C00"), ink = hex("3D1600") },

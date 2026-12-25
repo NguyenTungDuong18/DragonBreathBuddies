@@ -988,6 +988,27 @@ def species():
     return out
 
 
+def drum():
+    """mot phan tu mat trong Dong Son 64x64, 16 bac do dam; ben Luau soi guong thanh 128x128"""
+    k = 4
+    y, x = (np.mgrid[0:64 * k, 0:64 * k] + 0.5) / k
+    r, a = np.hypot(x, y), np.arctan2(y, x) / (2 * np.pi)
+    saw = lambda n, shift=0.0: np.abs(((a * n + shift) % 1) * 2 - 1)     # 0 o giua, 1 o mep
+    m = (r < 5) | (r < 6 + 12 * (1 - saw(16, 0.5)) ** 1.2)
+    m |= (r > 9) & (r < 18) & (saw(16) < 0.30) & (((r + saw(16) * 3) % 2.2) < 0.7)
+    for edge in (20, 27.6, 34.6, 36.4, 47.6, 49.4, 56.4, 63):
+        m |= np.abs(r - edge) < 0.42
+    u = saw(24) * np.pi * 24 / 24
+    c = np.hypot(r - 23.8, u)
+    m |= (np.abs(c - 2.3) < 0.42) | (c < 0.8)
+    m |= (r > 29) & (r < 33.2) & (saw(96) < 0.42)
+    z = 38 + 8 * saw(16)
+    m |= (np.abs(r - z) < 0.6) | (np.abs(r - z - 2.2) < 0.4) & (r < 46.6) | (r < 42 - 0.0) & (r > 38) & (saw(16, 0.5) < (42 - r) * 0.05)
+    m |= (r > 50.6) & (r < 50.6 + 4.6 * (1 - saw(48)))
+    m |= (r > 57.6) & (r < 61.8) & (saw(120) < 0.42)
+    return np.rint(m.reshape(64, k, 64, k).mean((1, 3)) * 15).astype(int)
+
+
 def main():
     out, sheet = [], []
     for name, draw in ICONS.items():
@@ -1002,7 +1023,7 @@ def main():
         f.write("--!strict\n-- IconData: icon pixel 32x32, sinh bởi art/ui/build_icons.py. Đừng sửa tay.\n-- Mỗi icon: bảng màu (ký tự 1..f theo thứ tự) và 32 dòng điểm ảnh, '.' là trong suốt. FACE: mặt rồng theo độ hiếm, tô bằng màu của loài.\nlocal FACE = {\n")
         for c in faces:
             f.write(f"\t{grid(c, ROLES)},\n")
-        f.write("}\nreturn {\n")
+        f.write("}\nlocal ICONS: { [string]: { colors: string, pixels: string } } = {\n")
         for name, cols, c in out:
             f.write(f"\t{name} = {{\n\t\tcolors = \"{' '.join(cols)}\",\n\t\tpixels = {grid(c, cols)},\n\t}},\n")
             sheet.append(c)
@@ -1010,7 +1031,7 @@ def main():
             f.write(f"\t{name} = {{ colors = \"{' '.join(cols)}\", pixels = FACE[{rank}] }},\n")
             look = dict(zip(ROLES, cols))
             sheet.append([[look[v] for v in row] for row in faces[rank - 1]])
-        f.write("} :: { [string]: { colors: string, pixels: string } }\n")
+        f.write("}\n-- Một phần tư mặt trống Đông Sơn 64x64, mỗi ký tự là độ đậm 0..f\nlocal DRUM = [[\n" + "\n".join("".join("%x" % v for v in row) for row in drum()) + "]]\nreturn { icons = ICONS, drum = DRUM }\n")
     if len(sys.argv) > 1:
         Z, cols = 6, 10
         P = N * Z + 8
@@ -1020,6 +1041,9 @@ def main():
             t = Image.fromarray(a).resize((N * Z, N * Z), 0)
             im.paste(t, (i % cols * P + 4, i // cols * P + 4), t)
         im.save(sys.argv[1])
+        q = drum() * 17
+        q = np.concatenate([q[:, ::-1], q], 1)
+        Image.fromarray(np.concatenate([q[::-1], q]).astype(np.uint8)).resize((512, 512), 1).save(sys.argv[1].replace(".png", "-trong.png"))
     print(len(sheet), "icon, nhieu mau nhat:", max((len(cols), n) for n, cols, _ in out))
 
 
