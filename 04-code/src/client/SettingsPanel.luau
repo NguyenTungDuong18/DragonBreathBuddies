@@ -245,7 +245,7 @@ function SettingsPanel.select(name: string)
 end
 
 function SettingsPanel.init(gui: ScreenGui)
-	window = PanelKit.window(gui, "BangCaiDat", "Settings", 640, 560)
+	window = PanelKit.window(gui, "BangCaiDat", "Settings", 640, 358)
 	for i, name in TABS do
 		local button = UiKit.button(window.body, Text.get("Set_" .. name), 16, UDim2.new(1 / #TABS, -4, 0, 48), UDim2.new((i - 1) / #TABS, 2, 0, 2), Palette.Sand, Palette.Brown)
 		button.Name = "Tab" .. name

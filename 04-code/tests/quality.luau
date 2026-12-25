@@ -381,6 +381,7 @@ local function world(clock)
 	table.insert(m.tagged, post)
 	m.Scenery = m.scene.require(c.World.Scenery)
 	m.Ambience = m.scene.require(c.World.Ambience)
+	m.Terrace = m.scene.require(c.World.TerraceDress)
 	m.Bamboo = m.scene.require(c.World.BambooDress)
 	m.Applier = m.scene.require(c.Quality.Applier)
 	m.S.set("quality", "High")
@@ -393,6 +394,7 @@ local function world(clock)
 		for _ = 1, 160 do
 			m.Scenery.step(eye)
 			m.Bamboo.step(0.3, eye)
+			m.Terrace.step(eye, m.S.get("viewDistance"))
 		end
 		m.Ambience.step(0, eye, 0)
 	end
@@ -462,6 +464,18 @@ test("bay qua vùng mới: mỗi khung hình dừng dựng khi hết hạn mức
 			assert(m.Scenery.stats().built - before <= 3, "dựng quá hạn mức trong một khung hình")
 		end
 	end
+end)
+
+test("Auto không tính khung hình lúc đang tải cảnh", function()
+	local m = machine()
+	for _ = 1, 15 * 20 do
+		m.S.step(1 / 20, true)
+	end
+	eq(m.S.level(), "High", "giật lúc tải không được hạ mức")
+	for _ = 1, 60 * 20 do
+		m.S.step(1 / 60, false)
+	end
+	eq(m.S.level(), "High")
 end)
 
 print("Đổi phím và điều khiển")

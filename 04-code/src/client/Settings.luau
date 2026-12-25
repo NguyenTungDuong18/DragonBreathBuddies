@@ -261,13 +261,13 @@ local function flush()
 	end
 end
 
--- Mỗi khung hình: đo khung hình cho Auto, gửi bản lưu nếu đã quá một giây
-function Settings.step(dt: number)
+-- Mỗi khung hình: đo khung hình cho Auto (trừ lúc loading: đang tải cảnh), gửi bản lưu nếu đã quá một giây
+function Settings.step(dt: number, loading: boolean?)
 	sinceFlush += dt
 	if sinceFlush >= FLUSH_EVERY then
 		flush()
 	end
-	if values.quality == "Auto" then
+	if values.quality == "Auto" and not loading then
 		local level = Auto.feed(autoState, dt)
 		if level then
 			fireGraphics()

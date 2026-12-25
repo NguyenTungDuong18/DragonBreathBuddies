@@ -55,7 +55,6 @@ local function start()
 			Scenery.build()
 			Ambience.build()
 			NestDress.buildEggs(level)
-			TerraceDress.build(Workspace.CurrentCamera and Workspace.CurrentCamera.CFrame.Position)
 			optional("build", Settings.level())
 		end)
 		if not ok then
@@ -137,10 +136,11 @@ function WorldView.step(dt: number, riding: boolean, zone: ZoneRules.Zone?, posi
 	clock += dt
 	local camera = Workspace.CurrentCamera
 	local eye = if camera then camera.CFrame.Position else position or Vector3.zero
-	Settings.step(dt)
+	Settings.step(dt, not Scenery.settled())
 	Applier.step()
 	CaveLight.step(dt, eye, Settings.level())
 	Scenery.step(eye)
+	TerraceDress.step(eye, Settings.get("viewDistance"))
 	optional("step", dt, eye)
 	Ambience.step(clock, eye, CaveLight.amount())
 	NestDress.step(dt, clock, eye)

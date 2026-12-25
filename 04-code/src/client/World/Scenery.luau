@@ -100,13 +100,17 @@ local function allowed(prop: Prop): boolean
 	return cfg.decor or not prop.small
 end
 
--- Tầm hiện và tầm ẩn gần của một vật theo cài đặt. Bản Far (minRange) nhẹ nên giữ tầm xa hơn.
+-- Tầm hiện và tầm ẩn gần của một vật theo cài đặt. Bản Far (minRange) nhẹ nên giữ tầm xa hơn;
+-- mái nhà, công trình lớn (shadow) cũng vậy, để nhà không trơ khung khi giảm tầm nhìn.
 local function reach(prop: Prop): (number, number)
 	if prop.range == math.huge then
 		return math.huge, 0
 	end
 	if prop.minRange > 0 then
 		return prop.range * math.max(cfg.k, 0.7), prop.minRange * cfg.k
+	end
+	if prop.item.shadow then
+		return prop.range * math.max(cfg.k, 0.7), 0
 	end
 	return prop.range * cfg.k * (if prop.small then cfg.small else 1), 0
 end
@@ -296,6 +300,11 @@ function Scenery.build(level: string?)
 	version += 1
 	plan()
 	Scenery.ready = true
+end
+
+-- Đã dựng xong mọi bản gốc đang cần (Auto chỉ đo khung hình từ lúc này: lúc tải cảnh giật là bình thường)
+function Scenery.settled(): boolean
+	return Scenery.ready and not workerRunning
 end
 
 -- Mọi vật đã đặt (công cụ xuất ảnh và bài kiểm tra dùng)

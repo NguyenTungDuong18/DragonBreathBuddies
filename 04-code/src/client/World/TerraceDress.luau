@@ -6,6 +6,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 
 local WorldLayout = require(ReplicatedStorage.DBB.WorldLayout)
+local Spec = require(script.Parent.Parent.Quality.Spec)
 
 local TerraceDress = {}
 
@@ -36,18 +37,11 @@ local function block(parent: Instance, name: string, size: Vector3, cf: CFrame, 
 end
 
 local PER_FRAME = 12 -- số mảnh ruộng dựng mỗi khung hình
-local built = false
+local RANGE = 2800 -- tầm nhìn đầy đủ thấy được ruộng từ mọi chỗ trong vịnh; tầm ngắn thì chỉ dựng khi lại gần
+local home: Folder? = nil
 
--- Dựng trải đều nhiều khung, mảnh gần người trước. Ruộng là mặt đường đi (va chạm nằm ngay dưới) nên mức nào cũng dựng.
-function TerraceDress.build(eye: Vector3?)
-	if built then
-		return
-	end
-	built = true
-	local home = Instance.new("Folder")
-	home.Name = "TerraceDress"
-	home.Parent = Workspace
-	local center = eye or Vector3.zero
+-- Dựng trải đều nhiều khung, mảnh gần người trước
+local function build(home: Folder, center: Vector3)
 	local pieces = table.clone(WorldLayout.TerracePieces)
 	table.sort(pieces, function(a: any, b: any)
 		return (a.x - center.X) ^ 2 + (a.z - center.Z) ^ 2 < (b.x - center.X) ^ 2 + (b.z - center.Z) ^ 2
@@ -70,7 +64,27 @@ function TerraceDress.build(eye: Vector3?)
 		end
 		if i % PER_FRAME == 0 then
 			task.wait()
+			if not home.Parent then
+				return -- đã đi xa giữa chừng
+			end
 		end
+	end
+end
+
+-- Mỗi khung hình: dựng ruộng khi trong tầm, gỡ hẳn khi ra xa (biên trễ 60 stud). viewDistance: cài đặt tầm nhìn 0..1
+function TerraceDress.step(eye: Vector3, viewDistance: number)
+	local hill = WorldLayout.TerraceSlope
+	local distance = math.sqrt((eye.X - hill.x) ^ 2 + (eye.Z - hill.z) ^ 2)
+	local reach = RANGE * Spec.viewScale(viewDistance)
+	if not home and distance < reach then
+		local folder = Instance.new("Folder")
+		folder.Name = "TerraceDress"
+		folder.Parent = Workspace
+		home = folder
+		task.spawn(build, folder, eye)
+	elseif home and distance > reach + 60 then
+		home:Destroy()
+		home = nil
 	end
 end
 
