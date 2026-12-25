@@ -50,15 +50,15 @@ Fusion.SteamSpring = {
 			-- cột nước nóng: lõi trắng phụt thẳng, hơi nước cuộn ra hai bên, rơi thành màn sương
 			for _ = 1, 3 do
 				local p = ringPoint(scene, g, 1.3 * k * scene.rng:NextNumber())
-				scene.emit("IceBody", p + UP * 0.6, UP, 40 * dt * alive * pulse, 52 * k, 5, 0.85 * k)
-				scene.emit("IceSmoke", p + UP * 13 * k * scene.rng:NextNumber(), UP, 20 * dt * alive, 26 * k, 26, 0.95 * k)
+				scene.emit("IceBody", p + UP * 0.6, UP, 46 * dt * alive * pulse, 52 * k, 5, 1.25 * k)
+				scene.emit("IceSmoke", p + UP * 13 * k * scene.rng:NextNumber(), UP, 20 * dt * alive, 26 * k, 26, 1.4 * k)
 			end
 			scene.emit("IceBit", g + UP * 16 * k * rise, UP, 14 * dt * alive, 12, 80, 0.7)
 			-- lửa ở chân cột
 			local at, out = ringPoint(scene, g, 2.6 * k)
-			scene.emit("FireBody", at + UP * 0.6, UP - out * 0.3, 46 * dt * alive, 13, 14, 0.75 * k)
+			scene.emit("FireBody", at + UP * 0.6, UP - out * 0.3, 46 * dt * alive, 15, 14, 1.15 * k)
 			scene.emit("FireLick", at + UP * 1, UP, 20 * dt * alive, 4, 14, 1.1 * k)
-			scene.flow("jet", g, g + UP * 20 * k * rise * pulse, 3 * k, 6.4 * k, 0.75 * alive, STEAM, t * 5)
+			scene.flow("jet", g, g + UP * 20 * k * rise * pulse, 5 * k, 10 * k, 0.85 * alive, STEAM, t * 5)
 			-- hơi tràn sát đất tới đúng mép vùng hồi máu
 			for _ = 1, 2 do
 				local p, o = ringPoint(scene, g + UP * 0.8, R * (0.25 + 0.6 * scene.rng:NextNumber()) * rise)
@@ -153,11 +153,11 @@ Fusion.CrystalRain = {
 			scene.emit("StormSmoke", p, UP, 30 * dt * alive, 3, 90, 2.4 * k)
 			for i, s in spots do
 				local lt = t - s.from + 0.16 -- rơi 0,16 giây, cắm đất đúng nhịp sát thương
-				if lt > 0 and lt < 0.75 then
+				if lt > 0 and t < 1.6 then
 					local fall = max(0, 1 - lt / 0.16)
 					local lean = Vector3.new(cos(s.turn) * 0.18, -1, sin(s.turn) * 0.18).Unit
-					local at = s.at - lean * (2.4 * k + 30 * fall ^ 1.2)
-					scene.solid("c" .. i, "VfxCrystal", at, lean, Vector3.xAxis, s.turn, 2.1 * k, 2.1 * k, 2.3 * k, 0.05)
+					local at = s.at - lean * (4.6 * k + 30 * fall ^ 1.2)
+					scene.solid("c" .. i, "VfxCrystal", at, lean, Vector3.xAxis, s.turn, 4.2 * k, 4.2 * k, 4.6 * k, 0.05)
 					if fall > 0 then
 						scene.flow("fall" .. i, at, at - lean * 14, 2.6 * k, 0.8 * k, 0.8, COLD, t * 6)
 						scene.emit("IceCore", at, lean, 60 * dt, 30, 4, 1.8 * k)
@@ -168,10 +168,9 @@ Fusion.CrystalRain = {
 					scene.emit("IceBit", s.at + UP, UP, 14, 30, 60, 1.3)
 					scene.emit("IceSmoke", s.at + UP * 0.6, UP, 4, 13, 85, 0.9 * k)
 					scene.soft.emit("IceGroundRing", s.at + UP * 0.25, UP, 1, 0.1, 0, 6 * k, true)
-				elseif lt >= 0.75 and s.state == 1 then -- vỡ thành mảnh sáng
+				elseif t >= 1.6 and s.state == 1 then -- vỡ thành mảnh sáng
 					s.state = 2
-					scene.emit("IceBit", s.at + UP * 3, UP, 16, 20, 90, 1.4)
-					scene.emit("IceBody", s.at + UP * 3, UP, 3, 7, 90, 0.7 * k)
+					scene.emit("IceBit", s.at + UP * 3, UP, 5, 26, 90, 2)
 				end
 				local z = lt - 0.16
 				if s.zap and z > 0 and z < 0.16 then -- sét theo giáo giáng xuống
@@ -206,7 +205,7 @@ Fusion.AuroraSnow = {
 				local hue = HUES[i % 3 + 1]
 				for layer = 0, 1 do
 					scene.soft.beam("cur" .. i .. layer, foot, foot + UP * (13 + 4 * layer) * k + lean, { tex = "Stream", w0 = (11 + 5 * layer) * k, w1 = (13 + 6 * layer) * k, clear = 1 - (0.42 - 0.14 * layer) * alive * scene.fade, color = if layer == 0 then hue else HUES[(i + 1) % 3 + 1],
-						bright = 1, repeats = 60, offset = 0.05 * t + i * 0.21, soft0 = layer == 1, soft1 = true })
+						bright = 1, repeats = 60, offset = 0.05 * t + i * 0.21, soft0 = true, soft1 = true })
 				end
 			end
 			for _ = 1, 3 do -- tuyết và bụi sáng rơi, gió cuốn ngang

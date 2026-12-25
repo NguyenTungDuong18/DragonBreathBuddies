@@ -142,7 +142,7 @@ local function trace(scene: Kit.Scene, slot: string, element: string, alpha: num
 		local a, b = point(u0), point(u1)
 		local wide = size * 4.4
 		scene.soft.beam(slot .. i, a, b, { tex = "Stream", w0 = wide * (1 - 0.8 * u0), w1 = wide * (1 - 0.8 * u1), clear = 1 - 0.85 * alpha * scene.fade, color = Kit.PALETTE[element][2], glow = 0.6, bright = 1.3, repeats = 14, offset = -scene.t * 3,
-			bow0 = (point(u0 + 0.02) - a) * 50 / parts / 3, bow1 = (b - point(u1 - 0.02)) * 50 / parts / 3, z = 0.5 })
+			bow0 = (point(u0 + 0.02) - a) * 50 / parts / 3, bow1 = (b - point(u1 - 0.02)) * 50 / parts / 3, soft0 = i == 1, soft1 = i == parts, z = 0.5 })
 	end
 	for _ = 1, if scene.detail >= 2 then 2 else 1 do
 		local u = scene.rng:NextNumber()
@@ -599,6 +599,9 @@ function FusionScene.play(ctx: Ctx): Handle
 							end,
 						})
 					end
+				end
+				if t < CAST then
+					Soft.hold(scene.soft) -- máy ít bộ nhớ hay bỏ ảnh dải: nạp lại trước lúc nổ
 				end
 				if not kicked and t >= CAST then
 					kicked = true

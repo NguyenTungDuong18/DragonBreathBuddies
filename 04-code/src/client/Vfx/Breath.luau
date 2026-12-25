@@ -25,9 +25,9 @@ type Look = { reach: number, wide: number, core: number, body: number, bit: numb
 local hex = Color3.fromHex
 local LOOK: { [string]: Look } = {
 	Fire = { reach = 0.42, wide = 8, core = 42, body = 72, bit = 18, smoke = 7, heart = 0.4, light = hex("FF9A3C"), hot = hex("FFE7A6"), veil = hex("FF7A24") },
-	Ice = { reach = 0.46, wide = 10, core = 20, body = 58, bit = 24, smoke = 9, heart = 0.72, light = hex("9FDDFF"), hot = hex("EAFBFF"), veil = hex("7CC8F4") },
-	Storm = { reach = 0.36, wide = 6, core = 16, body = 44, bit = 20, smoke = 4, heart = 0.86, light = hex("C9B0FF"), hot = hex("FFFBE0"), veil = hex("8E6BE8") },
-	Wind = { reach = 0.44, wide = 10, core = 8, body = 46, bit = 12, smoke = 7, heart = 0.86, light = hex("BFF5E2"), hot = hex("F0FFF9"), veil = hex("8FDCC4") },
+	Ice = { reach = 0.46, wide = 10, core = 20, body = 68, bit = 24, smoke = 9, heart = 0.72, light = hex("9FDDFF"), hot = hex("EAFBFF"), veil = hex("7CC8F4") },
+	Storm = { reach = 0.36, wide = 6, core = 16, body = 56, bit = 20, smoke = 4, heart = 0.86, light = hex("C9B0FF"), hot = hex("FFFBE0"), veil = hex("8E6BE8") },
+	Wind = { reach = 0.44, wide = 10, core = 8, body = 60, bit = 12, smoke = 7, heart = 0.86, light = hex("BFF5E2"), hot = hex("F0FFF9"), veil = hex("8FDCC4") },
 }
 
 local LINGER = { Fire = "FireLick", Ice = "IceSmoke", Storm = "StormArc", Wind = "Roll" } :: { [string]: string }

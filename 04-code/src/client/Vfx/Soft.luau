@@ -75,21 +75,21 @@ local RECIPES: { [string]: Recipe } = {
 	Ash = { tex = "Glow", size = { { 0, 0.4, 0.2 }, { 0.7, 0.32, 0.15 }, { 1, 0 } }, clear = SPARK, color = { hex("FFD98A"), hex("FF7A2F"), hex("7A1E10") }, life = { 1.2, 1.9 }, glow = 1, bright = 1.28, drag = 1.2, rise = -4 }, -- tàn lửa rơi chậm
 	-- BĂNG: sương đặc, lõi lạnh, mảnh băng nhỏ, bụi lấp lánh, sương trôi sát đất
 	IceCore = { tex = "Glow", size = { { 0, 0.8 }, { 0.5, 2.2, 0.3 }, { 1, 1 } }, clear = { { 0, 0.4 }, { 0.5, 0.72 }, { 1, 1 } }, color = { hex("EAFBFF"), hex("7FD0FF"), hex("3E95E0") }, life = { 0.22, 0.32 }, glow = 0.47, bright = 0.55, drag = 1, z = 1.5 },
-	IceBody = { tex = "Mist", size = { { 0, 1.4, 0.2 }, { 0.4, 4.6, 0.8 }, { 1, 7.4, 1 } }, clear = { { 0, 0.7 }, { 0.15, 0.38 }, { 0.6, 0.62 }, { 1, 1 } }, color = { hex("E6F7FF"), hex("86CDF5"), hex("3F86C4") }, life = { 0.5, 0.75 }, glow = 0.07, bright = 1.1, drag = 1.2, rise = -3, spin = 180, turn = 50 },
+	IceBody = { tex = "Mist", size = { { 0, 1.4, 0.2 }, { 0.4, 4.6, 0.8 }, { 1, 7.4, 1 } }, clear = { { 0, 0.7 }, { 0.15, 0.1 }, { 0.6, 0.4 }, { 1, 1 } }, color = { hex("E6F7FF"), hex("86CDF5"), hex("3F86C4") }, life = { 0.5, 0.75 }, glow = 0.07, bright = 1.25, drag = 1.2, rise = -3, spin = 180, turn = 50 },
 	IceSmoke = { tex = "Smoke", size = { { 0, 1.6 }, { 0.5, 4.8, 1 }, { 1, 7.5, 1 } }, clear = { { 0, 1 }, { 0.2, 0.5 }, { 0.6, 0.74 }, { 1, 1 } }, color = { hex("E2F2FA"), hex("A9CBDD") }, life = { 0.9, 1.5 }, glow = 0.07, bright = 0.8, lit = 0.2, drag = 2, rise = -2, spin = 180, turn = 25, play = "OneShot", z = -1 },
 	IceBit = { tex = "Shard", size = { { 0, 1.3, 0.6 }, { 0.8, 1.6, 0.7 }, { 1, 0.2 } }, clear = { { 0, 0.05 }, { 0.8, 0.15 }, { 1, 1 } }, color = { WHITE }, life = { 0.45, 0.9 }, glow = 0.3, bright = 1.04, drag = 0.8, rise = -22, spin = 180, turn = 420 },
 	IceGlint = { tex = "Star", size = { { 0, 0.1 }, { 0.3, 0.55, 0.3 }, { 1, 0 } }, clear = SPARK, color = { WHITE, hex("BFEFFF") }, life = { 0.3, 0.8 }, glow = 1, bright = 1.6, drag = 2, rise = -4, spin = 45 },
 	-- SÉT: lõi trắng, khói điện tím, nhánh điện ngắn đổi hình liên tục, tia lửa điện
 	StormCore = { tex = "Glow", size = { { 0, 0.9 }, { 0.5, 2, 0.4 }, { 1, 0.8 } }, clear = { { 0, 0.4 }, { 0.5, 0.7 }, { 1, 1 } }, color = { hex("FFFDEB"), hex("FFE88A"), hex("9C74F2") }, life = { 0.14, 0.22 }, glow = 0.5, bright = 0.55, drag = 1, z = 1.5 },
-	StormBody = { tex = "Mist", size = { { 0, 1.2 }, { 0.4, 3.6, 0.7 }, { 1, 5.4, 1 } }, clear = { { 0, 0.8 }, { 0.2, 0.42 }, { 0.6, 0.65 }, { 1, 1 } }, color = { hex("B79BFF"), hex("6F4BD8"), hex("38248C") }, life = { 0.35, 0.55 }, glow = 0.23, bright = 0.88, drag = 1.2, spin = 180, turn = 90 },
+	StormBody = { tex = "Mist", size = { { 0, 1.2 }, { 0.4, 3.6, 0.7 }, { 1, 5.4, 1 } }, clear = { { 0, 0.8 }, { 0.2, 0.2 }, { 0.6, 0.5 }, { 1, 1 } }, color = { hex("B79BFF"), hex("6F4BD8"), hex("38248C") }, life = { 0.35, 0.55 }, glow = 0.23, bright = 0.88, drag = 1.2, spin = 180, turn = 90 },
 	StormSmoke = { tex = "Smoke", size = { { 0, 1.4 }, { 0.5, 4, 1 }, { 1, 6, 1 } }, clear = { { 0, 1 }, { 0.2, 0.66 }, { 0.6, 0.8 }, { 1, 1 } }, color = { hex("6F62A0"), hex("35304F") }, life = { 0.7, 1.1 }, glow = 0.05, bright = 0.8, lit = 0.4, drag = 1.8, rise = 4, spin = 180, turn = 35, play = "OneShot", z = -1 },
 	StormArc = { tex = "Arc", size = { { 0, 2.6, 0.8 }, { 1, 3.4, 1 } }, clear = { { 0, 0 }, { 0.6, 0.15 }, { 1, 1 } }, color = { hex("FFFFFF"), hex("FFEFA0"), hex("B08CFF") }, life = { 0.09, 0.17 }, glow = 0.45, bright = 1.44, spin = 180, play = "Random", rate = 24, z = 0.5 },
 	StormBit = { tex = "Glow", size = { { 0, 0.3, 0.1 }, { 1, 0 } }, clear = SPARK, color = { WHITE, hex("FFE45C"), hex("B08CFF") }, life = { 0.25, 0.55 }, glow = 1, bright = 2.4, drag = 2, rise = -30, squash = 1.6, along = true },
 	-- GIÓ: khí mờ, vệt xoáy, lá, bụi
 	WindCore = { tex = "Glow", size = { { 0, 0.7 }, { 0.5, 1.8, 0.3 }, { 1, 0.9 } }, clear = { { 0, 0.6 }, { 0.5, 0.75 }, { 1, 1 } }, color = { hex("F4FFFB"), hex("B4F2DE") }, life = { 0.2, 0.3 }, glow = 0.45, bright = 0.55, drag = 1, z = 1.5 },
-	WindBody = { tex = "Mist", size = { { 0, 1.4 }, { 0.4, 4.2, 0.8 }, { 1, 6.6, 1 } }, clear = { { 0, 0.85 }, { 0.15, 0.42 }, { 0.6, 0.62 }, { 1, 1 } }, color = { hex("DDFBF2"), hex("6FCDB8"), hex("2C8C80") }, life = { 0.42, 0.62 }, glow = 0.08, bright = 0.8, drag = 1, spin = 180, turn = 160 },
+	WindBody = { tex = "Mist", size = { { 0, 1.4 }, { 0.4, 4.2, 0.8 }, { 1, 6.6, 1 } }, clear = { { 0, 0.85 }, { 0.15, 0.18 }, { 0.6, 0.45 }, { 1, 1 } }, color = { hex("DDFBF2"), hex("6FCDB8"), hex("2C8C80") }, life = { 0.42, 0.62 }, glow = 0.08, bright = 0.8, drag = 1, spin = 180, turn = 160 },
 	WindGust = { tex = "Gust", size = { { 0, 1.6 }, { 0.4, 4.6, 0.8 }, { 1, 7, 1 } }, clear = { { 0, 0.8 }, { 0.15, 0.2 }, { 0.6, 0.45 }, { 1, 1 } }, color = { hex("FFFFFF"), hex("B9F5E0") }, life = { 0.35, 0.5 }, glow = 0.27, bright = 0.8, drag = 1, spin = 180, turn = 620, across = true },
-	WindWall = { tex = "Gust", size = { { 0, 2 }, { 1, 2.3 } }, clear = { { 0, 1 }, { 0.25, 0.3 }, { 0.65, 0.4 }, { 1, 1 } }, color = { hex("E8FFF6"), hex("A5E3CC") }, life = { 0.4, 0.55 }, glow = 0.25, bright = 0.96, spin = 180, turn = 700, across = true }, -- cỡ 1 = bán kính 1 stud, một vòng của phễu gió
+	WindWall = { tex = "Gust", size = { { 0, 2 }, { 1, 2.3 } }, clear = { { 0, 1 }, { 0.25, 0.3 }, { 0.65, 0.4 }, { 1, 1 } }, color = { hex("A8F2DE"), hex("3FB8A0") }, life = { 0.4, 0.55 }, glow = 0.25, bright = 0.96, spin = 180, turn = 700, across = true }, -- cỡ 1 = bán kính 1 stud, một vòng của phễu gió
 	WindSmoke = { tex = "Smoke", size = { { 0, 1.6 }, { 0.5, 5, 1 }, { 1, 8, 1 } }, clear = { { 0, 1 }, { 0.2, 0.62 }, { 0.6, 0.8 }, { 1, 1 } }, color = { hex("A9A892"), hex("7F8270") }, life = { 0.8, 1.3 }, lit = 0.7, drag = 1.8, rise = 3, spin = 180, turn = 60, play = "OneShot", z = -1 },
 	WindBit = { tex = "Leaf", size = { { 0, 1.2, 0.4 }, { 0.8, 1.6, 0.5 }, { 1, 0.4 } }, clear = { { 0, 0 }, { 0.8, 0.1 }, { 1, 1 } }, color = { WHITE }, life = { 0.7, 1.3 }, lit = 0.6, drag = 1.6, rise = -8, spin = 180, turn = 460 },
 	-- VIỀN: lớp đậm nằm sau thân, không phát sáng, tách hiệu ứng khỏi nền rừng xanh
@@ -262,25 +262,26 @@ export type Soft = {
 }
 local random = Random.new()
 
--- Trần chung cho mọi hiệu ứng (số hạt sống): quá mốc đầu thì bớt dần, tới mốc sau thì thôi bắn thêm (hạt exact vẫn ra).
--- Hơi thở và chiêu của mình được ưu tiên; trúng đòn, hào quang, chiêu người khác nhường trước.
-local MAIN, REST, SLOT = { 440, 580 }, { 180, 340 }, 0.1
-local dying: { [number]: number } = {} -- số hạt hết đời trong từng khoảng 0,1 giây
-local crowd, swept = 0, 0
-local NEAR = 26 -- gần ống kính hơn chừng này stud thì hạt nhỏ lại, không lấp màn hình
-local function room(limit: { number }): number
+-- Trần số hạt sống, hai sổ riêng: hơi thở và chiêu của mình (main); trúng đòn, hào quang, chiêu người khác (rest).
+-- Quá mốc full thì bớt dần, tới cap thì thôi bắn thêm (hạt exact vẫn ra). Tách sổ để đánh cả đàn không làm chiêu đang tung mất hình.
+type Ledger = { full: number, cap: number, dying: { [number]: number }, crowd: number, swept: number } -- dying: số hạt hết đời trong từng khoảng 0,1 giây
+local SLOT = 0.1
+local MAIN: Ledger = { full = 330, cap = 430, dying = {}, crowd = 0, swept = 0 }
+local REST: Ledger = { full = 110, cap = 180, dying = {}, crowd = 0, swept = 0 }
+local function room(book: Ledger): number
 	local now = floor(os.clock() / SLOT)
-	if now - swept > 50 then
-		table.clear(dying)
-		crowd, swept = 0, now
+	if now - book.swept > 50 then
+		table.clear(book.dying)
+		book.crowd, book.swept = 0, now
 	end
-	while swept < now do
-		crowd -= dying[swept] or 0
-		dying[swept] = nil
-		swept += 1
+	while book.swept < now do
+		book.crowd -= book.dying[book.swept] or 0
+		book.dying[book.swept] = nil
+		book.swept += 1
 	end
-	return math.clamp((limit[2] - crowd) / (limit[2] - limit[1]), 0, 1)
+	return math.clamp((book.cap - book.crowd) / (book.cap - book.full), 0, 1)
 end
+local NEAR = 26 -- gần ống kính hơn chừng này stud thì hạt nhỏ lại, không lấp màn hình
 
 local function ends(clear: number, soft0: boolean?, soft1: boolean?): NumberSequence
 	if not soft0 and not soft1 then
@@ -337,7 +338,7 @@ function Soft.fetch()
 end
 
 function Soft.open(fx: number, reduced: boolean, main: boolean?): Soft
-	local limit = if main then MAIN else REST
+	local book = if main then MAIN else REST
 	local frame = 0
 	local held: { [string]: { Nozzle } } = {}
 	local bands: { [string]: Strip } = {}
@@ -350,12 +351,13 @@ function Soft.open(fx: number, reduced: boolean, main: boolean?): Soft
 	local soft = { fx = fx, big = math.clamp(fx, 0.12, 1) ^ -0.22 }
 
 	function soft.emit(recipe: string, pos: Vector3, dir: Vector3, n: number, speed: number, spread: number, scale: number?, exact: boolean?)
-		local count = if exact then floor(n + 0.5) else floor(n * fx * room(limit) + random:NextNumber())
+		local count = if exact then floor(n + 0.5) else floor(n * fx * room(book) + random:NextNumber())
 		if count <= 0 then
 			return
 		end
 		-- cỡ theo bậc 30%: ít bậc thì kho vòi dùng lại được nhiều
-		local near = if exact then 1 else math.clamp((pos - lens).Magnitude / NEAR, 0.4, 1)
+		local near = if exact and RECIPES[recipe].across then 1 else -- vòng sát đất giữ đúng bán kính trúng
+			 math.clamp(((pos - lens).Magnitude - 4) / (NEAR - 4), 0.15, 1)
 		local size = 1.3 ^ floor(math.log((scale or 1) * near * (if exact then 1 else soft.big), 1.3) + 0.5)
 		local key = recipe .. size
 		local list = held[key]
@@ -389,8 +391,8 @@ function Soft.open(fx: number, reduced: boolean, main: boolean?): Soft
 		e:Emit(count)
 		use.dead = os.clock() + RECIPES[recipe].life[2]
 		local last = floor(use.dead / SLOT) + 1
-		dying[last] = (dying[last] or 0) + count
-		crowd += count
+		book.dying[last] = (book.dying[last] or 0) + count
+		book.crowd += count
 		dead = max(dead, use.dead)
 	end
 
@@ -539,6 +541,25 @@ function Soft.open(fx: number, reduced: boolean, main: boolean?): Soft
 		return max(0, dead - os.clock())
 	end
 	return soft :: Soft
+end
+
+-- Vẽ mỗi ảnh dải một chấm li ti trước ống kính: ảnh vào bộ nhớ hình trước, lúc dùng thật không hiện ô trắng
+function Soft.hold(soft: Soft)
+	local camera = Workspace.CurrentCamera
+	if camera then
+		for i, tex in { "Ring", "Swirl", "Drum", "Scorch", "Frost", "Stream", "Bolt" } do
+			soft.flat("hold" .. i, tex, camera.CFrame * Vector3.new(i * 0.2 - 0.8, 0, -8), 0.06, 0, WHITE, 0.9, 0, camera.CFrame.RightVector, camera.CFrame.UpVector)
+		end
+	end
+end
+function Soft.prime()
+	local soft = Soft.open(1, false)
+	for _ = 1, 90 do
+		Soft.hold(soft)
+		soft.finish()
+		task.wait()
+	end
+	soft.close()
 end
 
 -- Dựng sẵn vòi cho một nhóm công thức để lần tung đầu không khựng

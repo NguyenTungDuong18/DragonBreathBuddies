@@ -84,6 +84,7 @@ end
 ----------------------------------------------------------------- thanh tẩy
 local FLIES = { [0] = 3, 5, 8, 11 }
 
+local FLY = Color3.fromHex("FFE9A0")
 function HitFx.purify(position: Vector3, height: number, opts: Opts)
 	local toward = opts.toward
 	local home = toward ~= nil
@@ -101,20 +102,20 @@ function HitFx.purify(position: Vector3, height: number, opts: Opts)
 	end
 	target()
 	local seed = random:NextNumber(0, 50)
-	local ctx: Kit.Ctx = { origin = position, aim = position, element = "Fire", quality = opts.quality, reduced = opts.reduced == true, mine = true, seed = random:NextInteger(1, 90) }
+	local ctx: Kit.Ctx = { origin = position, aim = position, element = "Fire", quality = opts.quality, reduced = opts.reduced == true, mine = true, side = true, seed = random:NextInteger(1, 90) }
 	Kit.run(ctx, {
 		meshes = {},
 		start = function(scene: Kit.Scene)
 			local count = FLIES[scene.detail]
 			local away = Vector3.new(position.X - last.X, 0, position.Z - last.Z)
 			away = if away.Magnitude > 0.5 then away.Unit else Vector3.zAxis
-			local list: { { from: Vector3, mid: Vector3, side: Vector3, go: number, prev: Vector3 } } = {}
+			local list: { { from: Vector3, mid: Vector3, side: Vector3, go: number, tail: Vector3, beat: number } } = {}
 			for i = 1, count do
 				local a = i * 2.39996 + seed
 				local out = Vector3.new(cos(a), 0, sin(a))
 				local from = position + out * 0.5 + up * ((hash(i, seed) - 0.5) * height * 0.8)
 				local mid = from + out * (1 + 1.6 * hash(i, 3)) + away * 0.8 + up * (1 + height * 0.35 * hash(i, 5))
-				list[i] = { from = from, mid = mid, side = out * (3 + 2 * hash(i, 7)) + up * 2.5, go = 0.42 + 0.26 * (i / count), prev = from }
+				list[i] = { from = from, mid = mid, side = out * (3 + 2 * hash(i, 7)) + up * 2.5, go = 0.42 + 0.26 * (i / count), tail = from, beat = -1 }
 			end
 			local released, landed = false, false
 			return function(t: number): boolean
@@ -140,13 +141,14 @@ function HitFx.purify(position: Vector3, height: number, opts: Opts)
 					else -- không có người hạ: bốc lên rồi tắt
 						at = item.mid + up * (5 * v)
 					end
-					-- rải đốm dọc quãng vừa bay: đuôi sao băng liền, không đứt khúc
-					local step = at - item.prev
-					local dots = min(4, 1 + math.floor(step.Magnitude / 0.8))
-					for d = 1, dots do
-						scene.soft.emit("Pure", item.prev + step * (d / dots), step + up * 0.01, 1, 0.5, 20, if i % 3 == 0 then 1.2 else 0.85, true)
+					-- đuôi sao băng là một dải sáng, đốm chỉ rắc thưa: hạ cả đàn cùng lúc vẫn nhẹ
+					item.tail = item.tail:Lerp(at, 1 - math.exp(-9 * scene.dt))
+					scene.soft.beam("fly" .. i, at, item.tail, { tex = "Stream", w0 = 0.9, w1 = 0.1, clear = 1 - 0.9 * scene.fade, color = FLY, bright = 1.6, repeats = 10, soft1 = true })
+					local beat = math.floor(t * 12 + i / count)
+					if beat ~= item.beat then
+						item.beat = beat
+						scene.soft.emit("Pure", at, up, 1, 0.5, 20, if i % 3 == 0 then 1.7 else 1.2, true)
 					end
-					item.prev = at
 				end
 				if home and not landed and t > 1.12 then
 					landed = true
@@ -190,7 +192,7 @@ function HitFx.levelUp(getCFrame: () -> CFrame, element: string, opts: Opts)
 	local el = if BODY[element] then element else "Fire"
 	local colors = Soft.HUE[el]
 	local origin = base()
-	Kit.run({ origin = origin, aim = origin, element = el, quality = opts.quality, reduced = opts.reduced == true, mine = true, seed = random:NextInteger(1, 90) }, {
+	Kit.run({ origin = origin, aim = origin, element = el, quality = opts.quality, reduced = opts.reduced == true, mine = true, side = true, seed = random:NextInteger(1, 90) }, {
 		meshes = {},
 		start = function(scene: Kit.Scene)
 			local burst = false
@@ -200,7 +202,7 @@ function HitFx.levelUp(getCFrame: () -> CFrame, element: string, opts: Opts)
 				local R, H = 5.6 * k, 24 * k
 				local fade = 1 - smooth(t, 0.75, 1.3)
 				-- hoa văn trống trải ra dưới chân
-				scene.flat("drum", "Drum", g + up * 0.06, R * 1.5 * outCubic(min(1, t / 0.4)), 0.9 * t, 0.75 * smooth(t, 0, 0.08) * fade, colors[2])
+				scene.flat("drum", "Drum", g + up * 0.06, R * 1.15 * outCubic(min(1, t / 0.4)), 0.9 * t, 0.5 * smooth(t, 0, 0.08) * fade, colors[2])
 				-- 0,00-0,22: khí hút vào; 0,22: bùng; sau đó cột sáng dâng và tan
 				if t < 0.22 then
 					for _ = 1, 3 do
@@ -214,16 +216,15 @@ function HitFx.levelUp(getCFrame: () -> CFrame, element: string, opts: Opts)
 				local s = t - 0.22
 				if not burst then
 					burst = true
-					scene.burst(g, R * 1.5)
+					scene.soft.emit(el .. "GroundRing", g + up * 0.25, up, 1, 0.1, 0, R * 1.3, true) -- không lóe: camera của rồng Bé đứng sát
 					for i = 1, 14 do -- vòng khí tỏa sát đất
 						local a = i / 14 * tau
 						local out = Vector3.new(cos(a), 0.12, sin(a))
 						scene.emit(el .. "Haze", g + out * R * 0.4 + up * 0.7, out, 2, 26 * k, 10, 0.75 * k)
 					end
 					scene.emit(el .. "Mote", g + up * 2 * k, up, 50, 46 * k, 40, 2)
-					scene.soft.emit(el .. "Shock", g + up * 3 * k, up, 1, 0.1, 0, R * 1.3, true)
 				end
-				scene.pillar("pillar", g, H * (0.35 + 0.65 * outCubic(min(1, s / 0.28))), R * (1 - 0.55 * smooth(s, 0.3, 1)), smooth(s, 0, 0.05) * fade, colors)
+				scene.pillar("pillar", g, H * (0.35 + 0.65 * outCubic(min(1, s / 0.28))), R * (1 - 0.55 * smooth(s, 0.3, 1)), 0.6 * smooth(s, 0, 0.05) * fade, colors)
 				-- ba vệt sáng xoắn quanh thân dâng lên
 				if s < 0.75 then
 					for i = 1, 3 do
@@ -238,7 +239,7 @@ function HitFx.levelUp(getCFrame: () -> CFrame, element: string, opts: Opts)
 				local a = scene.rng:NextNumber() * tau
 				scene.emit(el .. "Mote", g + Vector3.new(cos(a), 0.05, sin(a)) * R * 0.9, up, 90 * dt * fade, 20 * k, 6, 1.3)
 				scene.emit(el .. "Haze", g + Vector3.new(cos(a), 0.1, sin(a)) * R * 0.8, up, 16 * dt * fade, 9, 20, 0.6 * k)
-				scene.glow(g + up * 4 * k, 2.6 * fade * (1 - 0.5 * smooth(s, 0, 0.5)), 46)
+				scene.glow(g + up * 4 * k, 1.5 * fade * (1 - 0.5 * smooth(s, 0, 0.5)), 46)
 				return t < 1.4
 			end
 		end,
@@ -251,7 +252,7 @@ function HitFx.heal(getCFrame: () -> CFrame, opts: Opts)
 		return
 	end
 	local origin = base()
-	Kit.run({ origin = origin, aim = origin, element = "Wind", quality = opts.quality, reduced = opts.reduced == true, mine = true, seed = random:NextInteger(1, 90) }, {
+	Kit.run({ origin = origin, aim = origin, element = "Wind", quality = opts.quality, reduced = opts.reduced == true, mine = true, side = true, seed = random:NextInteger(1, 90) }, {
 		meshes = {},
 		start = function(scene: Kit.Scene)
 			scene.soft.emit("WindMote", origin + up, up, 5, 14, 50, 2, true) -- mức nào cũng thấy được hồi máu
