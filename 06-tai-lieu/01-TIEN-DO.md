@@ -1,16 +1,15 @@
 # Tiến độ
 
-Cập nhật: 25/12/2026. **Mốc 5 Dương đã chơi thử và báo ổn (25/12). Đang làm Mốc 6 và 7 cùng lúc**, hợp đồng chung ở `08-HOP-DONG-MOC-6-7.md`. Bản chơi: `01-game/Moc5-DragonBreathBuddies.rbxlx`.
-Cơ chế game: `06-CO-CHE-GAME-V2.md` (đã khóa). File đó thắng `02-CATALOG-THIET-KE.md` ở mọi chỗ khác nhau.
+Cập nhật: 25/12/2026. **Mốc 6 và 7 đã ghép xong, CHỜ DƯƠNG DUYỆT.** Bản chơi: `01-game/Moc7-DragonBreathBuddies.rbxlx`.
+Cơ chế game: `06-CO-CHE-GAME-V2.md` (đã khóa). Tên remote, thuộc tính, chủ file: `08-HOP-DONG-MOC-6-7.md`.
 
 ## Bản đồ các mốc
 
 ```text
-[x] Mốc 1-4  Nền game, 12 rồng, trứng, bản đồ, âm thanh
-[x] Mốc 5    Nâng cấp hình, tiếng, bản đồ
-[~] Mốc 6    Lõi chiến đấu, Rừng tre 3 khu ........... <- ĐANG LÀM
-[~] Mốc 7    Mộc Tinh, tiến hóa, Hợp Hơi ............. <- ĐANG LÀM (người thật chơi thử sau)
-[ ] Mốc 8    Quay trứng, chuồng, trang bị
+[x] Mốc 1-5  Nền game, 12 rồng, trứng, bản đồ, hình, âm thanh
+[?] Mốc 6    Lõi chiến đấu, Rừng tre 3 khu ........... <- CHỜ DUYỆT
+[?] Mốc 7    Mộc Tinh, tiến hóa, Hợp Hơi ............. <- CHỜ DUYỆT, cần 4-6 người thật
+[ ] Mốc 8    Quay trứng, chuồng, trang bị ............ <- VIỆC KẾ TIẾP
 [ ] Mốc 9    3 vùng, 3 boss, 5 chiêu Hợp Hơi
 [ ] Mốc 10   Động Ngọc, Rồng Mẹ, Trưởng thành, chiêu 3
 [ ] Mốc 11   Ra mắt 16+, trần cấp 50
@@ -18,32 +17,36 @@ Cơ chế game: `06-CO-CHE-GAME-V2.md` (đã khóa). File đó thắng `02-CATAL
 [ ] Mốc 13   Tháp Chăm, đua bay, Đấu Hơi Thở
 ```
 
-### Mốc 5: đã có gì
+### Mốc 6 và 7: đã có gì
 
-12 rồng và 20 loài, hào quang linh khí 4 hệ, leo rồng làm lại, trứng và cutscene nở, 14 file âm thanh đã tải lên Roblox, thế giới bán kính 1.500 stud với 11 vùng và 18 công trình mới. Tự chơi thử: 60 FPS (Studio khóa ở 60), không lỗi script.
+- Combat: phun liên tục, 8 chiêu của 4 hệ, lướt né, 4 chỉ số, ngưỡng nhận thưởng, tự ngắm.
+- 4 quái, Rừng tre 3 khu, boss Mộc Tinh đủ 3 lượt nổi giận, Ấn, thanh tẩy vùng.
+- Tiến hóa lần 1, rồng phụ, 7 cặp Hợp Hơi, Song Hợp, Còi Rồng Cổ, chuỗi nhiệm vụ, hướng dẫn bỏ qua được.
+- 161 tiếng tự làm, nhạc Rừng tre và Mộc Tinh, đã tải lên Roblox.
+- HUD và các bảng mới, Cài đặt đủ mục, chế độ Máy yếu, bảng admin phần Thử nghiệm.
+- Hình chuồng 5 cấp, cột đình, Chùa Trứng (chức năng ở Mốc 8).
 
-### Mốc 5 còn biết là chưa hoàn hảo
-- Chân rồng Trưởng thành còn đơn giản: model sát hạn 20.000 tam giác.
-- Dải bảy sắc của rồng Thần thoại mảnh trên nền trời sáng.
-- Camera lên rồng Trưởng thành từng nhảy 1 khung ở 2/30 lần.
-- Ruộng bậc thang còn vuông như bàn cờ, làm lại ở Mốc 9.
-- **Dương chê, làm ở Mốc 6:** chuồng nhỏ và sơ sài; cột đình ở sảnh Trống Đồng thô (`06` mục 16, 24).
-- Chưa thử: điện thoại thật, hai người thật, lưu dữ liệu thật.
-- Chưa ai duyệt nhạc và tiếng động bằng tai.
+### Còn biết là chưa hoàn hảo
 
-### Mốc 6 bắt đầu thế nào
+- Độ khó boss mới chỉ mô phỏng: né 90% đòn thì một mình thắng khoảng 70%, né 75% thắng 17%. Chưa có người thật đánh.
+- Chưa ai nghe tiếng bằng tai.
+- Chưa thử điện thoại thật, tay cầm thật, nhiều người cùng lúc, Song Hợp hai người, lưu dữ liệu thật.
+- Thỉnh thoảng có khung giật lẻ 40-50 ms. Bay nhanh qua rừng có lúc 85 ms do Roblox nặn lưới Terrain.
+- Máy yếu giảm 67-74% số mesh nhưng chưa đo được là có giảm RAM.
+- Tre đi xuyên được. Lốc Lửa sát người che gần kín màn hình khoảng 1 giây.
+- Mọi chuồng đang ở cấp 1, bệ Đồng, Bạc, Vàng mới là hình.
 
-1. **Chờ Dương duyệt Mốc 5** và nghe góp ý trước.
-2. Chạy mô phỏng cân bằng: sát thương 12 chiêu, máu quái, đường cong cấp (`06` mục 3, 5, 6). Chốt số vào `Config`.
-3. **Làm cho sướng tay trước:** một loại quái (Măng Tinh), một hệ (Lửa), phun hơi và chiêu 1, có đủ phản hồi ở `06` mục 21. Đưa Dương đánh thử. Chưa thấy sướng thì chưa nhân ra.
-4. Sau đó mới tới 4 hệ, chỉ số, Rừng tre 3 khu, ngưỡng sát thương.
-5. Chạy song song, không đụng mã chiến đấu: chuồng mới và cột đình (hình), khung giao diện lúc đánh, Cài đặt mới, bảng admin phần Thử nghiệm.
+### Mốc 8 bắt đầu thế nào
 
-**Ngân sách khối:** server đang dùng 2.489 trên hạn tự đặt 2.500. Trong đó 792 là ngọc sẽ bỏ khi có quái, 598 là 16 chuồng cũ. Bỏ ngọc trước rồi mới dựng chuồng mới; phần trang trí của chuồng dùng mesh do client vẽ, server chỉ giữ khối va chạm.
+1. Chờ Dương duyệt Mốc 7 và 4-6 người thật chơi thử. Đây là cửa quyết định: họ có tự chờ boss lần sau không.
+2. Túi, quay trứng ở sảnh, ấp ở chuồng (`06` mục 15, 16, 20). Hình đã có sẵn: `NestKit.setLevel`, `NestKit.getSpots`.
+3. Trang bị và pha loãng chỉ số, Thiên phú, Thức sao, nhiệm vụ ngày (`06` mục 14, 17, 18). `StatRules.dilute` đã có.
 
-Hai luật dễ quên: không ép cấp ngoài sân boss (Dương quyết, phải để ý người mới bị giành quái), và người mới khoảng phút 95 mới có Hợp Hơi (Dương sẽ tự thử).
+### Dương quyết 25/12
 
-**Dương quyết 25/12:** làm Mốc 6 và 7 cùng lúc; nới hạn 2.500 khối; Cài đặt phải có chế độ giảm đồ họa, tắt bớt thứ phải tải cho máy yếu, bản thường giữ nguyên chất lượng; chú trọng nhất là combat.
+- Hạn khối server nới từ 2.500 lên 5.000 (đang dùng 1.928). Máy yếu tự tắt bớt trong Cài đặt.
+- Rồng mới bắt đầu từ cấp 1, bỏ luật nửa cấp. Phá đủ 4 gốc tre ma thì hồi đầy máu.
+- Mọi đội chạy Opus 5.6, effort medium. Studio chỉ chạy ngầm, không được lên trước.
 
 ## Quyết định cũ (trước V2, giữ để tra)
 
@@ -57,9 +60,9 @@ Hai luật dễ quên: không ép cấp ngoài sân boss (Dương quyết, phả
 | 24/12 | Hành động leo lên Thiếu niên và Trưởng thành phải khác nhau | Hai màn leo và hai dáng cưỡi riêng |
 
 ## Việc chỉ Dương làm được
-- [ ] Chơi thử `01-game/Moc5-DragonBreathBuddies.rbxlx`, duyệt Mốc 5, nghe nhạc và tiếng động
+- [ ] Chơi thử `01-game/Moc7-DragonBreathBuddies.rbxlx`, chấm cảm giác đánh và nghe tiếng
+- [ ] Rủ 4-6 người chơi thử 2 giờ
+- [ ] Chơi thử trên điện thoại thật
 - [ ] Đăng game ở chế độ **riêng tư** để thử lưu dữ liệu thật (cần trước Mốc 8)
 - [ ] Xác minh danh tính và bật xác minh hai bước trên Roblox (cần trước Mốc 11)
-- [ ] Rủ 4-6 người chơi thử ở Mốc 7
-- [ ] Chơi thử trên điện thoại thật
-- [ ] Xóa thư mục thừa `C:\anh` (đội dựng hình tạo nhầm)
+- [ ] Xóa thư mục thừa `C:\anh` và `C:\boss-tmp` (đội dựng hình tạo nhầm)
