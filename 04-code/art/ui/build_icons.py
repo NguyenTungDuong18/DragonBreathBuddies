@@ -917,21 +917,99 @@ def Shard():
     return s.done()
 
 
+# ---------------------------------------------------------------- mat 20 loai rong: 5 dang theo do hiem, to bang mau that cua loai
+ROLES = "ink bg0 bg1 dark mid light belly maneD maneM maneL tip hornD hornL iris white".split()
+
+
+def face(rank):
+    s = Icon(["bg0", "bg0", "bg1"], 13, 16, 19)
+    spikes = [([(20, 8), (25, 3), (31, 3)], 3), ([(22, 12), (28, 9), (34, 11)], 3.2), ([(23, 17), (29, 16), (34, 20)], 3.4), ([(23, 22), (28, 24), (31, 29)], 3.4), ([(21, 26), (24, 30), (24, 35)], 3)]
+    if rank >= 3:
+        spikes += [([(19, 7), (21, 1), (26, -2)], 2.6), ([(22, 14), (29, 12.5), (35, 15)], 2.4)]
+    big = 0.86 + rank * 0.07
+    for pts, w in spikes:
+        q, t, _ = stroke(pts, lambda t: w * big * (1 - t) ** 0.8 + 0.3)
+        s.put(q < 1.3, "ink")
+        s.put(q < 1, "maneD")
+        s.put(q < 0.78, "maneM")
+        s.put((q < 0.5) & (t > 0.15), "maneL")
+        s.put((q < 0.8) & (t > 0.66), "tip")
+    up = poly([(24, 9), (25, 17), (24, 26), (22, 33), (13, 33), (15, 27), (17, 22), (13, 21), (11, 19.6), (5, 19), (1.6, 17), (1.6, 14), (4, 12), (8, 12), (11, 9), (17, 6.6)])
+    jaw = poly([(13, 21), (17, 21), (18, 26), (14, 27.6), (8, 26.6), (4, 24.6), (4, 22.6), (9, 22.8)])
+    s.put(grow(up | jaw, True), "ink")
+    s.put(up, "mid")
+    s.put(up & (Y > 17.4) & (X < 21), "dark")
+    s.put(up & (Y < 12.4) & (X > 7) & (Y - X * 0.1 < 11.4), "light")
+    s.poly([(3, 13), (8, 12.2), (11, 11.6), (10, 13.4), (4, 14.4)], "light")
+    s.put(jaw, "dark")
+    s.poly([(4, 24), (9, 24.6), (15, 25), (14, 27.6), (8, 26.6)], "mid")
+    s.poly([(17, 25), (21, 22), (22, 33), (15, 33)], "belly")
+    for y in (27, 30):
+        s.line([(16, y + 1.5), (22, y)], 0.55, "light")
+    s.line([(8.5, 13), (12, 12.4), (16, 13.6)], 1.0, "ink")           # may cau co
+    s.poly([(10, 14), (15, 13.6), (15, 16), (12, 16.4)], "ink")
+    s.px("iris", (11, 14), (12, 14), (13, 14), (12, 15), (13, 15))
+    s.px("white", (11, 14), (6, 19), (9, 20), (12, 20), (7, 22), (10, 22))
+    s.px("ink", (3, 15), (4, 15), (19, 15), (20, 19), (18, 18))
+    s.px("light", (18, 14), (19, 18), (17, 17), (21, 14), (20, 22))
+    horn = [[(13, 9.4), (15, 3), (20, 0.6), (18, 4.6), (18, 8.4)], [(18, 8), (21, 3), (27, 1), (24, 5.4), (23, 9)]]
+    if rank >= 4:
+        horn = [[(12, 9.6), (12.6, 3), (17, -1), (22, -1), (18, 3), (18, 8.4)], [(18, 8), (20, 3), (25, -1), (31, -1), (25, 4.6), (23, 9)], [(5, 12.4), (5.4, 8.4), (8, 7), (8.4, 12)]]
+    elif rank == 1:
+        horn = [[(14, 9), (15.6, 4.6), (19, 3), (18, 6), (18, 8.6)]]
+    for h in horn:
+        s.put(grow(poly(h), True), "ink")
+        s.poly(h, "hornL")
+        s.put(poly(h) & (X * 0.7 + Y > h[2][0] * 0.7 + h[2][1] + 2.6), "hornD")
+    if rank == 5:                                                       # ngoc giua tran
+        s.put(ell(15.5, 10.4, 1.9, 1.9) < 1, "ink")
+        s.px("white", (15, 9), (15, 10))
+        s.px("tip", (14, 10), (16, 10), (15, 11))
+    for x0, x1, y1 in ((3, 0, 21), (5, 1, 26)) if rank > 1 else ():     # rau
+        s.line([(x0, 17.6), (x0 - 2, 19), (x1, y1)], 0.55, "tip", True)
+    return s.c
+
+
+def species():
+    """ten loai -> 15 mau theo ROLES, doc tu Species/Palettes.luau"""
+    import re
+    text = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../src/client/Species/Palettes.luau"), encoding="utf8").read()
+    source, own = text[text.index("Palettes.SOURCE"):text.index("Palettes.ADULT")], text[text.index("Palettes.SPECIES"):]
+    out = {}
+    for el in ("Fire", "Ice", "Storm", "Wind"):
+        for rank, rarity in enumerate(("Common", "Rare", "Epic", "Legendary", "Mythic"), 1):
+            block = source if rank == 1 else own
+            block = block[re.search(r"\n\t%s = \{" % (el if rank == 1 else el + rarity), block).end():]
+            get = lambda k: re.search(r"\b%s = (\{[^}]*\}|\"[^\"]*\")" % k, block).group(1).replace("{", "").replace("}", "")
+            tri = lambda k: get(k).strip('" ').lower().split()
+            mane = [m.strip('" ').lower().split() for m in get("mane").split(",")]
+            body, horn, bg = tri("body"), tri("horn"), R[el][1:]
+            out[el + rarity] = (rank, [INK, bg[0], bg[1], body[2], body[1], body[0], tri("belly")[1], mane[0][2], mane[1][1], mane[2][1], mane[3][1], horn[2], horn[0], tri("iris")[2], "ffffff"])
+    return out
+
+
 def main():
     out, sheet = [], []
     for name, draw in ICONS.items():
         c = draw().c
         cols = sorted(x for x in set(c.ravel()) if x)
         assert len(cols) <= 15, (name, len(cols))
-        key = {x: "%x" % (i + 1) for i, x in enumerate(cols)}
-        key[""] = "."
-        out.append((name, " ".join(cols), "\n".join("".join(key[x] for x in row) for row in c)))
-        sheet.append(c)
+        out.append((name, cols, c))
+    faces = [face(rank) for rank in range(1, 6)]
     path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../src/client/Ui/IconData.luau")
+    grid = lambda c, cols: "[[\n" + "\n".join("".join("%x" % (cols.index(v) + 1) if v else "." for v in row) for row in c) + "]]"
     with open(path, "w", encoding="utf8", newline="\n") as f:
-        f.write("--!strict\n-- IconData: icon pixel 32x32, sinh bởi art/ui/build_icons.py. Đừng sửa tay.\n-- Mỗi icon: bảng màu (ký tự 1..f theo thứ tự) và 32 dòng điểm ảnh, '.' là trong suốt.\nreturn {\n")
-        for name, cols, rows in out:
-            f.write(f"\t{name} = {{\n\t\tcolors = \"{cols}\",\n\t\tpixels = [[\n{rows}]],\n\t}},\n")
+        f.write("--!strict\n-- IconData: icon pixel 32x32, sinh bởi art/ui/build_icons.py. Đừng sửa tay.\n-- Mỗi icon: bảng màu (ký tự 1..f theo thứ tự) và 32 dòng điểm ảnh, '.' là trong suốt. FACE: mặt rồng theo độ hiếm, tô bằng màu của loài.\nlocal FACE = {\n")
+        for c in faces:
+            f.write(f"\t{grid(c, ROLES)},\n")
+        f.write("}\nreturn {\n")
+        for name, cols, c in out:
+            f.write(f"\t{name} = {{\n\t\tcolors = \"{' '.join(cols)}\",\n\t\tpixels = {grid(c, cols)},\n\t}},\n")
+            sheet.append(c)
+        for name, (rank, cols) in species().items():
+            f.write(f"\t{name} = {{ colors = \"{' '.join(cols)}\", pixels = FACE[{rank}] }},\n")
+            look = dict(zip(ROLES, cols))
+            sheet.append([[look[v] for v in row] for row in faces[rank - 1]])
         f.write("} :: { [string]: { colors: string, pixels: string } }\n")
     if len(sys.argv) > 1:
         Z, cols = 6, 10
@@ -942,7 +1020,7 @@ def main():
             t = Image.fromarray(a).resize((N * Z, N * Z), 0)
             im.paste(t, (i % cols * P + 4, i // cols * P + 4), t)
         im.save(sys.argv[1])
-    print(len(out), "icon, nhieu mau nhat:", max((len(c.split()), n) for n, c, _ in out))
+    print(len(sheet), "icon, nhieu mau nhat:", max((len(cols), n) for n, cols, _ in out))
 
 
 main()
