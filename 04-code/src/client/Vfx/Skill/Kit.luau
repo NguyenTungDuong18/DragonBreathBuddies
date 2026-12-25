@@ -43,7 +43,7 @@ Kit.hash = hash
 local LEVEL = {
 	High = { parts = 60, fx = 1, light = true, detail = 3 },
 	Medium = { parts = 35, fx = 0.55, light = true, detail = 2 },
-	Light = { parts = 15, fx = 0.25, light = false, detail = 1 },
+	Light = { parts = 15, fx = 0.29, light = false, detail = 1 },
 	Potato = { parts = 8, fx = 0.1, light = false, detail = 0 },
 } :: { [string]: { parts: number, fx: number, light: boolean, detail: number } }
 Kit.LEVEL = LEVEL
@@ -158,6 +158,18 @@ function Kit.aimFrom(origin: Vector3, aim: Vector3, range: number, fallback: Vec
 		return d.Unit, range
 	end
 	return d.Unit, min(range, d.Magnitude)
+end
+
+-- Chiêu bay thẳng: vùng trúng trên server là một vệt dài hết tầm trên mặt đất. Đứng thấp mà nhắm con sát chân thì chiêu vẫn lướt đi, không cắm xuống đất.
+function Kit.skim(origin: Vector3, aim: Vector3, range: number): Vector3
+	local dir = Kit.aimFrom(origin, aim, range)
+	local height = origin.Y - Kit.ground(origin, 99)
+	local low = (3 - height) / range
+	if height > 14 or dir.Y >= low then
+		return dir
+	end
+	local flat = Vector3.new(dir.X, 0, dir.Z)
+	return ((if flat.Magnitude > 1e-3 then flat.Unit else -Vector3.zAxis) + Vector3.new(0, low, 0)).Unit
 end
 
 -- cleanup: gọi đúng một lần khi xong, dừng hoặc lỗi

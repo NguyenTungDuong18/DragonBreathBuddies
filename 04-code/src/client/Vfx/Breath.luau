@@ -32,6 +32,7 @@ local LOOK: { [string]: Look } = {
 
 local LINGER = { Fire = "FireLick", Ice = "IceSmoke", Storm = "StormArc", Wind = "Roll" } :: { [string]: string }
 
+local REACH = 20 -- luồng ngắn nhất (stud), tầm trúng là 26
 local random = Random.new()
 local rayParams = RaycastParams.new()
 rayParams.FilterType = Enum.RaycastFilterType.Exclude
@@ -73,6 +74,7 @@ function Breath.start(element: string, getMouth: () -> CFrame, getTarget: () -> 
 	local wall: Vector3? = nil
 	local normal, looked = up, -1
 	local roared = false
+	local low, floorAt = false, -1 -- miệng gần mặt đất
 
 	Common.run(function(dt: number): boolean
 		dt = min(dt, 0.1)
@@ -94,7 +96,20 @@ function Breath.start(element: string, getMouth: () -> CFrame, getTarget: () -> 
 		if not known then
 			return stopAt == nil
 		end
+		-- quái sát miệng hay ngay dưới chân: luồng vẫn thổi dài qua nó, không co lại thành một cục
+		if t - floorAt > 0.2 then
+			floorAt = t
+			low = mouth.Y - Kit.ground(mouth, 99) < 14
+		end
 		local path = target - mouth
+		if path.Magnitude < REACH then
+			path = (if path.Magnitude > 0.1 then path.Unit else face) * REACH
+		end
+		local flat = Vector3.new(path.X, 0, path.Z).Magnitude
+		if low and path.Y < -0.35 * flat then
+			path = Vector3.new(path.X, -0.35 * flat, path.Z).Unit * path.Magnitude
+		end
+		target = mouth + path
 		local dist = max(1, path.Magnitude)
 		local dir = path / dist
 		local right, over = Kit.basis(dir)

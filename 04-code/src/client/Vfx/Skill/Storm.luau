@@ -164,7 +164,7 @@ Storm.StormStep = {
 				scene.flat("n" .. i, "Frost", g + UP * 0.03, (if i == 1 then R * 0.7 else R * 1.05) * outCubic(min(1, s / 0.1)), scene.seed + i, 0.9 * (1 - span(s, 0.4, 1.1)), VIOLET, 0.9)
 			end
 			-- cột sét đánh xuống chỗ đến, vệt sét dọc đường đi
-			local strike = 1 - span(s, 0.05, 0.3)
+			local strike = 1 - span(s, 0.12, 0.45)
 			if strike > 0.02 then
 				scene.bolt("fall1", g1 + UP * 46 + flat * -3, g1, 15, strike, 3)
 				scene.bolt("fall2", g1 + UP * 46 + flat * 2, g1, 10, 0.8 * strike, 9, 0, VIOLET)

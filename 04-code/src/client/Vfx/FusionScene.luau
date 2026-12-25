@@ -130,18 +130,26 @@ end
 ----------------------------------------------------------------- ai đang hợp hơi: để nối dải sáng Song Hợp
 local playing: { [string]: { at: number, getMain: () -> CFrame } } = {}
 
--- khí của một hệ chảy dọc một đường: mỗi khung rải vài cụm ở chỗ bất kỳ trên đường (u 0..1)
-local function trace(scene: Kit.Scene, element: string, alpha: number, size: number, point: (number) -> Vector3)
+-- khí của một hệ chảy dọc một đường (u 0..1): dải sáng liền làm thân, vài cụm khí mềm phủ ngoài
+local function trace(scene: Kit.Scene, slot: string, element: string, alpha: number, size: number, point: (number) -> Vector3)
 	if alpha <= 0.02 then
 		return
 	end
 	local rate = scene.dt * alpha
-	for _ = 1, if scene.detail >= 2 then 3 else 1 do
+	local parts = if scene.detail >= 2 then 4 else 2
+	for i = 1, parts do
+		local u0, u1 = (i - 1) / parts, i / parts
+		local a, b = point(u0), point(u1)
+		local wide = size * 4.4
+		scene.soft.beam(slot .. i, a, b, { tex = "Stream", w0 = wide * (1 - 0.8 * u0), w1 = wide * (1 - 0.8 * u1), clear = 1 - 0.85 * alpha * scene.fade, color = Kit.PALETTE[element][2], glow = 0.6, bright = 1.3, repeats = 14, offset = -scene.t * 3,
+			bow0 = (point(u0 + 0.02) - a) * 50 / parts / 3, bow1 = (b - point(u1 - 0.02)) * 50 / parts / 3, z = 0.5 })
+	end
+	for _ = 1, if scene.detail >= 2 then 2 else 1 do
 		local u = scene.rng:NextNumber()
 		local at = point(u)
 		local along = point(math.max(0, u - 0.04)) - at -- đầu dải (u = 0) dẫn đường
-		scene.emit(element .. "Body", at, along, 110 * rate, 9, 18, size * 0.68)
-		scene.emit(element .. "Mote", at, along, 30 * rate, 8, 40, 1.4)
+		scene.emit(element .. "Body", at, along, 70 * rate, 9, 18, size * 0.9)
+		scene.emit(element .. "Mote", at, along, 14 * rate, 8, 40, 1.8)
 	end
 	scene.emit(element .. "Halo", point(0), Vector3.yAxis, 40 * rate, 1, 90, size * 0.9)
 	scene.emit(element .. "Bit", point(scene.rng:NextNumber()), Vector3.yAxis, 24 * rate, 9, 60)
@@ -512,7 +520,7 @@ function FusionScene.play(ctx: Ctx): Handle
 						return nil, 0.5
 					end
 					local head = helix(0, 1)
-					trace(scene, companion, 1 - tr, 0.16 * R + 0.35, function(u: number)
+					trace(scene, "show", companion, 1 - tr, 0.16 * R + 0.35, function(u: number)
 						local along = 1 - (1 - u) * grow -- 1 = chóp đuôi, đầu dải chạy dần về phía đầu rồng
 						local cf = spine(along)
 						return if cf then cf.Position else head + ahead * ((along - 0.4) * 12) + UP * (0.8 * sin(along * 6 + 4 * t))
@@ -526,7 +534,7 @@ function FusionScene.play(ctx: Ctx): Handle
 					local head = span(t, TWIST - 0.1, MERGE)
 					local tail = smooth(t, TWIST + 0.2, CAST)
 					for s = -1, 1, 2 do
-						trace(scene, if s == 1 then companion else main, smooth(t, TWIST - 0.15, TWIST), 0.14 * R + 0.4, function(u: number)
+						trace(scene, "twist" .. s, if s == 1 then companion else main, smooth(t, TWIST - 0.15, TWIST), 0.14 * R + 0.4, function(u: number)
 							return (helix(head + (tail - head) * u, s))
 						end)
 					end
@@ -545,7 +553,7 @@ function FusionScene.play(ctx: Ctx): Handle
 				if t >= CAST then
 					local away = smooth(t, 2.7, TOTAL)
 					for s = -1, 1, 2 do
-						trace(scene, if s == 1 then companion else main, 0.7 * (1 - away) * (1 - 0.5 * smooth(t, CAST, 2.4)), 0.07 * R + 0.3, function(u: number)
+						trace(scene, "wrap" .. s, if s == 1 then companion else main, 0.7 * (1 - away) * (1 - 0.5 * smooth(t, CAST, 2.4)), 0.07 * R + 0.3, function(u: number)
 							local a = s * pi / 2 + 9 * t - u * 5
 							return chest - face * (u * 9 - 1) + (right * cos(a) + UP * sin(a)) * (1.4 + 0.2 * R)
 						end)
