@@ -100,10 +100,6 @@ function Music.combat()
 	combatUntil = clock + COMBAT_HOLD
 end
 
-function Music.inCombat(): boolean
-	return clock < combatUntil
-end
-
 -- Giai đoạn của Mộc Tinh: 1 (trên 50% máu) hoặc 2
 function Music.setBossPhase(phase: number)
 	bossPhase = if phase >= 2 then 2 else 1

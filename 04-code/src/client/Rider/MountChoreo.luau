@@ -11,7 +11,6 @@ local RiderPose = require(script.Parent.RiderPose)
 local MountChoreo = {}
 
 export type Kind = "Youth" | "Adult"
-export type Variant = "Full" | "Short" | "Catch"
 export type Event = { kind: string, at: CFrame, kick: number? } -- kick: cú nhún của rồng (âm = lún xuống)
 export type Camera = { look: Vector3, pull: number, up: number, weight: number }
 export type Plan = {

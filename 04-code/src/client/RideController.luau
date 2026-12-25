@@ -49,12 +49,7 @@ local wasMoving = false
 local jumpAsked = -1 -- lần cuối có yêu cầu nhảy (nút cảm ứng)
 local touchDown = false
 local lastAsk = -1
-local nearZone: ZoneRules.Zone? = nil
 local override: Vector3? = nil -- lướt: ghi đè vận tốc bay vài phần giây
-
-local function unlocked(zoneId: string): boolean
-	return player:GetAttribute("Zone_" .. zoneId) == true
-end
 
 function RideController.isRiding(): boolean
 	return ride ~= nil
@@ -72,10 +67,6 @@ function RideController.info(): { velocity: Vector3, flying: boolean, yawRate: n
 		return nil
 	end
 	return { velocity = current.model.velocity, flying = current.model.flying, yawRate = current.model.yawRate }
-end
-
-function RideController.zoneNearby(): ZoneRules.Zone?
-	return nearZone
 end
 
 function RideController.toggle()
@@ -200,7 +191,6 @@ local function stop()
 		return
 	end
 	ride = nil
-	nearZone = nil
 	player.CameraMinZoomDistance = current.minZoom
 	ghost(nil, false)
 	local alive = current.character.Parent ~= nil and current.humanoid.Health > 0
@@ -344,7 +334,6 @@ local function readEnv(current: Ride): FlightModel.Env
 	if velocity.Magnitude > 4 then
 		wall = Ground.wall(position, velocity.Unit * (6 * size + velocity.Magnitude * 0.25))
 	end
-	nearZone = nil
 	return {
 		size = size,
 		position = position,
@@ -353,9 +342,7 @@ local function readEnv(current: Ride): FlightModel.Env
 		seatHeight = DragonController.seatHeight(myKey),
 		wall = wall,
 		steer = function(x: number, z: number, vx: number, vz: number): (number, number)
-			local nx, nz, zone = ZoneRules.steer(x, z, vx, vz, Config.Zones, unlocked, Config.World.Radius)
-			nearZone = zone or nearZone
-			return nx, nz
+			return ZoneRules.steer(x, z, vx, vz, Config.World.Radius)
 		end,
 	}
 end

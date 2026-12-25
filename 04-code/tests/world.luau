@@ -355,8 +355,7 @@ do
 	check("mặt trống cao hơn sàn gạch quanh nó (không bị sàn nuốt)", tops[1] > -0.5 + 0.08 - 0.001 or tops[1] >= -0.36, tops[1])
 end
 
-print("Nơi có tên (châu ngọc và giá vùng đã bỏ ở Mốc 6)")
-check("không còn chỗ châu ngọc, màn sương, giá vùng Động Ngọc", #L.CrystalSpots == 0 and #L.MistGates == 0 and L.Zones[1].price == 0, `${#L.CrystalSpots} ${#L.MistGates} ${L.Zones[1].price}`)
+print("Nơi có tên")
 local places = {}
 local badPlace
 for _, p in L.Places do
@@ -633,7 +632,7 @@ local scene = newScene()
 local W = scene.server.World
 local yard, spawnLocation = scene.require(W.YardBuilder).build()
 local result = scene.require(W.WorldBuilder).build(yard)
-check("giá trị trả về đúng CONTRACT: ngọc rỗng, 16 tổ, bệ trứng, Sổ Tay", #result.crystals == 0 and #result.nests == 16 and result.eggStand and result.handbook, "thiếu")
+check("giá trị trả về đủ 16 tổ, bệ trứng, Sổ Tay", #result.nests == 16 and result.eggStand and result.handbook, "thiếu")
 local bad
 local kit = scene.require(W.NestKit)
 bad = nil

@@ -1,7 +1,6 @@
 --!strict
 -- Chạy: tools/lune run tests/run.luau
 local Config = require("../src/shared/Config")
-local FusionRules = require("../src/shared/FusionRules")
 local RateLimiter = require("../src/server/Rules/RateLimiter")
 local RewardRules = require("../src/server/Rules/RewardRules")
 local GrowthRules = require("../src/shared/GrowthRules")
@@ -127,59 +126,13 @@ test("ngắm: số hỏng, quá xa, trùng gốc đều bị loại", function()
 end)
 
 print("ZoneRules")
-local zones = { { id = "A", price = 800, minX = -100, maxX = 100, minZ = -300, maxZ = -200 } }
-local function no(_: string): boolean
-	return false
-end
-local function yes(_: string): boolean
-	return true
-end
-test("vùng khóa chặn người chưa mở, cho qua người đã mở", function()
-	assert(ZoneRules.lockedAt(0, -250, zones, no, 0))
-	eq(ZoneRules.lockedAt(0, -250, zones, yes, 0), nil)
-	eq(ZoneRules.lockedAt(0, -190, zones, no, 0), nil)
-	assert(ZoneRules.lockedAt(0, -190, zones, no, 15))
-	eq(ZoneRules.lockedAt(0, -205, zones, no, -10), nil) -- mép vùng, server có nới
-end)
-test("bay hết tốc lực vào tường mây từ mọi hướng cũng không lọt vào", function()
-	for degrees = 0, 350, 10 do
-		local a = math.rad(degrees)
-		local x, z = math.cos(a) * 250, -250 + math.sin(a) * 250
-		for _ = 1, 60 * 20 do
-			local dx, dz = 0 - x, -250 - z
-			local d = math.max(1e-6, math.sqrt(dx * dx + dz * dz))
-			local vx, vz = ZoneRules.steer(x, z, dx / d * 45, dz / d * 45, zones, no, 1000)
-			x += vx / 60
-			z += vz / 60
-			eq(ZoneRules.lockedAt(x, z, zones, no, 0), nil)
-		end
-	end
-end)
-test("lỡ ở trong vùng khóa thì được đẩy ra; đã mở thì bay tự do", function()
-	local x, z = 90, -250
-	for _ = 1, 60 * 5 do
-		local vx, vz = ZoneRules.steer(x, z, -45, 0, zones, no, 1000)
-		x += vx / 60
-		z += vz / 60
-	end
-	eq(ZoneRules.lockedAt(x, z, zones, no, 0), nil)
-	local vx = ZoneRules.steer(0, -250, 45, 0, zones, yes, 1000)
-	eq(vx, 45)
-end)
 test("mép thế giới giữ người chơi bên trong", function()
 	local x = 0
 	for _ = 1, 60 * 30 do
-		local vx = ZoneRules.steer(x, 0, 45, 0, {}, no, 420)
+		local vx = ZoneRules.steer(x, 0, 45, 0, 420)
 		x += vx / 60
 	end
 	assert(x < 421 and x > 400, tostring(x))
-end)
-
-test("điểm đưa ra khỏi vùng khóa luôn nằm ngoài vùng khóa", function()
-	for _, x in { -99, -40, 0, 70 } do
-		local ex, ez = ZoneRules.exitPoint(x, -260, zones, no)
-		eq(ZoneRules.lockedAt(ex, ez, zones, no, 5), nil)
-	end
 end)
 
 print("MotionRules")

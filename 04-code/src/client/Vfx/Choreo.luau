@@ -488,7 +488,6 @@ local function swimHead(t: number): number
 	local e = max(0, t - 2.42)
 	return rise + drift + coil + 17 * e * e
 end
-Choreo.swimHead = swimHead
 local swimBase, swimSy = 0, 1
 local function swimPoint(a: number): (number, number, number)
 	local e = max(0, a - TOP)
@@ -528,7 +527,6 @@ local function jawOpen(t: number): number
 	local roar = if after > 0 then spring(after, 11, 19) * (1 - smooth(after, 0.42, 0.75)) else 0
 	return 0.10 * sin(4.3 * t) + 0.30 - 0.30 * shut - 0.72 * roar - (if after > 0 then 0.06 * sin(33 * after) * roar else 0)
 end
-Choreo.jawOpen = jawOpen
 
 local MANE = { { 1.425, 1.2, 0.45 }, { 1.425, -0.45, 0.3 }, { -1.425, 1.2, 0.45 }, { -1.425, -0.45, 0.3 } } -- chỗ mọc so với gáy (X phải, Y lên, Z lùi), nhân dấu ở dưới
 local HX, HU, HB = { 0, 0, 0 }, { 0, 0, 0 }, { 0, 0, 0 }
@@ -658,7 +656,6 @@ local function streak(from: Vec, i: number, u: number): (number, number, number)
 	local nx, nz = -from.z / len, from.x / len
 	return x + nx * cos(a) * r, y + (sin(a) * 0.55 + 0.45) * r, z + nz * cos(a) * r
 end
-Choreo.streak = streak
 
 export type TornadoOpts = {
 	quality: string,

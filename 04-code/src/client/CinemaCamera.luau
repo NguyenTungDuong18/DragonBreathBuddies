@@ -149,11 +149,6 @@ function CinemaCamera.shotBegin(getShot: (dt: number) -> (CFrame?, number?))
 	RunService:BindToRenderStep("DBB_CinemaShot", RELEASE_PRIORITY, stepShot)
 end
 
--- Khung camera lúc bắt đầu cảnh (để cảnh biết mình đi từ đâu)
-function CinemaCamera.shotOrigin(): (CFrame?, number)
-	return shotReturn, shotReturnFov
-end
-
 -- Trượt êm về khung chỉ định (mặc định: khung camera trước cảnh) trong `seconds` giây
 function CinemaCamera.shotEnd(seconds: number, returnTo: CFrame?)
 	if shotFn == nil then
@@ -170,10 +165,6 @@ function CinemaCamera.shotEnd(seconds: number, returnTo: CFrame?)
 	shotFn = nil
 	shotFrom, shotFromFov = shotLast, shotFov
 	shotLeft, shotTotal = seconds, seconds
-end
-
-function CinemaCamera.shotActive(): boolean
-	return shotFn ~= nil or shotFrom ~= nil
 end
 
 -- Đang chiếu chiêu lớn thì giao diện phía trên tạm ẩn

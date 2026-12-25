@@ -630,15 +630,6 @@ function RiderPose.jointWorld(body: Body): { [string]: CFrame }
 	return world
 end
 
-function RiderPose.palm(body: Body, limb: "LA" | "RA"): CFrame
-	local rest, final = body.rig.rest, body.final
-	local cf = body.frame
-	for _, name in { "LowerTorso", "UpperTorso", CHAINS[limb][1], CHAINS[limb][2], CHAINS[limb][3] } do
-		cf = cf * rest[name] * final[name]
-	end
-	return cf * CFrame.new(0, -body.rig.limbs[limb].tip, 0)
-end
-
 -- R6: mỗi chi là một khối thẳng, nên hướng khối về chỗ mà bàn tay, bàn chân R15 đang ở
 function RiderPose.r6(body: Body, limb: Limb): CFrame
 	local rest, final, names = body.rig.rest, body.final, CHAINS[limb]

@@ -129,11 +129,6 @@ for side = -1, 1, 2 do
 	end
 end
 disc(L.Mother.x, L.Mother.z, L.Mother.radius, 80, 190, 170)
-local z = L.Zones[1]
-line(z.minX, z.minZ, z.maxX, z.minZ, 120, 255, 230, 2)
-line(z.maxX, z.minZ, z.maxX, z.maxZ, 120, 255, 230, 2)
-line(z.maxX, z.maxZ, z.minX, z.maxZ, 120, 255, 230, 2)
-line(z.minX, z.maxZ, z.minX, z.minZ, 120, 255, 230, 2)
 -- biên thế giới
 ring(0, 0, L.Radius, 255, 255, 255)
 
@@ -171,11 +166,6 @@ for i, r in L.Rings do
 	disc(r.x, r.z, 11, 255, 190, 40)
 	disc(r.x, r.z, 6, 120, 60, 0)
 	local _ = i
-end
-for _, s in L.CrystalSpots do
-	if s.zone == 1 then
-		disc(s.x, s.z, 8, 255, 70, 220)
-	end
 end
 
 -- 7. Chữ (phông 5x7, chỉ chữ hoa và số, không dấu)

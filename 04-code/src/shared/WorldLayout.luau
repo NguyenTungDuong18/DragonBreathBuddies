@@ -7,7 +7,6 @@
 local WorldLayout = {}
 
 export type Point = { x: number, y: number, z: number }
-export type Zone = { id: string, price: number, minX: number, maxX: number, minZ: number, maxZ: number }
 export type Column = { x: number, z: number, radius: number, height: number, stretch: number?, angle: number?, leanX: number?, leanZ: number? }
 export type Hole = { angle: number, y: number, halfWidth: number, halfHeight: number }
 export type Islet = {
@@ -24,7 +23,6 @@ export type Islet = {
 	sand: boolean?,
 }
 export type Nest = { index: number, x: number, y: number, z: number, yaw: number, radius: number, outer: boolean }
-export type CrystalSpot = { x: number, z: number, zone: number, islet: string?, y: number? }
 export type Place = { key: string, vi: string, en: string, x: number, y: number, z: number, yaw: number }
 export type Region = { id: string, vi: string, en: string, x: number, z: number, radius: number }
 export type Struct = { mesh: string, x: number, y: number, z: number, yaw: number, sx: number, region: string, on: string }
@@ -217,7 +215,6 @@ local pads: { Pad } = {}
 local function pad(x: number, z: number, hx: number, hz: number, blend: number, y: number, round: boolean?)
 	table.insert(pads, { x = x, z = z, hx = hx, hz = hz, blend = blend, y = y, round = round })
 end
-WorldLayout.Pads = pads
 -- ===================================================================================================
 -- RỪNG TRE: ba khu nối tiếp và sân Mộc Tinh. Số thuần; src/shared/BambooLayout.luau đọc từ đây.
 -- Bìa Rừng (nắng, đất thấp) -> Suối Đom Đóm (suối cạn, đất thấp) -> Rừng Sâu (cao nguyên thấp) -> sân Mộc Tinh.
@@ -817,16 +814,8 @@ function WorldLayout.insideCave(x: number, y: number, z: number): number
 	return clamp(best / 12, 0, 1)
 end
 
--- ===== Vùng đất: hộp trên mặt phẳng XZ. price = 0 nghĩa là mở sẵn. Cùng dạng với Config.Zones. =====
-WorldLayout.Zones = {
-	{ id = "DongNgoc", price = 0, minX = -178, maxX = 106, minZ = -530, maxZ = -238 },
-} :: { Zone }
-
 -- Cầu ván từ bến Tam quan vào Động Ngọc cho người chưa bay được: dốc thoải đều, luồn dưới đường bay
 WorldLayout.CaveBridge = { z0 = -128, y0 = -1.7, z1 = -302, y1 = 2.2, width = 8, spans = 6 }
-
--- Màn sương chắn cửa động khi chưa mở
-WorldLayout.MistGates = {} :: { { zone: string, x: number, y: number, z: number, width: number, height: number } } -- bỏ cổng 800 vàng nên không còn màn sương
 
 -- ===================================================================================================
 -- Bộ lọc vị trí tự do (dùng để rải đảo phụ và đá biển): trả true nếu chỗ này đã có thứ khác
@@ -1281,9 +1270,6 @@ WorldLayout.Sampans = {
 	{ x = 120, z = 190, yaw = 0.3 }, { x = -110, z = 150, yaw = -1.1 }, { x = 560, z = 20, yaw = 1.3 },
 	{ x = 420, z = 360, yaw = 2.2 }, { x = -250, z = -80, yaw = 0.7 },
 }
-
--- Châu ngọc đã bỏ ở Mốc 6 (hợp đồng mục 1). Giữ tên để mã cũ lặp rỗng.
-WorldLayout.CrystalSpots = {} :: { CrystalSpot }
 
 -- ===================================================================================================
 -- ĐƯỜNG BAY VÒNG SÁNG (đường chính qua mọi vùng, ngược chiều kim đồng hồ từ Tam quan)

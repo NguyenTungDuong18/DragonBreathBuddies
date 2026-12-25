@@ -107,15 +107,6 @@ function PanelKit.open(window: Window)
 	end
 end
 
--- Mở do hệ thống gợi ý (không phải người chơi bấm): bỏ qua khi đang đánh
-function PanelKit.openIfIdle(window: Window): boolean
-	if PanelKit.busy() or PanelKit.anyOpen() then
-		return false
-	end
-	PanelKit.open(window)
-	return true
-end
-
 function PanelKit.toggle(window: Window)
 	if current == window then
 		PanelKit.close()

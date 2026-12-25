@@ -290,6 +290,5 @@ end
 
 -- Chỉ dùng cho công cụ xuất ảnh duyệt
 Ambience._falls, Ambience._birds, Ambience._glints = falls, birds, glints
-Ambience.WATER = WorldLayout.SeaLevel
 
 return Ambience

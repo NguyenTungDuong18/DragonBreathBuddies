@@ -100,10 +100,6 @@ function Data.evolution(dragon: Types.Dragon): { ok: boolean, rows: { Evolution.
 end
 
 -- Ấn: Balance/Items.seals { boss, stat ("hp" | "mana" | "atk" | "skill" | "both"), pct = {Đồng, Bạc, Vàng} theo phần trăm 0..1 }
-local SEAL_ORDER = { "RenThieng", "SongNgam", "TrauDa", "KhienDong", "LuaHo", "LongTroi" }
-function Data.sealKinds(): { string }
-	return SEAL_ORDER
-end
 function Data.sealInfo(kind: string): { boss: string, stat: string, pct: { number } }
 	return Items.seals[kind] or Items.seals.RenThieng
 end

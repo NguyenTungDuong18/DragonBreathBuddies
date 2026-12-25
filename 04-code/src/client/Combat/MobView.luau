@@ -657,22 +657,6 @@ function MobView.candidates(origin: Vector3, range: number): { Rules.Cand }
 	return cands
 end
 
--- Quái đầu tiên nằm trên tia (có nới thêm `extra`)
-function MobView.inRay(origin: Vector3, dir: Vector3, range: number, extra: number): string?
-	local best: string? = nil
-	local bestT = range
-	for _, info in infos do
-		if info.alive then
-			local v = info.position - origin
-			local t = v:Dot(dir)
-			if t > 0 and t <= bestT and (v - dir * t).Magnitude <= info.radius + extra then
-				best, bestT = info.id, t
-			end
-		end
-	end
-	return best
-end
-
 function MobView.setTargeted(id: string?)
 	targetId = id
 end

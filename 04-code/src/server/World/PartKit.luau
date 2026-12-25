@@ -68,15 +68,6 @@ function PartKit.ball(parent: Instance, name: string, diameter: number, at: Vect
 	return p
 end
 
--- Khối bầu dục
-function PartKit.blob(parent: Instance, name: string, size: Vector3, cf: CFrame, color: Color3): BasePart
-	local p = PartKit.part(parent, name, size, cf, color)
-	local mesh = Instance.new("SpecialMesh")
-	mesh.MeshType = Enum.MeshType.Sphere
-	mesh.Parent = p
-	return p
-end
-
 -- Chỉ để nhìn: không va chạm, không chặn tia dò mặt đất
 function PartKit.decor(p: BasePart): BasePart
 	p.CanCollide = false

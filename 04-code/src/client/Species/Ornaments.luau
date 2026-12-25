@@ -180,7 +180,6 @@ end
 --------------------------------------------------------------- mặc đồ cho một con rồng
 export type Dress = { Update: (self: any, dt: number) -> (), Destroy: (self: any) -> () }
 local EMPTY: Dress = { Update = function() end, Destroy = function() end }
-Ornaments.EMPTY = EMPTY
 
 local function build(dragon: any, element: string, rarity: string, stage: string, id: string): Dress
 	local fit, size = Fit[stage] and Fit[stage][element], STAGE[stage]

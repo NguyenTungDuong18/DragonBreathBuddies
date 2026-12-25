@@ -5,24 +5,13 @@ local scene = require("./scene")()
 local out = require("@lune/process").args[1] or "/tmp/w"
 local W = scene.server.World
 local yard = scene.require(W.YardBuilder).build()
-local result = scene.require(W.WorldBuilder).build(yard)
+scene.require(W.WorldBuilder).build(yard)
 local kit = scene.require(W.NestKit)
 for i, owner in { { 1, "Minh", "Fire" }, { 2, "Lan", "Wind" }, { 3, "Hà", "Ice" }, { 4, "Bảo", "Storm" }, { 6, "Vy", "Fire" }, { 5, "Nam", "Wind" }, { 8, "An", "Ice" }, { 7, "Sơn", "Storm" } } do
 	kit.setOwner(owner[1], owner[2], owner[3])
 end
 local C = scene.client.World
 local scenery, ambience, dress = scene.require(C.Scenery), scene.require(C.Ambience), scene.require(C.NestDress)
-local builder = scene.require(W.CrystalBuilder)
-local crystals = {}
-for i, spot in result.crystals do
-	builder.build("c" .. i, spot.position, yard, spot.zone)
-end
-for _, side in { -1, 1 } do
-	for i = 0, 2 do
-		local a = i / 3 * math.pi * 2
-		builder.build("y" .. side .. i, scene.require(scene.shared.MeshLoader) and require("@lune/roblox").Vector3.new(side * 21 + math.sin(a) * 7, 0.1, -8 + math.cos(a) * 7), yard, 1)
-	end
-end
 scenery.build("High")
 ambience.build("High")
 dress.buildEggs("High")

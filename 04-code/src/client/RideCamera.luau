@@ -9,7 +9,6 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage.DBB.Config)
-local FusionRules = require(ReplicatedStorage.DBB.FusionRules)
 local CinemaCamera = require(script.Parent.CinemaCamera)
 local DragonController = require(script.Parent.DragonController)
 local Ground = require(script.Parent.Ground)
@@ -22,7 +21,7 @@ local RideCamera = {}
 local BASE_FOV, EXTRA_FOV = 70, 14
 local MAX_BANK = math.rad(15)
 
-local myKey = FusionRules.dragonKey(Players.LocalPlayer.UserId)
+local myKey = "p" .. Players.LocalPlayer.UserId
 local fov, bank, bankRate = BASE_FOV, 0, 0
 local kick, wasFast = 0, false -- cú giật góc nhìn khi vọt nhanh
 local pull, lift, dodge = 0, 0, 0 -- lùi, nâng, tránh thân rồng (stud)

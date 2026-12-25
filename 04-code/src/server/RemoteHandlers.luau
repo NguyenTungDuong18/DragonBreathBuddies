@@ -86,12 +86,6 @@ function RemoteHandlers.bind(services: Services)
 		end)
 	end
 
-	on("ChooseElement", function(userId, now, element)
-		local session = services.players:Get(userId)
-		if type(element) == "string" and session and #session.profile.dragons == 0 then
-			services.eggs:Hatch(userId, element, now)
-		end
-	end)
 	on("HatchEgg", function(userId, now, element)
 		if type(element) == "string" then
 			services.eggs:Hatch(userId, element, now)

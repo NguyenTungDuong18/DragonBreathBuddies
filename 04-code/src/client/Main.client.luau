@@ -232,7 +232,7 @@ local function step(dt: number)
 	lap = Perf.lap("hiệu ứng, bảng", lap)
 	AudioBridge.step(dt)
 	lap = Perf.lap("âm", lap)
-	WorldView.step(dt, riding, RideController.zoneNearby(), if root then root.Position else nil)
+	WorldView.step(dt, riding, if root then root.Position else nil)
 	lap = Perf.lap("cảnh", lap)
 	local focus, radius = Aim.focus()
 	HintRing.step(dt, element, focus, radius)
@@ -243,14 +243,10 @@ local function step(dt: number)
 		now = now,
 		element = element,
 		active = active,
-		hasTarget = Aim.target() ~= nil,
-		urgent = false,
-		idle = player:GetAttribute("Idle") == true,
 		riding = riding,
 		mounting = mounting,
 		dt = dt,
 		canRide = RideController.canRide(),
-		zone = RideController.zoneNearby(),
 	})
 	if combatHud then
 		local view = Combat.view()

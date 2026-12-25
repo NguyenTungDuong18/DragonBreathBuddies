@@ -1,6 +1,6 @@
 --!strict
 -- MobService: quái. Server chỉ giữ số và vị trí, KHÔNG tạo Part nào; client dựng hình từ Configuration trong ReplicatedStorage.DBBMobs
--- và nội suy theo remote MobMove. Hàm cho đội khác gọi: Spawn, Damage, Heal, OnDown, Get, Nearby, PlayersIn, Slow, Freeze, Burn, Pull, Remove.
+-- và nội suy theo remote MobMove. Hàm cho đội khác gọi: Spawn, Damage, Heal, OnDown, Get, Nearby, Slow, Freeze, Burn, Pull, Remove.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerScriptService = game:GetService("ServerScriptService")
 
@@ -528,18 +528,6 @@ function MobService.PositionAt(self: MobService, entry: Entry, ago: number, now:
 		end
 	end
 	return entry.brain.x, entry.brain.z
-end
-
--- Người chơi đang tỉnh trong vùng
-function MobService.PlayersIn(self: MobService, area: string, areaAt: (number, number) -> string?): { number }
-	local list = {}
-	for userId in self.players.sessions do
-		local p = self.players:GetPosition(userId)
-		if p and areaAt(p.X, p.Z) == area then
-			table.insert(list, userId)
-		end
-	end
-	return list
 end
 
 -- Bảng sinh quái theo BambooLayout.Spawns: mỗi con một hàng, chết thì sinh lại đúng hàng đó

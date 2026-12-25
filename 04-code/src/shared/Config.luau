@@ -88,8 +88,6 @@ export type MobDef = {
 	en: string,
 }
 
-export type Zone = { id: string, price: number, minX: number, maxX: number, minZ: number, maxZ: number }
-
 local Config = {
 	Elements = { "Fire", "Ice", "Storm", "Wind" }, -- thứ tự hiện trong bảng chọn rồng
 
@@ -246,11 +244,6 @@ local Config = {
 		ShoreDelay = 1, -- rơi xuống nước chừng này giây thì được đưa lên bờ
 	},
 
-	-- Vùng đất là hộp trên mặt phẳng XZ. price = 0 nghĩa là mở sẵn.
-	Zones = (layout.Zones or {
-		{ id = "DongNgoc", price = 0, minX = -430, maxX = 430, minZ = -430, maxZ = -285 },
-	}) :: { Zone },
-
 	-- Đường đua vòng sáng
 	Rings = {
 		Radius = 10,
@@ -263,13 +256,10 @@ local Config = {
 
 	Client = {
 		EffectDistance = 200,
-		MaxFullTornadoes = 4,
 		ViewportDragons = true, -- xem rồng 3D trong bảng; tắt thì dùng hình vẽ
 		OutlineDistance = 60, -- rồng của người khác xa hơn thì bỏ viền
 		StudioLocale = "vi" :: string?, -- chạy trong Studio luôn hiện tiếng Việt; nil = theo máy
 	},
-
-	Debug = { TornadoDistance = 16 },
 }
 
 return Config

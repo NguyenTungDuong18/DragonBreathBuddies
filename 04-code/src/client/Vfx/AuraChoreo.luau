@@ -244,7 +244,6 @@ local function sheet(
 	local m = n // 2
 	skin(name, mesh, PX[m], PY[m], PZ[m], 1, 1 - vis, dim, dim * TG, dim * TB, n)
 end
-AuraChoreo.sheet = sheet
 
 ----------------------------------------------------------------- ray khí (Beam do Aura.luau dựng)
 -- Mỗi ray là một dãy điểm bám sống lưng/sườn kèm bề rộng thon hai đầu; Aura.luau nối bằng Beam (texture mây khói của Roblox).

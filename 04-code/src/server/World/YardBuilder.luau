@@ -335,8 +335,8 @@ end
 export type Stands = { eggStand: CFrame, handbook: CFrame }
 YardBuilder.stands = nil :: Stands?
 
--- Dựng toàn bộ, trả về sân, chỗ xuất hiện, và danh sách châu ngọc (nay luôn rỗng)
-function YardBuilder.build(): (Model, SpawnLocation, { Vector3 })
+-- Dựng toàn bộ, trả về sân và chỗ xuất hiện
+function YardBuilder.build(): (Model, SpawnLocation)
 	local yard = Instance.new("Model")
 	yard.Name = "DBBYard"
 	yard.ModelStreamingMode = Enum.ModelStreamingMode.Persistent -- client luôn thấy đủ sân
@@ -366,7 +366,7 @@ function YardBuilder.build(): (Model, SpawnLocation, { Vector3 })
 	signpost(yard)
 	yard:SetAttribute("DuelRadius", Plaza.DuelRadius) -- vòng sao giữa trống dành cho Đấu Hơi Thở
 
-	return yard, spawnLocation, {} -- châu ngọc đã bỏ ở Mốc 6
+	return yard, spawnLocation
 end
 
 return YardBuilder

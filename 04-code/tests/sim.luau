@@ -1,6 +1,6 @@
 -- Chạy thử toàn bộ server + client trong một "Roblox giả" (lune), không cần Roblox Studio.
 -- Chạy: tools/lune run tests/sim.luau          (thiếu mọi module: rồng tạm, hiệu ứng tạm)
---       tools/lune run tests/sim.luau fakes    (module giả đúng giao diện CONTRACT)
+--       tools/lune run tests/sim.luau fakes    (module giả đúng giao diện hợp đồng)
 --       tools/lune run tests/sim.luau real     (DragonAnimator và YouthAnimator thật, mesh giả)
 --       tools/lune run tests/sim.luau soak     (thêm hiệu ứng thật, chơi lặp nhiều vòng để tìm rò rỉ)
 -- Chỉ kiểm tra luồng logic và tên thuộc tính; hình ảnh và vật lý vẫn phải xem trong Studio.
@@ -743,7 +743,7 @@ local camera = Instance.new("Camera")
 camera.CFrame = CFrame.new(0, 10, 40)
 Workspace.CurrentCamera = camera
 
--- Module giả đúng giao diện trong CONTRACT để kiểm tra cách gọi; phần đầu kịch bản dùng bản tạm
+-- Module giả đúng giao diện trong 06-tai-lieu/08-HOP-DONG-MOC-6-7.md để kiểm tra cách gọi; phần đầu kịch bản dùng bản tạm
 if useFakes then
 	local calls = effects
 	calls.egg = {}
@@ -1386,7 +1386,7 @@ check("đánh quái thì lên cấp", attribute("Level") > level and #seenEvents
 local friend, friendRoot = addPlayer(2, "Player2", Vector3.new(10, 3, 10)) -- ấp trứng ở Quảng trường rồi mới vào rừng
 Players.PlayerAdded:Fire(friend)
 advance(1)
-remote("ChooseElement").OnServerEvent:Fire(friend, "Wind")
+remote("HatchEgg").OnServerEvent:Fire(friend, "Wind")
 advance(0.5)
 remote("SelectDragon").OnServerEvent:Fire(friend, "d1") -- rồng theo ngay, khỏi đợi hết phim nở
 for _ = 1, 20 do
@@ -1394,7 +1394,7 @@ for _ = 1, 20 do
 	if friend:GetAttribute("Element") then
 		break
 	end
-	remote("ChooseElement").OnServerEvent:Fire(friend, "Wind")
+	remote("HatchEgg").OnServerEvent:Fire(friend, "Wind")
 	advance(0.3)
 	remote("SelectDragon").OnServerEvent:Fire(friend, "d1")
 end
@@ -1756,7 +1756,7 @@ advance(1)
 local other, otherRoot = addPlayer(77, "Player3", Vector3.new(10, 3, 10))
 Players.PlayerAdded:Fire(other)
 advance(0.5)
-remote("ChooseElement").OnServerEvent:Fire(other, "Storm")
+remote("HatchEgg").OnServerEvent:Fire(other, "Storm")
 advance(0.2)
 remote("SelectDragon").OnServerEvent:Fire(other, "d1")
 remote("Mount").OnServerEvent:Fire(other, true)
@@ -2117,7 +2117,7 @@ clientModule("PanelKit").close()
 local again = addPlayer(900, "Player9", Vector3.new(5, 3, 14))
 Players.PlayerAdded:Fire(again)
 advance(1)
-remote("ChooseElement").OnServerEvent:Fire(again, "Wind")
+remote("HatchEgg").OnServerEvent:Fire(again, "Wind")
 advance(1.7)
 remote("SelectDragon").OnServerEvent:Fire(again, "d1")
 again.leaderstats["Vảy Vàng"].Value = 321

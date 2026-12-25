@@ -1,6 +1,6 @@
 --!strict
 -- CombatService: máu, mana, ngất, lướt, miễn thương, trói của người chơi. Trạng thái nằm ở Rules/Fighter; file này đẩy ra attribute và remote.
--- Hàm cho đội khác gọi: DamagePlayer, Heal, Stun, Unstun, SetImmune, IsDown, Revive, SetOverride, OnDown, OnUp.
+-- Hàm cho đội khác gọi: DamagePlayer, Heal, Stun, Unstun, SetImmune, IsDown, Revive, SetOverride, OnDown.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerScriptService = game:GetService("ServerScriptService")
 
@@ -32,7 +32,6 @@ type State = {
 	reviveAt: { [number]: Vector3 }, -- sân boss: tỉnh lại ở chỗ này thay vì cổng vùng
 	areaAt: { [number]: string }, -- vùng cuối cùng người chơi đứng lúc còn tỉnh, để biết tỉnh lại ở cổng nào
 	downListeners: { (number, string?) -> () },
-	upListeners: { (number) -> () },
 }
 export type CombatService = typeof(setmetatable({} :: State, CombatService))
 
@@ -54,17 +53,12 @@ function CombatService.new(players: PlayerService.PlayerService, deps: Deps): Co
 		areaAt = {},
 		reviveAt = {},
 		downListeners = {},
-		upListeners = {},
 	}
 	return setmetatable(state, CombatService)
 end
 
 function CombatService.OnDown(self: CombatService, listener: (number, string?) -> ())
 	table.insert(self.downListeners, listener)
-end
-
-function CombatService.OnUp(self: CombatService, listener: (number) -> ())
-	table.insert(self.upListeners, listener)
 end
 
 function CombatService.Get(self: CombatService, userId: number): Fighter.Fighter?
@@ -285,9 +279,6 @@ function CombatService.Revive(self: CombatService, userId: number, now: number)
 	Remotes.get("PlayerUp"):FireAllClients(up)
 	self:PublishTimers(userId)
 	publish(self, userId, true, now)
-	for _, listener in self.upListeners do
-		listener(userId)
-	end
 end
 
 function CombatService.Step(self: CombatService, now: number, dt: number)

@@ -16,8 +16,7 @@ local YardBuilder = require(ServerScriptService.DBB.World.YardBuilder)
 
 local WorldBuilder = {}
 
-export type Spot = { position: Vector3, zone: number }
-export type Result = { crystals: { Spot }, nests: { CFrame }, eggStand: CFrame, handbook: CFrame }
+export type Result = { nests: { CFrame }, eggStand: CFrame, handbook: CFrame }
 
 local C = PartKit.COLOR
 local part, disc, post, ball, decor, solid, glow = PartKit.part, PartKit.disc, PartKit.post, PartKit.ball, PartKit.decor, PartKit.solid, PartKit.glow
@@ -444,7 +443,6 @@ function WorldBuilder.build(yard: Model): Result
 	local stands = YardBuilder.stands
 	local fallback = CFrame.new(0, 0.2, 10)
 	return {
-		crystals = {} :: { Spot }, -- châu ngọc đã bỏ ở Mốc 6
 		nests = nests,
 		eggStand = if stands then stands.eggStand else fallback,
 		handbook = if stands then stands.handbook else fallback,

@@ -207,16 +207,6 @@ function EggView.Open(self: Egg, keepHalf: boolean?)
 	end
 end
 
-function EggView.IsOpen(self: Egg): boolean
-	return self.openAt ~= nil
-end
-
--- Chỉ còn ổ (vỏ đã tan): cho cảnh nở dùng lại ổ làm nền
-function EggView.IsGone(self: Egg): boolean
-	local opened = self.openAt
-	return opened ~= nil and self.time - opened > self.fadeFrom + FADE_TIME
-end
-
 local function tint(part: MeshPart, color: Color3, alpha: number)
 	part.Color = Color3.new(color.R * NEON, color.G * NEON, color.B * NEON)
 	part.Transparency = 1 - clamp(alpha, 0, 1)

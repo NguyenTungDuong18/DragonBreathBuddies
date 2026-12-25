@@ -95,11 +95,6 @@ function GrowthRules.canRide(stage: number | string): boolean
 	return if type(stage) == "number" then stage >= 2 else stage == "Youth" or stage == "Adult"
 end
 
--- Chuyển dữ liệu cũ: cấp 10+ là Thiếu niên, 25+ là Trưởng thành
-function GrowthRules.stageFromOldLevel(level: number): number
-	return if level >= 25 then 3 elseif level >= 10 then 2 else 1
-end
-
 -- Tương thích client cũ, gỡ khi client đọc dragon.stage (Mốc 7)
 function GrowthRules.stageOf(level: number, rules: Rules): Stage
 	local best = rules.Stages[1]
@@ -109,10 +104,6 @@ function GrowthRules.stageOf(level: number, rules: Rules): Stage
 		end
 	end
 	return best
-end
-
-function GrowthRules.xpForNext(level: number, rules: Rules): number
-	return GrowthRules.xpNeed(level, rules)
 end
 
 function GrowthRules.power(base: number, level: number, rules: Rules): number

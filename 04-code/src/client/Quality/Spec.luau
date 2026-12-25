@@ -6,7 +6,6 @@ export type Level = "High" | "Medium" | "Light" | "Potato"
 export type Def = { kind: "bool" | "num" | "enum" | "keys", default: any, min: number?, max: number?, values: { string }? }
 
 Spec.LEVELS = { "High", "Medium", "Light", "Potato" } :: { Level }
-Spec.DEVICES = { "Touch", "Desktop", "Console" }
 -- Tám khóa hình ảnh lưu riêng theo loại máy: tên gửi lên server có hậu tố, ví dụ "quality_Touch"
 Spec.GRAPHICS = { "quality", "viewDistance", "shadows", "othersFx", "decor", "outlines", "water", "particles" }
 

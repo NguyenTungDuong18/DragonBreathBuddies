@@ -29,7 +29,6 @@ local player = Players.LocalPlayer
 local onPress: Handler = function() end
 local onRelease: Handler = function() end
 local context: Instance? = nil
-local useIas = false
 local holding: { [string]: boolean } = {}
 
 -- Phím của một hành động: phím chính theo cài đặt trước, rồi các phím phụ, không trùng
@@ -142,8 +141,7 @@ end
 
 function CombatInput.init(pressed: Handler, released: Handler)
 	onPress, onRelease = pressed, released
-	useIas = pcall(build)
-	if not useIas then
+	if not pcall(build) then
 		connectFallback()
 	else
 		local onChanged = (Settings :: any).onChanged
@@ -158,17 +156,6 @@ function CombatInput.init(pressed: Handler, released: Handler)
 			release(name)
 		end
 	end)
-end
-
-function CombatInput.usesActionSystem(): boolean
-	return useIas
-end
-
--- Cho Combat.release khi mất điều khiển (ngất, mở bảng)
-function CombatInput.releaseAll()
-	for name in table.clone(holding) do
-		release(name)
-	end
 end
 
 return CombatInput

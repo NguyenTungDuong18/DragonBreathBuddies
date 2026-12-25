@@ -5,7 +5,6 @@ local RunService = game:GetService("RunService")
 
 local NAMES = {
 	-- client -> server
-	"ChooseElement", -- (element: string) chọn quả trứng đầu tiên, giống HatchEgg lúc chưa có rồng
 	"BreathStart", -- (targetId: string)
 	"BreathStop", -- ()
 	"Mount", -- (want: boolean) lên hoặc xuống rồng

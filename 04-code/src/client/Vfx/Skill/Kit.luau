@@ -192,19 +192,6 @@ function Kit.chain(n: number, ux: number, uy: number, uz: number)
 	end
 end
 
--- Cuộn dải xương quanh trục bay: xương b xoay a0 + da * (b - 1). Mảnh phẳng cuộn liên tục nên nhìn từ phía nào cũng có hình
-function Kit.twist(n: number, a0: number, da: number)
-	local B = Choreo.bones
-	for b = 1, n do
-		local o = (b - 1) * 12
-		local c, s = cos(a0 + da * (b - 1)), sin(a0 + da * (b - 1))
-		for row = 4, 10, 3 do
-			local r, u = B[o + row], B[o + row + 1]
-			B[o + row], B[o + row + 1] = r * c + u * s, u * c - r * s
-		end
-	end
-end
-
 -- cleanup: gọi đúng một lần khi xong, dừng hoặc lỗi
 function Kit.run(ctx: Ctx, spec: Spec, cleanup: (() -> ())?): Handle
 	local level = LEVEL[ctx.quality] or LEVEL.Medium

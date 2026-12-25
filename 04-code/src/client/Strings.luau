@@ -95,10 +95,6 @@ function Strings.bind(label: TextLabel | TextButton, key: string, ...: any)
 	label.Text = Strings.format(key, table.unpack(args))
 end
 
-function Strings.unbind(label: TextLabel | TextButton)
-	bound[label] = nil
-end
-
 -- Gọi khi đổi ngôn ngữ, cho bảng tự dựng lại phần chữ động
 function Strings.onChanged(listener: () -> ())
 	table.insert(listeners, listener)

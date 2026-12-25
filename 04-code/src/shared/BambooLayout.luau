@@ -176,7 +176,6 @@ function BambooLayout.addSolid(x: number, z: number, r: number)
 		end
 	end
 end
-BambooLayout.Solids = solids
 for _, s in WorldLayout.Structures do
 	if s.region == "RungTre" then
 		BambooLayout.addSolid(s.x, s.z, 15) -- nhà sàn 24 x 18
