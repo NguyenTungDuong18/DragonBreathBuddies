@@ -1,4 +1,6 @@
 --!strict
+--!native
+--!optimize 2
 -- Chiêu Băng. Giáo Băng: mảnh pha lê bay vào hợp thành giáo xuyên thẳng. Vườn Băng: hoa băng mọc từ tâm ra, nở đúng giờ rồi vỡ.
 local AuraChoreo = require(script.Parent.Parent.AuraChoreo)
 local Kit = require(script.Parent.Kit)
@@ -6,7 +8,7 @@ local Kit = require(script.Parent.Kit)
 local PTS = AuraChoreo.points
 local PX, PY, PZ, NX, NY, NZ = PTS[1], PTS[2], PTS[3], PTS[4], PTS[5], PTS[6]
 local smooth, span, outCubic = Kit.smooth, Kit.span, Kit.outCubic
-local sin, cos, tau, min = math.sin, math.cos, math.pi * 2, math.min
+local sin, cos, tau, min, max = math.sin, math.cos, math.pi * 2, math.min, math.max
 
 local Ice = {}
 local FLAT_A, FLAT_B = Vector3.xAxis, -Vector3.zAxis
@@ -52,17 +54,18 @@ Ice.IceLance = {
 			local d = min(P.range, 2.2 + P.speed * lt)
 			local pos = origin + dir * d
 			local vis = 1 - smooth(lt, fly, fly + 0.1)
-			scene.solid("spear", "VfxShard", pos, dir, up, lt * 5, w * 1.1, w * 1.1, w * 2.5, 1 - smooth(lt, 0, 0.03) * vis)
-			-- đuôi sương băng sau mũi giáo
+			scene.solid("spear", "VfxShard", pos, dir, up, lt * 5, w * 1.5, w * 1.5, w * 2.8, if vis > 0.5 then 0 else 1)
+			-- vệt sương nằm lại dọc đường giáo bay, gốc tan dần theo mũi
+			local rear = d * 0.75 * smooth(lt, 0.1, fly + 0.35)
 			for j = 1, 14 do
 				local s = (j - 1) / 13
 				local a = 2.2 * lt
-				local q = pos - dir * (1.5 + s * 12) + (right * cos(a) + up * sin(a)) * (0.35 * s * sin(9 * lt - s * 6))
+				local q = pos - dir * (1.5 + s * max(2, d - rear)) + up * (0.5 * s) + (right * cos(a) + up * sin(a)) * (0.5 * s * sin(9 * lt - s * 6))
 				PX[j], PY[j], PZ[j] = q.X, q.Y, q.Z
 				local n = right * cos(a * 1.7) + up * sin(a * 1.7)
 				NX[j], NY[j], NZ[j] = n.X, n.Y, n.Z
 			end
-			scene.strand("mist", "VfxAuMist", 14, 1 - 0.7 * vis)
+			scene.strand("mist", "VfxAuMist", 14, 0.25 + 0.75 * smooth(lt, fly, fly + 0.4))
 			for k = 1, SATELLITES[scene.detail] do
 				local a = 12 * lt + k * tau / 3
 				local at = pos - dir * (1.8 + k * 0.7) + (right * cos(a) + up * sin(a)) * 1.7
@@ -74,7 +77,7 @@ Ice.IceLance = {
 				local p = Vector3.new(hit[2], hit[3], hit[4])
 				if hit[5] < 0 and d >= hit[1] then
 					hit[5] = lt
-					scene.spark(p, up, 16, 18, 65)
+					scene.spark(p, up, 7, 18, 65)
 					scene.puff(p, up, 3, 5, 60)
 				end
 				local age = lt - hit[5]
@@ -106,7 +109,7 @@ Ice.IceGarden = {
 		local detail, seed = scene.detail, scene.seed
 		-- hoa băng: vòng trong to, vòng ngoài nhỏ, mọc theo thứ tự từ tâm ra
 		local RINGS = { { 0.3, 6, 1 }, { 0.62, 10, 2 }, { 0.92, 14, 3 } }
-		local SIZE = { { 2.1, 2.1, 5 }, { 1.6, 1.6, 3.6 }, { 1.15, 1.15, 2.5 } }
+		local SIZE = { { 1.1, 1.1, 1.1 }, { 1.3, 1.3, 1.5 }, { 1.5, 1.5, 1.9 } } -- giữa thấp, mép cao: không che người đứng trong
 		local crystals: { { number } } = {}
 		for ring, info in RINGS do
 			local count = info[2]
@@ -130,27 +133,25 @@ Ice.IceGarden = {
 			end
 			local melt = smooth(t, delay + hold, tEnd)
 			scene.disc("ground", "VfxAuSigilIce", center + Vector3.new(0, 0.1, 0), FLAT_A, FLAT_B, R * (0.15 + 0.85 * outCubic(span(t, 0, delay))), t * 0.7, 1 - 0.7 * smooth(t, 0, 0.12) * (1 - melt))
-			scene.solid("fl1", "VfxFlake", center + Vector3.new(0, 0.2, 0), Vector3.yAxis, Vector3.zAxis, t * 0.6, 3.6, 3.6, 3.6, 1 - 0.85 * smooth(t, 0.05, 0.2) * (1 - melt))
-			scene.solid("fl2", "VfxFlake", center + Vector3.new(0, 0.28, 0), Vector3.yAxis, Vector3.zAxis, -t * 0.45, 6.4, 6.4, 6.4, 1 - 0.7 * smooth(t, 0.1, 0.3) * (1 - melt))
 			for i, c in crystals do
-				local grown = smooth(t - c[2] / R * delay * 0.9 - c[4], 0, 0.17)
+				local grown = smooth(t - c[2] / R * delay * 0.9 - c[4], 0, 0.17) * (1 - smooth(t, delay + hold + c[4] * 2, tEnd)) -- tan thì tụt xuống đất, không làm mờ (mesh có viền mực)
 				if grown > 0.01 then
 					local s = SIZE[c[3]]
 					local height = s[3] * 2.45
 					local out = Vector3.new(cos(c[1]), 0, sin(c[1]))
 					local fwd = (Vector3.yAxis + out * (0.18 + c[4] * 2)).Unit
 					local base = center + out * c[2]
-					local at = base + Vector3.new(0, height * 0.5 * grown - height * 0.5 * (1 - grown) - 0.2, 0)
-					scene.solid("c" .. i, "VfxShard", at, fwd, out, c[1], s[1], s[2], s[3], 1 - grown * (1 - melt))
+					local at = base + fwd * (height * (0.62 * grown - 0.5)) -- chân cắm dưới đất
+					scene.solid("c" .. i, "VfxShard", at, fwd, out, c[1], s[1], s[2], s[3], 0)
 				end
 			end
 			if t >= delay and not burst then
 				burst = true
 				for k = 1, 10 do
 					local a = k / 10 * tau + seed
-					scene.spark(center + Vector3.new(0, 0.8, 0), Vector3.new(cos(a), 0.12, sin(a)), 6, R * 1.6, 8)
+					scene.spark(center + Vector3.new(0, 0.8, 0), Vector3.new(cos(a), 0.12, sin(a)), 3, R * 1.6, 8)
 				end
-				scene.puff(center + Vector3.new(0, 1, 0), Vector3.yAxis, 12, 10, 85)
+				scene.puff(center + Vector3.new(0, 0.6, 0), Vector3.yAxis, 6, 9, 88)
 				popOk = scene.flash()
 			end
 			if popOk and t < delay + 0.12 then

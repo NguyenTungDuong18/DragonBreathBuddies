@@ -8,7 +8,7 @@ local WorldLayout: any = if game
 local BambooLayout = {}
 
 export type Area = { id: string, vi: string, en: string, x: number, z: number, radius: number, levelMin: number, levelMax: number }
-export type Spawn = { area: string, kind: string, x: number, y: number, z: number, radius: number, count: number }
+export type Spawn = { area: string, kind: string, x: number, y: number, z: number, radius: number, count: number, levelMin: number, levelMax: number }
 export type Gate = { x: number, y: number, z: number, yaw: number }
 export type Clearing = { area: string, x: number, y: number, z: number, r: number }
 
@@ -101,39 +101,46 @@ function BambooLayout.areaAt(x: number, z: number): string?
 	return best
 end
 
--- Quái sinh ở trảng: mỗi trảng một dòng. Tổng 54 con cùng lúc (Bìa Rừng 18, Suối 18, Rừng Sâu 18 gồm 4 tinh anh).
--- Chỗ sinh cách mép trảng 5 stud. y là mặt đất thật.
-local COUNTS: { [number]: { string | number } } = {
-	{ "MangTinh", 4 }, { "MangTinh", 4 }, { "MangTinh", 4 }, { "MangTinh", 3 }, { "MangTinh", 3 },
-	{ "CuMoc", 4 }, { "CuMoc", 4 }, { "CuMoc", 4 }, { "CuMoc", 3 }, { "CuMoc", 3 },
-	{ "TreGay", 3 }, { "TreGay", 3 }, { "TreGay", 3 }, { "TreGay", 3 }, { "TreGay", 2 },
-}
-local spawns: { Spawn } = {}
-for i, c in clearings do
-	local row = COUNTS[i]
-	table.insert(spawns, { area = c.area, kind = row[1] :: string, x = c.x, y = c.y, z = c.z, radius = c.r - 5, count = row[2] :: number })
-end
--- Tinh anh Tre Trăm Đốt: một con ở bốn trong năm trảng Rừng Sâu (trừ trảng đầu tiên)
-for i = 12, 15 do
-	local c = clearings[i]
-	table.insert(spawns, { area = c.area, kind = "TreTramDot", x = c.x, y = c.y, z = c.z, radius = c.r - 5, count = 1 })
-end
-BambooLayout.Spawns = spawns
-
--- Cổng dịch chuyển: chỗ đứng khi tới (hướng nhìn vào khu). Cổng sân nằm ngoài viền rễ, nhìn về tâm sân.
-local function faceTo(x: number, z: number, tx: number, tz: number): number
-	return atan2(tx - x, tz - z)
-end
+-- Cổng dịch chuyển: chỗ đứng khi tới, yaw là hướng nhìn vào trảng đầu của khu (sân: nhìn vào tâm).
+-- Cách tâm trảng gần nhất ít nhất 45 stud: 25 stud quanh cổng là vùng an toàn, quái không sinh trong 35 stud (MobService).
 local function gate(x: number, z: number, toX: number, toZ: number): Gate
-	return { x = x, y = BambooLayout.groundAt(x, z), z = z, yaw = faceTo(x, z, toX, toZ) }
+	return { x = x, y = BambooLayout.groundAt(x, z), z = z, yaw = atan2(toX - x, toZ - z) }
 end
 local entr = BambooLayout.ArenaEntrance
 BambooLayout.Gates = {
-	BiaRung = gate(570, 778, 592, 800),
-	SuoiDomDom = gate(795, 885, 830, 880),
-	RungSau = gate(780, 985, 795, 1015),
-	SanMocTinh = gate(entr.x, entr.z, arena.x, arena.z),
+	BiaRung = gate(566, 776, 602, 817),
+	SuoiDomDom = gate(723, 829, 765, 850),
+	RungSau = gate(789, 970, 795, 1015),
+	SanMocTinh = gate(arena.x + entr.dx * (arena.radius - 4), arena.z + entr.dz * (arena.radius - 4), arena.x, arena.z),
 } :: { [string]: Gate }
+
+-- Quái sinh ở trảng, cấp tăng dần theo quãng đường từ cổng của khu. Tổng 54 con cùng lúc (Bìa Rừng 18, Suối 18, Rừng Sâu 18 gồm 4 tinh anh).
+-- Chỗ sinh cách mép trảng 5 stud. y là mặt đất thật.
+type Row = { kind: string, count: number, lo: number, hi: number }
+local function row(kind: string, count: number, lo: number, hi: number): Row
+	return { kind = kind, count = count, lo = lo, hi = hi }
+end
+local ROWS: { Row } = {
+	row("MangTinh", 3, 1, 2), row("MangTinh", 4, 3, 4), row("MangTinh", 4, 2, 3), row("MangTinh", 3, 6, 7), row("MangTinh", 3, 4, 5),
+	row("CuMoc", 4, 7, 8), row("CuMoc", 4, 8, 9), row("CuMoc", 4, 10, 11), row("CuMoc", 3, 11, 13), row("CuMoc", 3, 12, 14),
+	row("TreGay", 3, 14, 15), row("TreGay", 3, 15, 16), row("TreGay", 3, 17, 18), row("TreGay", 3, 18, 20), row("TreGay", 2, 16, 17),
+}
+local spawns: { Spawn } = {}
+-- Con đầu tiên người mới gặp: cấp 1, đứng một mình cách cổng Bìa Rừng 40 stud, ngay giữa tầm nhìn
+do
+	local g, c = BambooLayout.Gates.BiaRung, clearings[1]
+	table.insert(spawns, { area = "BiaRung", kind = "MangTinh", x = g.x + math.sin(g.yaw) * 40, y = c.y, z = g.z + math.cos(g.yaw) * 40, radius = 3, count = 1, levelMin = 1, levelMax = 1 })
+end
+for i, c in clearings do
+	local w = ROWS[i]
+	table.insert(spawns, { area = c.area, kind = w.kind, x = c.x, y = c.y, z = c.z, radius = c.r - 5, count = w.count, levelMin = w.lo, levelMax = w.hi })
+end
+-- Tinh anh Tre Trăm Đốt: một con ở bốn trong năm trảng Rừng Sâu (trừ trảng đầu tiên)
+for i = 12, 15 do
+	local c, w = clearings[i], ROWS[i]
+	table.insert(spawns, { area = c.area, kind = "TreTramDot", x = c.x, y = c.y, z = c.z, radius = c.r - 5, count = 1, levelMin = math.max(w.lo, 16), levelMax = math.max(w.hi, 16) })
+end
+BambooLayout.Spawns = spawns
 
 -- Mô tả cầu tre (server dựng ván, client trang trí)
 BambooLayout.Bridges = BAM.bridges
@@ -195,6 +202,21 @@ local function generate(): { Prop }
 		end
 	end
 	local trailDistance = WorldLayout.trailDistance
+	-- 30 stud quanh cổng và lối nhìn từ cổng ra trảng đầu luôn trống (camera sau lưng người vừa tới không bị che)
+	local function nearGate(x: number, z: number): boolean
+		for id, g in BambooLayout.Gates do
+			local dx, dz = x - g.x, z - g.z
+			if dx * dx + dz * dz < 31 * 31 then
+				return true
+			end
+			local fx, fz = math.sin(g.yaw), math.cos(g.yaw)
+			local along = dx * fx + dz * fz
+			if id ~= "SanMocTinh" and along > 0 and along < 62 and math.abs(dx * fz - dz * fx) < 11 then
+				return true
+			end
+		end
+		return false
+	end
 	-- chỗ trống cho cây: khô, thoải, cách trảng, đường mòn, cổng, nhà, sân
 	local function free(x: number, z: number, clearingGap: number, trailGap: number): boolean
 		if BambooLayout.groundAt(x, z) < WATER + 1.6 then
@@ -208,10 +230,8 @@ local function generate(): { Prop }
 		if sqrt((x - arena.x) ^ 2 + (z - arena.z) ^ 2) < arena.radius + BambooLayout.ArenaRim + 16 then
 			return false
 		end
-		for _, g in BambooLayout.Gates do
-			if (x - g.x) ^ 2 + (z - g.z) ^ 2 < 100 then
-				return false
-			end
+		if nearGate(x, z) then
+			return false
 		end
 		for _, h in houses do
 			if (x - h[1]) ^ 2 + (z - h[2]) ^ 2 < 22 * 22 then
@@ -223,8 +243,8 @@ local function generate(): { Prop }
 		end
 		return slopeAt(x, z) < 0.5
 	end
-	local function add(kind: string, x: number, z: number, s: number, solid: number?, area: string?)
-		table.insert(list, { kind = kind, x = x, z = z, yaw = rand() * 6.283, s = s, area = area or BambooLayout.areaAt(x, z), solid = solid })
+	local function add(kind: string, x: number, z: number, s: number, solid: number?, area: string?, yaw: number?)
+		table.insert(list, { kind = kind, x = x, z = z, yaw = yaw or rand() * 6.283, s = s, area = area or BambooLayout.areaAt(x, z), solid = solid })
 	end
 	local function ring(c: Clearing, gap: number, spread: number, step: number, fn: (x: number, z: number, k: number) -> ())
 		local n = floor(2 * math.pi * (c.r + gap + spread / 2) / step)
@@ -234,25 +254,28 @@ local function generate(): { Prop }
 			fn(c.x + math.sin(a) * d, c.z + math.cos(a) * d, k)
 		end
 	end
-	-- 1. Tường tre quanh mỗi trảng: thấp và thưa ở Bìa Rừng, cao vút và thưa hơn ở Rừng Sâu (camera không bị thân tre che)
+	-- 1. Vách tre quanh mỗi trảng: mảnh vách rộng 9 stud xếp vòng, hở đúng chỗ đường mòn đi qua; vòng ngoài so le, cao hơn
 	for _, c in clearings do
-		ring(c, 4, 7, if c.area == "RungSau" then 9 else 6, function(x, z, k)
-			if not free(x, z, 3, 4) then
-				return
+		local deep = c.area == "RungSau"
+		for lap, spec in { { 6, 7.4, 0.8 }, { 14, 8.6, 1.05 } } do
+			local r = c.r + spec[1]
+			local n = floor(2 * math.pi * r / spec[2])
+			for k = 1, n do
+				local a = (k + lap * 0.5 + (rand() - 0.5) * 0.3) / n * 2 * math.pi
+				local d = r + (rand() - 0.5) * 2.5
+				local x, z = c.x + math.sin(a) * d, c.z + math.cos(a) * d
+				if free(x, z, 5, 5) then
+					if deep and k % (if lap == 1 then 6 else 2) == 0 then
+						add(if lap == 1 then "Broken" else "Old", x, z, 0.85 + rand() * 0.35, nil, c.area)
+						continue
+					end
+					add("Wall", x, z, (spec[3] + rand() * 0.25) * (if deep then 1.25 else 1), nil, c.area, a + (rand() - 0.5) * 0.4)
+				end
 			end
-			if c.area == "BiaRung" then
-				add(if k % 3 == 0 then "Shoot" else "Clump", x, z, 0.55 + rand() * 0.3, nil, c.area)
-			elseif c.area == "SuoiDomDom" then
-				add(if k % 4 == 0 then "Shoot" else "Clump", x, z, 0.65 + rand() * 0.3, nil, c.area)
-			elseif k % 5 == 0 then
-				add("Broken", x, z, 0.9 + rand() * 0.3, nil, c.area)
-			elseif rand() < 0.75 then
-				add("Old", x, z, 0.85 + rand() * 0.3, nil, c.area)
-			end
-		end)
+		end
 	end
-	-- 2. Rừng nền giữa các trảng: lưới 17 stud lệch ngẫu nhiên, đậm dần theo khu
-	local density = { BiaRung = 0.42, SuoiDomDom = 0.5, RungSau = 0.7 }
+	-- 2. Rừng nền giữa các trảng: lưới 17 stud lệch ngẫu nhiên, đậm dần theo khu; Rừng Sâu có tre già cao vút và tre gãy
+	local density = { BiaRung = 0.55, SuoiDomDom = 0.6, RungSau = 0.75 }
 	for gx = 440, 1010, 17 do
 		for gz = 720, 1235, 17 do
 			local x, z = gx + (rand() - 0.5) * 12, gz + (rand() - 0.5) * 12
@@ -261,12 +284,13 @@ local function generate(): { Prop }
 			for _, c in clearings do
 				near = math.min(near, sqrt((x - c.x) ^ 2 + (z - c.z) ^ 2) - c.r)
 			end
-			if near < 70 and free(x, z, 16, 5) and rand() < (density[area or ""] or 0.3) then
+			if near < 70 and free(x, z, 20, 7) and rand() < (density[area or ""] or 0.4) then
 				local a = area or "BiaRung"
 				if a == "RungSau" then
-					add(if rand() < 0.2 then "Broken" else "Old", x, z, 0.9 + rand() * 0.5, nil, a)
+					local r = rand()
+					add(if r < 0.15 then "Broken" elseif r < 0.7 then "Old" else "Wall", x, z, 0.95 + rand() * 0.4, nil, a)
 				else
-					add("Clump", x, z, 0.8 + rand() * 0.5, nil, a)
+					add("Wall", x, z, 1 + rand() * 0.4, nil, a)
 				end
 			end
 		end
@@ -297,47 +321,51 @@ local function generate(): { Prop }
 			end
 		end
 	end
-	-- 4. Rào tre bản làng hai bên cổng Bìa Rừng, chừa lối đường mòn
+	-- 4. Rào tre bản làng: hai cánh cung hai bên cổng Bìa Rừng, cách cổng 34 stud
 	local gate = BambooLayout.Gates.BiaRung
 	for _, side in { -1, 1 } do
-		for k = 0, 4 do
-			local x, z = gate.x + side * (16 + k * 8), gate.z - 8
-			if BambooLayout.groundAt(x, z) > WATER + 2 and trailDistance(x, z) > 4 and slopeAt(x, z) < 0.4 then
-				table.insert(list, { kind = "Fence", x = x, z = z, yaw = 0, s = 1, area = "BiaRung" })
+		for k = 0, 5 do
+			local a = gate.yaw + side * (1.35 + k * 0.24)
+			local x, z = gate.x + math.sin(a) * 34, gate.z + math.cos(a) * 34
+			local open = BambooLayout.groundAt(x, z) > WATER + 2 and trailDistance(x, z) > 5 and slopeAt(x, z) < 0.4
+			for _, h in houses do
+				open = open and (x - h[1]) ^ 2 + (z - h[2]) ^ 2 > 17 * 17
+			end
+			if open then
+				table.insert(list, { kind = "Fence", x = x, z = z, yaw = a, s = 1, area = "BiaRung" })
 			end
 		end
 	end
 	-- 5. Mốc nhìn từ xa: đa cổ thụ ở cổng Bìa Rừng, tháp đèn ở cầu tre, tháp tím ở lối lên Rừng Sâu
-	table.insert(list, { kind = "Banyan", x = gate.x - 24, z = gate.z + 6, yaw = 1.2, s = 1, area = "BiaRung", solid = 3 })
+	table.insert(list, { kind = "Banyan", x = gate.x - 46, z = gate.z + 14, yaw = 1.2, s = 1, area = "BiaRung", solid = 3 })
 	table.insert(list, { kind = "TotemWarm", x = 800, z = 856, yaw = 0, s = 1, area = "SuoiDomDom" })
 	table.insert(list, { kind = "TotemPurple", x = 752, z = 984, yaw = 0, s = 1.1, area = "RungSau" })
-	-- 6. Đèn lồng treo dọc đường mòn ở Suối Đom Đóm và quanh cầu; hai cột ở cổng Bìa Rừng
+	-- 6. Đèn lồng tre thưa dọc đường mòn Suối Đom Đóm: ngoài trảng, ngoài vùng cổng, lùi khỏi mép đường 4 stud
 	for _, tr in WorldLayout.Trails do
 		if tr.id == "BiaSuoi" or tr.id == "BenSuoi" then
-			local travelled = 0
 			for i = 1, #tr.pts - 1 do
 				local p0, p1 = tr.pts[i], tr.pts[i + 1]
 				local dx, dz = p1[1] - p0[1], p1[2] - p0[2]
 				local len = sqrt(dx * dx + dz * dz)
-				local nx, nz = -dz / len, dx / len
-				local d = 8 - travelled % 22
-				if d < 0 then
-					d += 22
+				local side = if i % 2 == 0 then 1 else -1
+				local nx, nz = -dz / len * side, dx / len * side
+				local x, z = (p0[1] + p1[1]) / 2 + nx * 7, (p0[2] + p1[2]) / 2 + nz * 7
+				if free(x, z, 1, 3) then
+					table.insert(list, { kind = "Lamp", x = x, z = z, yaw = math.atan2(nx, nz), s = 1, area = "SuoiDomDom" })
 				end
-				while d < len do
-					local side = if floor((travelled + d) / 22) % 2 == 0 then 1 else -1
-					local x, z = p0[1] + dx / len * d + nx * side * 4.2, p0[2] + dz / len * d + nz * side * 4.2
-					if BambooLayout.groundAt(x, z) > WATER + 2 then
-						table.insert(list, { kind = "Lamp", x = x, z = z, yaw = math.atan2(nx * side, nz * side), s = 1, area = "SuoiDomDom" })
-					end
-					d += 22
-				end
-				travelled += len
 			end
 		end
 	end
-	for _, side in { -1, 1 } do
-		table.insert(list, { kind = "Lamp", x = gate.x + side * 9, z = gate.z, yaw = if side > 0 then -1.57 else 1.57, s = 1, area = "BiaRung" })
+	for _, br in BambooLayout.Bridges do -- bốn đèn ở hai đầu cầu tre
+		local ux, uz = math.sin(br.yaw), math.cos(br.yaw)
+		for _, e in { -1, 1 } do
+			for _, side in { -1, 1 } do
+				local x, z = br.x + ux * e * (br.length / 2 + 1) + uz * side * 6, br.z + uz * e * (br.length / 2 + 1) - ux * side * 6
+				if BambooLayout.groundAt(x, z) > WATER then
+					table.insert(list, { kind = "Lamp", x = x, z = z, yaw = math.atan2(uz * side, -ux * side), s = 1, area = "SuoiDomDom" })
+				end
+			end
+		end
 	end
 	-- 7. Hoa nở khi vùng được thanh tẩy: quanh rìa trảng
 	for _, c in clearings do
@@ -356,7 +384,7 @@ function BambooLayout.props(): { Prop }
 	if not props then
 		props = ready
 		for _, p in ready do
-			local r = p.solid or (if p.kind == "Clump" or p.kind == "Old" then 1.1 * p.s else nil)
+			local r = p.solid or (if p.kind == "Wall" or p.kind == "Old" then 1.1 * p.s else nil)
 			if r then
 				BambooLayout.addSolid(p.x, p.z, r)
 			end
@@ -365,14 +393,20 @@ function BambooLayout.props(): { Prop }
 	return ready
 end
 
--- Biển chỉ cấp: ở mỗi cổng và đầu mỗi lối giữa hai khu
+-- Khung cổng và biển chỉ cấp của mỗi khu: đứng hai bên lối nhìn, chếch trước người vừa tới 14 stud, quay mặt về họ.
+-- Không đặt thẳng trước hay sau lưng vì sẽ che camera.
+export type Stand = { area: string, x: number, z: number, yaw: number }
+BambooLayout.Doors = {} :: { Stand }
 BambooLayout.Signs = {
-	{ area = "BiaRung", x = 579, z = 782, yaw = 0.2 },
-	{ area = "BiaRung", x = 700, z = 812, yaw = -1.2 },
-	{ area = "SuoiDomDom", x = 803, z = 892, yaw = 1.0 },
-	{ area = "RungSau", x = 790, z = 975, yaw = 0.3 },
-	{ area = "SanMocTinh", x = 749, z = 1100, yaw = -1.0 },
-} :: { { area: string, x: number, z: number, yaw: number } }
+	{ area = "SanMocTinh", x = 738, z = 1108, yaw = atan2(738 - 765, 1108 - 1105) },
+} :: { Stand }
+for _, id in { "BiaRung", "SuoiDomDom", "RungSau" } do
+	local g = BambooLayout.Gates[id]
+	for side, list in { [-1] = BambooLayout.Signs, [1] = BambooLayout.Doors } :: { [number]: { Stand } } do
+		local a = g.yaw - side * 1.1
+		table.insert(list, { area = id, x = g.x + math.sin(a) * 15, z = g.z + math.cos(a) * 15, yaw = a })
+	end
+end
 
 -- Đi bộ được: có đất khô, không dốc quá 0,7, không trong vật cản (cây, đá, nhà)
 function BambooLayout.walkable(x: number, z: number): boolean

@@ -21,7 +21,6 @@ local list: ScrollingFrame
 local rows: { [string]: { button: TextButton, note: TextLabel, frame: Frame } } = {}
 local bossAt = 0 -- giờ boss kế tiếp xuất hiện (từ BossEvent "Soon"); 0 nếu chưa biết
 local bossKind = "MocTinh"
-local bossLive = false
 local token = 0
 
 local function clock(seconds: number): string
@@ -30,7 +29,7 @@ local function clock(seconds: number): string
 end
 
 local function bossNote(): string
-	if bossLive then
+	if Data.boss() then
 		return Strings.format("BossHere", Data.mobName(bossKind))
 	elseif bossAt > Workspace:GetServerTimeNow() then
 		return Strings.format("BossIn", Data.mobName(bossKind), clock(bossAt - Workspace:GetServerTimeNow()))
@@ -73,7 +72,7 @@ local function build()
 		go.Activated:Connect(function()
 			if PanelKit.busy() then
 				AudioBridge.ui("Error")
-				hereLabel.Text = Strings.get("TravelBusy")
+				hereLabel.Text = Strings.get("TravelBlocked")
 				return
 			end
 			AudioBridge.ui("Click")
@@ -127,11 +126,9 @@ function MapPanel.init(gui: ScreenGui)
 		end
 		bossKind = event.boss or bossKind
 		if event.kind == "Soon" then
-			bossAt, bossLive = event.at or 0, false
-		elseif event.kind == "Appear" then
-			bossLive = true
-		elseif event.kind == "Down" or event.kind == "Reset" then
-			bossLive, bossAt = false, 0
+			bossAt = event.at or 0
+		else
+			bossAt = 0
 		end
 	end)
 	Strings.onChanged(refresh)

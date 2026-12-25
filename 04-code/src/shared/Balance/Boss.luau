@@ -29,7 +29,7 @@ return {
 		walk = 5, -- đi chậm về phía người gần nhất khi chưa có đòn
 		glide = 45, -- lao tới mục tiêu trong lúc gồng Quật Cành
 		-- Quật Cành: quét nửa vòng trước mặt
-		swing = { windup = 0.9, cooldown = 8, reach = 14, range = 22, angle = 180, damagePct = 0.18, fastFactor = 0.8, recover = 0.5 },
+		swing = { windup = 0.9, cooldown = 8, reach = 14, range = 20, angle = 180, damagePct = 0.18, fastFactor = 0.8, recover = 0.5 },
 		-- Rễ Trói: rễ dưới đất khóa vị trí rồi trồi lên, trượt thì đuổi một lần nữa. damagePct là cú trồi lên; cộng Quật Cành đi kèm (18%) là 30% như tài liệu
 		roots = {
 			count = 5, countRage = 8, -- 8 đường khi dưới 50% máu

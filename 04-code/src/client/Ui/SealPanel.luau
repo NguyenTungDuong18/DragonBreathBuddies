@@ -41,6 +41,11 @@ local function sealOf(id: string?): Types.Seal?
 	return nil
 end
 
+-- Chưa có Ấn nào thì Mảnh vẫn đổi được: mặc định loại Ấn của boss đầu tiên
+local function kindOf(seal: Types.Seal?): string
+	return if seal then seal.kind else "RenThieng"
+end
+
 local function countSame(seal: Types.Seal): number
 	local view = ProfileStore.get() :: Types.ProfileView
 	local n = 0
@@ -61,7 +66,7 @@ end
 local function compare(dragon: Types.Dragon, seal: Types.Seal?): string
 	local equipped = sealOf(dragon.sealId)
 	local function bonusOf(item: Types.Seal?): { [string]: number }
-		local result = { hp = 0, mana = 0, atk = 0, skill = 0 }
+		local result: { [string]: number } = {}
 		if item then
 			local info = Data.sealInfo(item.kind)
 			local pct = info.pct[item.tier] or 0
@@ -143,11 +148,10 @@ local function refresh()
 	mergeButton.Text = Strings.format("SealMerge", math.min(same, need), need)
 	UiKit.enable(mergeButton, seal ~= nil and seal.tier < 3 and same >= need)
 	-- Mảnh của boss sinh ra loại Ấn đang chọn
-	local boss = if seal then Data.sealInfo(seal.kind).boss else nil
-	local shards = if boss then view.bossShards[boss] or 0 else 0
+	local shards = view.bossShards[Data.sealInfo(kindOf(seal)).boss] or 0
 	local cost = Data.shardCost()
 	shardLabel.Text = Strings.format("ShardCount", shards, cost)
-	UiKit.enable(exchangeButton, seal ~= nil and shards >= cost)
+	UiKit.enable(exchangeButton, shards >= cost)
 end
 
 function SealPanel.init(gui: ScreenGui)
@@ -185,10 +189,8 @@ function SealPanel.init(gui: ScreenGui)
 	end)
 	exchangeButton.Activated:Connect(function()
 		local seal = sealOf(selectedId)
-		if seal then
-			AudioBridge.ui("Buy")
-			Net.fire("ExchangeShards", seal.kind)
-		end
+		AudioBridge.ui("Buy")
+		Net.fire("ExchangeShards", kindOf(seal))
 	end)
 	window.onOpen = refresh
 	ProfileStore.onChanged(refresh)

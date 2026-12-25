@@ -400,7 +400,7 @@ end
 
 function ACTS.Dazed(self: any, t: number, T: number): any
 	local down = smooth(seg(t, 0, 0.6)) * (1 - smooth(seg(t, T - 0.7, T)))
-	local r: any = { arm = {}, dy = -3.2 * down, tp = 0.42 * down, hp = 0.05 * down + sin(t * 1.3) * 0.08 * down, lid = 0.65 * down, door = lerp(0.18, 1, down), brow = lerp(0.35, -0.7, down), glow = lerp(0.35, 1, down),
+	local r: any = { arm = {}, dy = -1.4 * down, tp = -0.06 * down, hp = 0.22 * down + sin(t * 1.3) * 0.08 * down, lid = 0.65 * down, door = lerp(0.18, 1, down), brow = lerp(0.35, -0.7, down), glow = lerp(0.35, 1, down),
 		eye = lerp(0.6, 0.2, down), spread = -0.3 * down, raise = -0.4 * down, jaw = 0.12 * down, tr = sin(t * 1.7) * 0.07 * down, ty = sin(t * 1.1) * 0.1 * down, core = 1 }
 	for _, side in { "L", "R" } do
 		local a, f = self.armData[side], if side == "L" then -1 else 1
@@ -879,7 +879,7 @@ function root.step(self: any, dt: number)
 	spring(self.coil, coilGoal, a, b, c, d)
 	spring(self.hurt.x, 0, a, b, c, d)
 	self.sinkS = sink
-	local coil = clamp(self.coil.x, 0, 1.2)
+	local coil = clamp(self.coil.x, 0, 1)
 	local pts: { Vector3 } = {}
 	local step = (self.rest[2] - self.rest[1]).Y
 	local shape = self.shape :: ((number, number, number, number) -> Vector3)?
@@ -890,13 +890,12 @@ function root.step(self: any, dt: number)
 		if shape then
 			pos = shape(i, self.count, t, s)
 		else
-			-- thả lỏng: uốn sóng lan lên ngọn; quấn: xoắn ốc quanh trục, bán kính nhỏ dần, nén bước
+			-- quấn (coil = 1): xoắn ốc vừa khít một người, mỗi đốt đi đúng một độ dài đốt để không rối; thả lỏng: dựng đứng, uốn sóng
 			local u = (i - 1) / (self.count - 1)
-			local sway = (1 - coil) * u * u * 2.2
-			local ang = s / 5.2 * 2 * pi * coil + (1 - coil) * 0.3
-			local rad = lerp(sway, 1.7 * (1 - 0.15 * u), coil)
-			local h = s * lerp(1, 0.42, coil)
-			pos = V3(rad * cos(ang + t * 0.6 * (1 - coil)) + (sin(t * 1.9 + s * 0.5 + self.seed) * 0.35 + tremble * 0.6 * sin(t * 31)) * u * (1 - coil * 0.7) + sin(t * 40 + s) * shakeA * 0.15, h, rad * sin(ang + t * 0.5 * (1 - coil)) + cos(t * 1.4 + s * 0.6 + self.seed) * 0.35 * u * (1 - coil) )
+			local turn = (i - 1) * 0.62 + sin(t * 7) * 0.04 + self.seed
+			local r = 1.85 + sin(t * 9 + i) * 0.04 + tremble * 0.5 * sin(t * 31 + i)
+			local loose = V3(sin(t * 1.9 + s * 0.5) * 0.6 * u + sin(t * 40 + s) * shakeA * 0.15, s, cos(t * 1.4 + s * 0.6) * 0.6 * u)
+			pos = loose:Lerp(V3(cos(turn) * r, s * 0.32 - 0.2, sin(turn) * r), coil)
 		end
 		pts[i] = pos
 	end
@@ -1120,14 +1119,14 @@ function BossAnimator.new(kind: string, parent: Instance, quality: string): Mob
 		core.CanCollide, core.CanQuery, core.CanTouch, core.CastShadow, core.Transparency = false, false, false, false, 1
 		core.Color = Color3.new(0.78 * NEON_DIM, 0.52 * NEON_DIM, 1 * NEON_DIM)
 		local pl = Instance.new("PointLight")
-		pl.Color, pl.Range, pl.Brightness, pl.Parent = Color3.fromRGB(190, 130, 255), 24, 0, core
+		pl.Color, pl.Range, pl.Brightness, pl.Parent = Color3.fromRGB(190, 130, 255), 11, 0, core -- chỉ hắt quanh hốc ngực, không nhuộm cả thân
 		core.Parent = model
 		self.extra.core, self.extra.coreLight = core, pl
 		if not light then
 			local shield = Instance.new("Part")
-			shield.Name, shield.Shape, shield.Material, shield.Size, shield.Anchored = "Shield", Enum.PartType.Ball, Enum.Material.Neon, V3(46, 46, 46), true
+			shield.Name, shield.Shape, shield.Material, shield.Size, shield.Anchored = "Shield", Enum.PartType.Ball, Enum.Material.ForceField, V3(46, 46, 46), true
 			shield.CanCollide, shield.CanQuery, shield.CanTouch, shield.CastShadow, shield.Transparency = false, false, false, false, 1
-			shield.Color = Color3.new(1 * NEON_DIM, 0.82 * NEON_DIM, 0.4 * NEON_DIM)
+			shield.Color = Color3.fromRGB(255, 190, 70) -- chỉ sáng ở mép nên không che boss
 			shield.Parent = model
 			self.extra.shield = shield
 		end
@@ -1190,12 +1189,12 @@ function Mob.Update(self: any, dt: number)
 		core.CFrame = self:GetAnchor("Core")
 		local a = clamp(self.coreA, 0, 1) * pulse
 		core.Transparency = 1 - clamp(a, 0, 1)
-		light.Brightness = a * 1.6
+		light.Brightness = a * 0.8
 	end
 	if e.shield then
 		local s = e.shield
 		s.CFrame = pivot * CF(0, self.height * 0.5 - 2, 0)
-		s.Transparency = 1 - clamp(self.shieldA.x, 0, 1) * (0.2 + 0.05 * sin(self.time * 7))
+		s.Transparency = 1 - clamp(self.shieldA.x, 0, 1) * (0.9 + 0.1 * sin(self.time * 7))
 	end
 end
 

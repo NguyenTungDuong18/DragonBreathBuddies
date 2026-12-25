@@ -4,18 +4,20 @@
 local Players = game:GetService("Players")
 local TweenService = game:GetService("TweenService")
 
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Mobs = require(ReplicatedStorage.DBB.Balance.Mobs)
 local Palette = require(script.Parent.Parent.Palette)
 local Strings = require(script.Parent.Parent.Strings)
 local UiKit = require(script.Parent.Parent.UiKit)
 local Assign = require(script.Parent.Assign)
 local Data = require(script.Parent.Data)
 local Net = require(script.Parent.Net)
-local Prefs = require(script.Parent.Prefs)
 local Screen = require(script.Parent.Screen)
 
 local BossBar = {}
 
-local THRESHOLD = 0.03 -- ngưỡng đóng góp của boss (06 mục 7); LOI đổi thì sửa ở đây
+local THRESHOLD = Mobs.MocTinh.threshold
 local SCALE = 2 -- thanh góp rộng bằng 2 lần ngưỡng
 local SHOW_RADIUS = 220
 
@@ -81,9 +83,6 @@ local function refreshPhase()
 end
 
 local function visibleFor(config: Instance): boolean
-	if config:GetAttribute("State") == "Purify" then
-		return false
-	end
 	if player:GetAttribute("Area") == "SanMocTinh" then
 		return true
 	end
@@ -117,16 +116,8 @@ end
 -- Nhìn lại mỗi nửa giây: boss nào đang gần, có nên hiện không
 local function poll()
 	while true do
-		local folder = Net.mobs()
-		local found: Instance? = nil
-		if folder then
-			for _, config in folder:GetChildren() do
-				if config:GetAttribute("Kind") == "MocTinh" and visibleFor(config) then
-					found = config
-					break
-				end
-			end
-		end
+		local live = Data.boss()
+		local found = if live and visibleFor(live) then live else nil
 		if found then
 			attach(found)
 		elseif boss ~= nil and not (boss :: Instance).Parent then
@@ -136,14 +127,14 @@ local function poll()
 			boss = nil
 			clearWatchers()
 		end
-		set(box, "Visible", boss ~= nil and Prefs.get("hideHud") ~= true)
+		set(box, "Visible", boss ~= nil)
 		task.wait(0.5)
 	end
 end
 
 function BossBar.init(gui: ScreenGui)
 	Screen.init(gui)
-	box = UiKit.frame(gui, UDim2.fromOffset(360, 52), UDim2.new(), Palette.Cream, 14)
+	box = UiKit.frame(Screen.hud(gui), UDim2.fromOffset(360, 52), UDim2.new(), Palette.Cream, 14)
 	box.Name = "ThanhBoss"
 	box.Visible = false
 	UiKit.stroke(box, Palette.Brown, 3)

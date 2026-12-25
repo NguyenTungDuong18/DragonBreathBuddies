@@ -60,7 +60,8 @@ function DownScreen.init(gui: ScreenGui)
 	box.Name = "BiHa"
 	box.BackgroundColor3 = Palette.Elements.Ice.ink
 	box.BackgroundTransparency = 0.55
-	box.Size = UDim2.fromScale(1, 1)
+	box.Size = UDim2.new(1, 0, 1, 200) -- phủ cả dải thanh Roblox
+	box.Position = UDim2.fromOffset(0, -100)
 	box.Active = false
 	box.Visible = false
 	box.ZIndex = 15
