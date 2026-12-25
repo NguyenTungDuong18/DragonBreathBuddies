@@ -106,7 +106,8 @@ end
 local MAX_PUSH = 1.2 -- stud mỗi nhịp, để tách ra êm chứ không bật đi
 
 -- Không chồng lên quái khác và người: chồng bao nhiêu thì lùi ra bấy nhiêu. Nhờ vậy cả bầy tự đứng thành vòng quanh mục tiêu.
-local function spread(mob: Mob, env: Env)
+-- Trả về quãng đang chồng.
+local function spread(mob: Mob, env: Env): number
 	local px, pz, r = 0, 0, mob.def.radius
 	local function push(x: number, z: number, want: number, share: number)
 		local dx, dz = mob.x - x, mob.z - z
@@ -125,7 +126,8 @@ local function spread(mob: Mob, env: Env)
 	for _, other in env.neighbors do
 		local reach = r + other.def.radius
 		if math.abs(other.x - x) < reach and math.abs(other.z - z) < reach and other ~= mob then
-			push(other.x, other.z, reach, 0.5)
+			local still = other.state == "Windup" or other.state == "Attack" or other.state == "Stagger"
+			push(other.x, other.z, reach, if still then 1 else 0.75) -- con kia đang ra đòn, không nhường được
 		end
 	end
 	for _, p in env.players do
@@ -139,6 +141,7 @@ local function spread(mob: Mob, env: Env)
 		local k = math.min(1, MAX_PUSH / length)
 		moveTo(mob, mob.x + px * k, mob.z + pz * k, env)
 	end
+	return length
 end
 
 local function walk(mob: Mob, tx: number, tz: number, speed: number, dt: number, env: Env)
@@ -241,25 +244,25 @@ function MobBrain.step(mob: Mob, dt: number, now: number, env: Env, rules: Rules
 		return
 	end
 
-	if mob.target or mob.state == "Walk" then
-		spread(mob, env)
-	end
 	local target = pickTarget(mob, env, now)
 	if mob.target and not target then
 		mob.leashing = true -- mục tiêu ngất, vào cổng hoặc bỏ đi: về chỗ và hồi máu
 	end
 	mob.target = if target then target.userId else nil
 	if target and attack then
+		local overlap = spread(mob, env)
 		local d = dist(mob.x, mob.z, target.x, target.z)
 		local high = target.y - env.ground(mob.x, mob.z) > rules.HighAltitude
 		local chosen = if high and d <= RANGED.range then RANGED else attack
-		if now >= mob.nextAttackAt and d <= chosen.range and env.requestSlot(target.userId) then
+		-- Còn chồng lên con khác thì tách ra đã: vào thế ra đòn là đứng yên, sẽ chồng suốt cú đánh
+		if now >= mob.nextAttackAt and d <= chosen.range and overlap < 0.25 and env.requestSlot(target.userId) then
 			mob.slot = target.userId
 			startAttack(mob, chosen, target, now, env)
 			return
 		end
 		if not high and d > math.max(attack.range * 0.7, mob.def.radius + target.radius + 0.3) then
 			walk(mob, target.x, target.z, speedNow(mob, now) * CHASE, dt, env)
+			spread(mob, env) -- bước tới có thể vừa chen vào con khác
 			setState(mob, "Walk", now)
 		elseif mob.state ~= "Idle" then
 			mob.yaw = math.atan2(-(target.x - mob.x), -(target.z - mob.z))
@@ -276,6 +279,7 @@ function MobBrain.step(mob: Mob, dt: number, now: number, env: Env, rules: Rules
 			setState(mob, "Idle", now + 2 + env.random() * 3)
 		else
 			walk(mob, mob.wanderX, mob.wanderZ, speedNow(mob, now), dt, env)
+			spread(mob, env)
 		end
 	elseif now >= mob.stateUntil and mob.def.speed > 0 then
 		local angle, radius = env.random() * math.pi * 2, 3 + env.random() * 5

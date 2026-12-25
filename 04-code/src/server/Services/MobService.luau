@@ -17,7 +17,7 @@ local MobService = {}
 MobService.__index = MobService
 
 export type Layout = {
-	Spawns: { { area: string, kind: string, x: number, y: number, z: number, radius: number, count: number, levelMin: number?, levelMax: number? } },
+	Spawns: { { area: string, kind: string, x: number, y: number, z: number, radius: number, count: number, levelMin: number, levelMax: number } },
 	groundAt: (number, number) -> number,
 	walkable: (number, number) -> boolean,
 	Gates: { [string]: CombatService.Gate },
@@ -544,24 +544,9 @@ end
 
 -- Bảng sinh quái theo BambooLayout.Spawns: mỗi con một hàng, chết thì sinh lại đúng hàng đó
 function MobService.SpawnAll(self: MobService)
-	-- Cấp tăng theo khoảng cách từ cổng của khu: trảng đầu là cấp thấp nhất. Dòng có levelMin/levelMax thì theo bản đồ.
-	local near: { [string]: number }, far: { [string]: number } = {}, {}
-	local function away(row: any): number
-		local gate = self.layout.Gates[row.area]
-		return if gate then math.sqrt((row.x - gate.x) ^ 2 + (row.z - gate.z) ^ 2) else 0
-	end
 	for _, row in self.layout.Spawns do
-		local d = away(row)
-		near[row.area] = math.min(near[row.area] or d, d)
-		far[row.area] = math.max(far[row.area] or d, d)
-	end
-	for _, row in self.layout.Spawns do
-		local range = Config.Mobs[row.kind].level
-		local span = far[row.area] - near[row.area]
-		local t = if span > 0 then (away(row) - near[row.area]) / span else 0
-		local low = row.levelMin or math.floor(range.min + t * (range.max - range.min - 1) + 0.5)
 		for _ = 1, row.count do
-			table.insert(self.rows, { kind = row.kind, x = row.x, z = row.z, radius = row.radius, low = low, high = row.levelMax or math.min(range.max, low + 1) })
+			table.insert(self.rows, { kind = row.kind, x = row.x, z = row.z, radius = row.radius, low = row.levelMin, high = row.levelMax })
 			self:SpawnRow(#self.rows)
 		end
 	end
@@ -666,13 +651,19 @@ function MobService.Step(self: MobService, now: number)
 			end
 			continue
 		end
-		local active, near: { MobBrain.Target } = false, {} -- não chỉ cần xét người ở gần
-		for _, p in targets do
-			local dx, dz = p.x - b.x, p.z - b.z
-			local d2 = dx * dx + dz * dz
-			if d2 <= range2 then
+		local active = false -- có người ở gần, kể cả người đang ngất hay ở cổng: họ vẫn phải thấy quái bỏ về
+		for _, position in viewers do
+			local dx, dz = position.X - b.x, position.Z - b.z
+			if dx * dx + dz * dz <= range2 then
 				active = true
-				if d2 <= SIGHT * SIGHT then
+				break
+			end
+		end
+		local near: { MobBrain.Target } = {} -- não chỉ cần xét người trong tầm nhìn
+		if active then
+			for _, p in targets do
+				local dx, dz = p.x - b.x, p.z - b.z
+				if dx * dx + dz * dz <= SIGHT * SIGHT then
 					table.insert(near, p)
 				end
 			end

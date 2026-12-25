@@ -87,7 +87,7 @@ local combat = CombatService.new(players, {
 		growth:Refresh(userId)
 	end,
 })
-mobs = MobService.new(players, combat, BambooLayout :: any) -- Spawns có thể thiếu levelMin, levelMax
+mobs = MobService.new(players, combat, BambooLayout)
 local rewards = RewardService.new(players, growth, mobs)
 motion = MotionService.new(players, rewards, WorldBuilder.RINGS, spawnLocation.CFrame.Position)
 local breath = BreathService.new(players, combat, mobs)
