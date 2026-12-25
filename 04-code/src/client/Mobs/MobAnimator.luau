@@ -76,6 +76,7 @@ type Fields = {
 	frozenTint: boolean,
 	tint: Color3,
 	fadeOn: boolean,
+	veilStep: ((any, Camera?, number, (Vector3, Vector3) -> boolean) -> (number, CFrame?))?, -- Veil.step, chỉ có ở con to (Tre Trăm Đốt)
 	height: number,
 	radius: number,
 	dead: boolean,
@@ -538,7 +539,7 @@ local function modules(): any
 		return deps
 	end
 	local Shared = game:GetService("ReplicatedStorage"):WaitForChild("DBB")
-	return { loader = (require :: any)(Shared:WaitForChild("MeshLoader")), data = Shared:WaitForChild("MeshData") }
+	return { loader = (require :: any)(Shared:WaitForChild("MeshLoader")), data = Shared:WaitForChild("MeshData"), veil = require(script.Parent.Veil) }
 end
 
 -- Biến thể màu: MeshPart.Color nhân với màu đỉnh, nên đổi màu mà không phải dựng thêm mesh nào.
@@ -552,6 +553,7 @@ function MobAnimator.new(kind: string, parent: Instance, quality: string, varian
 	local data = (require :: any)(m.data:WaitForChild("Mob" .. kind))
 	local self = newState(kind, data.bones, data.meta)
 	self.quality = quality
+	self.veilStep = if kind == "TreTramDot" then m.veil.step else nil -- chỉ con to mới che kín được màn hình
 	local model = Instance.new("Model")
 	model.Name = kind
 	self.model = model
@@ -749,15 +751,42 @@ local function eyeLook(self: Mob): (Color3, number)
 	return color, clamp(0.45 - g * 0.45 + (if pu >= 0 then smooth(0.88, 1.2, pu) else 0), 0, 1)
 end
 
+-- Đường nhìn từ mắt tới đầu người chơi có cắt thân không (thân là trụ từ chân tới đầu, theo dáng đang nghiêng)
+function Mob.Covers(self: Mob, eye: Vector3, head: Vector3): boolean
+	local foot = self.cf.Position
+	local axis = (self:GetAnchor("Head") :: CFrame).Position + V3(0, 1.5, 0) - foot
+	local count = math.max(2, math.floor((head - eye).Magnitude / 1.5))
+	for i = 0, count do
+		local p = eye:Lerp(head, i / count) - foot
+		if (p - axis * clamp(p:Dot(axis) / math.max(axis:Dot(axis), 1e-6), 0, 1)).Magnitude < self.radius then
+			return true
+		end
+	end
+	return false
+end
+
 -- đẩy tư thế lên xương và mắt; ink: bóng tím bong ra khi thanh tẩy
-local function present(self: Mob)
+local function present(self: Mob, dt: number)
 	local pivot = pivotOf(self)
 	local pu = self.purifyT
 	local fading = pu >= 0
 	local fade = if fading then smooth(0.88, 1.2, pu) else 0
 	local lift = if fading then smooth(0.05, 0.6, pu) * self.height * 0.5 else 0
+	local clear, parked = 0, nil :: CFrame?
+	if self.veilStep and not fading then
+		clear, parked = self.veilStep(self, (workspace :: any).CurrentCamera, dt, function(eye: Vector3, head: Vector3): boolean
+			return self:Covers(eye, head)
+		end)
+	end
 	for _, item in self.parts do
 		local part = item.part
+		if parked and item.ink then
+			place(part, parked :: CFrame)
+			continue
+		end
+		if self.veilStep and not fading and not item.ink and part.Transparency ~= clear then
+			part.Transparency = clear
+		end
 		place(part, if item.ink and fading then pivot * CF(0, lift, 0) else pivot)
 		if self.skinned and part.Transparency < 1 then
 			local T = self.T
@@ -772,7 +801,7 @@ local function present(self: Mob)
 				part.Transparency = if fading then clamp(smooth(0.05, 0.6, pu) * 0.85 + fade, 0, 1) else 0
 				part.Color = if fading then GHOST else INK
 			else
-				part.Transparency = fade
+				part.Transparency = if fading then fade else clear
 			end
 		end
 	end
@@ -796,7 +825,7 @@ local function present(self: Mob)
 	local color, transparency = eyeLook(self)
 	for _, e in self.eyes do
 		local part = e.part
-		part.CFrame = pivot * world(self, e.bone) * CF(e.pos)
+		part.CFrame = parked or pivot * world(self, e.bone) * CF(e.pos)
 		part.Color = color
 		part.Transparency = transparency
 	end
@@ -824,7 +853,7 @@ function Mob.Update(self: Mob, dt: number)
 	dt = clamp(self.accum, 0, 0.1)
 	self.accum = 0
 	advance(self, dt)
-	present(self)
+	present(self, dt)
 end
 
 function Mob.Destroy(self: Mob)

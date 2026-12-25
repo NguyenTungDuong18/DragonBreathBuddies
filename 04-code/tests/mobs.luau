@@ -46,7 +46,11 @@ local loader = {
 		return mp
 	end,
 }
-T.setDeps({ loader = loader, data = { WaitForChild = function(_, n: string) return data[string.sub(n, 4)] end } }, function(part: any, cf: any) part.CFrame = cf end)
+local veilPlayer = {}
+local veil = luau.load(luau.compile(fs.readFile(R .. "client/Mobs/Veil.luau")), {
+	environment = { game = { GetService = function() return veilPlayer end }, CFrame = CF, Vector3 = V3 }, injectGlobals = true, debugName = "veil",
+})()
+T.setDeps({ veil = veil, loader = loader, data = { WaitForChild = function(_, n: string) return data[string.sub(n, 4)] end } }, function(part: any, cf: any) part.CFrame = cf end)
 local function holder(): any
 	local f = Instance.new("Folder")
 	return f
@@ -438,6 +442,38 @@ do
 	check("16 con: dưới 1,5 ms mỗi khung (quy đổi)", ms * 0.15 / mul < 1.5, string.format("%.2f ms quy đổi, %.2f ms thô", ms * 0.15 / mul, ms))
 	for _, m in mobs do m:Destroy() end
 	check("hủy hết: không còn vật thể", count(root) == 0, count(root))
+end
+
+-- ---- Tre Trăm Đốt chen giữa camera và người: mờ đi, viền và mắt giấu sau camera; thoáng thì hiện lại; loài nhỏ không đổi
+do
+	local root = holder()
+	local hero = { Position = V3.new(0, 3, 8) }
+	veilPlayer.LocalPlayer = { Character = { FindFirstChild = function() return hero end } }
+	local kept = ws.CurrentCamera
+	local function run(kind: string, eye: any): (any, any)
+		local m = newMob(kind, root)
+		m:SetPose(CF.new())
+		m:SetState("Idle")
+		for _ = 1, 120 do m:Update(H) end -- mọc xong
+		ws.CurrentCamera = { CFrame = CF.lookAt(eye, hero.Position) }
+		for _ = 1, 30 do m:Update(H) end
+		local body, ink, behind = nil, nil, true
+		for _, item in m.parts do if item.ink then ink = item.part else body = item.part end end
+		for _, e in m.eyes do behind = behind and e.part.CFrame.Position:Dot(ws.CurrentCamera.CFrame.LookVector) < -40 end
+		return m, { clear = body.Transparency, hidden = behind and ink.CFrame.Position:Dot(ws.CurrentCamera.CFrame.LookVector) < -40 }
+	end
+	local m, look = run("TreTramDot", V3.new(0, 7, -5))
+	check("Tre Trăm Đốt che camera: thân mờ 75%, viền và mắt giấu sau camera", math.abs(look.clear - 0.75) < 0.01 and look.hidden, look.clear)
+	ws.CurrentCamera = { CFrame = CF.lookAt(V3.new(0, 7, 20), hero.Position) }
+	for _ = 1, 90 do m:Update(H) end
+	local solid = true
+	for _, item in m.parts do solid = solid and item.part.Transparency == 0 and item.part.CFrame.Position.Magnitude < 3 end
+	check("hết che: hiện lại đủ thân và viền", solid)
+	local small, plain = run("TreGay", V3.new(0, 7, -5))
+	check("quái nhỏ không mờ", plain.clear == 0)
+	m:Destroy()
+	small:Destroy()
+	veilPlayer.LocalPlayer, ws.CurrentCamera = nil, kept
 end
 
 print(string.format("\nĐạt %d, lỗi %d", passed, failed))

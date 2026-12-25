@@ -1323,6 +1323,38 @@ key("V", false)
 advance(0.2)
 check("rồng bé chưa có chiêu 2: khóa ngay tại máy", Combat.lastDenied().reason == "Locked", Combat.lastDenied().reason)
 
+-- Hợp Hơi: chưa có rồng phụ thì khóa, trừ bước học được mượn rồng. Quay lưng lại quái vẫn nhắm đúng con gần nhất.
+do
+	local Store = clientModule("ProfileStore")
+	local sent = {}
+	local link = remote("FusionCast").OnServerEvent:Connect(function(_, point, id)
+		table.insert(sent, { point = point, id = id })
+	end)
+	local function press()
+		target = nearestMob()
+		face(target, 14)
+		myRoot.CFrame *= behind
+		camera.CFrame = CFrame.lookAt(camera.CFrame.Position, camera.CFrame.Position + myRoot.CFrame.LookVector * 10)
+		advance(1 / 30)
+		key("X", true)
+		key("X", false)
+		advance(1 / 30)
+	end
+	press()
+	check("Hợp Hơi khi chưa có rồng phụ: khóa, không gửi", #sent == 0 and Combat.lastDenied().slot == 3, #sent)
+	local real = Store.get()
+	local lesson = table.clone(real)
+	lesson.quests = { active = { m03_fusion = 0 }, done = {} }
+	remote("ProfileSync"):FireClient(me, lesson)
+	advance(1 / 30)
+	press()
+	local near = sent[1] and MobView.get(sent[1].id)
+	check("bước học: mượn rồng phụ mà tung được, nhắm con gần nhất sau lưng", near ~= nil and (near.position - sent[1].point).Magnitude < 3, #sent)
+	link:Disconnect()
+	remote("ProfileSync"):FireClient(me, real)
+	advance(2)
+end
+
 -- Lướt
 local from, pivotsDash = myRoot.CFrame.Position, pivots
 humanoid.MoveDirection = Vector3.new(1, 0, 0)
