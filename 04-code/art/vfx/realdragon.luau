@@ -2,9 +2,9 @@
 local fake = require("./fakeblox")
 local CFrame, Vector3 = fake.roblox.CFrame, fake.roblox.Vector3
 local Real = {}
-function Real.new(element)
-	local Animator = fake.load("AdultAnimator")
-	if not Animator or not fake.has("DragonAdult" .. element) then return nil end
+function Real.new(element, look)
+	local Animator = fake.load((look or "Adult") .. "Animator")
+	if not Animator or not fake.has("Dragon" .. (look or "Adult") .. element) then return nil end
 	local parent = fake.new("Folder")
 	local dragon = Animator.new(element, parent, "High")
 	local d = { t = 0, speed = 0, inner = dragon, element = element }

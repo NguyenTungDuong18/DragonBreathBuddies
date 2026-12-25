@@ -8,7 +8,7 @@ local ROOT = process.cwd
 if not fs.isDir(ROOT .. "src/client/Vfx") then
 	ROOT = process.cwd .. "/"
 end
-local fake = { clock = 0, created = {}, live = 0, cloned = 0, warnings = {}, bulk = 0, moved = 0, raycasts = 0, camera = nil }
+local fake = { clock = 0, created = {}, live = 0, cloned = 0, warnings = {}, bulk = 0, moved = 0, raycasts = 0, camera = nil, emitted = 0, onEmit = nil }
 
 local Object = {}
 local function wrap(class)
@@ -118,8 +118,16 @@ function methods.GetAttribute(self, key)
 end
 function methods.Emit(self, n)
 	rawset(self, "emitted", (rawget(self, "emitted") or 0) + n)
+	fake.emitted += n
+	if fake.onEmit then
+		fake.onEmit(self, n)
+	end
 end
 function methods.Clear() end
+function methods.SetTextureOffset(self, v)
+	assert(v == v, "NaN offset")
+	rawset(self, "offset", v)
+end
 function methods.PivotTo(self, cf)
 	self.CFrame = cf * roblox.CFrame.new(self._attributes.Center or roblox.Vector3.zero)
 end
@@ -159,6 +167,7 @@ rawset(Workspace, "Raycast", function(_, origin, direction)
 	return { Position = roblox.Vector3.new(origin.X, y, origin.Z), Normal = roblox.Vector3.yAxis, Instance = ground }
 end)
 rawset(Workspace, "GetServerTimeNow", function() return fake.clock end)
+fake.workspace = Workspace
 fake.players = service("Players")
 rawset(service("Players"), "GetPlayers", function() return {} end)
 rawset(service("Players"), "GetPlayerByUserId", function() return nil end)
@@ -286,6 +295,8 @@ end
 fake.client = client
 addDir(ROOT .. "src/client/Vfx", vfx)
 fake.particles = 1 -- giá trị Settings.get("particles") của máy giả
+-- VFX_XEM=1: xem trước bằng ảnh tự vẽ dù chưa có mã (hat_ve.py đọc thẳng art/vfx/tex/<tên>.png)
+module("ImageIds", client, ROOT .. "src/client/ImageIds.luau", if process.env.VFX_XEM then setmetatable({}, { __index = function(_, key) return if key == "VfxGlow" or key == "VfxStar" then nil else "tex/" .. key:sub(4) .. ".png" end }) else nil)
 module("Settings", client, nil, { get = function(key) return if key == "particles" then fake.particles else nil end })
 for _, name in { "YouthAnimator", "AdultAnimator" } do
 	if fs.isFile(ROOT .. "src/client/" .. name .. ".luau") then
