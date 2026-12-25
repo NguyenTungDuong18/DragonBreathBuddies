@@ -335,6 +335,14 @@ for _, p in B.props() do
 end
 check("không cây hay đá nào đứng trong nước", bad == nil, bad)
 check("đủ tre cao ở Rừng Sâu (Old), măng Bìa Rừng (Shoot), đá rêu, hai mốc nhìn xa, rào bản làng", (kindCount.Old or 0) >= 40 and (kindCount.Shoot or 0) >= 60 and (kindCount.Rock or 0) >= 30 and (kindCount.TotemWarm or 0) + (kindCount.TotemPurple or 0) == 2 and (kindCount.Fence or 0) >= 6, "thiếu")
+local narrow
+for _, p in B.props() do -- rồng cưỡi rộng 12 stud: tim đường tới thân cây ít nhất 6, tới bụi (rộng 5) ít nhất 11
+	local d = L.trailDistance(p.x, p.z) + 3 - (if p.kind == "Bush" then 5 else p.solid or 0)
+	if (p.solid or p.kind == "Bush") and p.kind ~= "Banyan" and d < 6 then
+		narrow = `{p.kind} ({p.x // 1},{p.z // 1}) còn {d}`
+	end
+end
+check("đường mòn thông thoáng 12 stud cho rồng cưỡi, bụi cây không khép lối", narrow == nil, narrow)
 print(string.format("       %d vật rải: %s", #B.props(), (function()
 	local out = {}
 	for k, v in kindCount do

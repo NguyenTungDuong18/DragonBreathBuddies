@@ -320,7 +320,7 @@ local function generate(): { Prop }
 				local d = r + (rand() - 0.5) * 3
 				local x, z = c.x + math.sin(a) * d, c.z + math.cos(a) * d
 				local pick, turn = rand(), a + (rand() - 0.5) * 0.6
-				if free(x, z, 5.5, 5.5) then
+				if free(x, z, 5.5, 6.6) then
 					local kind = if lap == 1 then (if pick < 0.62 then "Wall" elseif pick < 0.9 then "Tall" else "Old") elseif pick < 0.3 then "Wall" elseif pick < 0.62 then "Tall" else "Old"
 					if deep and pick > 0.42 and pick < 0.5 then
 						kind = "Broken"
@@ -400,7 +400,7 @@ local function generate(): { Prop }
 	for _, c in clearings do
 		for _, row: any in { { "RootLow", 3.2, 2.5, 19 }, { "Bush", 5, 10, 9 }, { "Fern", 1.2, 9, 4.6 }, { "Grass", 0.8, 7, 4 }, { "Litter", 1, 14, 9 }, { "Fern", 11, 14, 8 } } :: { { any } } do
 			ring(c, row[2], row[3], row[4], function(x, z, k)
-				if free(x, z, 0.5, if row[1] == "Bush" or row[1] == "RootLow" then 4.5 else 1) then
+				if free(x, z, 0.5, if row[1] == "Bush" then 9.5 elseif row[1] == "RootLow" then 5 else 1) then
 					add(row[1], x, z, 0.75 + rand() * 0.55, nil, c.area, if row[1] == "RootLow" then math.atan2(x - c.x, z - c.z) else nil)
 				end
 			end)
@@ -418,7 +418,7 @@ local function generate(): { Prop }
 					local x, z = p0[1] + dx * t / len - dz / len * off, p0[2] + dz * t / len + dx / len * off
 					if free(x, z, 0.5, 1) and BambooLayout.areaAt(x, z) then
 						local pick = rand()
-						add(if pick < 0.34 then "Fern" elseif pick < 0.72 then "Grass" elseif pick < 0.86 then "Litter" else "Bush", x, z, 0.7 + rand() * 0.5)
+						add(if pick < 0.36 then "Fern" elseif pick < 0.78 then "Grass" else "Litter", x, z, 0.6 + rand() * 0.45)
 					end
 				end
 			end

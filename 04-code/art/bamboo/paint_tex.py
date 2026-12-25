@@ -102,7 +102,7 @@ def bark(W=512, H=1024):
     c *= (.86 + .2 * fib)[..., None]; c *= (.9 + .14 * spot)[..., None]
     wear = np.clip((spot - .62) * 4, 0, 1)[..., None] * .5; c = c * (1 - wear) + np.array([176, 150, 96.]) * wear                       # chỗ ngả vàng nâu
     L = np.clip((lich - .7) * 9, 0, 1)[..., None] * .55; c = c * (1 - L) + np.array([206, 212, 186.]) * L                                # địa y trắng xám
-    below = np.clip(1 - (f - .025) / .16, 0, 1) * (f > .025) * (.55 + .45 * fib); c = c * (1 - .62 * below[..., None]) + np.array([232, 238, 222.]) * .62 * below[..., None]   # phấn trắng dưới mắt
+    below = np.clip(1 - (f - .025) / .1, 0, 1) * (f > .025) * (.55 + .45 * fib); c = c * (1 - .34 * below[..., None]) + np.array([226, 232, 210.]) * .34 * below[..., None]   # phấn trắng dưới mắt
     im = Image.fromarray(np.uint8(c.clip(0, 255))); dr = ImageDraw.Draw(im, 'RGBA'); hs = Image.new('L', (W, H), 0); dh = ImageDraw.Draw(hs)
     for i in range(70):                                                                                                                   # vết xước dọc
         x, yy, L2 = u(0, W), u(0, H), u(20, 150); q = [(x + u(-3, 3), yy), (x + u(-6, 6), yy + L2)]; dr.line(q, fill=(96, 86, 54, int(u(60, 150))), width=int(u(1, 3))); dh.line(q, fill=int(u(90, 220)), width=2)
