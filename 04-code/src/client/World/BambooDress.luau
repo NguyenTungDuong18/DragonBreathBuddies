@@ -1,7 +1,7 @@
 --!strict
 -- BambooDress: dựng và điều khiển cảnh rừng tre ở máy người chơi (3 khu, sân Mộc Tinh).
 -- WorldView gọi: build(level), step(dt, eye), setQuality(opts). Chiến đấu gọi: setBossBeam(on), setBossAlive(on), setBlessed(on).
--- Vị trí mọi vật đến từ BambooLayout (cùng nguồn với server). Chỉ hiện vật ở gần: mỗi 0,25 giây xét lại, tối đa 40 vật mới mỗi lần.
+-- Vị trí mọi vật đến từ BambooLayout (cùng nguồn với server). Chỉ hiện vật ở gần: mỗi 0,25 giây xét lại, rồi dựng dần gần trước xa sau.
 local CollectionService = game:GetService("CollectionService")
 local Lighting = game:GetService("Lighting")
 local Players = game:GetService("Players")
@@ -53,7 +53,7 @@ local clock = 0
 local lastRefresh = -1
 local eyePos = Vector3.zero
 local currentArea: string? = nil
-local built = false
+local built, ready = false, false -- ready: mọi mesh gốc đã dựng xong, step được phép nhân bản
 
 -- trạng thái cảnh
 local blessed, blessAmount = false, 0
@@ -225,11 +225,21 @@ local function clearView(dt: number)
 	end
 end
 
+-- Vật đang chờ dựng, xa trước gần sau (lấy từ cuối). Mỗi khung hình chỉ dựng trong hạn mức thời gian để bay nhanh không giật
+local BUDGET = 0.003
+local pending: { Prop } = {}
+local function spawnPending()
+	local started = os.clock()
+	while #pending > 0 and os.clock() - started < BUDGET do
+		spawn(table.remove(pending) :: Prop)
+	end
+end
+
 -- Xét lại những vật nào cần hiện quanh người xem
 local function refresh()
 	table.clear(tall)
+	table.clear(pending)
 	local view = options.view
-	local made = 0
 	local ex, ez = eyePos.X, eyePos.Z
 	for _, prop in props do
 		local spec = prop.spec
@@ -242,10 +252,7 @@ local function refresh()
 			want = d2 < limit * limit
 		end
 		if want and not prop.inst then
-			if made < 40 then
-				made += 1
-				spawn(prop)
-			end
+			table.insert(pending, prop)
 		elseif not want and prop.inst then
 			despawn(prop)
 		end
@@ -253,6 +260,9 @@ local function refresh()
 			table.insert(tall, prop)
 		end
 	end
+	table.sort(pending, function(a: Prop, b: Prop)
+		return (a.x - ex) ^ 2 + (a.z - ez) ^ 2 > (b.x - ex) ^ 2 + (b.z - ez) ^ 2
+	end)
 end
 
 -- ===== Cổng, biển, sân Mộc Tinh =====
@@ -613,6 +623,13 @@ function BambooDress.build(level: string?)
 			end
 		end
 	end
+	-- dựng sẵn mesh gốc, mỗi khung một cái, để vòng lặp khung hình chỉ còn nhân bản
+	original("WorldLanternA")
+	for _, spec in SPECS do
+		original(spec.mesh)
+		task.wait()
+	end
+	ready = true
 	for _, sign in BambooLayout.Signs do
 		addSign(fixed, sign)
 		task.wait()
@@ -656,7 +673,7 @@ function BambooDress.build(level: string?)
 end
 
 function BambooDress.step(dt: number, eye: Vector3)
-	if not built then
+	if not ready then
 		return
 	end
 	clock += dt
@@ -704,6 +721,7 @@ function BambooDress.step(dt: number, eye: Vector3)
 		refresh()
 		updateAmbient(BambooLayout.groundAt(eye.X, eye.Z))
 	end
+	spawnPending()
 end
 
 listen()
