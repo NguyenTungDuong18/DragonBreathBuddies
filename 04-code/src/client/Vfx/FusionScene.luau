@@ -3,10 +3,12 @@
 --!optimize 2
 -- FusionScene: màn Hợp Hơi 3,2 giây (tài liệu V2 mục 4) rồi tung chiêu của cặp.
 --   FusionScene.play(ctx) -> { castAt, Stop }   castAt: giờ server lúc chiêu nổ (= ctx.at + 1,6)
---   0,0 gồng, trống sáng dưới chân   0,2-0,9 rồng phụ hiện từ đuôi lên đầu   0,9-1,5 hai luồng khí bện quanh nhau bay lên
+--   0,0 gồng, trống sáng dưới chân   0,2-0,9 rồng phụ hiện từ đuôi lên đầu   0,9-1,5 hai con xoắn quanh nhau bay lên, khí hai màu bện theo
 --   1,5 tan vào ngực, lặng           1,6 chiêu nổ                             3,0-3,2 khí tàn cuốn về đuôi
+--   Rồng chính trong màn là một bản diễn dựng qua DragonFactory: thay chỗ rồng thật từ giây 0,8 tới 2,9 (ctx.getPose, ctx.hideMain).
+--   Thiếu hai hàm đó, đang cưỡi, hoặc chưa dựng kịp thì rồng chính đứng yên, chỉ rồng phụ và khí xoắn quanh.
 --   ctx.getMain: CFrame miệng (hoặc thân) rồng chính. ctx.getPartner: vị trí rồng của người Song Hợp (không có thì tự tìm).
---   FusionScene.preload(player, element, quality): dựng sẵn rồng phụ để lần tung đầu không phải chờ.
+--   FusionScene.preload(player, element, quality): dựng sẵn hai con để lần tung đầu không phải chờ.
 local Players = game:GetService("Players")
 local Workspace = game:GetService("Workspace")
 
@@ -22,6 +24,8 @@ export type Ctx = {
 	pair: string, mainKey: string, getMain: () -> CFrame, main: string, companion: string,
 	aim: Vector3, at: number, duet: boolean, quality: string, reduced: boolean,
 	getPartner: (() -> Vector3)?, getTargets: (() -> { Vector3 })?,
+	getPose: (() -> CFrame?)?, -- bàn chân rồng thật khi đang đứng trên đất, nil khi cưỡi, bay, tiến hóa
+	hideMain: ((hidden: boolean) -> ())?,
 }
 export type Handle = { castAt: number, Stop: (self: Handle) -> () }
 
@@ -29,18 +33,23 @@ local PTS = AuraChoreo.points
 local PX, PY, PZ, NX, NY, NZ = PTS[1], PTS[2], PTS[3], PTS[4], PTS[5], PTS[6]
 local smooth, span = Kit.smooth, Kit.span
 local sin, cos, pi, tau, clamp = math.sin, math.cos, math.pi, math.pi * 2, math.clamp
-local min, max = math.min :: (...number) -> number, math.max :: (...number) -> number
+local max = math.max :: (...number) -> number
 local UP = Vector3.yAxis
 local CAST, TOTAL = 1.6, 3.2
 local SHOW, BODY, TWIST, MERGE = 0.2, 0.55, 0.9, 1.5
 local SIGIL: { [string]: string } = { Fire = "VfxAuSigilFire", Wind = "VfxAuSigilWind", Ice = "VfxAuSigilIce", Storm = "VfxAuDrums" }
+local ENTER, DESCEND, LAND = 0.8, 2.1, 2.9 -- bản diễn vào thay rồng thật, hạ xuống, trả chỗ
 local LOOKS = { "Baby", "Youth", "Adult" }
-local ORBIT: { [string]: number } = { Baby = 4, Youth = 6, Adult = 10 } -- bán kính vòng bay theo cỡ rồng
+-- theo cỡ rồng: bán kính vòng xoắn, độ cao bay lên, tâm thân cách đất
+local ORBIT: { [string]: number } = { Baby = 2.6, Youth = 4.6, Adult = 7.5 }
+local LIFT: { [string]: number } = { Baby = 4.5, Youth = 6.5, Adult = 9 }
+local CENTER: { [string]: number } = { Baby = 1.2, Youth = 2.8, Adult = 5.5 }
 
------------------------------------------------------------------ rồng phụ: dựng thật qua DragonFactory, giữ lại con gần nhất
-type Cached = { key: string, dragon: any, look: string }
+----------------------------------------------------------------- hai con rồng diễn: dựng thật qua DragonFactory, giữ lại hai con gần nhất
+type Actor = { key: string, dragon: any, look: string, species: string? }
+type Role = "Main" | "Companion"
 local factory: any = nil
-local cached: Cached? = nil
+local kept: { Actor } = {}
 local function getFactory(): any
 	if factory == nil then
 		local ok, loaded = pcall(function()
@@ -50,50 +59,70 @@ local function getFactory(): any
 	end
 	return factory
 end
-local function forget(entry: Cached)
+local function forget(entry: Actor)
 	pcall(entry.dragon.Destroy, entry.dragon)
 end
--- trả con rồng về kho (chỉ giữ một con, con cũ bị hủy)
-local function keep(entry: Cached)
+-- trả con rồng về kho (giữ hai con, con cũ nhất bị hủy)
+local function keep(entry: Actor)
 	local model = getFactory().modelOf(entry.dragon)
-	local old = cached
-	if not model or (old and old.key == entry.key) then
+	if not model then
 		forget(entry)
 		return
 	end
-	if old then
-		forget(old)
-	end
 	model.Parent = nil
-	cached = entry
+	table.insert(kept, entry)
+	if #kept > 2 then
+		forget(table.remove(kept, 1) :: Actor)
+	end
+end
+local function lookOf(player: Player?, role: Role): string
+	local stage = player and player:GetAttribute(if role == "Main" then "Stage" else "CompanionStage")
+	if role == "Companion" then
+		return if type(stage) == "number" then LOOKS[stage] or "Youth" else "Youth"
+	elseif player and player:GetAttribute("BorrowedDragon") ~= nil then
+		return "Adult"
+	end
+	return if stage == "Adult" or stage == "Baby" then stage :: string else "Youth"
 end
 -- có yield. nil nếu chưa có DragonFactory hoặc dựng lỗi: màn vẫn chạy bằng hai luồng khí
-local function takeDragon(player: Player?, element: string, quality: string): Cached?
+local function takeDragon(player: Player?, element: string, quality: string, role: Role): Actor?
 	local maker = getFactory()
 	if not maker or not maker.isReady() then
 		return nil
 	end
-	local stage = player and player:GetAttribute("CompanionStage")
-	local look = if type(stage) == "number" then LOOKS[stage] or "Youth" else "Youth"
-	local species = player and player:GetAttribute("CompanionSpecies")
+	local look = lookOf(player, role)
+	local species = player and player:GetAttribute(if role == "Main" then "Species" else "CompanionSpecies")
+	if role == "Main" and player and player:GetAttribute("BorrowedDragon") ~= nil then
+		species = element .. "Common"
+	end
 	local key = `{element}/{look}/{tostring(species)}/{quality}`
-	local ready = cached
-	if ready and ready.key == key then
-		cached = nil
-		return ready
+	for i, entry in kept do
+		if entry.key == key then
+			table.remove(kept, i)
+			return entry
+		end
 	end
 	local ok, dragon = pcall(maker.new, element, look, Common.getFolder(), quality, species)
 	if not ok or not dragon then
 		return nil
 	end
-	return { key = key, dragon = dragon, look = look }
+	local model = maker.modelOf(dragon)
+	if model then
+		model.Parent = nil -- chưa tới lượt diễn thì không hiện
+	end
+	return { key = key, dragon = dragon, look = look, species = if type(species) == "string" then species else nil }
 end
 
 function FusionScene.preload(player: Player, element: string, quality: string)
 	task.spawn(function()
-		local made = takeDragon(player, element, quality)
-		if made then
-			keep(made)
+		local own = player:GetAttribute("Element")
+		local main = if type(own) == "string" and quality ~= "Potato" then takeDragon(player, own, quality, "Main") else nil
+		local companion = takeDragon(player, element, quality, "Companion")
+		if main then
+			keep(main)
+		end
+		if companion then
+			keep(companion)
 		end
 	end)
 end
@@ -119,8 +148,16 @@ function FusionScene.play(ctx: Ctx): Handle
 	local mine = player ~= nil and player == Players.LocalPlayer
 	local size = if ctx.duet then 1.4 else 1
 	local last = CFrame.new(ctx.aim)
+	local double: Actor? = nil -- bản diễn của rồng chính
+	local acting = false -- bản diễn đang thay chỗ rồng thật
 	local function mainAt(): CFrame
-		local ok, cf = pcall(ctx.getMain)
+		local actor = double
+		local ok, cf
+		if acting and actor then
+			ok, cf = pcall(actor.dragon.GetMouth, actor.dragon)
+		else
+			ok, cf = pcall(ctx.getMain)
+		end
 		if ok and cf then
 			last = cf
 		end
@@ -130,6 +167,14 @@ function FusionScene.play(ctx: Ctx): Handle
 		local v = mainAt().LookVector
 		local flat = Vector3.new(v.X, 0, v.Z)
 		return if flat.Magnitude > 0.05 then flat.Unit else -Vector3.zAxis
+	end
+	-- chỗ rồng thật đứng; nil khi không diễn thay được
+	local function poseAt(): CFrame?
+		if not ctx.getPose or not ctx.hideMain or (player and player:GetAttribute("Mounted") == true) then
+			return nil
+		end
+		local ok, cf = pcall(ctx.getPose)
+		return if ok then cf else nil
 	end
 	mainAt()
 	local mark = { at = ctx.at, getMain = ctx.getMain }
@@ -168,25 +213,62 @@ function FusionScene.play(ctx: Ctx): Handle
 		Common.need(pair.meshes)
 	end
 
-	local dragon: Cached? = nil
-	if late < TWIST then
+	local dragon: Actor? = nil
+	local dress: any = nil
+	local glow: Highlight? = nil
+	local function summon(element: string, role: Role, set: (Actor?) -> ())
 		task.spawn(function()
-			local made = takeDragon(player, companion, ctx.quality)
+			local made = takeDragon(player, element, ctx.quality, role)
 			if made and gone then
 				keep(made)
 			else
-				dragon = made
+				set(made)
 			end
 		end)
 	end
+	if late < TWIST then
+		summon(companion, "Companion", function(made)
+			dragon = made
+		end)
+		if late < ENTER and ctx.quality ~= "Potato" and poseAt() then
+			summon(main, "Main", function(made)
+				double = made
+			end)
+		end
+	end
 	local bodyFrom = -1 -- lúc thân rồng phụ thật sự bắt đầu hiện (có thể trễ vì đang dựng)
-	local function drop()
-		gone = true
+	local function dropCompanion()
 		local d = dragon
 		if d then
 			dragon = nil
 			keep(d)
 		end
+	end
+	local function dropDouble()
+		if acting then
+			acting = false
+			pcall(ctx.hideMain :: (boolean) -> (), false)
+		end
+		if dress then
+			pcall(dress.Destroy, dress)
+			dress = nil
+		end
+		if glow then
+			glow:Destroy()
+			glow = nil
+		end
+		local d = double
+		if d then
+			double = nil
+			factory.try(d.dragon, "SetBreathing", false)
+			factory.try(d.dragon, "SetAim", nil)
+			keep(d)
+		end
+	end
+	local function drop()
+		gone = true
+		dropDouble()
+		dropCompanion()
 	end
 
 	local veilA, veilB = AuraChoreo.VEIL[main], AuraChoreo.VEIL[companion]
@@ -196,15 +278,153 @@ function FusionScene.play(ctx: Ctx): Handle
 		start = function(scene: Kit.Scene)
 			local floorY = Kit.ground(last.Position, 6)
 			local burst = false
+			local mainLook = lookOf(player, "Main")
+			local big = if ORBIT[lookOf(player, "Companion")] > ORBIT[mainLook] then lookOf(player, "Companion") else mainLook
+			local R, lift = ORBIT[big], LIFT[big]
+			local ahead = look() -- hướng nhìn lúc bắt đầu bện: mốc của vòng xoắn
+			local toward = ahead:Cross(UP) -- từ rồng chính sang rồng phụ
+			local chosen = false
+			local home = last.Position -- tâm thân rồng chính lúc đứng trên đất
+			local before: Vector3? = nil
+			local turnSign = 1
+			-- phía nào còn nằm trong khung hình thì rồng phụ hiện ở phía đó, ưu tiên phía xa người chơi
+			local function chooseSide()
+				chosen = true
+				ahead = look()
+				toward = ahead:Cross(UP)
+				local camera = Workspace.CurrentCamera
+				if camera then
+					local view = camera.CFrame
+					local side = view.RightVector
+					local gap = home - view.Position
+					local across = gap:Dot(side)
+					if toward:Dot(side) * across < 0 then
+						toward = -toward
+					end
+					local spot = gap + toward * (2 * R)
+					if math.abs(spot:Dot(side)) > 0.95 * max(1, spot:Dot(view.LookVector)) then
+						toward = -toward
+					end
+				end
+				turnSign = if toward:Dot(ahead:Cross(UP)) > 0 then 1 else -1
+			end
+			-- Vòng xoắn chung, k = 0 lúc bắt đầu bện, 1 lúc chạm ngực; side 1 = rồng phụ, -1 = rồng chính.
+			-- Có bản diễn: hai con ở hai đầu đường kính nên thân luôn song song, không chạm nhau tới lúc rồng phụ tan.
+			-- Không có: rồng phụ và khí xoắn quanh rồng chính đứng yên.
+			local function helix(k: number, side: number): (Vector3, Vector3)
+				local a = tau * k ^ 1.2
+				local radial = (toward * cos(a) - ahead * sin(a)) * side
+				local open = R * (1 - smooth(k, 0.78, 1))
+				local up = UP * (lift * smooth(k, 0, 0.95))
+				if acting then
+					return home + toward * open + radial * open + up, radial
+				end
+				return home + radial * (2 * open) + UP * (lift * 0.8 * sin(pi * k)), radial
+			end
+			-- hướng bay trên vòng xoắn: tiếp tuyến, ngóc lên giữa đường
+			local function heading(k: number, side: number): Vector3
+				local a = tau * k ^ 1.2
+				return ((ahead * cos(a) + toward * sin(a)) * -side + UP * (0.45 * sin(pi * k))).Unit
+			end
+			-- bản diễn của rồng chính: nhập vai, xoắn lên, lơ lửng phun chiêu, hạ xuống rồi trả chỗ
+			local function act(t: number, dt: number)
+				local d = double
+				if not d then
+					return
+				end
+				local dr = d.dragon
+				local pose = poseAt()
+				if not pose or t >= LAND or (t > ENTER + 0.15 and not acting) then
+					dropDouble()
+					return
+				end
+				if not acting then
+					dr:SetState("Idle")
+					factory.try(dr, "SetRidden", true) -- bám sát đường bay, không trễ
+					dr:SetTarget(pose)
+					pcall(dr.Update, dr, dt)
+					if t < ENTER then
+						return
+					end
+					acting = true
+					chooseSide()
+					pcall(ctx.hideMain :: (boolean) -> (), true)
+					local model = factory.modelOf(dr)
+					if model then
+						model.Parent = Common.getFolder()
+						local light = Instance.new("Highlight")
+						light.FillColor, light.OutlineColor = Kit.PALETTE[companion][2], Kit.PALETTE[main][1]
+						light.FillTransparency, light.OutlineTransparency = 1, 1
+						light.DepthMode = Enum.HighlightDepthMode.Occluded
+						light.Parent = model
+						glow = light
+					end
+					factory.setFade(dr, 0, true)
+					dress = factory.dress(dr, d.look, d.species)
+				end
+				local at: Vector3
+				local dir = ahead
+				if t < MERGE then
+					local k = span(t, TWIST, MERGE)
+					at = helix(k, -1)
+				else
+					local kick = t - CAST
+					local toAim = Vector3.new(ctx.aim.X - home.X, 0, ctx.aim.Z - home.Z)
+					local settle = pose.LookVector
+					local down = smooth(t, DESCEND, LAND - 0.15)
+					toAim = if toAim.Magnitude > 1 then toAim.Unit else ahead
+					dir = ahead:Lerp(toAim, smooth(t, MERGE - 0.05, CAST + 0.05)):Lerp(settle, down)
+					local recoil = if kick > 0 then 1.8 * smooth(kick, 0, 0.06) * math.exp(-5 * kick) else 0
+					at = home + UP * (lift * (1 - down) + 0.3 * sin(4 * (t - MERGE)) * (1 - down)) - toAim * recoil
+				end
+				local move = if before then (at - before) / max(dt, 1e-3) else Vector3.zero
+				before = at
+				local flying = t > TWIST and t < LAND - 0.18
+				local twisting = t > TWIST and t < MERGE
+				if twisting then
+					dir = heading(span(t, TWIST, MERGE), -1)
+				end
+				dir = if dir.Magnitude > 0.05 then dir.Unit else ahead
+				dr:SetState(if twisting then "FlyFast" elseif flying then "Hover" else "Idle")
+				factory.try(dr, "SetFlight", if twisting then dir * 55 else Vector3.zero, if twisting then 0.7 * turnSign else 0)
+				factory.try(dr, "SetBreathing", t >= CAST - 0.05 and t < DESCEND)
+				factory.try(dr, "SetAim", if t >= MERGE and t < DESCEND then ctx.aim else nil)
+				dr:SetTarget(if flying then CFrame.lookAlong(at, dir, UP) else pose)
+				pcall(dr.Update, dr, dt)
+				if dress then
+					pcall(dress.Update, dress, dt, { speed = move.Magnitude, flying = flying, breathing = false, distance = 20 })
+				end
+				if glow then
+					-- nhập xong thì cả thân bừng hai màu rồi dịu dần, không che vảy
+					local lit = smooth(t, MERGE - 0.08, MERGE) * (1 - smooth(t, DESCEND, LAND))
+					glow.FillTransparency = 1 - lit * (0.25 + 0.5 * (1 - smooth(t, CAST, CAST + 0.35)))
+					glow.OutlineTransparency = 1 - lit
+				end
+			end
 			return function(raw: number): boolean
 				local t = raw + late
+				local pose = poseAt()
+				act(t, scene.dt)
 				local here = mainAt()
 				local face = look()
 				local right = face:Cross(UP)
 				local chest = here.Position - face * 1.5 - UP * 0.6
-				local base = Vector3.new(chest.X, floorY, chest.Z)
+				local actor = double
+				if acting and actor then
+					local ok, cf = pcall(actor.dragon.GetSpine, actor.dragon, 0.28)
+					chest = if ok then cf.Position else chest
+				end
+				if pose then
+					local rest = actor and (actor.dragon :: any).rootRest
+					home = if typeof(rest) == "Vector3" then pose:PointToWorldSpace(rest) else pose.Position + UP * CENTER[mainLook]
+				else
+					home = chest
+				end
+				if not chosen and t > SHOW then
+					chooseSide()
+				end
+				local base = Vector3.new(home.X, if pose then pose.Position.Y + 0.12 else floorY, home.Z)
 				local d = dragon
-				local orbit = ORBIT[if d then d.look else "Youth"]
 
 				-- 1. gồng: mặt trống sáng dưới chân, tắt khi chiêu nổ
 				local drum = smooth(t, 0, 0.12) * (1 - smooth(t, CAST, CAST + 0.3))
@@ -216,13 +436,6 @@ function FusionScene.play(ctx: Ctx): Handle
 					local a = scene.rng:NextNumber() * tau
 					local rim = Vector3.new(cos(a), 0, sin(a))
 					scene.spark(base + rim * 6 + UP * 0.3, UP - rim * 0.6, 1.4, 18, 8)
-				end
-
-				-- đường xoắn chung: k = 0 lúc bắt đầu bện, 1 lúc chạm ngực; side 1 = rồng phụ, -1 = khí rồng chính
-				local function helix(k: number, side: number): (Vector3, Vector3)
-					local a = side * pi / 2 + 2.6 * pi * k * k
-					local radial = right * sin(a) + face * cos(a)
-					return chest + radial * ((orbit + 1.5) * (1 - smooth(k, 0.55, 1))) + UP * (7 * sin(pi * min(1, k))), radial
 				end
 
 				-- 2. rồng phụ: luồng khí vẽ thân từ đuôi lên đầu, vảy lấp theo sau
@@ -238,16 +451,15 @@ function FusionScene.play(ctx: Ctx): Handle
 					end
 					local k = span(t, TWIST, MERGE)
 					local at = helix(k, 1)
-					local dir = helix(min(1, k + 0.04), 1) - at
-					dir = if k > 0.01 and dir.Magnitude > 0.05 then dir.Unit else face
+					local dir = heading(k, 1) -- quay ngược đầu nhau, như hai cá trong vòng âm dương
 					dr:SetState(if k > 0.01 then "FlyFast" else "Hover")
-					factory.try(dr, "SetFlight", if k > 0.01 then dir * 60 else Vector3.zero, if k > 0.01 then 0.6 else 0)
-					dr:SetTarget(CFrame.lookAlong(at + UP * (0.4 * sin(5 * t)), face:Lerp(dir, smooth(k, 0, 0.2)), UP))
+					factory.try(dr, "SetFlight", if k > 0.01 then dir * 60 else Vector3.zero, if k > 0.01 then 0.7 * turnSign else 0)
+					dr:SetTarget(CFrame.lookAlong(at + UP * (0.4 * sin(5 * t)), dir, UP))
 					pcall(dr.Update, dr, scene.dt)
-					local shown = smooth(t, bodyFrom, bodyFrom + 0.3) * (1 - smooth(t, MERGE - 0.1, MERGE))
+					local shown = smooth(t, bodyFrom, bodyFrom + 0.3) * (1 - smooth(t, MERGE - 0.13, MERGE - 0.02))
 					factory.setFade(dr, 1 - shown, shown > 0.99)
-				elseif t >= MERGE and not gone then
-					drop()
+				elseif t >= MERGE and d then
+					dropCompanion()
 					d = nil
 				end
 				if t > SHOW and t < TWIST + 0.15 then
@@ -269,7 +481,7 @@ function FusionScene.play(ctx: Ctx): Handle
 							if cf then
 								return cf.Position + cf.RightVector * (s * (r + 0.25)) + cf.UpVector * 0.2, cf.UpVector
 							end
-							return helix(0, 1) + right * (s * 0.8) - face * ((along - 0.4) * 12) + UP * (0.8 * sin(along * 6 + 4 * t)), UP
+							return helix(0, 1) + toward * (s * 0.8) + ahead * ((along - 0.4) * 12) + UP * (0.8 * sin(along * 6 + 4 * t)), UP
 						end)
 					end
 					local ring = spine(1 - grow)
@@ -328,7 +540,7 @@ function FusionScene.play(ctx: Ctx): Handle
 				if not cast and not stopped and t >= CAST - (if tornado then 0.3 else 0) then
 					cast = true
 					if tornado then
-						FireTornado.play(ground, { quality = ctx.quality, reduced = ctx.reduced == true, from = { here.Position, chest + right * orbit }, scale = size })
+						FireTornado.play(ground, { quality = ctx.quality, reduced = ctx.reduced == true, from = { here.Position, chest + right * R }, scale = size })
 					else
 						castHandle = Kit.run(kitCtx(if pair == Fusion.Resonance then main else companion), {
 							meshes = pair.meshes,
