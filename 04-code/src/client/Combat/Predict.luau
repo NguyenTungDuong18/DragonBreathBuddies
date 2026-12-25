@@ -148,7 +148,7 @@ local function setCooldown(slot: number, seconds: number)
 end
 
 -- Tâm quái gần điểm ngắm, cho chiêu cần danh sách mục tiêu
-local function targetsNear(point: Vector3, radius: number): () -> { Vector3 }
+function Predict.targetsNear(point: Vector3, radius: number): () -> { Vector3 }
 	return function()
 		local list: { Vector3 } = {}
 		for _, info in MobView.list() do
@@ -258,7 +258,7 @@ local function castSkill(slot: number, point: Vector3, targetId: string?)
 			element = element,
 			origin = origin,
 			aim = point,
-			getTargets = targetsNear(point, 24),
+			getTargets = Predict.targetsNear(point, 24),
 			seed = math.random(1, 1000000),
 		})
 	end
@@ -298,6 +298,7 @@ local function castFusion(point: Vector3, targetId: string?)
 		aim = point,
 		at = Net.now(),
 		duet = false,
+		getTargets = Predict.targetsNear(point, 14),
 	})
 	DragonController.cast(myKey, point, 1.6, 0)
 	Net.fire("FusionCast", point, targetId)
@@ -350,6 +351,11 @@ end
 
 -- action: "Skill1" | "Skill2" | "Fusion" | "Dash". point, targetId lấy từ Aim.
 function Predict.fire(action: string, point: Vector3, targetId: string?)
+	-- Bay mà nhìn thẳng xuống thì điểm ngắm nằm ngay dưới chân, không có hướng: bắn về phía trước mặt
+	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+	if root and root:IsA("BasePart") and Vector3.new(point.X - root.Position.X, 0, point.Z - root.Position.Z).Magnitude < 1 then
+		point += Vector3.new(root.CFrame.LookVector.X, 0, root.CFrame.LookVector.Z).Unit * 8
+	end
 	if action == "Skill1" then
 		castSkill(1, point, targetId)
 	elseif action == "Skill2" then
@@ -378,6 +384,10 @@ function Predict.step(dt: number)
 	if player:GetAttribute("Mounted") == true then
 		RideController.setOverride(d.dir * (DASH.distance / DASH.seconds))
 	end
+end
+
+function Predict.dashing(): boolean
+	return dashing ~= nil
 end
 
 -- Né sát: đòn giáng lúc hitAt, mình vừa lướt trong 0,45 giây trước đó và chỗ đứng cũ nằm trong vùng trúng

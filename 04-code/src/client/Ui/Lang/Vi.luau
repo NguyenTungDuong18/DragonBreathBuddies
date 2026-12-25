@@ -64,6 +64,7 @@ return {
 	Released = "Bé rồng bay về nhà rồi. Rồng chính được thêm XP!",
 	Release_main = "Rồng chính luôn ở bên bạn",
 	Release_locked = "Mở khóa con rồng này trước nhé",
+	Release_companion = "Rồng này đang làm rồng phụ",
 	BookTitle = "Sổ Tay Rồng",
 	BookProgress = "Đã gặp %d trên %d loài",
 	BookHint = "Ấp trứng %s để tìm nhé",

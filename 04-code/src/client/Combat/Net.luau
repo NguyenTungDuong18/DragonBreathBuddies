@@ -30,7 +30,7 @@ export type MobAct = {
 }
 export type PlayerHit = { amount: number, from: Vector3, kind: string, hp: number }
 export type MobDown = { id: string, kind: string, position: Vector3, by: { number } }
-export type FusionStarted = { userId: number, pair: string, main: string, companion: string, origin: Vector3, aim: Vector3, at: number, duet: boolean }
+export type FusionStarted = { userId: number, pair: string, main: string, companion: string, origin: Vector3, aim: Vector3, at: number, duet: boolean, partner: number? }
 
 local cache: { [string]: any } = {}
 

@@ -210,7 +210,15 @@ local function step(dt: number)
 	Perf.frame()
 	local lap = Perf.start()
 	local camera = Workspace.CurrentCamera
-	MobView.step(dt, if camera then camera.CFrame.Position else Vector3.zero)
+	local bodies: { any } = {}
+	if root and not riding then
+		table.insert(bodies, { x = root.Position.X, z = root.Position.Z, radius = 1.4, id = "" })
+		local dragon = DragonController.getGround(myKey)
+		if dragon then
+			table.insert(bodies, { x = dragon.X, z = dragon.Z, radius = 1.6, id = "" })
+		end
+	end
+	MobView.step(dt, if camera then camera.CFrame.Position else Vector3.zero, bodies)
 	Combat.step(dt, root, riding, active)
 	lap = Perf.lap("đánh", lap)
 	RideController.step(dt)

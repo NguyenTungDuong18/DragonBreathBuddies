@@ -248,7 +248,7 @@ local Config = {
 
 	-- Vùng đất là hộp trên mặt phẳng XZ. price = 0 nghĩa là mở sẵn.
 	Zones = (layout.Zones or {
-		{ id = "DongNgoc", price = 800, minX = -430, maxX = 430, minZ = -430, maxZ = -285 },
+		{ id = "DongNgoc", price = 0, minX = -430, maxX = 430, minZ = -430, maxZ = -285 },
 	}) :: { Zone },
 
 	-- Đường đua vòng sáng

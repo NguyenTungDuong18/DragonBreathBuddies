@@ -1,5 +1,6 @@
 """Dựng riêng các mesh của aura_meshes.py (không đụng mesh của đội khác) -> src/shared/MeshData/Vfx*.luau + cập nhật đúng các dòng trong VfxMeta.luau.
 Chạy: blender -b --python art/vfx/aura_build.py [-- Tên1 Tên2 ...]   (không tên = dựng hết mesh của aura_meshes)
+      ... -- spell Tên1 ...   dựng mesh của spell_meshes.py thay vì aura_meshes
 RETIRED: mesh hào quang cũ không còn dùng, xóa file và dòng meta."""
 import sys, os, re
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -10,7 +11,10 @@ import aura_meshes
 
 bpy.ops.wm.read_factory_settings(use_empty=True)
 only = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
-aura_meshes.build(V)
+if 'spell' in only:
+    import spell_meshes; spell_meshes.build(V)
+else:
+    aura_meshes.build(V)
 if only:  # chỉ giữ meta của mesh được chọn (file mesh khác vẫn ghi lại giống hệt vì dựng tất định)
     for k in list(V.META):
         if k not in only: del V.META[k]
