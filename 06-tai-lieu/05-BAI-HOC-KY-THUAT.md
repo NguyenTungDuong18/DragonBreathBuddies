@@ -44,6 +44,9 @@
 | Chạy lại `art/world/tools/bake.luau` ra chỗ rải khác | Bản đồ đã đổi sau lần nướng cuối | `WorldScatter` là bản chốt, chỉ còn đồ trong Động Ngọc. Chạy lại thì phải xem lại hang trong Studio |
 | Mục Cài đặt bấm được mà không có tác dụng (7 mục, kể cả đổi phím Cưỡi, Về tổ, Sổ Tay) | Có trong bảng và Spec nhưng không ai đọc, hoặc đọc rồi so sai kiểu | Thêm khóa thì phải có nơi đọc. Canh: `quality.luau` "mỗi khóa trong Spec", "mỗi dòng đổi phím"; hai đầu remote: `ui.luau` |
 | Đảo trục dọc rồi camera kẹt ở góc ngẩng hết cỡ | Roblox kẹp góc 80 độ trước khi ta đảo, nên chạm kẹp là không còn độ lệch để quay về | Tự kẹp ở 74 độ khi đảo. Canh: `ride.luau` "chạm hết cỡ vẫn quay về được" |
+| Rồng đánh trúng quái trước khi quái hiện ra | Ba lỗi chồng nhau: client khóa và hiện số cho cả con chưa dựng xong hình; quái trồi 0,9 giây mà server cho ăn đòn từ 0,5 giây; con lấy từ kho bị vô hình (`quai2` sửa trong `MobAnimator`) | `Info.shown` của `MobView` là điều kiện khóa, đoán trúng, hiện số. Server miễn thương khi `Spawn` (1,2 giây). Dựng con gần nhất trước, dựng sẵn mọi màu. Canh: `combat` "đang trồi từ đất", `sim` "chỉ khóa con đã hiện hình" |
+| Bấm nhả nút phun liên tục ra nhiều sát thương hơn giữ | Nhịp đầu ra ngay lúc bấm, còn thời gian nghỉ lại tính theo giây giữ | Nghỉ tính theo số nhịp đã ra. Canh: `combat` "bấm nhả kiểu gì" |
+| Bỏ lướt rồi thì Quật Cành và vòng gai không né nổi | Vệt báo ngắn hơn quãng phải chạy | Mỗi đòn mới phải qua bài hình học trong `balance` (16 stud/giây, phản xạ 0,3 giây) |
 
 ## Chạy thử trong Studio
 - Mở, chụp, đóng ngầm: `00-BAT-DAU-TAI-DAY.md` mục Môi trường. Cấm chuột và phím thật của Windows, cấm đưa Studio lên trước.

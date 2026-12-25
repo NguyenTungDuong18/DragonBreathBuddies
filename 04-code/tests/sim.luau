@@ -1016,7 +1016,7 @@ if soak then
 		humanoid.MoveDirection = Vector3.new(1, 0, 0)
 		advance(1)
 		humanoid.MoveDirection = Vector3.zero
-		-- Đánh nhau trong rừng: phun, chiêu, lướt, hạ được con nào hay con đó; rồi về Quảng trường
+		-- Đánh nhau trong rừng: phun (tự lên rồng), chiêu, hạ được con nào hay con đó; rồi về Quảng trường
 		debugAction("God")
 		debugAction("Mana")
 		debugAction("BiaRung")
@@ -1038,8 +1038,6 @@ if soak then
 				press("R")
 			elseif second % 7 == 2 then
 				press("V")
-			elseif second % 5 == 3 then
-				press("Q")
 			end
 			advance(1)
 		end
@@ -1471,8 +1469,8 @@ advance(1)
 check("bạn rời giữa lúc phun không gây lỗi", #errors == before, errors[#errors])
 
 -- Bị ngất rồi tỉnh
+local acts, hurts = #seenEvents.MobAct, #seenEvents.PlayerHit -- đếm trước khi chờ: đòn báo ngay lúc này vẫn tính
 advance(1)
-local acts, hurts = #seenEvents.MobAct, #seenEvents.PlayerHit
 effects.combat:SetImmune(me.UserId, 0, clock)
 effects.combat:Get(me.UserId).immuneUntil = 0
 foughtFor = 0
@@ -1562,14 +1560,17 @@ if useReal then
 	check("đang dùng model thiếu niên thật", Workspace.DBBDragons:FindFirstChild("DragonYouthFire") ~= nil, "là rồng tạm")
 end
 -- Đi bộ tới sân (đặt phịch một phát thì server coi là gian lận và nắn về)
-for _ = 1, 200 do
-	local to = Vector3.new(-21, 3, 10) - myRoot.CFrame.Position
-	if to.Magnitude < 0.5 then
-		break
+local function walkToYard()
+	for _ = 1, 200 do
+		local to = Vector3.new(-21, 3, 10) - myRoot.CFrame.Position
+		if to.Magnitude < 0.5 then
+			break
+		end
+		myRoot.CFrame += to.Unit * math.min(1, to.Magnitude)
+		advance(1 / 30)
 	end
-	myRoot.CFrame += to.Unit * math.min(1, to.Magnitude)
-	advance(1 / 30)
 end
+walkToYard()
 advance(0.5)
 -- Còn dưới đất mà bấm phun: tự nhảy lên rồng rồi phun ngay
 check("rồng lớn mà đứng dưới đất: báo cần lên rồng", Combat.view().needMount == true, "không báo")
@@ -1604,6 +1605,8 @@ key("E", false)
 advance(2)
 ride(false)
 advance(2)
+walkToYard() -- bật khỏi rồng có thể rơi lên bậc thềm
+advance(0.5)
 ride(true)
 advance(4, nil, 60)
 check("lên rồng: server ghi nhận, ngồi đúng độ cao", me:GetAttribute("Mounted") and math.abs(myRoot.CFrame.Y - 4.5) < 0.7, myRoot.CFrame.Y)

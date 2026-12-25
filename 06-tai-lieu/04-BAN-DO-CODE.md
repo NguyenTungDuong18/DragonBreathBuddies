@@ -36,6 +36,8 @@ Bấm R -> CombatInput -> Combat.press("Skill1") -> Aim chọn hướng, hút nh
       -> quái hết máu: MobDown -> RewardService: ai đủ ngưỡng nhận TRỌN vàng, XP, vật phẩm -> GrowthService
 ```
 
+- Từ Thiếu niên phải `Mounted` mới đánh được (`GrowthRules.needMount`, server từ chối bằng `reason = "Mount"`). Bấm đánh dưới đất thì `Combat` gọi `RideController.quickMount`, màn `Quick` của `MountChoreo`, xong tự đánh tiếp.
+- Phun một lượt 2,5 giây rồi nghỉ (`CombatRules.breathReadyAt`, thuộc tính `BreathEndsAt`, `BreathReadyAt`).
 - Phun hơi: `BreathStart`, `BreathAim` (không tin cậy, 10 lần/giây), `BreathStop` -> `BreathService`, mỗi 0,2 giây một nhịp.
 - Hợp Hơi: `FusionCast` -> `StoryHandlers` -> `Story` -> `FusionService`; hình ở `Vfx/FusionScene`, `Vfx/Skill/Fusion`. Không có con nào trong tầm thì không tung.
 - Quái đánh người: `MobBrain` gồng -> remote `MobAct` -> client vẽ vệt đỏ (`Vfx/Telegraph`) và động tác -> tới giờ trúng thì server xét vị trí -> `CombatService.DamagePlayer` -> `PlayerHit`.

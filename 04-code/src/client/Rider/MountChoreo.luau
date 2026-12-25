@@ -54,7 +54,7 @@ local POSES = RiderPose.POSES
 MountChoreo.REACH = { Youth = 5.2, Adult = 13.7 } :: { [string]: number }
 MountChoreo.LENGTH = {
 	Youth = { Full = 1.3, Short = 0.55, Catch = 0.6, Quick = 0.42 },
-	Adult = { Full = 2.7, Short = 0.8, Catch = 0.85, Quick = 0.48 },
+	Adult = { Full = 2.7, Short = 0.8, Catch = 0.85, Quick = 0.56 },
 } :: { [string]: { [string]: number } }
 local FAR = { Youth = 16, Adult = 34 } :: { [string]: number }
 
@@ -530,7 +530,7 @@ local function brief(ch: Choreo, dragon: any, root: CFrame): RiderPose.Goal
 	-- luôn xuất phát từ chỗ lúc bắt đầu (không đọc nhân vật vật lý từng khung): máy khác nhận vị trí trễ, rớt gói, nhảy từng nấc thì dáng người vẫn mượt
 	local from = ch.start
 	local frame = from:Lerp(seat, smooth(s))
-	frame += vec(0, (if flip then 4.2 elseif adult then 2.6 else 2) * 4 * s * (1 - s), 0)
+	frame += vec(0, (if flip then 4.2 elseif ch.variant == "Quick" then 1 elseif adult then 2.6 else 2) * 4 * s * (1 - s), 0)
 	if flip then
 		frame = frame * CFrame.Angles(-2 * pi * smooth((s - 0.05) / 0.9), 0, 0)
 	end
