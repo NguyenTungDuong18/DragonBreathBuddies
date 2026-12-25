@@ -56,7 +56,7 @@ if mix.exists():
     for line in mix.read_text(encoding="utf8").splitlines():
         f = line.split("|")
         if f[1] in names:
-            old = [f[8], f[9], f[11]] if len(f) > 11 else ["không có", "", ""]
+            old = [f[7], f[8], f[10]] if len(f) > 10 else [f[7], "", ""]
             md.append(f"| {f[0]} | {f[1]} | {f[2]} | {f[4]} | {f[5]} | {f[6]} | {' | '.join(old)} |")
 md += ["", "## Bản thu", "", "Đo trong Studio 25/12/2026: mọi mã dưới đây `IsReady`, độ dài lớn hơn 0. Phổ là phần trăm năng lượng dưới 200 Hz / 200-2000 / 2000-6000 / trên 6000.", "",
        "| Khóa | Mã | Tên trên Creator Store | Người đăng | Giây | RMS | Đỉnh | Phổ | Dùng ở |", "|---|---|---|---|---|---|---|---|---|"]

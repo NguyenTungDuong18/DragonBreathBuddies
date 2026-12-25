@@ -47,8 +47,8 @@ Recipes.SAMPLE = { -- tiếng nghe thử khi đổi phương án
 	["Hợp Hơi"] = "FusionPair_ThunderSpout", Mob = "TreTramDotStrike", Boss = "BossSlam", Ui = "UiBuy", ["Bước chân"] = "MountLand", ["Rừng, nền"] = "AreaSuoiDomDom",
 } :: { [string]: string }
 local choice: { [string]: Choice } = {}
--- Nhân thêm cho cả nhóm để tiếng mới to ngang tiếng cũ (đo bằng art/audio/do_tron.luau). Nén của Roblox vào chậm 0,1 giây nên đỉnh cả tiếng phải giữ quanh 1,2
-local BOOST: { [string]: number } = { Roar = 1.35, Egg = 1.5, Moment = 1.5, Breath = 1.15, Skill = 1.15, ["Hợp Hơi"] = 1.35, Mob = 1.35, Boss = 1.3, Ui = 1.4, ["Bước chân"] = 1.6 }
+-- Nhân cho cả nhóm để tiếng mới to ngang tiếng cũ, khỏi lấn nhạc (đo bằng art/audio/do_tron.luau). Nén của Roblox vào chậm 0,1 giây nên đỉnh cả tiếng phải giữ quanh 1
+local BOOST: { [string]: number } = { Hit = 0.75, Wind = 0.8, Roar = 0.95, Egg = 1.05, Moment = 1.05, Breath = 0.8, Skill = 0.8, ["Hợp Hơi"] = 0.95, Mob = 0.95, Boss = 0.9, Ui = 0.9, ["Bước chân"] = 1.1 }
 
 local group = ""
 local function add(name: string, ...: Layer)

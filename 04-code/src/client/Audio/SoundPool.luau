@@ -102,8 +102,7 @@ function SoundPool.sourceOf(name: string): Source?
 	if own then
 		found = { id = own, speed = 1, volume = 1, from = 0, to = 0, real = true, slow = false } :: Source
 	elseif pack and region then
-		-- 0,7: gói cũ ép to hơn bản thu thật, hạ xuống để nghe A/B ngang nhau (đo bằng art/audio/do_tron.luau)
-		found = { id = pack, speed = 1, volume = 0.7, from = region[1] :: number, to = region[2] :: number, real = true, slow = not string.find(tostring(region[3]), "^Fast") } :: Source
+		found = { id = pack, speed = 1, volume = 1, from = region[1] :: number, to = region[2] :: number, real = true, slow = not string.find(tostring(region[3]), "^Fast") } :: Source
 	else
 		local ref = Fallback.refs[name] or Fallback.refs[(string.gsub(name, "%d$", ""))]
 		if ref then

@@ -6,6 +6,8 @@ Mọi tiếng động dùng bản **thu thật** trên Creator Store, chỉ củ
 
 **Chưa kiểm:** nghe bằng tai. Máy chỉ đo được độ to, đỉnh và phổ; hay hay dở chờ Dương ở bảng Thử nghiệm > Âm A/B (A mới, B cũ).
 
+**Nạp và bộ nhớ:** `AudioController.preloadStep` chỉ nạp trước thứ sắp dùng: giao diện, gầm và trứng lúc vào; đòn, hơi, chiêu của đúng hệ khi có rồng; quái khi vào rừng; Mộc Tinh khi vào sân; Hợp Hơi khi có rồng phụ. Gói tiếng cũ chỉ nạp khi chọn bản B. Đo chơi thật 176 giây (kể cả nhạc): 66 MB lúc vào, 130 MB sau khi đánh; trước đó nạp hết một lượt là 172 MB ngay từ đầu.
+
 ## Thêm hoặc đổi một tiếng
 1. Tìm trên Creator Store, chỉ lấy hai người đăng trên. Ghi `Khóa mã` vào `art/audio/tieng_that.txt`.
 2. Trong Studio (Edit) chạy `art/audio/do_tieng.luau`, dán kết quả vào `do_tieng.tsv`.
@@ -87,7 +89,6 @@ Mỗi lớp: bản thu (thay phiên) và cách xử lý. `at` trễ, `pitch` t�
 |  |  | 2 | Shale5 | pitch = 0.75 |
 |  |  | 3 | MetalWhomp1 | pitch = 0.9, volume = 0.6 |
 | Egg | EggHold | 1 | EnergyRumble | pitch = 1.15, volume = 0.9, eq = { 0, 0, -8 } |
-|  |  | 2 | MagicFlight | pitch = 0.5, volume = 0.3, eq = { 0, 2, -14 } |
 | Egg | EggBurst | 1 | Shale1 | pitch = 0.72 |
 |  |  | 2 | PowerBoom3 | pitch = 1.05, volume = 0.65, fade = 0.3 |
 |  |  | 3 | SubBoom2 | volume = 0.65, fade = 0.4 |
@@ -114,7 +115,7 @@ Mỗi lớp: bản thu (thay phiên) và cách xử lý. `at` trễ, `pitch` t�
 | Moment | LevelUp | 1 | Gong3 | pitch = 1.05, volume = 0.75, eq = { 2, 0, -7 }, fade = 0.5 |
 |  |  | 2 | SubBoom2 | pitch = 1.15, volume = 0.7, fade = 0.4 |
 |  |  | 3 | Chimes4 | at = 0.08, pitch = 1.05, volume = 0.45, eq = { 0, 0, -6 }, fade = 1 |
-| Moment | EvolveStart | 1 | EnergyRumble | volume = 0.8, eq = { 2, 0, -8 }, cut = 3.4, fade = 0.5 |
+| Moment | EvolveStart | 1 | BuildUp1 | pitch = 0.85, volume = 0.8, eq = { 2, 0, -8 }, fade = 0.5 |
 |  |  | 2 | Suction2 | at = 0.5, volume = 0.6, eq = { 0, 0, -6 }, cut = 1.9, fade = 0.2 |
 |  |  | 3 | CymbalSwell2 | pitch = 1.25, volume = 0.7, eq = { 0, 0, -6 }, fade = 0.2 |
 | Moment | EvolveReveal | 1 | PowerBoom1 | eq = { -1, 2, 0 }, pitch = 0.88, fade = 0.9 |
@@ -224,7 +225,6 @@ Mỗi lớp: bản thu (thay phiên) và cách xử lý. `at` trễ, `pitch` t�
 | Boss | BossRoots | 1 | QuakeCrack1, QuakeCrack2 | volume = 0.7, vary = 0, cut = 1.3, fade = 0.4 |
 |  |  | 2 | DirtBoom2, DirtBoom3, DirtBoom4 | at = 0.9, pitch = 0.75, eq = { 2, 0, -4 }, cut = 1.2, fade = 0.5 |
 |  |  | 3 | WoodCrash1, WoodCrash2, WoodCrash3 | at = 0.9, pitch = 0.75, volume = 0.75, eq = { 2, 0, -7 }, cut = 1.6, fade = 0.7 |
-|  |  | 4 | Beanstalk1, Beanstalk2 | at = 0.05, pitch = 0.8, volume = 0.45, cut = 1.6, fade = 0.5 |
 | Boss | BossThorns | 1 | AxeWood4, AxeWood1, AxeWood3 | pitch = 0.9 |
 |  |  | 2 | WoodCrack1, WoodCrack2 | pitch = 0.75, volume = 0.6, eq = { 0, 0, -9 } |
 |  |  | 3 | BambooSwish3, BambooSwish4, BambooSwish6 | pitch = 0.6, volume = 0.6 |
@@ -272,7 +272,7 @@ Mỗi lớp: bản thu (thay phiên) và cách xử lý. `at` trễ, `pitch` t�
 | Hợp Hơi | FusionScene | 1 | Suction1 | volume = 0.8, vary = 0, eq = { 2, 0, -5 }, cut = 1.75, fade = 0.15 |
 |  |  | 2 | CymbalSwell1 | at = 0.4, volume = 0.65, vary = 0, eq = { 0, 0, -6 }, fade = 0.12 |
 |  |  | 3 | LionLunge2 | pitch = 0.6, volume = 0.5, eq = { 3, 0, -9 }, cut = 1.1, fade = 0.5 |
-|  |  | 4 | EnergyRumble | volume = 0.6, eq = { 3, 0, -8 }, cut = 1.7, fade = 0.3 |
+|  |  | 4 | BuildUp1 | pitch = 1.6, volume = 0.6, eq = { 3, 0, -8 }, fade = 0.3 |
 | Hợp Hơi | FusionPair_FireTornado | 1 | DirtBoom4 | pitch = 0.75, eq = { 3, 0, -4 }, fade = 0.5 |
 |  |  | 2 | SonicBoom2 | pitch = 0.8, volume = 0.8, fade = 0.5 |
 |  |  | 3 | HowlWind4 | pitch = 0.8, volume = 0.75, cut = 2.6, fade = 1 |
@@ -362,6 +362,140 @@ Mỗi lớp: bản thu (thay phiên) và cách xử lý. `at` trễ, `pitch` t�
 |  |  | 2 | SpiralWind | pitch = 0.45, volume = 0.45, eq = { 0, 0, -12 } |
 |  |  | 3 | HollowRumble1 | volume = 0.5 |
 
+## Mức to đo trong Studio
+
+Đo cả tiếng đã chồng lớp, trước nén nhóm (`do_tron.luau`). RMS là khoảnh khắc to nhất; phổ như bảng dưới; Kêu sau là giây từ lúc phát tới lúc nghe thấy.
+
+| Nhóm | Tiếng | RMS mới | Đỉnh mới | Kêu sau | Phổ mới | RMS cũ | Đỉnh cũ | Phổ cũ |
+|---|---|---|---|---|---|---|---|---|
+| Boss | BossGong | 0.127 | 0.90 | 0.02 | 5/90/5/0 | 0.159 | 0.76 | 50/50/0/0 |
+| Boss | BossPurify | 0.129 | 0.76 | 0.03 | 42/55/3/0 | 0.134 | 0.73 | 23/74/3/0 |
+| Boss | BossRoar | 0.115 | 0.52 | 0.15 | 67/33/1/0 | 0.163 | 0.64 | 37/63/0/0 |
+| Boss | BossRoots | 0.134 | 0.84 | 0.60 | 39/53/7/0 | 0.130 | 0.60 | 10/89/1/0 |
+| Boss | BossSlam | 0.153 | 1.01 | 0.15 | 75/22/2/0 | 0.146 | 0.77 | 48/44/7/1 |
+| Boss | BossStep | 0.076 | 0.45 | 0.03 | 65/25/7/3 | 0.124 | 0.63 | 34/65/1/0 |
+| Boss | BossStun | 0.072 | 0.32 | 0.02 | 59/41/0/0 | 0.084 | 0.41 | 38/52/9/0 |
+| Boss | BossThorns | 0.078 | 0.42 | 0.07 | 51/42/7/0 | 0.096 | 0.44 | 11/39/47/3 |
+| Breath | BreathEmpty | 0.035 | 0.17 | 0.03 | 74/20/5/1 | 0.021 | 0.13 | 0/80/17/2 |
+| Breath | BreathEndFire | 0.041 | 0.23 | 0.02 | 60/38/2/0 | 0.046 | 0.24 | 25/68/6/2 |
+| Breath | BreathEndIce | 0.032 | 0.21 | 0.02 | 0/37/53/10 | 0.023 | 0.11 | 0/46/54/1 |
+| Breath | BreathEndStorm | 0.026 | 0.33 | 0.02 | 25/36/38/1 | 0.039 | 0.30 | 53/15/15/17 |
+| Breath | BreathEndWind | 0.046 | 0.32 | 0.23 | 31/69/0/0 | 0.021 | 0.13 | 0/81/17/3 |
+| Breath | BreathLoopFire | 0.039 | 0.24 | 0.05 | 50/48/1/0 | 0.039 | 0.21 | 29/64/6/1 |
+| Breath | BreathLoopIce | 0.042 | 0.30 | 0.05 | 34/44/21/1 | 0.023 | 0.17 | 1/34/44/21 |
+| Breath | BreathLoopStorm | 0.059 | 0.29 | 0.07 | 47/43/9/0 | 0.039 | 0.37 | 63/21/9/7 |
+| Breath | BreathLoopWind | 0.044 | 0.28 | 0.12 | 47/53/0/0 | 0.031 | 0.20 | 4/85/10/0 |
+| Breath | BreathReady | 0.021 | 0.13 | 0.07 | 6/80/10/4 | 0.031 | 0.13 | 0/53/46/1 |
+| Breath | BreathStartFire | 0.084 | 0.47 | 0.05 | 69/27/3/1 | 0.091 | 0.40 | 41/55/3/0 |
+| Breath | BreathStartIce | 0.046 | 0.30 | 0.02 | 41/48/10/2 | 0.047 | 0.29 | 0/47/50/3 |
+| Breath | BreathStartStorm | 0.050 | 0.25 | 0.07 | 34/55/11/0 | 0.076 | 0.44 | 6/69/14/11 |
+| Breath | BreathStartWind | 0.061 | 0.33 | 0.05 | 26/73/1/0 | 0.054 | 0.36 | 0/62/35/3 |
+| Bước chân | AdultLand | 0.138 | 0.85 | 0.02 | 59/39/2/0 | 0.160 | 0.71 | 83/14/2/0 |
+| Bước chân | DismountLand | 0.068 | 0.46 | 0.03 | 83/11/5/1 | 0.091 | 0.39 | 76/17/7/1 |
+| Bước chân | FootBaby | 0.040 | 0.25 | 0.03 | 52/43/4/1 | 0.037 | 0.16 | 0/99/1/0 |
+| Bước chân | FootHeavy | 0.048 | 0.28 | 0.05 | 84/12/4/0 | 0.084 | 0.36 | 94/6/0/0 |
+| Bước chân | FootYouth | 0.046 | 0.23 | 0.05 | 80/14/6/1 | 0.076 | 0.34 | 67/33/0/0 |
+| Bước chân | MountFlip | 0.076 | 0.38 | 0.05 | 19/81/0/0 | 0.030 | 0.23 | 0/56/39/5 |
+| Bước chân | MountLand | 0.120 | 0.83 | 0.03 | 70/27/3/0 | 0.187 | 0.66 | 97/2/0/0 |
+| Bước chân | MountLeap | 0.063 | 0.33 | 0.03 | 68/31/0/0 | 0.049 | 0.34 | 15/55/27/3 |
+| Bước chân | MountRunStep | 0.053 | 0.28 | 0.04 | 87/8/5/0 | 0.077 | 0.37 | 91/8/0/1 |
+| Egg | EggBurst | 0.137 | 0.87 | 0.02 | 70/26/3/0 | 0.097 | 0.54 | 45/33/20/2 |
+| Egg | EggCrack1 | 0.055 | 0.44 | 0.03 | 27/29/41/3 | 0.056 | 0.49 | 0/86/11/3 |
+| Egg | EggCrack2 | 0.074 | 0.50 | 0.03 | 57/28/13/2 | 0.073 | 0.49 | 0/86/9/5 |
+| Egg | EggCrack3 | 0.111 | 0.59 | 0.03 | 48/29/23/1 | 0.079 | 0.49 | 0/76/22/3 |
+| Egg | EggHold | 0.031 | 0.16 | 0.05 | 61/39/0/0 | 0.023 | 0.10 | 72/27/1/1 |
+| Egg | EggShake | 0.043 | 0.32 | 0.02 | 34/59/7/0 | 0.069 | 0.37 | 0/99/1/0 |
+| Egg | HatchReveal_Common | 0.053 | 0.20 | 0.03 | 71/15/13/1 | 0.051 | 0.34 | 0/90/10/0 |
+| Egg | HatchReveal_Epic | 0.090 | 0.37 | 0.02 | 43/55/2/0 | 0.061 | 0.40 | 18/75/7/0 |
+| Egg | HatchReveal_Legendary | 0.105 | 0.52 | 0.02 | 26/67/7/0 | 0.071 | 0.51 | 36/55/7/2 |
+| Egg | HatchReveal_Mythic | 0.100 | 0.58 | 0.02 | 56/39/5/0 | 0.086 | 0.46 | 39/52/8/1 |
+| Egg | HatchReveal_Rare | 0.076 | 0.32 | 0.02 | 73/7/19/1 | 0.061 | 0.39 | 0/85/14/0 |
+| Hit | Heartbeat | 0.022 | 0.08 | 0.03 | 100/0/0/0 | 0.023 | 0.13 | 61/39/0/0 |
+| Hit | HitFireHeavy | 0.120 | 0.95 | 0.03 | 57/28/14/1 | 0.080 | 0.57 | 20/33/42/4 |
+| Hit | HitFireLight | 0.061 | 0.38 | 0.03 | 12/82/5/1 | 0.046 | 0.33 | 1/36/58/5 |
+| Hit | HitIceHeavy | 0.122 | 0.99 | 0.03 | 61/26/13/0 | 0.080 | 0.44 | 31/50/18/1 |
+| Hit | HitIceLight | 0.055 | 0.40 | 0.03 | 45/39/14/1 | 0.046 | 0.30 | 1/12/87/1 |
+| Hit | HitStormHeavy | 0.123 | 0.85 | 0.03 | 53/29/16/2 | 0.084 | 0.47 | 83/12/5/1 |
+| Hit | HitStormLight | 0.033 | 0.34 | 0.03 | 29/35/34/2 | 0.054 | 0.36 | 33/61/4/2 |
+| Hit | HitWindHeavy | 0.117 | 0.87 | 0.03 | 37/53/9/0 | 0.081 | 0.54 | 30/20/45/5 |
+| Hit | HitWindLight | 0.051 | 0.29 | 0.03 | 44/52/4/0 | 0.041 | 0.36 | 1/25/70/4 |
+| Hit | PlayerDown | 0.084 | 0.33 | 0.03 | 87/13/0/0 | 0.149 | 0.67 | 60/33/7/0 |
+| Hit | PlayerHurt | 0.088 | 0.56 | 0.03 | 82/15/2/0 | 0.137 | 0.60 | 53/43/4/0 |
+| Hit | PlayerUp | 0.032 | 0.20 | 0.08 | 5/75/18/3 | 0.044 | 0.21 | 7/81/13/0 |
+| Hợp Hơi | FusionPair_AuroraSnow | 0.113 | 0.55 | 0.03 | 47/50/4/0 | 0.100 | 0.51 | 0/78/22/0 |
+| Hợp Hơi | FusionPair_CrystalRain | 0.124 | 0.53 | 0.03 | 77/14/8/0 | 0.083 | 0.41 | 0/60/39/1 |
+| Hợp Hơi | FusionPair_FireTornado | 0.135 | 0.82 | 0.02 | 58/41/1/0 | 0.133 | 0.66 | 21/73/6/1 |
+| Hợp Hơi | FusionPair_PlasmaCannon | 0.146 | 0.72 | 0.02 | 67/31/2/0 | 0.136 | 0.59 | 53/44/3/0 |
+| Hợp Hơi | FusionPair_Resonance | 0.118 | 0.68 | 0.03 | 53/44/4/0 | 0.124 | 0.66 | 58/42/0/0 |
+| Hợp Hơi | FusionPair_SteamSpring | 0.128 | 0.68 | 0.03 | 66/24/9/1 | 0.136 | 0.59 | 30/58/8/3 |
+| Hợp Hơi | FusionPair_ThunderSpout | 0.144 | 1.00 | 0.02 | 42/54/3/1 | 0.150 | 0.66 | 56/40/3/1 |
+| Hợp Hơi | FusionScene | 0.105 | 0.84 | 0.08 | 33/65/1/0 | 0.189 | 0.70 | 82/13/5/1 |
+| Mob | CuMocHurt | 0.040 | 0.24 | 0.02 | 0/88/12/0 | 0.050 | 0.19 | 0/100/0/0 |
+| Mob | CuMocStrike | 0.107 | 0.84 | 0.03 | 27/71/2/0 | 0.110 | 0.54 | 11/43/43/2 |
+| Mob | CuMocWindup | 0.056 | 0.23 | 0.08 | 4/96/0/0 | 0.054 | 0.23 | 1/99/0/0 |
+| Mob | MangHurt | 0.034 | 0.15 | 0.03 | 0/94/6/0 | 0.037 | 0.14 | 0/33/67/0 |
+| Mob | MangStrike | 0.131 | 0.79 | 0.03 | 25/69/6/1 | 0.134 | 0.66 | 0/80/19/1 |
+| Mob | MangWindup | 0.040 | 0.24 | 0.13 | 6/88/7/0 | 0.047 | 0.23 | 0/96/4/0 |
+| Mob | MobPurify | 0.053 | 0.27 | 0.03 | 53/46/0/0 | 0.089 | 0.37 | 4/90/6/0 |
+| Mob | TreGayHurt | 0.039 | 0.19 | 0.03 | 1/95/4/0 | 0.044 | 0.26 | 0/99/1/0 |
+| Mob | TreGayStrike | 0.095 | 0.68 | 0.03 | 48/41/11/0 | 0.104 | 0.60 | 5/26/59/11 |
+| Mob | TreGayWindup | 0.052 | 0.31 | 0.12 | 70/29/0/0 | 0.057 | 0.24 | 0/99/1/0 |
+| Mob | TreTramDotHurt | 0.035 | 0.24 | 0.03 | 42/49/9/0 | 0.041 | 0.20 | 0/95/5/0 |
+| Mob | TreTramDotStrike | 0.125 | 0.64 | 0.03 | 53/41/6/0 | 0.076 | 0.47 | 36/48/16/1 |
+| Mob | TreTramDotWindup | 0.044 | 0.23 | 0.33 | 70/30/0/0 | 0.034 | 0.16 | 0/91/9/0 |
+| Moment | EvolveReveal | 0.148 | 0.79 | 0.03 | 75/22/2/0 | 0.147 | 0.74 | 57/34/8/1 |
+| Moment | EvolveStart | 0.118 | 0.83 | 0.10 | 70/29/1/0 | 0.119 | 0.61 | 54/40/5/1 |
+| Moment | Gold | 0.029 | 0.22 | 0.03 | 0/18/52/29 | 0.033 | 0.16 | 0/28/66/6 |
+| Moment | Heart | 0.032 | 0.13 | 0.08 | 0/79/20/1 | 0.036 | 0.23 | 0/93/7/0 |
+| Moment | LevelUp | 0.092 | 0.55 | 0.03 | 38/38/24/0 | 0.070 | 0.41 | 29/66/4/0 |
+| Moment | XpTick | 0.023 | 0.09 | 0.03 | 0/98/2/0 | 0.016 | 0.06 | 0/98/2/0 |
+| Roar | AdultBreathe | 0.056 | 0.23 | 0.15 | 83/17/0/0 | 0.020 | 0.13 | 2/88/9/2 |
+| Roar | AdultGrowl | 0.096 | 0.51 | 0.20 | 75/24/0/0 | 0.073 | 0.40 | 46/52/1/0 |
+| Roar | AdultRoar | 0.130 | 0.65 | 0.13 | 73/26/0/0 | 0.170 | 0.84 | 31/63/5/1 |
+| Roar | BabyChirp | 0.039 | 0.19 | 0.17 | 0/92/7/0 | 0.049 | 0.20 | 0/92/8/0 |
+| Roar | BabyPeek | 0.042 | 0.18 | 0.08 | 0/98/2/0 | 0.037 | 0.16 | 0/93/7/0 |
+| Roar | BabyShake | 0.037 | 0.16 | 0.12 | 0/96/3/1 | 0.044 | 0.19 | 0/95/4/1 |
+| Roar | YouthCall | 0.059 | 0.37 | 0.08 | 43/41/16/0 | 0.060 | 0.24 | 0/96/3/0 |
+| Rừng, nền | AreaBiaRung | 0.017 | 0.11 | 0.07 | 40/35/4/21 | không có |  |  |
+| Rừng, nền | AreaRungSau | 0.027 | 0.14 | 0.02 | 81/19/0/0 | không có |  |  |
+| Rừng, nền | AreaSanMocTinh | 0.034 | 0.17 | 0.03 | 89/11/0/0 | không có |  |  |
+| Rừng, nền | AreaSuoiDomDom | 0.034 | 0.26 | 0.13 | 3/94/3/0 | không có |  |  |
+| Rừng, nền | BirdCall | 0.015 | 0.08 | 0.23 | 0/100/0/0 | 0.010 | 0.04 | 0/0/94/6 |
+| Rừng, nền | CaveAir | 0.040 | 0.22 | 0.10 | 94/6/0/0 | 0.017 | 0.09 | 74/26/0/0 |
+| Rừng, nền | CaveDrip | 0.021 | 0.14 | 0.03 | 1/84/12/3 | 0.050 | 0.20 | 0/100/0/0 |
+| Rừng, nền | LanternBell | 0.018 | 0.14 | 0.02 | 1/17/81/2 | 0.013 | 0.06 | 0/78/22/0 |
+| Rừng, nền | OwlCall | 0.016 | 0.06 | 0.08 | 0/100/0/0 | không có |  |  |
+| Rừng, nền | SeaLoop | 0.023 | 0.13 | 0.05 | 59/37/3/0 | 0.023 | 0.14 | 31/65/4/1 |
+| Skill | FireBallBlast | 0.123 | 0.90 | 0.03 | 56/39/5/1 | 0.133 | 0.70 | 52/31/16/1 |
+| Skill | FireBallCast | 0.105 | 0.56 | 0.07 | 80/17/2/1 | 0.083 | 0.43 | 36/56/7/1 |
+| Skill | FireCoilBlast | 0.083 | 0.46 | 0.05 | 64/29/7/1 | 0.133 | 0.66 | 54/45/0/0 |
+| Skill | FireCoilCast | 0.095 | 0.58 | 0.12 | 67/25/6/2 | 0.056 | 0.29 | 17/74/8/1 |
+| Skill | IceGardenBlast | 0.115 | 0.85 | 0.05 | 49/22/28/2 | 0.113 | 0.61 | 11/26/59/4 |
+| Skill | IceGardenCast | 0.044 | 0.31 | 0.03 | 19/70/10/0 | 0.050 | 0.26 | 0/78/22/0 |
+| Skill | IceLanceBlast | 0.106 | 0.74 | 0.03 | 54/22/21/2 | chưa đo |  |  |
+| Skill | IceLanceCast | 0.053 | 0.48 | 0.03 | 6/90/4/0 | 0.066 | 0.37 | 0/5/92/3 |
+| Skill | NoMana | 0.041 | 0.17 | 0.03 | 36/64/0/0 | 0.066 | 0.27 | 56/44/0/0 |
+| Skill | SkillReady | 0.030 | 0.15 | 0.09 | 4/83/10/3 | 0.044 | 0.19 | 0/60/39/1 |
+| Skill | StormChainBlast | 0.080 | 0.53 | 0.03 | 54/36/8/2 | 0.114 | 0.57 | 39/32/28/1 |
+| Skill | StormChainCast | 0.051 | 0.38 | 0.05 | 50/32/15/3 | chưa đo |  |  |
+| Skill | StormStepBlast | 0.107 | 0.90 | 0.04 | 50/46/3/1 | 0.161 | 0.67 | 84/13/3/0 |
+| Skill | StormStepCast | 0.047 | 0.26 | 0.03 | 9/44/42/5 | 0.080 | 0.41 | 0/83/15/1 |
+| Skill | WindBladeBlast | 0.113 | 0.84 | 0.03 | 57/37/6/0 | 0.101 | 0.64 | 0/15/81/4 |
+| Skill | WindBladeCast | 0.063 | 0.33 | 0.03 | 11/88/1/0 | 0.050 | 0.33 | 0/10/84/6 |
+| Skill | WindVortexBlast | 0.079 | 0.42 | 0.02 | 40/58/2/0 | 0.139 | 0.71 | 39/35/24/1 |
+| Skill | WindVortexCast | 0.063 | 0.40 | 0.05 | 21/79/0/0 | 0.061 | 0.30 | 9/84/7/0 |
+| Ui | UiBuy | 0.031 | 0.15 | 0.02 | 0/56/27/17 | 0.036 | 0.21 | 0/38/59/3 |
+| Ui | UiClick | 0.027 | 0.12 | 0.03 | 0/99/1/0 | 0.016 | 0.06 | 0/99/1/0 |
+| Ui | UiClose | 0.025 | 0.10 | 0.02 | 0/85/14/1 | 0.023 | 0.10 | 0/100/0/0 |
+| Ui | UiError | 0.037 | 0.15 | 0.03 | 11/89/0/0 | 0.031 | 0.20 | 6/94/0/0 |
+| Ui | UiHover | 0.008 | 0.05 | 0.03 | 0/98/2/0 | 0.007 | 0.03 | 0/98/2/0 |
+| Ui | UiMerge | 0.050 | 0.23 | 0.03 | 29/62/9/0 | 0.024 | 0.13 | 38/29/33/1 |
+| Ui | UiOpen | 0.027 | 0.10 | 0.02 | 0/95/5/0 | 0.026 | 0.14 | 0/99/1/0 |
+| Ui | UiPoints | 0.037 | 0.15 | 0.03 | 0/98/1/0 | 0.030 | 0.11 | 0/95/5/0 |
+| Wind | FlightSwoosh | 0.052 | 0.33 | 0.13 | 41/59/0/0 | 0.036 | 0.24 | 0/63/35/3 |
+| Wind | FlightWindHi | 0.030 | 0.17 | 0.05 | 69/31/0/0 | 0.027 | 0.17 | 12/53/27/8 |
+| Wind | FlightWindLo | 0.039 | 0.22 | 0.07 | 62/38/0/0 | 0.016 | 0.09 | 14/85/1/0 |
+
 ## Bản thu
 
 Đo trong Studio 25/12/2026: mọi mã dưới đây `IsReady`, độ dài lớn hơn 0. Phổ là phần trăm năng lượng dưới 200 Hz / 200-2000 / 2000-6000 / trên 6000.
@@ -379,8 +513,6 @@ Mỗi lớp: bản thu (thay phiên) và cách xử lý. `at` trễ, `pitch` t�
 | BambooSwish3 | 9125495641 | Dowel Swish Bamboo Thick Midrange Leg Kicks | ProSoundEffects | 0.6 | 0.216 | 0.609 | 16/74/7/0 | HitWindLight, BreathStartWind, WindBladeCast, StormStepCast, BossThorns, MangStrike, TreGayStrike, MountFlip |
 | BambooSwish4 | 9125496167 | Dowel Swish Bamboo Thick Midrange Leg Kicks | ProSoundEffects | 0.5 | 0.173 | 0.484 | 10/84/4/0 | HitWindLight, BreathStartWind, WindBladeCast, WindVortexCast, StormStepCast, BossThorns, MangStrike, TreGayStrike, MountFlip |
 | BambooSwish6 | 9125495493 | Dowel Swish Bamboo Thick Midrange Leg Kicks | ProSoundEffects | 0.8 | 0.159 | 0.494 | 56/40/1/0 | HitWindLight, WindBladeCast, WindVortexCast, BossThorns, MangStrike, TreGayStrike |
-| Beanstalk1 | 9112747580 | Beanstalk Growth 1 | ProSoundEffects | 56.0 | 0.204 | 0.763 | 31/64/3/0 | BossRoots |
-| Beanstalk2 | 9112747578 | Beanstalk Growth 2 | ProSoundEffects | 56.0 | 0.248 | 0.904 | 33/62/3/0 | BossRoots |
 | BeastMix3 | 9116967287 | Monster Vocals 1 | ProSoundEffects | 3.1 | 0.453 | 1.0 | 64/33/1/0 | AdultRoar, BossRoar |
 | BigSplash2 | 9119479214 | Splashes Large Objects Thrown In Water 3 | ProSoundEffects | 3.4 | 0.212 | 0.522 | 13/47/24/13 | FusionPair_SteamSpring |
 | BirdA1 | 9114622898 | Goat Birds Chirp 2 | ProSoundEffects | 1.3 | 0.022 | 0.059 | 1/93/4/0 | BirdCall |
@@ -402,6 +534,7 @@ Mỗi lớp: bản thu (thay phiên) và cách xử lý. `at` trễ, `pitch` t�
 | BowCreak1 | 9125407239 | Bow Stretches Wood Creaking Ripping Tearing | ProSoundEffects | 1.1 | 0.085 | 0.515 | 0/29/48/21 | MangWindup |
 | BowCreak2 | 9125407481 | Bow Stretches Wood Creaking Ripping Tearing | ProSoundEffects | 1.1 | 0.093 | 0.524 | 0/16/72/10 | MangWindup |
 | BowCreak3 | 9125405163 | Bow Stretches Wood Creaking Ripping Tearing | ProSoundEffects | 0.8 | 0.098 | 0.529 | 0/29/54/15 | MangWindup |
+| BuildUp1 | 9126102843 | Time Warp Searing Build Up Large Suck Rumble | ProSoundEffects | 2.9 | 0.053 | 0.13 | 87/11/0/0 | EvolveStart, FusionScene |
 | BullBreath1 | 9113629973 | Bull Breaths 9 | ProSoundEffects | 0.9 | 0.044 | 0.117 | 10/77/11/0 | AdultBreathe |
 | BullBreath2 | 9113630543 | Bull Breaths 19 | ProSoundEffects | 0.6 | 0.058 | 0.13 | 8/79/11/0 | AdultBreathe |
 | CalmBirds | 9112802475 | Jungle Birds 1 | ProSoundEffects | 36.0 | 0.012 | 0.03 | 2/14/21/60 | AreaBiaRung |
@@ -457,7 +590,7 @@ Mỗi lớp: bản thu (thay phiên) và cách xử lý. `at` trễ, `pitch` t�
 | ElephantRoar1 | 9114300445 | Elephant Roars 1 | ProSoundEffects | 8.1 | 0.295 | 0.667 | 3/96/0/0 | BossRoar, BossStun |
 | ElephantRoar4 | 9114297519 | Elephant Growls 1 | ProSoundEffects | 4.8 | 0.156 | 0.374 | 80/18/0/0 | AdultRoar |
 | ElephantRoar5 | 9114297664 | Elephant Growls 2 | ProSoundEffects | 6.4 | 0.17 | 0.31 | 31/68/0/0 | AdultRoar, BossRoar, TreTramDotWindup |
-| EnergyRumble | 9118748093 | Rumble Constant Roar Energy Building 2 | ProSoundEffects | 35.2 | 0.067 | 0.147 | 65/34/0/0 | EggHold, EvolveStart, FusionScene |
+| EnergyRumble | 9118748093 | Rumble Constant Roar Energy Building 2 | ProSoundEffects | 35.2 | 0.067 | 0.147 | 65/34/0/0 | EggHold |
 | FastPass1 | 9114374625 | Fast Pass By Airy Whooshes Windy 18 | ProSoundEffects | 1.0 | 0.096 | 0.23 | 76/22/0/0 | BossSlam |
 | FastPass2 | 9114374276 | Fast Pass By Airy Whooshes Windy 11 | ProSoundEffects | 0.8 | 0.055 | 0.178 | 24/73/1/0 | BossSlam |
 | FireBall2 | 9117985343 | Pyro Fire Ball Burst 1 | ProSoundEffects | 1.9 | 0.22 | 0.375 | 72/25/1/0 | HitFireHeavy, BreathStartFire, FireBallBlast, FireCoilBlast |
@@ -525,7 +658,6 @@ Mỗi lớp: bản thu (thay phiên) và cách xử lý. `at` trễ, `pitch` t�
 | LionTired4 | 9116308360 | Lion Roar Tired 7 | ProSoundEffects | 2.8 | 0.329 | 0.72 | 61/38/0/0 | PlayerDown, AdultGrowl |
 | Macaw3 | 9116333071 | Macaw Various Versions 7 | ProSoundEffects | 1.5 | 0.176 | 0.433 | 0/15/82/1 | BirdCall |
 | MachoFire | 9112825609 | Macho Destructo Fire 2 | ProSoundEffects | 53.2 | 0.439 | 0.667 | 88/10/0/0 | BreathLoopFire |
-| MagicFlight | 9116385460 | Magic Flight Constant Fast Airy Swooshing 2 | ProSoundEffects | 36.0 | 0.184 | 0.526 | 0/42/47/9 | EggHold |
 | MagicGlow | 9125636403 | Magic Glow Constant Arcing Zaps Electrical H | ProSoundEffects | 47.2 | 0.268 | 0.8 | 0/64/34/0 | BreathLoopStorm |
 | MassiveStep1 | 9116478399 | Massive Footstep Impact 22 | ProSoundEffects | 1.3 | 0.262 | 0.438 | 98/1/0/0 | FootHeavy |
 | MassiveStep2 | 9116476848 | Massive Footstep Impact 4 | ProSoundEffects | 1.3 | 0.367 | 0.614 | 99/0/0/0 | BossStep, MountLand, AdultLand |

@@ -18,6 +18,14 @@ end
 local function measure(entry, parts) -- parts: { { at, source } }
 	local meter = Instance.new("AudioAnalyzer")
 	meter.Parent = folder
+	-- AudioAnalyzer báo RMS cao gấp 2,6 lần khi chỉ có một luồng vào: luôn cho thêm một luồng gần như im để mọi số so được với nhau
+	local quiet = Instance.new("AudioPlayer")
+	quiet.Asset, quiet.Volume, quiet.Looping, quiet.Parent = "rbxassetid://9118748093", 0.0001, true, folder
+	wire(quiet, meter)
+	repeat
+		task.wait(0.05)
+	until quiet.IsReady
+	quiet:Play()
 	local players, stop = {}, 0
 	for _, part in parts do
 		local source = part.source
@@ -67,6 +75,7 @@ local function measure(entry, parts) -- parts: { { at, source } }
 			end
 		end
 	end
+	quiet:Destroy()
 	local onset = -1
 	for _, p in trace do
 		if p[2] > rms * 0.25 then
