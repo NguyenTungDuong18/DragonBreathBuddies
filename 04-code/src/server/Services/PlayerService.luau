@@ -102,6 +102,11 @@ function PlayerService.PlaceAt(self: PlayerService, userId: number, cf: CFrame)
 	local session = self.sessions[userId]
 	local character = session and session.player.Character
 	if character then
+		-- đảo ở xa chưa có trên máy người chơi: xin gửi trước, không chờ (chưa kịp thì Roblox tạm giữ nhân vật, không rơi)
+		local player = session.player
+		task.spawn(pcall, function()
+			player:RequestStreamAroundAsync(cf.Position, 5)
+		end)
 		character:PivotTo(cf)
 	end
 end

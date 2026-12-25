@@ -38,6 +38,12 @@
    }
   },
   "Workspace": {
+   "$properties": {
+    "StreamingEnabled": true,
+    "StreamingMinRadius": 512,
+    "StreamingTargetRadius": 1024,
+    "StreamOutBehavior": "Opportunistic"
+   },
    "Terrain": {
     "$className": "Terrain",
     "$properties": {
