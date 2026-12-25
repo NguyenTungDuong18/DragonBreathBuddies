@@ -57,9 +57,21 @@ Hạn mỗi đội: rung3 8, canh1 10, canh2 8, quai3 12, boss3 8, vfx2 6, để
 
 ## CHẠY TIẾP sau khi hết hạn mức (25/12, 22:05)
 - Phần dở của mọi đội đã commit ("Phan do ..., CHUA KIEM"). Việc đầu tiên: `git log -3`, chạy test, build. Mọi cửa sổ Studio của các đội đã đóng, mã cửa sổ cũ không dùng được nữa.
-- Studio: tối đa 3 cửa sổ cùng lúc cho đỡ hết RAM. Mở để xem, xong đóng ngay. Không bung, không thu nhỏ, không giành tiêu điểm.
+- Studio: tối đa 4 cửa sổ, và RAM trống từ 6 GB mới mở được. Mỗi lượt khoảng 20 phút: gom sẵn việc cần xem, chụp, đo rồi đóng, dù chưa xong hết. Bị báo đầy thì làm việc khác, thử lại sau 5-10 phút, không canh liên tục. Mở để xem, xong đóng ngay. Không bung, không thu nhỏ, không giành tiêu điểm.
 - Commit sau mỗi phần chạy được. Có thể lại hết hạn mức bất cứ lúc nào, nên giữ `W7/CAN-XEM/<đội>.md` đúng hiện trạng.
 
 ## ĐỔI HƯỚNG CỦA DƯƠNG (22:15), ĐỌC NGAY
 "Không cần làm nhìn thực tế quá đâu, chỉ cần đẹp nhìn ưng mắt là được, chứ làm nhìn thật quá nặng lắm."
 Đọc mục 0 mới trong `C:/Users/Admin/source/DragonBreathBuddies/06-tai-lieu/10-CUA-KIEM-THU-VA-MY-THUAT.md`. Tóm tắt: cách điệu vẽ tay, dáng to gọn, màu đẹp; phân vân thì chọn NHẸ hơn; bỏ chi tiết không thấy ở góc người chơi; mặc định màu đỉnh hoặc một ảnh màu, pháp tuyến chỉ khi thấy khác rõ, bỏ ảnh nhám/kim loại riêng. Giữ cái đang đẹp, không đập làm lại. Vẫn hùng vĩ, ít vật, gom cụm, không con nít.
+
+## ĐO VÀ BIỂN (22:25)
+- Chế độ Auto tự hạ mức khi máy bận. Trước khi đo phải ghim mức Cao trong Cài đặt của game đang chạy và ghi lại mức thật cùng số khối rừng. Số đo không ghim mức thì bỏ.
+- Nước Terrain là khoản nặng nhất. Đã duyệt: rung3 thay mặt biển bằng tấm phẳng, độ cao vẫn SeaLevel = -4. rung3 sửa phần nước trong WorldBuilder; canh1, canh2 KHÔNG đổ thêm nước Terrain, không sửa đoạn đó, và kiểm chân đảo, cầu, thuyền, nhà sàn vẫn đẹp với mặt biển mới.
+- Bóng: mỗi con quái, boss, công trình chỉ cho một khối gọn đổ bóng; vật ở xa không đổ bóng.
+- Lượt Studio kế tiếp: vfx2, rồi am2 (6 phút), rồi boss3. Đội đang mở hết 20 phút thì đóng.
+
+## BẢN ĐỒ ĐẢO TÁCH RỜI (22:35), đọc W7/BAN-DO-DAO.md
+- Mọi đội NGỪNG dựng model mới, vẽ ảnh mới, làm lại thứ đang ổn. Từ giờ chỉ: sửa lỗi, làm nhẹ, kiểm trong Studio, khép lại phần dở. Dương muốn đỡ tốn thời gian và token.
+- canh2 làm chủ `WorldLayout.luau` và việc dời đảo. Đội khác muốn đổi số bản đồ thì gửi canh2. Không viết cứng tọa độ thế giới trong mã, lấy từ WorldLayout / BambooLayout.
+- rung3 giữ BambooLayout và phần rừng trong tọa độ CŨ; canh2 cộng độ dời sau.
+- Rơi xuống biển: MotionService đã có sẵn việc đưa lên bờ sau 1 giây (Config.World.ShoreDelay). Dùng lại, không viết mới.
